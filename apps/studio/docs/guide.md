@@ -67,7 +67,7 @@ Studio writes the file and opens it with its outermost Stack selected, so that `
 
 - Scroll to pan, or hold Space and drag. Hold `Ctrl` and scroll to zoom at the pointer.
 - `Shift+1` shows everything, `Shift+2` the selection, and `Ctrl+0` the real size.
-- The moon or the sun in the toolbar switches between dark and light, for Studio and for the screen separately.
+- The moon or the sun in the toolbar switches between dark and light, for Studio and for the screen separately. **Automatic** shows the screen like Studio, unless the page of the app is always light or always dark.
 - Drag the inner edge of a side panel to resize it. The button in its corner hides it. `Ctrl+\` hides everything except the canvas.
 
 ## Select
@@ -94,7 +94,7 @@ Select an element. Its properties are on the right.
 - **Remove a property** — Click the × next to its label. The element then has its default again.
 - **Less common properties** are behind **More** in each section.
 
-A drag is saved when you release it. `Esc` cancels it. A field that is grey and shows code is decided by a developer, and Studio says on which line.
+A drag is saved when you release it. `Esc` cancels it. A field that is grey and shows code is decided by a developer, and Studio says on which line. **Set in code** in an empty field means that the component has a value of its own there, which only its code knows.
 
 With several elements selected, you change all of them. **Mixed** marks what differs.
 
@@ -139,7 +139,7 @@ It does not read Sass and Less.
 
 ![The search for a component. What does not fit at this place is grey](images/insert.png)
 
-- **Insert** — Press `/`, type a name and press Enter. It goes into the selected container, or next to the element you selected. What cannot go there is grey and says why. Other names work as well, such as `card`, `dropdown` or `price`. After a `<`, as in `<table`, the elements of HTML come first. You can also drag from **Components**.
+- **Insert** — Press `/`, type a name and press Enter. It goes into the selected container, or next to the element you selected. A form field that has its input is full, so the next field goes after it. A new dialog or drawer is open until you select something outside of it. What cannot go there is grey and says why. Other names work as well, such as `card`, `dropdown` or `price`. After a `<`, as in `<table`, the elements of HTML come first. You can also drag from **Components**.
 - **Tables** — A new Table has a header and rows to start with. Select it or a cell, and use **Table** on the right or in the menu of a right click to add and remove rows and columns. A cell from `/` adds a whole column, so that all rows stay equally long.
 - **Text** — `T` inserts a text, and you can type at once.
 - **Containers** — `F` and then a drag on the canvas makes a Stack, and `R` a Box. A Stack puts its children in a row or a column. A Box is one area with a background or padding.
