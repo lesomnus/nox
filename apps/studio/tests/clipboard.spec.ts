@@ -193,3 +193,58 @@ test("Ctrl+A is about layers and never about the text of the interface", async (
     board(alpha + line("Beta") + line("Beta") + line("Gamma")),
   );
 });
+
+const card = (label: string, more = "") => `
+      <Box padding={8}>
+        <Text>${label}</Text>${more}
+      </Box>`;
+const cards = (body: string, name = "") =>
+  `import { Box, Stack, Text } from "@lesomnus/nox";
+export default function Screen() {${name}
+  return (
+    <Stack gap={8} width={320}>${body}
+    </Stack>
+  );
+}
+`;
+const indented = (text: string) => text.replaceAll("\n", "\n  ");
+
+test.describe("a container pasted where one of its own children is selected", () => {
+  test.use({ source: cards(card("First")) });
+  test("goes next to that child", async ({ studio, page }) => {
+    await studio.selectLayer(1);
+    await page.keyboard.press("Control+c");
+    await studio.selectLayer(2);
+    await page.keyboard.press("Control+v");
+    const nested = cards(card("First", indented(card("First"))));
+    await studio.saved(nested);
+    await expect(studio.layers().nth(3)).toHaveAttribute(
+      "aria-selected",
+      "true",
+    );
+    await expect(page.locator(".error-notice")).toHaveCount(0);
+
+    // The outermost element has no place next to it, and its copy goes inside in the same way.
+    await studio.selectLayer(0);
+    await page.keyboard.press("Control+c");
+    await studio.selectLayer(1);
+    await page.keyboard.press("Control+v");
+    await expect(studio.layers()).toHaveCount(10);
+    await expect(page.locator(".error-notice")).toHaveCount(0);
+    await page.keyboard.press("Control+z");
+    await studio.saved(nested);
+  });
+});
+test.describe("the same with code in it", () => {
+  const name = `\n  const name = "Kim";`;
+  test.use({ source: cards(card("{name}"), name) });
+  test("keeps the code", async ({ studio, page }) => {
+    await studio.selectLayer(1);
+    await page.keyboard.press("Control+c");
+    await studio.selectLayer(2);
+    await page.keyboard.press("Control+v");
+    await studio.saved(cards(card("{name}", indented(card("{name}"))), name));
+    await page.keyboard.press("Control+z");
+    await studio.saved(cards(card("{name}"), name));
+  });
+});

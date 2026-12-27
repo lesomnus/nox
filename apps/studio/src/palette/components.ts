@@ -8,6 +8,7 @@ import {
   type Layer,
 } from "../../../../tooling/catalog";
 import { appInfo, appProject } from "../state/app";
+import { restOfFile } from "../state/circle";
 import { fits, isInline } from "../state/nesting";
 
 export type Item = {
@@ -84,6 +85,22 @@ export const takesAny = (layers: readonly Layer[], layer: Layer) =>
   !!layer.container &&
   !isInline(layer) &&
   items().some(({ name, problem }) => !problem && fits(layers, layer, name));
+
+/** Components of the open file that cannot be inserted, for whoever looks for one by its name. */
+export const restItems = (query: string): Item[] =>
+  restOfFile()
+    .filter(
+      ({ name }) =>
+        query.trim() && plain(name).startsWith(plain(query.toLowerCase())),
+    )
+    .map(({ name, problem }) => ({
+      name: `${name} of this file`,
+      label: name,
+      component: name,
+      category: "",
+      words: "",
+      problem,
+    }));
 
 const plain = (text: string) => text.toLowerCase().replace(/[\s<>/]/g, "");
 export const search = (query: string) => ranked(query).map(({ item }) => item);

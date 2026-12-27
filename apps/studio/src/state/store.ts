@@ -178,6 +178,8 @@ export type Stop = {
 export type Opening = Pick<Alone, "key" | "sample" | "from">;
 /** What of a file is open by itself, and the way there. */
 export type InFile = Pick<StudioState, "component" | "opening" | "trail">;
+/** A step that a message offers. */
+export type Way = { label: string; run: () => unknown };
 export type StudioState = Focus & {
   /** The layers and the text of the version on the canvas, which can be a draft. */
   model: Model;
@@ -264,6 +266,8 @@ export type StudioState = Focus & {
     held?: boolean;
     /** Says what went wrong, if it is not an edit. */
     title?: string;
+    /** What can be done about it. */
+    way?: Way;
   };
   /** Dialogs, drawers and menus that are shown open while designing. The source says nothing of it. */
   opened: {
@@ -1374,6 +1378,9 @@ export const setPanel = (slot: PanelSlot, patch: Partial<PanelState>) =>
   setState({
     panels: { ...state.panels, [slot]: { ...state.panels[slot], ...patch } },
   });
+/** Why nothing happened, with the step that helps. */
+export const explain = (text: string, way?: Way) =>
+  setState({ notice: { tone: "info", text, way } });
 /** Choose a component to insert here, or next to the selection. */
 export function openInsert(insertAt?: Place) {
   if (!denied()) setState({ dialog: "insert", insertAt });
@@ -1417,6 +1424,8 @@ export function screenComes(done: Promise<unknown>) {
     });
   coming = mine;
 }
+/** Whether the canvas still shows the screen that somebody just left. */
+export const screenLeaves = () => !!coming;
 /** Whether something else will be selected in a moment, also if nothing is now. */
 export const selectionArrives = () => !!(waiting ?? coming ?? arriving);
 /**
@@ -2098,6 +2107,25 @@ export const isRemovable = (layer: Layer | undefined) =>
 export const isMovable = (layer: Layer | undefined) =>
   isLoose(layer) || layer?.prop !== undefined;
 
+/** What somebody can do about a layer that has to stay. */
+export function wayAround(layer: Layer | undefined): Way | undefined {
+  if (!layer) return;
+  const { by } = layer.placement ?? {};
+  const around = parentOf(state.model.layers, layer.id);
+  if (around && (layer.prop !== undefined || by === "prop"))
+    return {
+      label: `Select ${nameOfLayer(around)}`,
+      run: () => selectNear(around.id),
+    };
+  // One that shows something is the whole component, and takes others next to it in a container.
+  if (by === "root" && !layer.scoped)
+    return {
+      label: "Wrap in a Stack",
+      run: () => void wrapLayers([layer.id], "Stack"),
+    };
+}
+const explainFixed = (layer: Layer | undefined) =>
+  explain(whyFixed(layer), wayAround(layer));
 /** Why a layer cannot be moved, copied or deleted. */
 export function whyFixed(layer: Layer | undefined) {
   const { by, reason } = layer?.placement ?? {};
@@ -2106,7 +2134,11 @@ export function whyFixed(layer: Layer | undefined) {
   if (by === "drawing")
     return "This is a part of a drawing. Select the drawing to change its size and colors, and the source to change its shapes.";
   if (by === "root")
-    return `This is ${reason![0].toLowerCase()}${reason!.slice(1)}, so it stays where it is.`;
+    return state.component
+      ? `This is all that ${state.component} shows, so it stays where it is. Put a container around it to have something next to it, or go back to the screen to move or delete the whole component.`
+      : `This is all that the screen shows, so it stays where it is. Put a container around it to have something next to it.`;
+  if (by === "prop")
+    return "This is a property of the layer around it. Select that one to change it.";
   return `Code decides where this layer appears${reason ? `: ${reason[0].toLowerCase()}${reason.slice(1)}` : ""}. Change it in the source instead.`;
 }
 /**
@@ -2119,7 +2151,7 @@ export function areLoose(ids: readonly string[], can = isLoose) {
   const open = potentialLayers();
   if (ids.length && ids.every((id) => can(open.find((l) => l.id === id))))
     void consentTo(ids, true);
-  else notify(whyFixed(layerById(state, fixed ?? "")));
+  else explainFixed(layerById(state, fixed ?? ""));
   return false;
 }
 /** A component of the app has no property for a name, unless its code says so. */
@@ -2314,7 +2346,7 @@ function onOutermost(
   });
   // Nobody has to agree to something that does not work anyway.
   if (fixed !== undefined) {
-    notify(whyFixed(layerById(state, fixed)));
+    explainFixed(layerById(state, fixed));
     return;
   }
   return consented(ids, place, () => act(ids, state.model.layers), remove);

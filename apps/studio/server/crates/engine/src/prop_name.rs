@@ -9,7 +9,7 @@ const WORDS: &str = "arguments as async await break case catch class const conti
 fn usual(name: &str) -> Option<&'static str> {
     Some(match name {
         "children" => "content",
-        "class" => "className",
+        "class" | "className" | "style" => "look",
         "for" => "htmlFor",
         "key" => "itemKey",
         "ref" => "elementRef",
@@ -78,6 +78,9 @@ pub fn problem_with(name: &str) -> Option<String> {
     let why = match name {
         "key" | "ref" => format!("React keeps the name {name} for itself."),
         "children" => "The name children is for what is inside of the component.".into(),
+        "className" | "style" => {
+            format!("The name {name} is for how an element looks, which React and Studio count on.")
+        }
         _ if is_plain(name) => format!("{name} is a word of the language."),
         _ if !name.chars().all(|c| c.is_ascii_alphanumeric()) => {
             "A name has only letters from A to Z and digits.".into()

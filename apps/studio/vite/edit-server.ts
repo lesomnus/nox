@@ -26,8 +26,14 @@ function findCargo() {
     .find(existsSync);
 }
 
+/** How often somebody who waits for the compiler hears of it. */
+const PROGRESS_MS = 15_000;
+
 /** Builds the server if its sources changed, and returns the path of the program. */
-export async function buildEditServer(log: Log): Promise<string> {
+export async function buildEditServer(
+  log: Log,
+  every = PROGRESS_MS,
+): Promise<string> {
   const given = process.env.NOX_STUDIO_SERVER;
   if (given) return resolve(given);
   const cargo = findCargo();
@@ -36,14 +42,28 @@ export async function buildEditServer(log: Log): Promise<string> {
       "Nox Studio needs Rust to build its edit server, and cargo was not found. Install it from https://rustup.rs, or set NOX_STUDIO_SERVER to a built nox-studio-server.",
     );
   const started = Date.now();
+  const passed = () => {
+    const seconds = Math.round((Date.now() - started) / 1000);
+    return seconds < 60
+      ? `${seconds} s`
+      : `${Math.floor(seconds / 60)} min ${seconds % 60} s`;
+  };
+  /** How many packages are compiled, or were already. */
+  let packages = 0;
+  let progress: ReturnType<typeof setInterval> | undefined;
   // Nothing to do takes well under this time.
-  const notice = setTimeout(
-    () =>
-      log.info(
-        "Compiling the Nox Studio edit server. The first time takes a few minutes…",
-      ),
-    1500,
-  );
+  const notice = setTimeout(() => {
+    log.info(
+      "Compiling the Nox Studio edit server. The first time takes a few minutes, and later starts do not…",
+    );
+    progress = setInterval(
+      () =>
+        log.info(
+          `Still compiling the edit server: ${packages} packages are done after ${passed()}…`,
+        ),
+      every,
+    );
+  }, 1500);
   try {
     const build = spawn(
       cargo,
@@ -64,6 +84,7 @@ export async function buildEditServer(log: Log): Promise<string> {
     lines.on("line", (line) => {
       if (!line.startsWith("{")) return;
       const message = JSON.parse(line);
+      if (message.reason === "compiler-artifact") packages++;
       if (message.target?.name === "nox-studio-server" && message.executable)
         program = message.executable;
     });
@@ -75,11 +96,12 @@ export async function buildEditServer(log: Log): Promise<string> {
       throw new Error(
         "The Nox Studio edit server did not compile. See the messages of cargo above.",
       );
-    const seconds = Math.round((Date.now() - started) / 1000);
-    if (seconds > 1) log.info(`Compiled the edit server in ${seconds} s.`);
+    if (Date.now() - started > 1500)
+      log.info(`Compiled the edit server in ${passed()}.`);
     return program;
   } finally {
     clearTimeout(notice);
+    clearInterval(progress);
   }
 }
 

@@ -84,6 +84,8 @@ test("a text of a component becomes a property that each use can set", async ({
   for (const [name, problem] of [
     ["Hint", "Choose another name, such as hint."],
     ["class", "class is a word of the language."],
+    ["style", "The name style is for how an element looks"],
+    ["className", "Choose another name, such as look."],
     ["key", "React keeps the name key for itself."],
     ["children", "The name children is for what is inside"],
   ]) {

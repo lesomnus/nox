@@ -3513,6 +3513,7 @@
       "fields": [
         {
           "name": "reactions",
+          "rest": { "kind": "number", "unit": "count", "min": 1 },
           "kind": "object",
           "fields": {
             "👍": { "kind": "number", "unit": "count", "min": 1 },

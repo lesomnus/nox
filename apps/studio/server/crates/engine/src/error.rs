@@ -102,7 +102,7 @@ impl fmt::Display for EditError {
             Self::OutOfRange => "Use a number up to 100,000.",
             Self::InvalidPath => "This part of the value does not exist.",
             Self::NotChild(reason) | Self::SharedNode(reason) => {
-                return write!(f, "{reason}. Change it in the source.");
+                return write!(f, "{reason}");
             }
             Self::OccupiedSlot => {
                 "Something is in this place already. Remove or replace it first."

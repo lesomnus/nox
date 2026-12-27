@@ -1,6 +1,7 @@
 import { useLayoutEffect, useRef } from "react";
 import { ResizeHandle } from "@lesomnus/nox";
 import { AwayNotice } from "./canvas/away-notice";
+import { ClosedNotice } from "./canvas/closed-notice";
 import { ComponentPath } from "./canvas/component-path";
 import { AskBox } from "./agent/ask-box";
 import { HolderBanner } from "./agent/banner";
@@ -145,6 +146,7 @@ export function Studio() {
             <div className="canvas-top">
               <ComponentPath />
               <AwayNotice />
+              <ClosedNotice />
               <StuckNotice />
               <ProblemNotice />
               <LostNotice />

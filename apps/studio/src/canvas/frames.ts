@@ -39,8 +39,17 @@ export function adoptActive() {
   if (link?.mirror) adopt(link, versions.get(link));
 }
 
+const SETTLE_MS = 3000;
+/** When the last screen came, until its layout is there. */
+let came = 0;
+/** Whether another screen came whose elements have no place yet. One that is broken never gets any. */
+export function screenSettles() {
+  if (dom.link?.settled || Date.now() - came > SETTLE_MS) came = 0;
+  return !!came;
+}
 /** Every frame goes on with another screen. */
 export function resetFrames() {
+  came = Date.now();
   closeSpare();
   for (const link of dom.links) {
     if (!link) continue;

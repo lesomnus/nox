@@ -1,3 +1,4 @@
+import { suitsOf } from "../../../../tooling/catalog";
 import { insertAtSelection, insertTarget } from "../canvas/edits";
 import { Glyph } from "../icons";
 import {
@@ -9,10 +10,15 @@ import {
   useStudio,
 } from "../state/store";
 import { pathTo } from "../state/tree";
-import { fitsRoot, homeless, refusalOfNew } from "../state/nesting";
+import {
+  catalogName,
+  fitsRoot,
+  homeless,
+  refusalOfNew,
+} from "../state/nesting";
 import { insertShown } from "../state/overlays";
 import { meansColumn, partHome } from "../state/table";
-import { ranked, type Item } from "./components";
+import { ranked, restItems, type Item } from "./components";
 import { Finder } from "./finder";
 
 /** Add a component next to the selection, or at a place chosen on the canvas. */
@@ -33,6 +39,8 @@ export function QuickInsert() {
     : at
       ? [target!]
       : pathTo(layers, from).slice().reverse();
+  // What a place is made for comes first there.
+  const suits = target ? suitsOf(catalogName(target), at?.slot) : [];
   return (
     <Finder
       open={open}
@@ -47,9 +55,13 @@ export function QuickInsert() {
       empty="No match here."
       onClose={() => setState({ dialog: undefined, insertAt: undefined })}
       find={(query) =>
-        ranked(query)
+        [
+          ...ranked(query),
+          // Next to what is called the same.
+          ...restItems(query).map((item) => ({ item, rank: 0 })),
+        ]
           .map(({ item, rank }) => {
-            const { name } = item;
+            const { name, component } = item;
             const slot = at?.slot;
             const homes = around.flatMap((l) => {
               const home = refusalOfNew(layers, l, name, slot)
@@ -60,12 +72,25 @@ export function QuickInsert() {
             const [home] = homes;
             const isFirst = !slot && fitsRoot(layers, name);
             const fits = !item.problem && (isFirst || !!home);
-            return { item, rank, home: isFirst ? target : home, fits };
+            const suit =
+              home && home === target ? suits.indexOf(component) : -1;
+            return {
+              item,
+              rank,
+              home: isFirst ? target : home,
+              fits,
+              suit: suit < 0 ? suits.length : suit,
+            };
           })
           // Somebody who looks for one by name should learn why it cannot be here.
           .filter(({ fits }) => fits || query.trim())
           // Never something else before what the query names.
-          .sort((a, b) => a.rank - b.rank || Number(b.fits) - Number(a.fits))
+          .sort(
+            (a, b) =>
+              a.rank - b.rank ||
+              Number(b.fits) - Number(a.fits) ||
+              a.suit - b.suit,
+          )
           .map(({ item, home, fits }) => {
             const { name, label, component, description } = item;
             const elsewhere = home && home !== target;

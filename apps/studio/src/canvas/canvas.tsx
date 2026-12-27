@@ -10,6 +10,7 @@ import {
   toggleSelected,
   useStudio,
   placeNow,
+  screenLeaves,
 } from "../state/store";
 import { insertShown } from "../state/overlays";
 import { load, save } from "../state/persist";
@@ -22,10 +23,15 @@ import { focusCanvas } from "./focus";
 import { hintNow, say, useFollow } from "./follow";
 import { cancelGesture, gestureActive, startGesture } from "./gesture";
 import { watchFrames } from "../state/blocked";
-import { keepKeyboard, leaveScreen, typingInScreen } from "./frames";
+import {
+  keepKeyboard,
+  leaveScreen,
+  screenSettles,
+  typingInScreen,
+} from "./frames";
 import { EmptyScreen } from "./empty-screen";
 import { Overlay } from "./overlay";
-import { drillInto, enterFrame, hoverAt, pickAt } from "./pick";
+import { clickedEarly, drillInto, enterFrame, hoverAt, pickAt } from "./pick";
 import { Artboard } from "./screen";
 import {
   bringBack,
@@ -370,6 +376,7 @@ export function Canvas() {
         enterFrame(e);
         if (tool)
           return startDraw({ clientX: e.clientX, clientY: e.clientY }, tool);
+        if (clickedEarly(e)) return;
         const hit = pickAt(e, e.ctrlKey || e.metaKey);
         const layer = hit && layerById(getState(), hit.id);
         const point = { clientX: e.clientX, clientY: e.clientY };
@@ -395,6 +402,8 @@ export function Canvas() {
       onContextMenu={(e) => {
         if (!design || passing) return;
         e.preventDefault();
+        // The press before it is about to select something.
+        if (screenLeaves() || screenSettles()) return;
         enterFrame(e);
         const hit = pickAt(e, e.ctrlKey || e.metaKey);
         if (!hit) select("");
@@ -410,6 +419,8 @@ export function Canvas() {
           design &&
           !passing &&
           !tool &&
+          !screenLeaves() &&
+          !screenSettles() &&
           !(e.target as Element).closest(
             ".handle,.insert-slot,.insert-empty,.text-lost",
           )

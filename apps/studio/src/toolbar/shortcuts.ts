@@ -152,6 +152,14 @@ const step = (by: 1 | -1) => {
 /** What Esc closes while the keyboard is in it. */
 const CLOSES = "[popover],[role=dialog],[aria-haspopup][aria-expanded=true]";
 
+/**
+ * Whether the keyboard is on a control of Properties. What changes or selects layers with Ctrl/Cmd
+ * waits for the canvas or Layers then. What is about all of Studio works everywhere: undo and redo,
+ * the zoom, the assistant, and the keys of `reservedKey`.
+ */
+const inProperties = (target: EventTarget | null) =>
+  target instanceof Element && !!target.closest(".inspector");
+
 /** Window-level shortcuts. Fields, menus and the running app keep their keys. */
 export function handleShortcut(e: KeyboardEvent) {
   const target = e.target as HTMLElement;
@@ -190,9 +198,10 @@ export function handleShortcut(e: KeyboardEvent) {
   /** For what changes the selected layers. The last edit may have selected others just now. */
   const later = (action: () => unknown) => run(() => onSelection(action));
   if (command) {
+    const own = inProperties(target);
     // The browser would select the text of the whole interface.
     if (key === "a" && !e.shiftKey && !e.altKey)
-      return run(() => selectText(target) || selectSiblings());
+      return run(() => selectText(target) || own || selectSiblings());
     if (key === "z") return run(e.shiftKey ? redo : undo);
     if (key === "y") return run(redo);
     if (key === "0") return run(() => zoomTo(1));
@@ -200,6 +209,11 @@ export function handleShortcut(e: KeyboardEvent) {
     if (key === "-") return run(() => zoomStep(-1));
     if (state.mode !== "design") return;
     if (key === "k" && !e.shiftKey) return run(openAsk);
+    // Nobody looks at the canvas there. The browser would do something else, such as load the page.
+    if (own)
+      return ["r", "d", "g", "backspace", "[", "]"].includes(key)
+        ? e.preventDefault()
+        : undefined;
     if (!state.selected && !selectionArrives()) return;
     // The browser would load the page again.
     if (key === "r" && !e.shiftKey) return later(() => renameSelected());
@@ -330,6 +344,7 @@ function aboutLayers(e: ClipboardEvent) {
     !editing &&
     !e.defaultPrevented &&
     !isTextField(target) &&
+    !inProperties(target) &&
     !inScreen(target)
   );
 }
