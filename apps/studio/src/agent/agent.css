@@ -332,6 +332,9 @@ button.tool-head:hover {
   min-width: 0;
   overflow-wrap: anywhere;
 }
+.tool .thought {
+  font-style: italic;
+}
 .tool-head > span + .glyph {
   margin-top: 3px;
 }

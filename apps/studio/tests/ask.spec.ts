@@ -213,13 +213,11 @@ test("the panel shows what the agent says and does, and points at the layers", a
   await studio.selectLayer(0);
   await page.keyboard.press("Control+j");
   const input = page.getByRole("textbox", { name: "Request" });
-  // It is there for a moment only.
-  const thought = page.waitForFunction(() =>
-    document.querySelector(".thought")?.textContent?.includes("uneven"),
-  );
   await input.fill("Polish this card");
   await input.press("Enter");
-  await thought;
+  // The conversation can appear after the agent has gone on, and has what it thought anyway.
+  const thought = dock.getByText("The space between the parts is uneven.");
+  await expect(thought).toBeVisible();
   const composer = page.getByRole("form", {
     name: "Continue the conversation",
   });
@@ -229,7 +227,8 @@ test("the panel shows what the agent says and does, and points at the layers", a
   await expect(dock).toContainText("First the space between the parts.");
   await shoot(page, "8-panel");
   await expect(dock).toContainText("This is calmer now", { timeout: 20_000 });
-  await expect(dock.locator(".thought")).toHaveCount(0);
+  await expect(thought).toHaveCount(1);
+  await expect(dock.locator(".tool").first()).toContainText("uneven");
   await expect(dock.locator(".usage")).toContainText(/tokens · \d+ s/);
   // The selected layer is outlined anyway.
   await studio.selectLayer(1);

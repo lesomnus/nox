@@ -86,7 +86,7 @@ type EventData =
       asksScope: boolean;
     }
   | { type: "text"; delta: string }
-  /** What the agent thinks. It is about the moment, and no part of the answer. */
+  /** What the agent thinks. It is no part of the answer. */
   | { type: "thought"; delta: string }
   | {
       type: "tool";
@@ -133,6 +133,8 @@ export type ChatInfo = {
 
 export type ChatPart =
   | { type: "text"; text: string }
+  /** What the agent thought before the next part. */
+  | { type: "thought"; text: string }
   | {
       type: "tool";
       call: string;
@@ -157,7 +159,7 @@ export type ChatTurn = {
   /** The ID of a task in `client.state.tasks`. */
   task: string | null;
   parts: ChatPart[];
-  /** What the agent thinks now, or nothing while it does or says something. */
+  /** What the agent thinks now. Once it does or says something, that is one of the `parts`. */
   thought: string;
   outcome: Outcome | null;
   /** When the message was sent and when the work ended, for the time it took. */
@@ -193,8 +195,14 @@ export function reduceChat(turns: ChatTurn[], event: ChatEvent): ChatTurn[] {
   );
 }
 
+/** The parts with what the agent thought until now, which something else follows. */
+function withThought({ parts, thought }: ChatTurn): ChatPart[] {
+  const text = thought.trim();
+  return text ? [...parts, { type: "thought", text }] : parts;
+}
+
 function change(turn: ChatTurn, event: ChatEvent): ChatTurn {
-  const { parts } = turn;
+  const parts = withThought(turn);
   switch (event.type) {
     case "status":
       return { ...turn, status: event.status };
@@ -238,6 +246,7 @@ function change(turn: ChatTurn, event: ChatEvent): ChatTurn {
     case "error":
       return {
         ...turn,
+        thought: "",
         parts: [...parts, { type: "error", message: event.message }],
       };
     case "done":

@@ -295,6 +295,8 @@ function Turn({
           <Lookups key={index} parts={group} chat={chat} />
         ) : group.type === "text" ? (
           <Markdown key={index} text={group.text} />
+        ) : group.type === "thought" ? (
+          <Thought key={index} text={group.text} />
         ) : group.type === "tool" ? (
           <Edit key={group.call} part={group} open={latest} />
         ) : (
@@ -363,13 +365,34 @@ function groups(parts: ChatPart[]) {
   return result;
 }
 
+/** What the agent thought before a step. The first line tells whether the rest is of interest. */
+function Thought({ text }: { text: string }) {
+  const [first, ...rest] = text.split(/\n+/);
+  return (
+    <Row
+      state="done"
+      glyph="agent"
+      title={
+        <span className="thought">
+          <Inline text={first} />
+        </span>
+      }
+    >
+      {rest.length > 0 && <Markdown text={rest.join("\n\n")} />}
+    </Row>
+  );
+}
+
 function Row({
   state,
+  glyph = "check",
   title,
   open: initial,
   children,
 }: {
   state: ToolPart["state"];
+  /** Of a step that is done. */
+  glyph?: string;
   title: React.ReactNode;
   open?: boolean;
   children?: React.ReactNode;
@@ -397,7 +420,7 @@ function Row({
                 ? "alert"
                 : state === "stopped"
                   ? "stop"
-                  : "check"
+                  : glyph
             }
             size={14}
           />

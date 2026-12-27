@@ -69,8 +69,11 @@ it("shows a thought until something is said or done, and how long it took", () =
   expect(turns[0]).toMatchObject({
     startedAt: 1000,
     endedAt: 3500,
+    // Whoever looks later finds it before what it led to.
     parts: [
+      { type: "thought", text: "The gap is wide." },
       { type: "tool", title: "Edited" },
+      { type: "thought", text: "Good." },
       { type: "text", text: "Done." },
     ],
   });
