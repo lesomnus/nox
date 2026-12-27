@@ -9,6 +9,8 @@ export type RunningScreen = {
   component: ComponentType;
   model: Model;
   source: string;
+  /** Whether a later version could not be loaded, so that this one says nothing about it. */
+  outdated?: () => boolean;
 };
 /**
  * Who follows the screen. An `EditSession` is one. A page that must not have a session passes on
@@ -119,23 +121,32 @@ export function followScreen(
   let paused = false;
   /** Counts the modules that take the place of another. Only the last one is shown. */
   let replacing = 0;
-  const present = (now = evaluated()) =>
+  /** The latest run when a version could not be loaded. A run after it is one that could. */
+  let failedAfter = -1;
+  const present = (now = evaluated()) => {
+    const run = now?.count ?? 0;
     show({
       component,
       model: evaluatedModel(now) ?? edit.getState().model,
       source: now?.source ?? edit.getState().source,
+      // It is shown a moment after it ran, and the next one can have failed by then.
+      outdated: () => run <= failedAfter,
     });
-  const threw = (error: unknown) =>
+  };
+  const threw = (error: unknown) => {
+    failedAfter = evaluated()?.count ?? 0;
     edit.renderFailed(
       edit.getState().revision,
       error ?? "The module could not be loaded.",
     );
+  };
   const open = (module: ScreenModule | undefined, reason?: unknown) => {
     paused = false;
     first = module;
     component = of(module);
     coming = undefined;
     drawn = runs = evaluated()?.count ?? 0;
+    failedAfter = -1;
     present();
     if (!module) threw(reason);
   };

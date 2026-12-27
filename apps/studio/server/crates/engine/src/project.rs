@@ -3,7 +3,8 @@
 
 use serde::Deserialize;
 
-use crate::catalog::Component;
+use crate::catalog::{Component, Spec};
+use crate::parse::Inside;
 
 #[derive(Debug, Clone, Default, Deserialize)]
 pub struct Project {
@@ -20,6 +21,27 @@ pub struct Project {
     /// How most files of the app import others, for one that has no such import yet.
     #[serde(default)]
     pub imports: Imports,
+    /// What other files of a draft export, which the types of the app do not know yet.
+    #[serde(skip)]
+    pub drafts: Vec<Drafted>,
+}
+
+/// A component in a file that is not written yet, or not the way it is on disk.
+#[derive(Debug, Clone)]
+pub struct Drafted {
+    /// The module that its file is.
+    pub module: String,
+    pub export: String,
+    pub props: Vec<DraftedProp>,
+    pub inside: Option<Inside>,
+}
+
+#[derive(Debug, Clone)]
+pub struct DraftedProp {
+    pub name: String,
+    pub spec: Spec,
+    /// See `Property`.
+    pub like: Option<String>,
 }
 
 #[derive(Debug, Clone, Default, Deserialize)]
@@ -132,6 +154,15 @@ impl Project {
         self.components
             .iter()
             .position(|c| c.export == name && c.modules.contains(&path))
+    }
+
+    /// The same in the draft of its file.
+    pub(crate) fn draft(&self, file: &str, module: &str, name: &str) -> Option<usize> {
+        if self.drafts.is_empty() {
+            return None;
+        }
+        let path = self.module_of(file, module);
+        (self.drafts.iter()).position(|d| d.export == name && d.module == path)
     }
 
     /// The component that a file declares.
