@@ -6,6 +6,7 @@ import {
   type Capability,
   type ChangeSummary,
   type LeaseGrant,
+  type Params,
   type Permissions,
   type Selection,
   type Task,
@@ -15,7 +16,7 @@ import { isActive, type ServerState } from "./state";
 /** Tells AI sessions what "this" is. Publish `null` when nothing is selected. */
 export async function publishSelection(
   client: StudioClient,
-  selection: { document: string; revision: string; node?: string } | null,
+  selection: Params<"selection.publish">["selection"],
 ) {
   return (await client.call("selection.publish", { selection })).selection;
 }
@@ -90,6 +91,21 @@ export async function delegateTask(
   });
   await client.reached(begun.seq);
   return begun.task;
+}
+
+/**
+ * Asks the agent for more on the draft that waits for review. It can still be saved as it is
+ * until the agent goes on with it.
+ */
+export async function askForMore(
+  client: StudioClient,
+  { id, actor }: Task,
+  request: string,
+) {
+  const params = { task: id, actor, request };
+  const { task, seq } = await client.call("task.continue", params);
+  await client.reached(seq);
+  return task;
 }
 
 /** A request as one line, which is how the history names it. */

@@ -243,6 +243,9 @@ pub struct Selection {
     pub revision: String,
     /// Omitted: the screen as a whole.
     pub node: Option<String>,
+    /// More nodes that are selected with it.
+    #[serde(default)]
+    pub others: Vec<String>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -657,6 +660,9 @@ pub struct TaskRollback {
     /// A person discards the draft of an AI session that another window answers for.
     #[serde(default)]
     pub force: bool,
+    /// The answer of an AI session that had nothing to change.
+    #[serde(default)]
+    pub note: String,
 }
 
 #[derive(Debug, Deserialize)]
@@ -706,6 +712,8 @@ pub struct TaskAdopt {
 pub struct TaskContinue {
     pub task: String,
     pub actor: String,
+    /// What the person asks for next.
+    pub request: Option<String>,
 }
 
 /// Brings back what still fits of a cancelled task, as a draft for the file as it is now.

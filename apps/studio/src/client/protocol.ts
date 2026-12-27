@@ -212,6 +212,10 @@ export type Task = Permissions & {
   acknowledged: string[];
   expansion: Expansion | null;
   decisions: Record<string, boolean>;
+  /** What the approver asked for after the request. */
+  followUps: string[];
+  /** The last of them has no result yet. */
+  asked: boolean;
   /** What the approver changed in the submitted draft, as summaries of steps to undo and redo. */
   byHand: ByHand;
   /** How often the draft was put on top of what something else saved. */
@@ -263,6 +267,8 @@ export type Selection = {
   component?: string | null;
   line?: number;
   range?: { start: number; end: number } | null;
+  /** What is selected with it. */
+  others?: Omit<Selection, "document" | "path" | "revision" | "others">[];
 };
 export type OutlineSymbol = {
   name: string;
@@ -621,14 +627,18 @@ export type Operations = {
   };
   /** `force` discards the draft of an AI session that another window answers for. */
   "task.rollback": {
-    params: { task: string; force?: boolean };
+    /** An AI session that changed nothing can leave its answer as `note`. */
+    params: { task: string; force?: boolean; note?: string };
     result: { task: Task };
   };
   /** Answers from now on for the work of an AI session whose approver is gone. */
   "task.adopt": { params: { task: string }; result: { task: Task } };
-  /** Lets this AI session go on with a submitted draft whose own one is gone. */
+  /**
+   * Asks for more on a submitted draft. `actor` is its AI session, or another one if that is gone,
+   * which then needs no request.
+   */
   "task.continue": {
-    params: { task: string; actor: string };
+    params: { task: string; actor: string; request?: string };
     result: { task: Task };
   };
   /** Opens a cancelled task again with what still fits. Counts pieces of its diff. */
@@ -645,7 +655,8 @@ export type Operations = {
       imports?: string[];
       reason: string;
     };
-    result: { task: Task };
+    /** `expansion` is its ID in `decisions`. The same request gets the answer it had. */
+    result: { task: Task; expansion: string };
   };
   "task.resolve": {
     params: {
@@ -665,7 +676,12 @@ export type Operations = {
   "preview.report": { params: Omit<Report, "session">; result: None };
   "selection.publish": {
     params: {
-      selection: { document: string; revision: string; node?: string } | null;
+      selection: {
+        document: string;
+        revision: string;
+        node?: string;
+        others?: string[];
+      } | null;
     };
     result: { selection: Selection | null };
   };

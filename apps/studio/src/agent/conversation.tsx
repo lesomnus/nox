@@ -583,6 +583,14 @@ export function ExternalThread() {
       {own.map((task) => (
         <article key={task.id} className="turn">
           <Request text={task.request ?? task.summary} />
+          {task.followUps.map((text, index) => (
+            <Request key={index} text={text} />
+          ))}
+          {task.asked && task.state === "submitted" && (
+            <p className="card-line" role="status">
+              {label} has not gone on with this yet
+            </p>
+          )}
           {taskPhase(task) === "working" && !task.changes.length && (
             <p className="card-line" role="status">
               <ActivityDots className="working-dots" />

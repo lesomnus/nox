@@ -107,6 +107,12 @@ export function TaskCard({
   const show = useShowChanges(task);
   const phase = taskPhase(task);
   if (phase === "saved") return <Saved task={task} />;
+  if (task.reason === "answered")
+    return note ? (
+      <p className="card-line" role="status">
+        {task.note}
+      </p>
+    ) : null;
   if (phase === "discarded" || phase === "cancelled") {
     const nothing = phase === "discarded" && !task.changes.length;
     return answered || nothing ? null : <Ended task={task} />;
