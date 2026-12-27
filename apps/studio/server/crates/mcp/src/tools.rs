@@ -256,7 +256,7 @@ fn command() -> Value {
             "value": { "type": ["string", "number", "boolean", "array", "object"], "description": "set: the new value. An array or object for a property that takes one: `below` ([{ \"width\": 480, \"direction\": \"column\" }]), `columns` and `rows` ([\"1fr\", 200]) or `style` of an HTML element. list with op insert: the new item." },
             "path": { "type": "array", "items": { "type": ["string", "integer"] }, "description": "set, unset, list: the way to a part of the property. [0, \"direction\"] of `below` is the direction in its first rule, [1] of `columns` the second track, [\"padding\"] of `style` one style." },
             "op": { "enum": ["insert", "remove", "move"], "description": "list: add, remove or move a rule of `below`, a track or another item." },
-            "scope": { "enum": ["template", "definition"], "description": "Allows a design command to change every copy of the element. Only for a layer whose `scoped` or `unlock` names it: template for one that is repeated by .map, definition for one inside the open component, if that is used several times." },
+            "scope": { "enum": ["template", "definition"], "description": "Allows a design command to change every copy of the element. Only for a layer that has a `scope`: the same one." },
             "to": { "type": ["string", "integer"], "description": "move: the sibling whose place the node takes. wrap: the last of several siblings to put into the container. list with op move: the new place of the item." },
             "slot": text("insert, reparent, paste: the property that gets the element, such as icon, in place of an index. reparent needs an empty one."),
             "parent": text("reparent: node ID of the new container."),
@@ -560,33 +560,106 @@ async fn documents(studio: &Studio) -> Outcome<Value> {
     Ok(json!({ "documents": documents.collect::<Vec<_>>() }))
 }
 
-/// Layers without what only an editor needs.
-fn layers(shown: &View) -> Value {
-    let layers = shown.layers().map(|layer| {
-        let mut view = json!({
-            "id": layer["id"],
-            "name": layer["name"],
-            "depth": layer["depth"],
-            "line": layer["line"],
-        });
-        let mut values = Map::new();
-        let mut code = Vec::new();
-        for field in items(&layer["fields"]) {
-            let name = field["name"].as_str().unwrap_or_default();
-            if field.get("locked").is_some_and(|l| !l.is_null()) {
+/// Why a property cannot be set, in words. Anything else in `locked` is its source.
+const REASONS: [&str; 4] = [
+    "Duplicate attribute",
+    "Shared component",
+    "Shared expression",
+    "Spread props",
+];
+
+/// The value that the parts of an array or an object make up. `path` leads to each of them.
+fn literal(parts: &[Value], is_object: bool) -> Value {
+    let value = |part: &Value| {
+        if let Some(parts) = part["parts"].as_array() {
+            return literal(parts, false);
+        }
+        match part.get("value") {
+            Some(value) => value.clone(),
+            None => json!({ "code": part["locked"] }),
+        }
+    };
+    let name = |part: &Value| part["name"].as_str().map(str::to_owned);
+    if is_object || parts.iter().any(|p| p["name"].is_string()) {
+        let members = parts.iter().filter_map(|p| Some((name(p)?, value(p))));
+        return Value::Object(members.collect());
+    }
+    parts.iter().map(value).collect()
+}
+
+/// A layer with what it takes to plan an edit of it, and without what only an editor needs.
+fn layer(shown: &View, layer: &Value) -> Value {
+    let mut view = Map::new();
+    for name in ["id", "name", "depth", "line"] {
+        view.insert(name.into(), layer[name].clone());
+    }
+    let is_rule = layer["id"].as_str().is_some_and(|id| id.starts_with('r'));
+    let everywhere = &layer["locked"];
+    let (mut values, mut code, mut reasons) = (Map::new(), Vec::new(), Map::new());
+    for field in items(&layer["fields"]) {
+        let name = field["name"].as_str().unwrap_or_default();
+        let lock = &field["locked"];
+        if !lock.is_null() && field["unlock"].is_null() && lock != everywhere {
+            let is_reason = is_rule || REASONS.iter().any(|r| lock == r);
+            if is_reason {
+                reasons.insert(name.into(), lock.clone());
+            } else {
                 code.push(name);
-            } else if let Some(value) = field.get("value") {
-                values.insert(name.into(), value.clone());
             }
+        } else if let Some(parts) = field["parts"].as_array() {
+            let source = field["source"].as_str().unwrap_or_default();
+            let is_object = field["single"] != true && source.starts_with('{');
+            values.insert(name.into(), literal(parts, is_object));
+        } else if let Some(value) = field.get("value") {
+            values.insert(name.into(), value.clone());
         }
-        view["properties"] = Value::Object(values);
-        if !code.is_empty() {
-            // `set` cannot change these.
-            view["set_by_code"] = json!(code);
+    }
+    view.insert("properties".into(), Value::Object(values));
+    if !code.is_empty() {
+        // `set` cannot change these.
+        view.insert("set_by_code".into(), json!(code));
+    }
+    if !reasons.is_empty() {
+        view.insert("locked_properties".into(), Value::Object(reasons));
+    }
+    let has_scope = ["scope", "scoped"].iter().any(|s| !layer[*s].is_null());
+    if !everywhere.is_null() && !has_scope {
+        view.insert("locked".into(), everywhere.clone());
+    }
+    if let Some(scope) = shown.scope_of(layer) {
+        view.insert("scope".into(), json!(scope));
+    }
+    // What it has once the command names the scope.
+    let of = |name: &str| {
+        let scoped = &layer["scoped"][name];
+        if layer[name].is_null() {
+            scoped
+        } else {
+            &layer[name]
         }
-        view
-    });
-    layers.collect()
+        .clone()
+    };
+    let prop = of("prop");
+    if !prop.is_null() {
+        view.insert("prop".into(), prop);
+    } else if of("index").is_null() {
+        if let Some(reason) = layer["placement"]["reason"].as_str() {
+            view.insert("placement".into(), json!(reason));
+        }
+        if of("removable") == true {
+            view.insert("removable".into(), json!(true));
+        }
+    }
+    // The catalog tells it of the others.
+    let is_nox = layer["id"].as_str().is_some_and(|id| id.starts_with('n'));
+    if !is_nox && (layer["container"] == true || layer["scoped"]["container"] == true) {
+        view.insert("container".into(), json!(true));
+    }
+    Value::Object(view)
+}
+
+fn layers(shown: &View) -> Value {
+    shown.layers().map(|l| layer(shown, l)).collect()
 }
 
 async fn open(studio: &Studio, path: &str) -> Outcome<Value> {
@@ -1062,4 +1135,76 @@ async fn cancel(studio: &Studio, given: &Arguments<'_>) -> Outcome<Value> {
         .call("task.rollback", json!({ "task": task["id"] }))
         .await?;
     Ok(json!({ "task": task["id"], "result": "discarded" }))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn read(source: &str, file: &str, component: Option<&str>) -> Vec<Value> {
+        let model = json!(nox_studio_engine::inspect(source, file));
+        let shown = View::new(&model, component, None);
+        let layers = shown.map(|s| layers(&s)).unwrap_or_default();
+        items(&layers).to_vec()
+    }
+
+    #[test]
+    fn tells_what_an_edit_of_a_layer_needs() {
+        let source = r#"import { Grid, Stack, Text } from "@lesomnus/nox";
+export default function Screen({ wide, items, ...rest }: any) {
+  return (
+    <Stack gap={8} width={wide} below={[{ width: 480, direction: "column", gap: wide }]}>
+      <Grid columns={["1fr", 200]} style={{ margin: 4 }}><Text>One</Text></Grid>
+      {wide ? <Text>Wide</Text> : <Text>Narrow</Text>}
+      {items.map((i: any) => <Text key={i} color="muted">Item</Text>)}
+      <Text {...rest}>Rest</Text>
+    </Stack>
+  );
+}
+"#;
+        let layers = read(source, "screen.tsx", None);
+        let of = |index: usize, name: &str| layers[index][name].clone();
+        assert_eq!(
+            of(0, "properties"),
+            json!({ "gap": 8, "below": [{ "width": 480, "direction": "column", "gap": { "code": "wide" } }] })
+        );
+        assert_eq!(of(0, "set_by_code"), json!(["width"]));
+        assert_eq!(of(1, "properties")["columns"], json!(["1fr", 200]));
+        // Nothing to say of an ordinary one.
+        let names: Vec<_> = layers[2].as_object().unwrap().keys().collect();
+        assert_eq!(names, ["id", "name", "depth", "line", "properties"]);
+        assert!(of(3, "placement").is_string());
+        assert_eq!(of(3, "removable"), true);
+        assert_eq!(of(5, "scope"), "template");
+        assert_eq!(
+            of(5, "properties"),
+            json!({ "color": "muted", "content": "Item" })
+        );
+        assert_eq!(of(5, "set_by_code"), Value::Null);
+        assert_eq!(of(6, "locked"), "Spread props");
+    }
+
+    #[test]
+    fn shows_plain_values_inside_a_component() {
+        let source = r#"import { Stack, Text } from "@lesomnus/nox";
+function Card({ title }: { title: string }) {
+  return <Stack gap="sm"><Text>{title}</Text></Stack>;
+}
+export default function Screen() {
+  return <Stack><Card title="One" /><Card title="Two" /></Stack>;
+}
+"#;
+        let layers = read(source, "screen.tsx", Some("Card"));
+        assert_eq!(layers[0]["properties"], json!({ "gap": "sm" }));
+        assert_eq!(layers[0]["scope"], "definition");
+        assert_eq!(layers[1]["set_by_code"], json!(["content"]));
+    }
+
+    #[test]
+    fn tells_why_a_rule_is_locked() {
+        let source = ".a { color: red; }\n.a:hover { color: blue; }\n";
+        let layers = read(source, "a.module.css", None);
+        assert_eq!(layers[0]["properties"], json!({ "color": "red" }));
+        assert_eq!(layers[1]["locked"], "Not a single class");
+    }
 }

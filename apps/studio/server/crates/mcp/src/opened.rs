@@ -106,6 +106,14 @@ impl<'a> View<'a> {
         layers.filter(|layer| self.closed(layer).is_none())
     }
 
+    /// The scope that a command about a layer has to name, as code shows the layer more than once.
+    pub fn scope_of(&self, layer: &'a Value) -> Option<&'a str> {
+        let unlock = |f: &'a Value| f["unlock"].as_str();
+        let named = layer["scope"].as_str();
+        let named = named.or_else(|| layer["scoped"]["scope"].as_str());
+        named.or_else(|| items(&layer["fields"]).iter().find_map(unlock))
+    }
+
     /// The components of the file, if there is more than the one that is shown.
     pub fn describe(&self, view: &mut Map<String, Value>) {
         if let Some(open) = self.open {
@@ -118,6 +126,13 @@ impl<'a> View<'a> {
             .collect();
         if !others.is_empty() {
             view.insert("components".into(), json!(others));
+        }
+        if self.model["empty"] == true {
+            view.insert("empty".into(), json!(true));
+        }
+        let problems = items(&self.model["problems"]);
+        if !problems.is_empty() {
+            view.insert("problems".into(), json!(problems));
         }
     }
 
