@@ -128,6 +128,21 @@ test("a picture has the layout of its width, whatever the canvas shows", async (
   await isWide(await outside.look({ width: 960 }));
 });
 
+test("a picture tells that the person has used the app", async ({
+  studio,
+  page,
+  outside,
+}) => {
+  await studio.selectLayer(0);
+  await outside.ask("Look at it");
+  expect(await outside.look()).not.toHaveProperty("note");
+  await page.keyboard.press("p");
+  await page.keyboard.press("Control+e");
+  expect((await outside.look()).note).toContain("can be theirs");
+  // Nobody was in the frame for other widths.
+  expect(await outside.look({ width: 333 })).not.toHaveProperty("note");
+});
+
 test("a picture has every file of the draft in its latest version", async ({
   studio,
   page,

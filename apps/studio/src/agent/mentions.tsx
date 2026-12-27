@@ -1,51 +1,110 @@
 import { useEffect, useRef, useState } from "react";
+import type { Layer } from "../../../../tooling/catalog";
 import type { Mention } from "../client";
 import { Glyph } from "../icons";
+import { labelOf } from "../layers/row";
 import { getSession, getState, nameOf, nameOfLayer } from "../state/store";
 
 type Option = {
   key: string;
+  /** What stands for it in the text. */
+  word: string;
   name: string;
   detail: string;
   icon: string;
   mention: Mention;
 };
 const SHOWN = 8;
+/** So many words after an `@` can belong to it. */
+const WORDS = 4;
+const LABEL = 40;
 
-/** The word after an `@` right before the cursor, and where it starts. */
-export function mentionAt(text: string, cursor: number) {
-  const found = /(?:^|[\s(])@([\p{L}\p{N}_./-]*)$/u.exec(text.slice(0, cursor));
-  return found && { query: found[1], start: cursor - found[1].length - 1 };
+/** What stands for something in the text of a request, after the `@`. */
+export const wordOf = (mention: Mention) =>
+  mention.kind === "file"
+    ? nameOf(mention.path)
+    : (mention.label ?? mention.name);
+
+/**
+ * The words after an `@` right before the cursor, and where they start. What follows one of the
+ * `chosen` words is a sentence that goes on.
+ */
+export function mentionAt(
+  text: string,
+  cursor: number,
+  chosen: readonly string[] = [],
+) {
+  const before = text.slice(0, cursor);
+  const at = [...before.matchAll(/(?:^|[\s(])@/g)].at(-1);
+  if (!at) return null;
+  const start = at.index + at[0].length - 1;
+  const query = before.slice(start + 1);
+  const words = query.split(" ");
+  if (
+    /[^\S ]/.test(query) ||
+    words.length > WORDS ||
+    (words.length > 1 && words.includes("")) ||
+    chosen.some((word) => query.startsWith(word + " "))
+  )
+    return null;
+  return { query, start };
 }
 
-const matches = (query: string, ...texts: string[]) =>
-  texts.some((t) => t.toLowerCase().includes(query.toLowerCase()));
+/** Whether every word of a query is somewhere in the texts. */
+const matches = (query: string, ...texts: string[]) => {
+  const all = texts.join("\n").toLowerCase();
+  return query
+    .toLowerCase()
+    .split(" ")
+    .every((word) => all.includes(word));
+};
+
+/** How well a layer fits, from 0 for the best, or nothing if it does not. */
+export function rankOf(query: string, layer: Layer) {
+  const label = labelOf(layer).trim();
+  const given = nameOfLayer(layer);
+  const values = layer.fields.flatMap(({ value }) =>
+    typeof value === "string" ? [value] : [],
+  );
+  const { name: kind } = layer;
+  if (!matches(query, given, kind, label, ...values)) return undefined;
+  const wanted = query.toLowerCase();
+  const starts = (text: string) => text.toLowerCase().startsWith(wanted);
+  // What somebody named, and what says just that.
+  if ((given !== kind && starts(given)) || label.toLowerCase() === wanted)
+    return 0;
+  if (matches(query, given, kind)) return matches(query, given) ? 1 : 2;
+  if (starts(label)) return 3;
+  return matches(query, given, kind, label) ? 4 : 5;
+}
 
 /** Layers of the screen, and the files of the workspace. */
 function optionsFor(query: string, files: string[]): Option[] {
   const { layers, file } = getState().model;
   const found: (Option & { rank: number })[] = [];
   for (const layer of layers) {
-    const content = layer.fields.find((f) => f.name === "content")?.value;
+    const rank = rankOf(query, layer);
+    if (rank === undefined) continue;
     const name = nameOfLayer(layer);
-    const detail = content ? `“${content}”` : `line ${layer.line}`;
-    if (!matches(query, name, layer.name, String(content ?? ""))) continue;
-    // What somebody named comes first, then the kinds, and then what a text says.
-    const starts = name.toLowerCase().startsWith(query.toLowerCase());
-    const rank = !matches(query, name)
-      ? matches(query, layer.name)
-        ? 2
-        : 3
-      : starts && name !== layer.name
-        ? 0
-        : 1;
+    const text = labelOf(layer).trim().replace(/\s+/g, " ");
+    const label =
+      text.length > LABEL ? text.slice(0, LABEL - 1).trimEnd() + "…" : text;
+    const mention: Mention = {
+      kind: "layer",
+      path: file,
+      node: layer.id,
+      name,
+      // A name that somebody gave says more.
+      ...(label && name === layer.name && { label }),
+    };
     found.push({
       rank: query ? rank : 0,
       key: layer.id,
+      word: wordOf(mention),
       name,
-      detail,
+      detail: label ? `“${label}”` : `line ${layer.line}`,
       icon: layer.name,
-      mention: { kind: "layer", path: file, node: layer.id, name },
+      mention,
     });
   }
   found.sort((a, b) => a.rank - b.rank);
@@ -60,6 +119,7 @@ function optionsFor(query: string, files: string[]): Option[] {
     .map(
       (path): Option => ({
         key: path,
+        word: nameOf(path),
         name: nameOf(path),
         detail: folder(path),
         icon: "code",

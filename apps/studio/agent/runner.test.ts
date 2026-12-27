@@ -27,6 +27,7 @@ import {
   readTask,
   taskPhase,
 } from "../src/client/review";
+import { isActive } from "../src/client/state";
 import { AGENT_PREFIX, handleAgent } from "./http";
 import type { Provider } from "./provider";
 import { AgentRunner } from "./runner";
@@ -278,6 +279,42 @@ describe("chats", options, () => {
     expect(read()).toBe(PROFILE.replace("gap={8}", "gap={20}"));
   });
 
+  it("stops at once, also if the agent needs a while to end", async () => {
+    let turns = 0;
+    let end = () => {};
+    const slow: Provider = {
+      name: "scripted",
+      label: "Slow agent",
+      status: async () => ({ model: null, available: true, reason: null }),
+      run: async ({ text }) => {
+        text(`Turn ${++turns}.`);
+        if (turns > 1) return;
+        await new Promise<void>((resolve) => (end = resolve));
+        text("Too late.");
+      },
+    };
+    await start(slow);
+    const talk = await chat("take your time");
+    await until(() => last(talk).parts.length);
+    const stopped = talk.cancel();
+    // Before anybody has answered.
+    expect(last(talk).status).toBe("stopping");
+    expect(talk.getState().running).toBe(true);
+    await stopped;
+    expect(await ended(talk)).toBe("cancelled");
+    expect(human.state!.tasks.filter(isActive)).toEqual([]);
+
+    // The next one does not work next to it.
+    await talk.send("go on", await scope());
+    await phase(talk, "working");
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    expect(turns).toBe(1);
+    end();
+    expect(await ended(talk)).toBe("answered");
+    expect(turns).toBe(2);
+    expect(JSON.stringify(talk.getState().turns)).not.toContain("Too late");
+  });
+
   it("cancels, fails and answers without leaving a task open", async () => {
     await start();
     const talk = await chat("wait for me");
@@ -370,6 +407,11 @@ describe("chats", options, () => {
     expect(await post({ origin })).toBe(400);
     const off = await agentStatus(agent());
     expect(off).toMatchObject({ provider: "off", available: false });
+    const said: string[] = [];
+    await runner.announce({ info: (text) => said.push(text) });
+    expect(said).toEqual([
+      "The Assistant is not available. The chat is turned off by NOX_STUDIO_AGENT.",
+    ]);
     expect(off.external.config).toContain("mcp.mjs");
     const { agentToken, token } = workspace.server.current!;
     expect(JSON.stringify(off)).not.toContain(agentToken);

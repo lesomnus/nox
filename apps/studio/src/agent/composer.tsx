@@ -19,7 +19,7 @@ import {
   useStudio,
 } from "../state/store";
 import { useDisconnected } from "../toolbar/connection";
-import { MentionMenu, mentionAt, useMentions } from "./mentions";
+import { MentionMenu, mentionAt, useMentions, wordOf } from "./mentions";
 import { Elapsed, useRecall } from "./progress";
 import { readPictures } from "./pictures";
 import {
@@ -39,7 +39,7 @@ import {
   useComponent,
   workElsewhere,
 } from "./state";
-import { stopTitle, useServer } from "./task-card";
+import { StopButton, useServer } from "./task-card";
 
 /** The request with what it is about and what the agent may change. */
 export function Composer({
@@ -88,8 +88,12 @@ export function Composer({
   const id = useId();
 
   const recall = useRecall(draft, setDraft);
-  const found = mentionAt(draft, cursor);
-  const choose: Parameters<typeof useMentions>[1] = ({ name, mention }) => {
+  const chosen = useAssistant((s) => s.mentions);
+  const found = mentionAt(draft, cursor, chosen.map(wordOf));
+  const choose: Parameters<typeof useMentions>[1] = ({
+    word: name,
+    mention,
+  }) => {
     if (!found) return;
     const word = `@${name} `;
     const at = found.start + word.length;
@@ -273,16 +277,13 @@ export function Composer({
             <Glyph name="Image" size={14} />
           </Button>
           {running && onStop && (
-            <Button
-              type="button"
+            <StopButton
               variant="solid"
               className="composer-stop"
-              title={stopTitle(asks)}
+              asks={!!asks}
+              stopping={turn?.status === "stopping"}
               onClick={onStop}
-            >
-              <Glyph name="stop" size={12} />
-              Stop
-            </Button>
+            />
           )}
           {(!running || !!draft.trim()) && (
             <Button
@@ -419,8 +420,9 @@ function Context({ fixed }: { fixed: boolean }) {
         m.kind === "layer" ? (
           <Chip
             key={m.path + m.node}
-            icon="at"
-            name={m.name}
+            icon={m.name}
+            name={m.label ?? m.name}
+            detail={m.label && m.name}
             onRemove={() => remove(m)}
           />
         ) : (

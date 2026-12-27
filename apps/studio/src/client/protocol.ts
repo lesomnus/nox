@@ -366,6 +366,8 @@ export type Picture = {
   outdated?: string[];
   /** Classes that the task brought and that no style sheet of the screen has a rule for. */
   unstyled?: string[];
+  /** The person used the app before, which keeps its state, such as typed text. */
+  used?: boolean;
 };
 
 export type Events = {
@@ -490,6 +492,8 @@ export type Operations = {
       step: number | null;
       /** The revision of the draft that may not run yet. The rest is the last one that may. */
       withheld: { revision: string; execution: Execution } | null;
+      /** A browser has rendered this revision without an error. */
+      ran: boolean;
       source: string;
       code: string;
       model: WireModel;

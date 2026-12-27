@@ -14,7 +14,7 @@ import {
   countOf,
   Decide,
   ForeignActions,
-  stopTitle,
+  StopButton,
   useServer,
   yoursOf,
 } from "./task-card";
@@ -28,6 +28,7 @@ export function HolderBanner() {
   const connected = useStudio((s) => s.edit.connected);
   const aside = useStudio((s) => s.panels.aside.open);
   const agentTask = useStudio((s) => s.agentTask);
+  const stopping = useStudio((s) => !!s.agentStopping);
   // The task as the server has it, with its drafts.
   const task = useServer()?.tasks.find((t) => t.id === holder?.task?.id);
   const asked = useAskShows(holder?.task?.id);
@@ -112,14 +113,11 @@ export function HolderBanner() {
       )}
       {!mine && task && holder.kind === "ai" && <ForeignActions task={task} />}
       {mine && task && phase !== "review" && (
-        <Button
-          type="button"
-          title={stopTitle(!!task.expansion)}
+        <StopButton
+          asks={!!task.expansion}
+          stopping={works && stopping}
           onClick={() => stop(task)}
-        >
-          <Glyph name="stop" size={12} />
-          Stop
-        </Button>
+        />
       )}
     </div>
   );

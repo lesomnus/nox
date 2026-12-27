@@ -128,8 +128,18 @@ const host: ScreenHost = {
   renderSucceeded: () => void (rendered = true),
   renderFailed(revision, error) {
     rendered = false;
-    void reasonFor(error).then((message) =>
-      post({ type: "failed", revision, message }),
+    const path = file;
+    void Promise.all([
+      reasonFor(error),
+      // Code that did not run cannot name its version. Studio may not have heard of it yet.
+      revision ||
+        screenNow(path).then(
+          (now) => now.revision,
+          () => "",
+        ),
+    ]).then(
+      ([message, revision]) =>
+        path === file && post({ type: "failed", revision, message }),
     );
     touch();
   },
