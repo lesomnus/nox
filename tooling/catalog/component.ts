@@ -17,6 +17,8 @@ export type Slot = {
    * `input`, and `text` for literal text.
    */
   accepts: "any" | readonly string[];
+  /** Catalog names of what it is made for, the usual one first. It takes the others as well. */
+  suits?: readonly string[];
   required?: boolean;
   /** Fewest and most direct children. */
   min?: number;
