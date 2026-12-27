@@ -112,7 +112,7 @@ Studio writes a change to the first of these places that applies:
 
 1. Where the element already says it.
 2. The property of the component, such as `radius` of a `Box`.
-3. A Tailwind class, if the project has Tailwind. An element with a `style` and no class keeps to its `style`.
+3. A Tailwind class, if the project switched that on. It is an experiment and needs Tailwind 4. An element with a `style` and no class keeps to its `style`.
 4. The `style` of the element.
 
 ### Style sheets
