@@ -347,6 +347,8 @@ export type CaptureRequested = {
   node: string | null;
   /** The width of the frame, or that of the one on the canvas. */
   width: number | null;
+  /** A node that is or is in something closed, such as a dialog, to open for the picture. */
+  show: string | null;
 };
 /** A PNG file in base64. */
 export type Picture = {

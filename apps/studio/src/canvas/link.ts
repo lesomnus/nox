@@ -223,7 +223,12 @@ export class FrameLink {
    * an answer, the page has gone and another one takes its place.
    */
   capture(
-    asked: { width: number; node?: string; classes?: string[] },
+    asked: {
+      width: number;
+      node?: string;
+      classes?: string[];
+      open?: string[];
+    },
     copied = () => {},
   ): Promise<CapturedMessage | undefined> {
     const key = ++this.keys;

@@ -109,6 +109,7 @@ impl Core {
                 "document": params.document,
                 "node": params.node,
                 "width": params.width,
+                "show": params.show,
             }),
         );
         Ok(json!({ "capture": id }))

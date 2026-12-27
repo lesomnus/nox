@@ -233,6 +233,8 @@ export type ToFrame =
       width: number;
       node?: string;
       classes?: string[];
+      /** Layers to keep open until the picture is taken. */
+      open?: string[];
     };
 
 /** A PNG file in base64, with its size in pixels. */

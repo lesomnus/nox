@@ -53,9 +53,13 @@ export async function outsideAgent(
       },
       { data, x, y },
     );
+  /** Why it does not work. */
+  const refused = async (name: string, args?: Record<string, unknown>) =>
+    JSON.parse((await call(name, args))[0].text!).error.message as string;
   await use("studio_documents");
   return {
     use,
+    refused,
     close: () => client.close(),
     /** Hands it a request about what is selected. Returns the path of the screen. */
     async ask(prompt: string): Promise<string> {

@@ -254,6 +254,8 @@ pub struct CaptureRequest {
     pub node: Option<String>,
     /// How wide the frame is. The person's own frame decides if there is none.
     pub width: Option<u32>,
+    /// A node that is or is in something closed, such as a dialog, to open for the picture.
+    pub show: Option<String>,
 }
 
 #[derive(Debug, Deserialize)]
