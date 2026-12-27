@@ -1,4 +1,4 @@
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
 use std::fmt;
 
 use serde::{Deserialize, Serialize};
@@ -27,6 +27,10 @@ pub struct Catalog {
     /// The names CSS has for colors, in lower case.
     #[serde(default)]
     pub colors: Vec<String>,
+    /// What code can write on a component besides what that describes. Without them, nobody can
+    /// tell which attributes are wrong.
+    #[serde(default)]
+    attributes: Vec<String>,
     pub components: Vec<Component>,
     /// The elements of HTML that can be edited.
     #[serde(default)]
@@ -66,10 +70,88 @@ pub struct Component {
     /// Whether it takes the `className` and the `style` of HTML.
     #[serde(default)]
     styled: bool,
+    /// Properties that take elements.
+    #[serde(default)]
+    slots: Vec<String>,
+    /// Values that the app supplies.
+    #[serde(default)]
+    bindings: BTreeMap<String, Json>,
+    /// Its handlers.
+    #[serde(default)]
+    events: BTreeMap<String, Event>,
+    /// Properties that no editor offers.
+    #[serde(default)]
+    omitted: Vec<String>,
     /// Only for a tag of HTML.
     #[serde(flatten)]
     pub content: Content,
     pub fields: Vec<Field>,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+struct Event {
+    signature: String,
+}
+
+/// How many letters have to change to turn one name into another.
+fn distance(a: &str, b: &str) -> usize {
+    let b: Vec<char> = b.chars().collect();
+    let mut row: Vec<usize> = (0..=b.len()).collect();
+    for (i, from) in a.chars().enumerate() {
+        let mut corner = std::mem::replace(&mut row[0], i + 1);
+        for (j, to) in b.iter().enumerate() {
+            let change = corner + usize::from(from != *to);
+            corner = row[j + 1];
+            row[j + 1] = change.min(corner + 1).min(row[j] + 1);
+        }
+    }
+    row.last().copied().unwrap_or_default()
+}
+
+impl Component {
+    fn names(&self) -> impl Iterator<Item = &str> {
+        let fields = self.fields.iter().map(|f| &f.name);
+        let others = self.slots.iter().chain(self.bindings.keys());
+        let all = fields.chain(others).chain(self.events.keys());
+        all.map(String::as_str)
+    }
+
+    /// What somebody may have meant who wrote an attribute that the component does not take.
+    fn instead_of(&self, name: &str) -> String {
+        if name.starts_with("on") {
+            let events = self.events.iter();
+            let events: Vec<_> = events
+                .map(|(name, event)| format!("`{name}`: {}", event.signature))
+                .collect();
+            return if events.is_empty() {
+                "It has no handlers of its own.".into()
+            } else {
+                format!("Its handlers are {}.", events.join(", "))
+            };
+        }
+        let wanted = name.to_lowercase();
+        let mut near: Vec<_> = self
+            .names()
+            .map(|name| (distance(&wanted, &name.to_lowercase()), name))
+            .filter(|(far, name)| {
+                let name = name.to_lowercase();
+                let is_part = name.contains(&wanted) || wanted.contains(&name);
+                *far <= 1 + wanted.len() / 4 || (is_part && wanted.len() > 2 && name.len() > 2)
+            })
+            .collect();
+        near.sort_unstable();
+        near.dedup();
+        let near: Vec<_> = near
+            .iter()
+            .take(3)
+            .map(|(_, name)| format!("`{name}`"))
+            .collect();
+        if near.is_empty() {
+            "The catalog lists what it takes.".into()
+        } else {
+            format!("Near to it are {}.", near.join(", "))
+        }
+    }
 }
 
 /// What HTML says about a tag. Matches `HtmlInfo` in `tooling/catalog/html.ts`.
@@ -480,6 +562,20 @@ impl Catalog {
 
     pub(crate) fn index_of(&self, name: &str) -> Option<usize> {
         self.by_name.get(name).copied()
+    }
+
+    /// Why a component cannot have an attribute in code, if the catalog knows.
+    pub(crate) fn attribute_problem(&self, component: &str, name: &str) -> Option<String> {
+        let component = self.component(component)?;
+        let plain = name.strip_suffix("Capture").unwrap_or(name);
+        let has = |names: &[String]| names.iter().any(|n| n == name || n == plain);
+        let is_known = self.attributes.is_empty()
+            || name.contains(['-', ':'])
+            || matches!(name, "ref" | "key" | "children")
+            || component.names().any(|n| n == name)
+            || has(&component.omitted)
+            || has(&self.attributes);
+        (!is_known).then(|| component.instead_of(name))
     }
 
     pub(crate) fn tag(&self, name: &str) -> Option<usize> {

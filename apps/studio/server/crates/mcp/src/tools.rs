@@ -119,8 +119,8 @@ pub fn list() -> Vec<Value> {
         tool(
             "studio_catalog",
             "Look up Nox components",
-            "Without names: all components with the names of their properties, the design tokens and the presets that `insert` takes. With names: every property of these components with its kind, options and limits.",
-            json!({ "components": names("Component names, such as Stack and Button.") }),
+            "Without names: all components with the names of their properties, the design tokens and the presets that `insert` takes. With names: every property of these components with its kind, options and limits, their handlers with signatures, and the source of a preset.",
+            json!({ "components": names("Names of components and presets, such as Stack, Button and nox.preset.text-field.") }),
             json!({ "readOnly": true }),
         ),
         tool(
@@ -275,13 +275,13 @@ fn command() -> Value {
             "parent": text("reparent: node ID of the new container."),
             "index": { "type": "integer", "minimum": 0, "description": "insert, reparent, paste, insert_jsx: the place among the children. The end if omitted. list: the place of the item, which remove and move need." },
             "source": text("paste: elements as JSX. Only catalog components under their own names, with literal properties."),
-            "component": text("add_state, add_function, add_const: the component that gets it."),
+            "component": text("add_state, add_function, add_const: the component that gets it. Without one, add_function and add_const go to the top level of the file."),
             "symbol": text("replace_body, replace_declaration, remove_declaration: a name from the outline."),
-            "code": text("TSX. One element, expression, declaration, or block with braces, depending on the type."),
+            "code": text("TSX. One element or several next to each other, one expression, declaration, or block with braces, depending on the type."),
             "init": text("add_state: the initial value, as an expression."),
             "valueType": text("add_state: a TypeScript type, if it cannot be inferred."),
             "setter": text("add_state: the name of the setter, if not `set` and the name."),
-            "after": text("add_function, add_const: the part of the component to put it after."),
+            "after": text("add_function, add_const: the part of the component, or the declaration at the top level, to put it after."),
             "module": text("add_import, remove_import: the module specifier."),
             "alias": text("add_import, remove_import: the local name, if it differs."),
             "typeOnly": { "type": "boolean", "description": "add_import: a type import." },
@@ -966,6 +966,12 @@ fn advice(failure: &Failure, command: &Value, document: &Value) -> Option<String
                 "`component` is the component of this file that gets it, and there is none called {}. The file has: {}. To make a new component of elements that are on the screen, use `extract`.",
                 text("component"),
                 known.join(", "),
+            ))
+        }
+        ("out_of_scope", "add_function" | "add_const") if command["component"].is_null() => {
+            Some(format!(
+                "{} Something new at the top level needs the whole file. Ask with studio_request_scope and a target that has only the path, or name the component that gets it.",
+                failure.message,
             ))
         }
         ("out_of_scope", "extract") => Some(format!(

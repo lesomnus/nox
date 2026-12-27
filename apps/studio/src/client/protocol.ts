@@ -15,8 +15,8 @@ export type CodeCommand =
       symbol: string;
       code: string;
     }
-  | { type: "add_function"; component: string; code: string; after?: string }
-  | { type: "add_const"; component: string; code: string; after?: string }
+  | { type: "add_function"; component?: string; code: string; after?: string }
+  | { type: "add_const"; component?: string; code: string; after?: string }
   | {
       type: "add_state";
       component: string;

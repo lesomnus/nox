@@ -97,6 +97,8 @@ export type RichField = Details &
         kind: "function";
         /** It has to return something, so a handler that does not would be an error. */
         returns?: true;
+        /** Its type as TypeScript writes it. */
+        signature?: string;
         min?: undefined;
       }
   );

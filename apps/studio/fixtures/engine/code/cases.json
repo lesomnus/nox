@@ -1,5 +1,6 @@
 {
   "sources": {
+    "plain": "export function Card() {\n  return null;\n}\n",
     "composer": "import { CommentComposer, Stack } from \"@lesomnus/nox\";\n\nexport default function Reply() {\n  return (\n    <Stack>\n      <CommentComposer\n        label=\"Write a reply\"\n        submitLabel=\"Send\"\n        value=\"\"\n        onChange={() => {}}\n        onSubmit={() => {}}\n      />\n    </Stack>\n  );\n}\n",
     "card": "import { Stack, Text } from \"@lesomnus/nox\";\nimport type { Holder } from \"./holder\";\n\nconst LIMIT = 3;\n\nexport function ProfileCard({ holder }: { holder: Holder }) {\n  const label = holder.name; // shown first\n  const rename = () => {\n    save(label);\n  };\n\n  return (\n    <Stack gap={8}>\n      <Text>{label}</Text>\n      <Text onClick={rename}>Rename</Text>\n    </Stack>\n  );\n}\n\n// The other card must not change.\nexport function OtherCard() {\n  const rename = () => {};\n  return <Stack onClick={rename}>Other</Stack>;\n}\n\nfunction save(name: string) {\n  if (name.length > LIMIT) console.log(name);\n}\n",
     "react": "import { Stack, Text } from \"@lesomnus/nox\";\nimport { useState } from \"react\";\nimport type { Holder } from \"./holder\";\n\nconst LIMIT = 3;\n\nexport function ProfileCard({ holder }: { holder: Holder }) {\n  const label = holder.name; // shown first\n  const rename = () => {\n    save(label);\n  };\n\n  return (\n    <Stack gap={8}>\n      <Text>{label}</Text>\n      <Text onClick={rename}>Rename</Text>\n    </Stack>\n  );\n}\n\n// The other card must not change.\nexport function OtherCard() {\n  const rename = () => {};\n  return <Stack onClick={rename}>Other</Stack>;\n}\n\nfunction save(name: string) {\n  if (name.length > LIMIT) console.log(name);\n}\n",
@@ -3300,7 +3301,17 @@
         }
       ],
       "expect": {
-        "error": "invalid_snippet"
+        "output": "import { Stack, Text } from \"@lesomnus/nox\";\nimport type { Holder } from \"./holder\";\n\nconst LIMIT = 3;\n\nexport function ProfileCard({ holder }: { holder: Holder }) {\n  const label = holder.name; // shown first\n  const rename = () => {\n    save(label);\n  };\n\n  return (\n    <Stack gap={8}>\n      <Text>{label}</Text>\n      <Text onClick={rename}>Rename</Text>\n      <Text /><Text />\n    </Stack>\n  );\n}\n\n// The other card must not change.\nexport function OtherCard() {\n  const rename = () => {};\n  return <Stack onClick={rename}>Other</Stack>;\n}\n\nfunction save(name: string) {\n  if (name.length > LIMIT) console.log(name);\n}\n",
+        "summary": {
+          "symbolsChanged": [
+            {
+              "name": "ProfileCard.jsx",
+              "change": "modified"
+            }
+          ],
+          "jsxNodesChanged": 2,
+          "bytesChanged": 23
+        }
       }
     },
     {
@@ -3375,7 +3386,17 @@
         }
       ],
       "expect": {
-        "error": "invalid_snippet"
+        "output": "import { Stack, Text } from \"@lesomnus/nox\";\nimport type { Holder } from \"./holder\";\n\nconst LIMIT = 3;\n\nexport function ProfileCard({ holder }: { holder: Holder }) {\n  const label = holder.name; // shown first\n  const rename = () => {\n    save(label);\n  };\n\n  return (\n    <Stack gap={8}>\n      <Text>{label}</Text>\n      <Text onClick={rename}>Rename</Text>\n      <Text />\n    </Stack>\n  );\n}\n\n// The other card must not change.\nexport function OtherCard() {\n  const rename = () => {};\n  return <Stack onClick={rename}>Other</Stack>;\n}\n\nfunction save(name: string) {\n  if (name.length > LIMIT) console.log(name);\n}\n",
+        "summary": {
+          "symbolsChanged": [
+            {
+              "name": "ProfileCard.jsx",
+              "change": "modified"
+            }
+          ],
+          "jsxNodesChanged": 1,
+          "bytesChanged": 15
+        }
       }
     },
     {
@@ -5794,6 +5815,255 @@
       ],
       "expect": {
         "error": "invalid_name"
+      }
+    },
+    {
+      "name": "insert: several elements next to each other",
+      "source": "card",
+      "scope": "card",
+      "commands": [
+        {
+          "type": "insert_jsx",
+          "id": "n0",
+          "code": "<Text>One</Text>\n<Text>Two</Text>"
+        }
+      ],
+      "expect": {
+        "output": "import { Stack, Text } from \"@lesomnus/nox\";\nimport type { Holder } from \"./holder\";\n\nconst LIMIT = 3;\n\nexport function ProfileCard({ holder }: { holder: Holder }) {\n  const label = holder.name; // shown first\n  const rename = () => {\n    save(label);\n  };\n\n  return (\n    <Stack gap={8}>\n      <Text>{label}</Text>\n      <Text onClick={rename}>Rename</Text>\n      <Text>One</Text>\n      <Text>Two</Text>\n    </Stack>\n  );\n}\n\n// The other card must not change.\nexport function OtherCard() {\n  const rename = () => {};\n  return <Stack onClick={rename}>Other</Stack>;\n}\n\nfunction save(name: string) {\n  if (name.length > LIMIT) console.log(name);\n}\n",
+        "summary": {
+          "symbolsChanged": [
+            {
+              "name": "ProfileCard.jsx",
+              "change": "modified"
+            }
+          ],
+          "jsxNodesChanged": 2,
+          "bytesChanged": 46
+        }
+      }
+    },
+    {
+      "name": "insert: a fragment that only holds elements together goes",
+      "source": "card",
+      "scope": "card",
+      "commands": [
+        {
+          "type": "insert_jsx",
+          "id": "n0",
+          "index": 1,
+          "code": "<>\n<Text>One</Text>\n<Text>Two</Text>\n</>"
+        }
+      ],
+      "expect": {
+        "output": "import { Stack, Text } from \"@lesomnus/nox\";\nimport type { Holder } from \"./holder\";\n\nconst LIMIT = 3;\n\nexport function ProfileCard({ holder }: { holder: Holder }) {\n  const label = holder.name; // shown first\n  const rename = () => {\n    save(label);\n  };\n\n  return (\n    <Stack gap={8}>\n      <Text>{label}</Text>\n      <Text>One</Text>\n      <Text>Two</Text>\n      <Text onClick={rename}>Rename</Text>\n    </Stack>\n  );\n}\n\n// The other card must not change.\nexport function OtherCard() {\n  const rename = () => {};\n  return <Stack onClick={rename}>Other</Stack>;\n}\n\nfunction save(name: string) {\n  if (name.length > LIMIT) console.log(name);\n}\n",
+        "summary": {
+          "symbolsChanged": [
+            {
+              "name": "ProfileCard.jsx",
+              "change": "modified"
+            }
+          ],
+          "jsxNodesChanged": 2,
+          "bytesChanged": 46
+        }
+      }
+    },
+    {
+      "name": "insert: text between elements is none",
+      "source": "card",
+      "scope": "card",
+      "commands": [
+        {
+          "type": "insert_jsx",
+          "id": "n0",
+          "code": "<Text>One</Text> and <Text>Two</Text>"
+        }
+      ],
+      "expect": {
+        "error": "invalid_snippet"
+      }
+    },
+    {
+      "name": "insert: elements cannot leave their fragment",
+      "source": "card",
+      "scope": "card",
+      "commands": [
+        {
+          "type": "insert_jsx",
+          "id": "n0",
+          "code": "<Text /></><>"
+        }
+      ],
+      "expect": {
+        "error": "invalid_snippet"
+      }
+    },
+    {
+      "name": "attribute: a handler that the component does not have",
+      "source": "card",
+      "scope": "card",
+      "commands": [
+        {
+          "type": "set_attribute",
+          "id": "n0",
+          "name": "onOpenChange",
+          "code": "rename"
+        }
+      ],
+      "expect": {
+        "error": "unknown_attribute"
+      }
+    },
+    {
+      "name": "attribute: one in new code",
+      "source": "card",
+      "scope": "card",
+      "commands": [
+        {
+          "type": "insert_jsx",
+          "id": "n0",
+          "code": "<Text colour=\"red\">One</Text>"
+        }
+      ],
+      "expect": {
+        "error": "unknown_attribute"
+      }
+    },
+    {
+      "name": "attribute: those of HTML and ARIA are fine",
+      "source": "card",
+      "scope": "card",
+      "commands": [
+        {
+          "type": "insert_jsx",
+          "id": "n0",
+          "code": "<Text aria-live=\"polite\" data-x=\"1\" onPointerDownCapture={rename} tabIndex={0}>One</Text>"
+        }
+      ],
+      "expect": {
+        "output": "import { Stack, Text } from \"@lesomnus/nox\";\nimport type { Holder } from \"./holder\";\n\nconst LIMIT = 3;\n\nexport function ProfileCard({ holder }: { holder: Holder }) {\n  const label = holder.name; // shown first\n  const rename = () => {\n    save(label);\n  };\n\n  return (\n    <Stack gap={8}>\n      <Text>{label}</Text>\n      <Text onClick={rename}>Rename</Text>\n      <Text aria-live=\"polite\" data-x=\"1\" onPointerDownCapture={rename} tabIndex={0}>One</Text>\n    </Stack>\n  );\n}\n\n// The other card must not change.\nexport function OtherCard() {\n  const rename = () => {};\n  return <Stack onClick={rename}>Other</Stack>;\n}\n\nfunction save(name: string) {\n  if (name.length > LIMIT) console.log(name);\n}\n",
+        "summary": {
+          "symbolsChanged": [
+            {
+              "name": "ProfileCard.jsx",
+              "change": "modified"
+            }
+          ],
+          "jsxNodesChanged": 1,
+          "bytesChanged": 96
+        }
+      }
+    },
+    {
+      "name": "top: a constant goes after the imports",
+      "source": "card",
+      "scope": "file",
+      "commands": [
+        {
+          "type": "add_const",
+          "code": "const NAMES = [\"a\", \"b\"];"
+        }
+      ],
+      "expect": {
+        "output": "import { Stack, Text } from \"@lesomnus/nox\";\nimport type { Holder } from \"./holder\";\n\nconst NAMES = [\"a\", \"b\"];\n\nconst LIMIT = 3;\n\nexport function ProfileCard({ holder }: { holder: Holder }) {\n  const label = holder.name; // shown first\n  const rename = () => {\n    save(label);\n  };\n\n  return (\n    <Stack gap={8}>\n      <Text>{label}</Text>\n      <Text onClick={rename}>Rename</Text>\n    </Stack>\n  );\n}\n\n// The other card must not change.\nexport function OtherCard() {\n  const rename = () => {};\n  return <Stack onClick={rename}>Other</Stack>;\n}\n\nfunction save(name: string) {\n  if (name.length > LIMIT) console.log(name);\n}\n",
+        "summary": {
+          "symbolsChanged": [
+            {
+              "name": "NAMES",
+              "change": "added"
+            }
+          ],
+          "bytesChanged": 27
+        }
+      }
+    },
+    {
+      "name": "top: a function goes after a declaration",
+      "source": "card",
+      "scope": "file",
+      "commands": [
+        {
+          "type": "add_function",
+          "code": "function trim(text: string) {\n  return text.trim();\n}",
+          "after": "LIMIT"
+        }
+      ],
+      "expect": {
+        "output": "import { Stack, Text } from \"@lesomnus/nox\";\nimport type { Holder } from \"./holder\";\n\nconst LIMIT = 3;\n\nfunction trim(text: string) {\n  return text.trim();\n}\n\nexport function ProfileCard({ holder }: { holder: Holder }) {\n  const label = holder.name; // shown first\n  const rename = () => {\n    save(label);\n  };\n\n  return (\n    <Stack gap={8}>\n      <Text>{label}</Text>\n      <Text onClick={rename}>Rename</Text>\n    </Stack>\n  );\n}\n\n// The other card must not change.\nexport function OtherCard() {\n  const rename = () => {};\n  return <Stack onClick={rename}>Other</Stack>;\n}\n\nfunction save(name: string) {\n  if (name.length > LIMIT) console.log(name);\n}\n",
+        "summary": {
+          "symbolsChanged": [
+            {
+              "name": "trim",
+              "change": "added"
+            }
+          ],
+          "bytesChanged": 55
+        }
+      }
+    },
+    {
+      "name": "top: needs the whole file",
+      "source": "card",
+      "scope": "card",
+      "commands": [
+        {
+          "type": "add_const",
+          "code": "const NAMES = [];"
+        }
+      ],
+      "expect": {
+        "error": "out_of_scope"
+      }
+    },
+    {
+      "name": "top: a name that is there",
+      "source": "card",
+      "scope": "file",
+      "commands": [
+        {
+          "type": "add_const",
+          "code": "const LIMIT = 4;"
+        }
+      ],
+      "expect": {
+        "error": "name_conflict"
+      }
+    },
+    {
+      "name": "top: no hook",
+      "source": "card",
+      "scope": "file",
+      "commands": [
+        {
+          "type": "add_function",
+          "code": "const go = useCallback(() => {}, []);"
+        }
+      ],
+      "expect": {
+        "error": "unsupported_target"
+      }
+    },
+    {
+      "name": "top: before the first declaration without imports",
+      "source": "plain",
+      "scope": "file",
+      "commands": [
+        {
+          "type": "add_const",
+          "code": "const A = 1;"
+        }
+      ],
+      "expect": {
+        "output": "const A = 1;\n\nexport function Card() {\n  return null;\n}\n",
+        "summary": {
+          "symbolsChanged": [
+            {
+              "name": "A",
+              "change": "added"
+            }
+          ],
+          "bytesChanged": 14
+        }
       }
     }
   ]

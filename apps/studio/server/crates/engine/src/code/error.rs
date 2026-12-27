@@ -28,6 +28,12 @@ pub enum CodeError {
     MissingImport(String),
     /// A component would be declared inside another one.
     NestedComponent(String),
+    /// A component of Nox does not take this attribute, and what it takes instead.
+    UnknownAttribute {
+        component: String,
+        name: String,
+        instead: String,
+    },
     /// The handle was issued for other content.
     StaleRange,
     /// No range with this handle was issued for this source and scope.
@@ -55,6 +61,7 @@ impl CodeError {
             Self::InvalidIndex => "invalid_index",
             Self::MissingImport(_) => "missing_import",
             Self::NestedComponent(_) => "nested_component",
+            Self::UnknownAttribute { .. } => "unknown_attribute",
             Self::StaleRange => "stale_range",
             Self::UnknownRange => "unknown_range",
             Self::TooComplex => "too_complex",
@@ -93,6 +100,11 @@ impl fmt::Display for CodeError {
                 f,
                 "{name} would be a component declared inside another one, which is created anew on every render and loses its state. Make a component of elements that are on the screen with `extract`."
             ),
+            Self::UnknownAttribute {
+                component,
+                name,
+                instead,
+            } => write!(f, "{component} has no property `{name}`. {instead}"),
             Self::StaleRange => {
                 f.write_str("Source changed. Request the ranges of the latest version.")
             }

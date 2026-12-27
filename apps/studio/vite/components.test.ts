@@ -167,8 +167,19 @@ it("tells from the types what the components of the app take", async () => {
     { name: "level", kind: "number", signed: true },
     { name: "open", kind: "boolean", required: true },
     { name: "icon", kind: "text", slot: true },
-    { name: "onClose", kind: "function", required: true },
-    { name: "save", kind: "function", returns: true, required: true },
+    {
+      name: "onClose",
+      kind: "function",
+      signature: "() => void",
+      required: true,
+    },
+    {
+      name: "save",
+      kind: "function",
+      returns: true,
+      signature: "() => Promise<void>",
+      required: true,
+    },
     { name: "rows", kind: "list", item: { kind: "text" }, required: true },
     {
       name: "at",
@@ -209,7 +220,7 @@ it("tells from the types what the components of the app take", async () => {
         partial: true,
         fields: {
           href: { kind: "text", required: true },
-          run: { kind: "function", required: true },
+          run: { kind: "function", signature: "() => void", required: true },
         },
       },
     },

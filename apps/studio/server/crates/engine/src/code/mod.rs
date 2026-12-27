@@ -23,6 +23,8 @@ pub use model::{
 };
 pub use outline::outline;
 
+use std::collections::HashMap;
+
 use crate::Engine;
 use crate::document::{Tracker, revision};
 use crate::edit::{Change, Edited as Step};
@@ -281,6 +283,8 @@ struct Batch<'a> {
     dropped: Vec<String>,
     /// Anything that is imported and that nothing needs since elements went into another file.
     left: Vec<String>,
+    /// What the present code command adds to the top level.
+    made: Option<String>,
 }
 
 impl<'a> Batch<'a> {
@@ -306,6 +310,7 @@ impl<'a> Batch<'a> {
             bytes: 0,
             dropped: Vec::new(),
             left: Vec::new(),
+            made: None,
         })
     }
 
@@ -443,6 +448,27 @@ impl<'a> Batch<'a> {
         let Some(change) = self.plan(action, style.unwrap_or(Style::unlimited()))? else {
             return Ok(());
         };
+        if let CodeAction::AddFunction {
+            component: None,
+            code,
+            ..
+        }
+        | CodeAction::AddConst {
+            component: None,
+            code,
+            ..
+        } = action
+        {
+            // The scope has to have the file, and also what is in the new declaration.
+            let new = read(code).unwrap_or_default();
+            if !self.scope.allow.logic {
+                return Err(CodeError::OperationDenied("logic"));
+            }
+            if !new.jsx.is_empty() && !self.scope.allow.jsx {
+                return Err(CodeError::OperationDenied("JSX"));
+            }
+            self.made = new.items.into_iter().flat_map(|item| item.names).next();
+        }
         let touched = match action {
             CodeAction::SetAttribute { id, .. } | CodeAction::RemoveAttribute { id, .. } => {
                 vec![self.node(id)?]
@@ -462,13 +488,15 @@ impl<'a> Batch<'a> {
         if changes.is_empty() {
             return Ok(());
         }
+        let made = std::mem::take(&mut self.made);
         let bytes = (changes.iter())
             .map(|change| difference(change.range.of(&self.source), &change.text))
             .map(|trimmed| trimmed.range.len() + trimmed.text.len())
             .sum::<usize>();
         let step = Step::new(&self.source, changes.iter().map(copy).collect());
         let syntax = read(&step.source).ok_or(CodeError::InvalidResult)?;
-        let (before, after) = self.versions(&step.source, &syntax);
+        let (before, mut after) = self.versions(&step.source, &syntax);
+        after.made = made.as_deref();
         verify::boundaries(before, after, &changes)?;
         verify::nesting(before.syntax, after.syntax)?;
         verify::permissions(before, after, self.scope, |_| false)?;
@@ -477,13 +505,15 @@ impl<'a> Batch<'a> {
         let (step, next, syntax) = if style.is_some() {
             let (step, next) = document.arranged(step.touching(touched));
             let syntax = read(&step.source).ok_or(CodeError::InvalidResult)?;
-            let (before, after) = self.versions(&step.source, &syntax);
+            let (before, mut after) = self.versions(&step.source, &syntax);
+            after.made = made.as_deref();
             verify::permissions(before, after, self.scope, |_| false)?;
             (step, next, syntax)
         } else {
             let next = self.engine.document(step.source.clone(), self.file);
             (step, next, syntax)
         };
+        self.expect_known_attributes((&document, &self.syntax), (&next, &syntax))?;
         let mut moved = document.remap(&step, &next);
         // Something else can now be where a replaced node was.
         for (node, start) in nodes(self.engine, &self.source) {
@@ -500,6 +530,54 @@ impl<'a> Batch<'a> {
         self.steps.push(changes);
         self.source = step.source;
         self.syntax = syntax;
+        Ok(())
+    }
+
+    /// No component of Nox got an attribute that the catalog does not know. Those that were there
+    /// can stay.
+    fn expect_known_attributes(
+        &self,
+        before: (&crate::Document, &Syntax),
+        after: (&crate::Document, &Syntax),
+    ) -> Result<(), CodeError> {
+        let catalog = &self.engine.catalog;
+        let unknown = |(document, syntax): (&crate::Document, &Syntax)| {
+            let layers = document.model.layers.iter();
+            let named: HashMap<_, _> = layers.map(|l| (l.id.as_str(), &l.name)).collect();
+            let of_nox = document.starts().filter(|(id, _)| id.starts_with('n'));
+            let names: HashMap<_, _> = of_nox
+                .filter_map(|(id, start)| Some((start, (*named.get(id)?).clone())))
+                .collect();
+            let mut found = Vec::new();
+            for element in &syntax.elements {
+                let Some(component) = names.get(&element.range.start) else {
+                    continue;
+                };
+                let given = element
+                    .attributes
+                    .iter()
+                    .filter_map(|(name, ..)| name.clone());
+                let wrong = given.filter_map(|name| {
+                    let instead = catalog.attribute_problem(component, &name)?;
+                    Some((component.clone(), name, instead))
+                });
+                found.extend(wrong);
+            }
+            found
+        };
+        let mut old = unknown(before);
+        for new in unknown(after) {
+            if let Some(at) = old.iter().position(|o| *o == new) {
+                old.swap_remove(at);
+                continue;
+            }
+            let (component, name, instead) = new;
+            return Err(CodeError::UnknownAttribute {
+                component,
+                name,
+                instead,
+            });
+        }
         Ok(())
     }
 
@@ -555,7 +633,7 @@ impl<'a> Batch<'a> {
                 component,
                 code,
                 after,
-            } => file.add_function(component, code, after.as_deref()),
+            } => file.add_function(component.as_deref(), code, after.as_deref()),
             CodeAction::AddState {
                 component,
                 name,
@@ -573,7 +651,7 @@ impl<'a> Batch<'a> {
                 component,
                 code,
                 after,
-            } => file.add_const(component, code, after.as_deref()),
+            } => file.add_const(component.as_deref(), code, after.as_deref()),
             CodeAction::RemoveDeclaration { symbol } => file.remove_declaration(symbol),
             CodeAction::AddImport {
                 module,

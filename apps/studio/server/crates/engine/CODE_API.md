@@ -98,25 +98,27 @@ Every command may have a `revision`, which has to be the one of the source befor
 
 `code` is parsed alone first and has to be exactly one node of the expected kind. White space around it is dropped. Code written from column 0 gets the indentation and line breaks of its new place, except in template literals; code whose lines already have the indentation stays as it is. Everything else in the file stays the same byte for byte.
 
-| `type`                | Fields                                                     | Effect                                                                                                                                                |
-| --------------------- | ---------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `replace_declaration` | `symbol`, `code`                                           | Replaces a declaration with one that has the same names and nature: function, class, type or value. `export` stays and is not part of `code`.         |
-| `replace_body`        | `symbol`, `code`                                           | Replaces the body of a function. `code` is a block with its braces. It may be an expression if the function is an arrow function that has one now.    |
-| `add_function`        | `component`, `code`, `after`?                              | Adds a function declaration, or a `const` with a function.                                                                                            |
-| `add_state`           | `component`, `name`, `setter`?, `valueType`?, `init`?      | Adds `const [name, setter] = useState<valueType>(init)` after the other states and after what `init` uses. `useState` must be imported, by any name.  |
-| `add_const`           | `component`, `code`, `after`?                              | Adds one `const` that is not a function.                                                                                                              |
-| `remove_declaration`  | `symbol`                                                   | Removes a state, constant or handler that nothing else in the component uses.                                                                         |
-| `add_import`          | `module`, `name`, `alias`?, `typeOnly`?                    | Extends an import of the module or adds one after the last. `name` can be `default` or `*`, which need an `alias`. Does nothing if the name is there. |
-| `remove_import`       | `module`, `name`, `alias`?                                 | Removes a name that nothing uses, and the declaration with its last name. That also ends the side effects of loading the module.                      |
-| `set_attribute`       | `id`, `name`, `code`                                       | Sets an attribute to an expression: `onClick={code}`.                                                                                                 |
-| `remove_attribute`    | `id`, `name`                                               | Removes an attribute, if the element has it.                                                                                                          |
-| `connect_state`       | `id`, `name`, `init`?, `value`, `event`, `sets`?, `reads`? | Adds a state to the component around an element, and binds the attributes `value` and `event` to it. See below.                                       |
-| `rename_state`        | `id`, `value`, `name`                                      | Renames the state that the attribute `value` shows, and its setter. See below.                                                                        |
-| `connect_event`       | `id`, `event`, `state`?, `to`?, `href`?                    | Makes an event change a state, or go to an address. Without `state` and `href` it does nothing any more. See below.                                   |
-| `insert_jsx`          | `id`, `index`?, `code`                                     | Adds one element to the children of a node. `index` counts the children that are not blank text. The end is the default.                              |
-| `replace_range`       | `range`, `code`                                            | The Source API, described below.                                                                                                                      |
+| `type`                | Fields                                                     | Effect                                                                                                                                                   |
+| --------------------- | ---------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `replace_declaration` | `symbol`, `code`                                           | Replaces a declaration with one that has the same names and nature: function, class, type or value. `export` stays and is not part of `code`.            |
+| `replace_body`        | `symbol`, `code`                                           | Replaces the body of a function. `code` is a block with its braces. It may be an expression if the function is an arrow function that has one now.       |
+| `add_function`        | `component`?, `code`, `after`?                             | Adds a function declaration, or a `const` with a function.                                                                                               |
+| `add_state`           | `component`, `name`, `setter`?, `valueType`?, `init`?      | Adds `const [name, setter] = useState<valueType>(init)` after the other states and after what `init` uses. `useState` must be imported, by any name.     |
+| `add_const`           | `component`?, `code`, `after`?                             | Adds one `const` that is not a function.                                                                                                                 |
+| `remove_declaration`  | `symbol`                                                   | Removes a state, constant or handler that nothing else in the component uses.                                                                            |
+| `add_import`          | `module`, `name`, `alias`?, `typeOnly`?                    | Extends an import of the module or adds one after the last. `name` can be `default` or `*`, which need an `alias`. Does nothing if the name is there.    |
+| `remove_import`       | `module`, `name`, `alias`?                                 | Removes a name that nothing uses, and the declaration with its last name. That also ends the side effects of loading the module.                         |
+| `set_attribute`       | `id`, `name`, `code`                                       | Sets an attribute to an expression: `onClick={code}`.                                                                                                    |
+| `remove_attribute`    | `id`, `name`                                               | Removes an attribute, if the element has it.                                                                                                             |
+| `connect_state`       | `id`, `name`, `init`?, `value`, `event`, `sets`?, `reads`? | Adds a state to the component around an element, and binds the attributes `value` and `event` to it. See below.                                          |
+| `rename_state`        | `id`, `value`, `name`                                      | Renames the state that the attribute `value` shows, and its setter. See below.                                                                           |
+| `connect_event`       | `id`, `event`, `state`?, `to`?, `href`?                    | Makes an event change a state, or go to an address. Without `state` and `href` it does nothing any more. See below.                                      |
+| `insert_jsx`          | `id`, `index`?, `code`                                     | Adds one element, or several next to each other, to the children of a node. `index` counts the children that are not blank text. The end is the default. |
+| `replace_range`       | `range`, `code`                                            | The Source API, described below.                                                                                                                         |
 
 `add_function` and `add_const` go before the last `return`, or before the first one if they call a hook. `after` names a part of the component without its owner, such as `"label"`. A hook after a possible return is refused.
+
+Without `component`, both add a declaration to the top level of the file: after the declaration `after`, or else after the imports. That needs the target `file` and `allow.logic`, and `allow.jsx` if the new code has JSX. A hook, and a name that the top level has, are refused.
 
 ### Connecting elements
 
@@ -194,7 +196,8 @@ Every command makes one change to the text. The engine then parses the whole res
 5. Every changed import is allowed (`import_denied`). A new import does not take over a name that code outside of the scope uses (`name_conflict`), and a removed one is not used any more (`still_referenced`).
 6. No block declares a name twice (`name_conflict`).
 7. No component is declared inside another one, where React would make it anew on every render (`nested_component`). One that is there already can stay.
-8. The code does not nest so deeply that reading it could exhaust the stack (`too_complex`). `code` is limited to 64 KiB.
+8. No component of the catalog gets an attribute that it does not take (`unknown_attribute`). It takes its `fields`, `slots`, `bindings`, `events` and `omitted`, the `attributes` of the catalog, and names with a hyphen. One that is there already can stay, and a catalog without `attributes` allows all.
+9. The code does not nest so deeply that reading it could exhaust the stack (`too_complex`). `code` is limited to 64 KiB.
 
 Design commands skip check 2, because the engine writes their text itself.
 
@@ -235,31 +238,32 @@ IDs in `nodes` are those of all layers: `n…` of Nox, `h…` of HTML and `x…`
 
 ## Error codes
 
-| Code                 | Meaning                                                                      |
-| -------------------- | ---------------------------------------------------------------------------- |
-| `syntax`             | The source has a syntax error already                                        |
-| `stale_revision`     | The `revision` of a command is not the one of the source                     |
-| `unknown_node`       | No node has this ID                                                          |
-| `stale_node`         | An earlier command of the batch replaced this node                           |
-| `not_container`      | The element has no closing tag to insert before                              |
-| `invalid_snippet`    | `code` is not exactly one node of the expected kind                          |
-| `invalid_result`     | The file would have a syntax error                                           |
-| `boundary_escape`    | The edit would change how the code around it is read                         |
-| `out_of_scope`       | No target of the scope covers the change                                     |
-| `operation_denied`   | The scope does not allow JSX or logic to change                              |
-| `import_denied`      | The scope does not allow this module                                         |
-| `unknown_symbol`     | No symbol has this name                                                      |
-| `ambiguous_symbol`   | More than one symbol or attribute has this name                              |
-| `unsupported_target` | The symbol cannot be edited this way; the message says why                   |
-| `still_referenced`   | The name to remove is still used                                             |
-| `name_conflict`      | The name means something else already                                        |
-| `invalid_name`       | Not a valid identifier, attribute name or module specifier                   |
-| `invalid_index`      | There are fewer children                                                     |
-| `missing_import`     | `useState` is not imported                                                   |
-| `nested_component`   | A component would be declared inside another one                             |
-| `stale_range`        | The handle is from another revision, or an earlier command changed the range |
-| `unknown_range`      | The handle is from this revision, but not issued for this scope              |
-| `too_complex`        | `code` is too long or nested too deeply                                      |
+| Code                 | Meaning                                                                                |
+| -------------------- | -------------------------------------------------------------------------------------- |
+| `syntax`             | The source has a syntax error already                                                  |
+| `stale_revision`     | The `revision` of a command is not the one of the source                               |
+| `unknown_node`       | No node has this ID                                                                    |
+| `stale_node`         | An earlier command of the batch replaced this node                                     |
+| `not_container`      | The element has no closing tag to insert before                                        |
+| `invalid_snippet`    | `code` is not exactly one node of the expected kind                                    |
+| `invalid_result`     | The file would have a syntax error                                                     |
+| `boundary_escape`    | The edit would change how the code around it is read                                   |
+| `out_of_scope`       | No target of the scope covers the change                                               |
+| `operation_denied`   | The scope does not allow JSX or logic to change                                        |
+| `import_denied`      | The scope does not allow this module                                                   |
+| `unknown_symbol`     | No symbol has this name                                                                |
+| `ambiguous_symbol`   | More than one symbol or attribute has this name                                        |
+| `unsupported_target` | The symbol cannot be edited this way; the message says why                             |
+| `still_referenced`   | The name to remove is still used                                                       |
+| `name_conflict`      | The name means something else already                                                  |
+| `invalid_name`       | Not a valid identifier, attribute name or module specifier                             |
+| `invalid_index`      | There are fewer children                                                               |
+| `missing_import`     | `useState` is not imported                                                             |
+| `nested_component`   | A component would be declared inside another one                                       |
+| `unknown_attribute`  | A component of the catalog does not take an attribute. The message tells what it takes |
+| `stale_range`        | The handle is from another revision, or an earlier command changed the range           |
+| `unknown_range`      | The handle is from this revision, but not issued for this scope                        |
+| `too_complex`        | `code` is too long or nested too deeply                                                |
 
 Design commands in a batch keep the codes of `EditError`.
 

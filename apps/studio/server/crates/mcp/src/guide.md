@@ -125,16 +125,20 @@ Code commands write TSX. `code` is one complete piece of syntax; indentation is 
 | Command                       | Fields                                                               |
 | ----------------------------- | -------------------------------------------------------------------- |
 | `set_attribute`               | `id`, `name`, `code`: `name={code}`                                  |
-| `insert_jsx`                  | `id` of the parent, `code`: one element, `index`?                    |
+| `insert_jsx`                  | `id` of the parent, `code`: elements, `index`?                       |
 | `add_state`                   | `component`, `name`, `init`?, `valueType`?, `setter`?                |
-| `add_function`, `add_const`   | `component`, `code`: one declaration, `after`?                       |
+| `add_function`, `add_const`   | `component`?, `code`: one declaration, `after`?                      |
 | `add_import`, `remove_import` | `module`, `name`, `alias`?, `typeOnly`?                              |
 | `replace_body`                | `symbol`, `code`: a block with its braces                            |
 | `replace_declaration`         | `symbol`, `code`: the same name and kind, without `export`           |
 | `remove_declaration`          | `symbol`: something in a component that nothing uses                 |
 | `replace_range`               | `range`: an ID from `studio_read` with `include: ["ranges"]`, `code` |
 
-Symbols are named like `ProfileCard` and `ProfileCard.toggleFollow`; `include: ["outline"]` lists them. Import first what later commands in the list use. A follow button is one list:
+Symbols are named like `ProfileCard` and `ProfileCard.toggleFollow`; `include: ["outline"]` lists them. Import first what later commands in the list use. Without `component`, `add_function` and `add_const` go to the top level of the file, for a constant or a helper that needs no state; the task needs the whole file for it. For a component, prefer `extract`.
+
+Code on a component of Nox can use the properties, values and handlers that the catalog lists for it, and the attributes and events of HTML. Anything else is refused with `unknown_attribute`, and the message names what comes near. The types of the app are checked as well: `type_errors` of an edit lists what is wrong since your task began, with lines of the new source. Fix them before you commit. `"types": "not checked"` means that nobody could tell.
+
+A follow button is one list:
 
 ```json
 [

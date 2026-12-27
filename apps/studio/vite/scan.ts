@@ -469,7 +469,12 @@ function describe(
           .getCallSignatures()
           .some((s) => !takes(s.getReturnType(), checker.getVoidType())),
       );
-      return { kind: "function", ...(returns && { returns: true }) };
+      const signature = checker.typeToString(now).slice(0, 200);
+      return {
+        kind: "function",
+        ...(returns && { returns: true }),
+        signature,
+      };
     }
     if (parts.every((p) => p.flags & ts.TypeFlags.BooleanLike))
       return { kind: "boolean" };
