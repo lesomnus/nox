@@ -1119,6 +1119,32 @@
       }
     },
     {
+      "name": "function: no component inside another, as an arrow",
+      "source": "card",
+      "scope": "card",
+      "commands": [
+        {
+          "type": "add_function",
+          "component": "ProfileCard",
+          "code": "const Row = () => <Text>Row</Text>;"
+        }
+      ],
+      "expect": { "error": "nested_component" }
+    },
+    {
+      "name": "function: no component inside another, as a body",
+      "source": "card",
+      "scope": "card",
+      "commands": [
+        {
+          "type": "replace_body",
+          "symbol": "ProfileCard",
+          "code": "{\n  function Row() {\n    return <Text>Row</Text>;\n  }\n  return <Row />;\n}"
+        }
+      ],
+      "expect": { "error": "nested_component" }
+    },
+    {
       "name": "function: goes after a named declaration",
       "source": "card",
       "scope": "card",

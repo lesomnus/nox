@@ -21,20 +21,21 @@ Code you write does not run in the preview until the person allows it. That is n
 
 Prefer design commands. They need no code, show at once, and keep the screen editable by hand.
 
-| Command               | Fields                                                                                        |
-| --------------------- | --------------------------------------------------------------------------------------------- |
-| `set`                 | `id`, `name`, `value`: a property from the catalog. Text children are the property `content`. |
-| `unset`               | `id`, `name`                                                                                  |
-| `list`                | `id`, `name`, `op`: `insert` with a `value`, `remove`, or `move` with `to`; `index`           |
-| `insert`              | `id` of the container, `name` of the component, `index`? or `slot`?                           |
-| `move`                | `id`, `to`: takes the place of a sibling                                                      |
-| `reparent`            | `id`, `parent`, `index`? or `slot`?                                                           |
-| `wrap`                | `id`, `name` of the container to put around it, `to`?: the last sibling that goes in too      |
-| `unwrap`              | `id` of a container to remove. What is inside stays                                           |
-| `retag`               | `id`, `name` of the container it becomes, or a related HTML tag, such as `h3` for an `h2`     |
-| `paste`               | `id` of the container, `source`: elements as JSX, `index`? or `slot`?                         |
-| `duplicate`, `remove` | `id`                                                                                          |
-| `renumber`            | `id` of a layer whose HTML `id` is used twice. Gives it another, with what refers to it       |
+| Command               | Fields                                                                                          |
+| --------------------- | ----------------------------------------------------------------------------------------------- |
+| `set`                 | `id`, `name`, `value`: a property from the catalog. Text children are the property `content`.   |
+| `unset`               | `id`, `name`                                                                                    |
+| `list`                | `id`, `name`, `op`: `insert` with a `value`, `remove`, or `move` with `to`; `index`             |
+| `insert`              | `id` of the container, `name` of the component, `index`? or `slot`?                             |
+| `move`                | `id`, `to`: takes the place of a sibling                                                        |
+| `reparent`            | `id`, `parent`, `index`? or `slot`?                                                             |
+| `wrap`                | `id`, `name` of the container to put around it, `to`?: the last sibling that goes in too        |
+| `unwrap`              | `id` of a container to remove. What is inside stays                                             |
+| `retag`               | `id`, `name` of the container it becomes, or a related HTML tag, such as `h3` for an `h2`       |
+| `paste`               | `id` of the container, `source`: elements as JSX, `index`? or `slot`?                           |
+| `duplicate`, `remove` | `id`                                                                                            |
+| `extract`, `expose`   | A new component, and a new property of one: see [Components of the app](#components-of-the-app) |
+| `renumber`            | `id` of a layer whose HTML `id` is used twice. Gives it another, with what refers to it         |
 
 `slot` is a property that takes an element, such as `icon`. A layer that is the value of one has it as `prop`.
 
@@ -99,10 +100,19 @@ An element inside `.map`, or in a component that the file uses more than once, h
 
 A component of the app is one element on a screen, whether this file or another one declares it: move it, remove it, and set its properties and what is passed into it. What is inside belongs to the component, and a change there shows wherever it is used. So choose first:
 
-- Only this use should differ: change the properties of the instance. If it has none for that, add one to the component.
+- Only this use should differ: change the properties of the instance. If it has none for that, give it one with `expose`.
 - The component itself should change: open it. For one of this file, name it as `component` in `studio_read` and `studio_edit`; a read lists them under `components`. For an imported one, read and edit its own file, which the task has to name.
 
 Without that, a command about something inside is refused with `inside_component`.
+
+Two commands make components more useful. Prefer them to code:
+
+- `extract` with `id`, `name` and `to`? moves an element, or the siblings from `id` to `to`, into a new component `name` of the same file, and leaves an instance of it. What the elements use from around them becomes its properties. The task needs the whole file. Use it when a piece repeats or is asked for as a component. Never declare a component inside another one: it is created anew on every render and loses its state.
+- `expose` with `id`, `name` and `as` makes the value that the property `name` of an element has now a property `as` of the component around it. The old value is the default, so every use stays as it is. `content` is the text; `children` as `name` and `as` lets each use pass its own content. After that, set the property on the instance that should differ.
+
+```json
+[{ "type": "expose", "id": "n5", "name": "color", "as": "titleColor" }]
+```
 
 `studio_catalog` lists the app's own components under `project`. Insert one by its `id`, such as `/src/components/card#Card`; its import is added. Their properties are set like those of Nox.
 

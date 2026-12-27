@@ -28,6 +28,8 @@ it("tells what an edit does by the names of the elements", () => {
           { type: "remove", id: "n9" },
         ],
       },
+      { type: "extract", id: "n1", to: "n2", name: "Row" },
+      { type: "expose", id: "n1", name: "content", as: "label" },
       { type: "replace_body", symbol: "Card.save", code: "{}" },
     ),
   ).toEqual([
@@ -39,6 +41,8 @@ it("tells what an edit does by the names of the elements", () => {
     "Turned Stack into Grid",
     "Added Text to Stack",
     "Removed an element",
+    "Made a component Row of Text and its siblings",
+    "Made the text of Text the property label of its component",
     "Rewrote `Card.save`",
   ]);
 });

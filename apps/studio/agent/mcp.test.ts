@@ -394,6 +394,51 @@ export default function Screen() {
     expect(unknown.error.details.components).toEqual(["Card", "Screen"]);
   });
 
+  it("makes a component of elements, and a property of a value", async () => {
+    const human = await start();
+    const { use } = await agent();
+    const path = "profile.tsx";
+    const { task } = await delegate(human);
+    let { revision } = await use("studio_read", { path });
+    const edit = (command: object, more = {}) =>
+      use("studio_edit", { path, revision, commands: [command], ...more });
+
+    const extract = { type: "extract", id: "n2", name: "ProfileName" };
+    const refused = (await edit(extract)).error;
+    expect(refused.code).toBe("out_of_scope");
+    expect(refused.message).toContain("needs the whole file");
+    const wanted = { reason: "A component of its own.", targets: [{ path }] };
+    const asked = use("studio_request_scope", wanted);
+    const open = () => human.state!.tasks.find((t) => t.id === task.id)!;
+    await vi.waitFor(() => expect(open().expansion).toBeTruthy());
+    await approveScope(human, open());
+    expect((await asked).answer).toBe("approved");
+
+    const code = "function ProfileName() {\n  return <Text>Name</Text>;\n}";
+    const nested = { type: "add_function", component: "ProfileCard", code };
+    const inside = (await edit(nested)).error;
+    expect(inside.details.reason).toBe("nested_component");
+    expect(inside.message).toContain("`extract`");
+    const unknown = (await edit({ ...nested, component: "ProfileName" })).error;
+    expect(unknown.message).toContain("The file has: ProfileCard, Footer.");
+
+    const extracted = await edit(extract);
+    expect(extracted.error).toBeUndefined();
+    ({ revision } = extracted);
+    const component = "ProfileName";
+    const { layers, source } = await use("studio_read", { path, component });
+    expect(source).toContain("function ProfileName(");
+    const exposed = await edit(
+      { type: "expose", id: layers[0].id, name: "content", as: "label" },
+      { component },
+    );
+    expect(exposed.error).toBeUndefined();
+    const now = await use("studio_read", { path });
+    expect(now.source).toMatch(/label = "[^"]+"/);
+    // Neither is code that a person has to let run.
+    expect(open().execution).toBe("not_needed");
+  });
+
   it("starts in the component that the task is about", async () => {
     const source = `import { Stack, Text } from "@lesomnus/nox";
 function Card() {

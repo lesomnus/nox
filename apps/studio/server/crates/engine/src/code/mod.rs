@@ -470,6 +470,7 @@ impl<'a> Batch<'a> {
         let syntax = read(&step.source).ok_or(CodeError::InvalidResult)?;
         let (before, after) = self.versions(&step.source, &syntax);
         verify::boundaries(before, after, &changes)?;
+        verify::nesting(before.syntax, after.syntax)?;
         verify::permissions(before, after, self.scope, |_| false)?;
 
         let document = self.engine.document(self.source.as_str(), self.file);

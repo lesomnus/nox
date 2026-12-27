@@ -248,6 +248,10 @@ export function toolSteps(
         return `Removed ${node(c.id)}`;
       case "batch":
         return Array.isArray(c.commands) ? c.commands.flatMap(describe) : [];
+      case "extract":
+        return `Made a component ${c.name} of ${node(c.id)}${c.to === undefined || c.to === c.id ? "" : " and its siblings"}`;
+      case "expose":
+        return `Made ${c.name === "content" ? "the text" : c.name} of ${node(c.id)} the property ${c.as} of its component`;
       case "add_state":
         return `Added state ${symbol(c.name)} to ${c.component}`;
       case "add_function":

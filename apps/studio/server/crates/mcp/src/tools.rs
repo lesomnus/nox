@@ -126,7 +126,7 @@ pub fn list() -> Vec<Value> {
         tool(
             "studio_edit",
             "Edit a screen",
-            "Changes one file of your task with design commands (set, unset, list, insert, move, reparent, wrap, duplicate, remove) and code commands (add_state, add_function, insert_jsx, set_attribute and others). The draft changes, not the file on disk. Returns what changed by symbol, the new revision, and the layers with their new node IDs. If a command is refused, `details.index` names it and nothing changes. Sending the same call again after a lost answer does not apply it twice.",
+            "Changes one file of your task with design commands (set, unset, list, insert, move, reparent, wrap, duplicate, remove, extract, expose) and code commands (add_state, add_function, insert_jsx, set_attribute and others). The draft changes, not the file on disk. Returns what changed by symbol, the new revision, and the layers with their new node IDs. If a command is refused, `details.index` names it and nothing changes. Sending the same call again after a lost answer does not apply it twice.",
             edit.clone(),
             json!({ "required": edited }),
         ),
@@ -213,7 +213,7 @@ pub fn list() -> Vec<Value> {
     ]
 }
 
-const OPERATIONS: [&str; 11] = [
+const OPERATIONS: [&str; 13] = [
     "set",
     "unset",
     "insert",
@@ -225,6 +225,8 @@ const OPERATIONS: [&str; 11] = [
     "paste",
     "duplicate",
     "remove",
+    "extract",
+    "expose",
 ];
 /// Design commands that need the permission for `set`.
 const WITH_SET: [&str; 2] = ["list", "renumber"];
@@ -252,13 +254,14 @@ fn command() -> Value {
         "properties": {
             "type": { "enum": types },
             "id": text("Node ID, such as n2, h3 or x1, or r0 for a rule of a CSS Module. All design commands, set_attribute and insert_jsx."),
-            "name": text("Property (set, unset, list), which is a CSS property such as border-radius in a CSS Module, component or preset (insert, wrap), component or HTML tag (retag), attribute (set_attribute), state variable (add_state), or exported name (add_import, remove_import)."),
+            "name": text("Property (set, unset, list), which is a CSS property such as border-radius in a CSS Module, component or preset (insert, wrap), component or HTML tag (retag), the new component (extract), the property with the value, or children (expose), attribute (set_attribute), state variable (add_state), or exported name (add_import, remove_import)."),
             "value": { "type": ["string", "number", "boolean", "array", "object"], "description": "set: the new value. An array or object for a property that takes one: `below` ([{ \"width\": 480, \"direction\": \"column\" }]), `columns` and `rows` ([\"1fr\", 200]) or `style` of an HTML element. list with op insert: the new item." },
             "path": { "type": "array", "items": { "type": ["string", "integer"] }, "description": "set, unset, list: the way to a part of the property. [0, \"direction\"] of `below` is the direction in its first rule, [1] of `columns` the second track, [\"padding\"] of `style` one style." },
             "op": { "enum": ["insert", "remove", "move"], "description": "list: add, remove or move a rule of `below`, a track or another item." },
             "scope": { "enum": ["template", "definition"], "description": "Allows a design command to change every copy of the element. Only for a layer that has a `scope`: the same one." },
-            "to": { "type": ["string", "integer"], "description": "move: the sibling whose place the node takes. wrap: the last of several siblings to put into the container. list with op move: the new place of the item." },
+            "to": { "type": ["string", "integer"], "description": "move: the sibling whose place the node takes. wrap, extract: the last of several siblings that go in. list with op move: the new place of the item." },
             "slot": text("insert, reparent, paste: the property that gets the element, such as icon, in place of an index. reparent needs an empty one."),
+            "as": text("expose: the name of the new property of the component."),
             "parent": text("reparent: node ID of the new container."),
             "index": { "type": "integer", "minimum": 0, "description": "insert, reparent, paste, insert_jsx: the place among the children. The end if omitted. list: the place of the item, which remove and move need." },
             "source": text("paste: elements as JSX. Only catalog components under their own names, with literal properties."),
@@ -828,6 +831,11 @@ async fn edit(studio: &Studio, given: &Arguments<'_>, dry_run: bool) -> Outcome<
         {
             details.insert("path".into(), json!(path));
         }
+        let index = failure.details["index"].as_u64().unwrap_or_default() as usize;
+        let command = &given.0["commands"][index];
+        if let Some(advice) = advice(&failure, command, base) {
+            failure.message = advice;
+        }
         failure
     })?;
     let file = result["files"][0].take();
@@ -864,6 +872,35 @@ async fn edit(studio: &Studio, given: &Arguments<'_>, dry_run: bool) -> Outcome<
         }
     }
     Ok(view)
+}
+
+/// What to do about a refusal, where the reason of the engine leaves that open.
+fn advice(failure: &Failure, command: &Value, document: &Value) -> Option<String> {
+    let text = |name: &str| command[name].as_str().unwrap_or_default();
+    let reason = failure.details["reason"].as_str();
+    match (reason.unwrap_or(&failure.code), text("type")) {
+        ("unknown_symbol", "add_state" | "add_function" | "add_const") => {
+            let known = items(&document["model"]["components"]).iter();
+            let known: Vec<_> = known.filter_map(|c| c["name"].as_str()).collect();
+            if known.contains(&text("component")) {
+                return None;
+            }
+            Some(format!(
+                "`component` is the component of this file that gets it, and there is none called {}. The file has: {}. To make a new component of elements that are on the screen, use `extract`.",
+                text("component"),
+                known.join(", "),
+            ))
+        }
+        ("out_of_scope", "extract") => Some(format!(
+            "The component {} would be a new part of the file, so the task needs the whole file. Ask with studio_request_scope and a target that has only the path.",
+            text("name"),
+        )),
+        ("out_of_scope", "expose") => Some(format!(
+            "{} A new property needs the whole component and the type of its props. Ask with studio_request_scope for them, or for the whole file with a target that has only the path.",
+            failure.message,
+        )),
+        _ => None,
+    }
 }
 
 /// The request ID of an edit. The same edit of the same draft gets the same ID, so the server

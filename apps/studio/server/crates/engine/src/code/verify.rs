@@ -129,6 +129,28 @@ pub fn boundaries(before: Version, after: Version, changes: &[Change]) -> Result
     Ok(())
 }
 
+/// No component got another one inside, which React would make anew on every render. One that is
+/// there already is left alone.
+pub fn nesting(before: &Syntax, after: &Syntax) -> Result<(), CodeError> {
+    let nested = |syntax: &Syntax| {
+        let owners = syntax.items.iter();
+        let inside = owners.filter_map(|owner| Some((owner, owner.function.as_ref()?)));
+        let all = inside.flat_map(|(owner, function)| {
+            let makes_jsx =
+                |item: &&Item| item.function.as_ref().is_some_and(|f| !f.jsx.is_empty());
+            let is_named = |item: &&Item| item.label.starts_with(|c: char| c.is_uppercase());
+            let found = function.items.iter().filter(makes_jsx).filter(is_named);
+            found.map(|item| (owner.label.clone(), item.label.clone()))
+        });
+        all.collect::<Vec<_>>()
+    };
+    let old = nested(before);
+    match nested(after).into_iter().find(|n| !old.contains(n)) {
+        Some((_, name)) => Err(CodeError::NestedComponent(name)),
+        None => Ok(()),
+    }
+}
+
 /// The parts of `range` outside of `cuts`, which also divide it where they are empty.
 fn without(range: Range, cuts: &[Range]) -> Vec<Range> {
     let mut rest = Vec::new();

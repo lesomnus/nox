@@ -111,6 +111,8 @@ export const OPERATIONS: Operation[] = [
   "paste",
   "duplicate",
   "remove",
+  "extract",
+  "expose",
 ];
 export type CodeKind = "jsx" | "logic";
 /** One document, or named parts of it. Without any names it is the whole file. */

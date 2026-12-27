@@ -193,7 +193,8 @@ Every command makes one change to the text. The engine then parses the whole res
 4. Every changed declaration is in the scope (`out_of_scope`), and so is the kind of change (`operation_denied`).
 5. Every changed import is allowed (`import_denied`). A new import does not take over a name that code outside of the scope uses (`name_conflict`), and a removed one is not used any more (`still_referenced`).
 6. No block declares a name twice (`name_conflict`).
-7. The code does not nest so deeply that reading it could exhaust the stack (`too_complex`). `code` is limited to 64 KiB.
+7. No component is declared inside another one, where React would make it anew on every render (`nested_component`). One that is there already can stay.
+8. The code does not nest so deeply that reading it could exhaust the stack (`too_complex`). `code` is limited to 64 KiB.
 
 Design commands skip check 2, because the engine writes their text itself.
 
@@ -255,6 +256,7 @@ IDs in `nodes` are those of all layers: `n…` of Nox, `h…` of HTML and `x…`
 | `invalid_name`       | Not a valid identifier, attribute name or module specifier                   |
 | `invalid_index`      | There are fewer children                                                     |
 | `missing_import`     | `useState` is not imported                                                   |
+| `nested_component`   | A component would be declared inside another one                             |
 | `stale_range`        | The handle is from another revision, or an earlier command changed the range |
 | `unknown_range`      | The handle is from this revision, but not issued for this scope              |
 | `too_complex`        | `code` is too long or nested too deeply                                      |
