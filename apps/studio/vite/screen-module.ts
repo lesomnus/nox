@@ -130,6 +130,21 @@ export function plainSheets(
   );
 }
 
+/** Every file of a screen, with those that its style sheets import. */
+export function filesOf(vite: ViteDevServer, id: string) {
+  const files = new Set<string>();
+  const add = ({ id, file, importedModules }: EnvironmentModuleNode) => {
+    if (!file || files.has(file)) return;
+    files.add(file);
+    if (!id || !isCSSRequest(id)) return;
+    // Tailwind names every file that it read, which are no part of the screen.
+    for (const next of importedModules)
+      if (next.file && isCSSRequest(next.file)) add(next);
+  };
+  runOrder(modulesOf(vite, [id])).forEach(add);
+  return files;
+}
+
 /** What is known about the text of a module. */
 const known = new Map<string, { stamp: string; traces: boolean }>();
 
