@@ -289,7 +289,12 @@ impl Studio {
         core.expire();
         let actor = core.authenticate(principal, Some(key))?;
         core.connection(&actor.id, 1);
-        Ok((actor.id, core.snapshot(), core.events.subscribe()))
+        let (snapshot, events) = (core.snapshot(), core.events.subscribe());
+        if actor.kind == SessionKind::Tool {
+            // It gets what is asked from here on.
+            core.look_at_all_types();
+        }
+        Ok((actor.id, snapshot, events))
     }
 
     /// A fresh starting point for a stream that fell behind.
@@ -408,7 +413,7 @@ impl Core {
             self.release_all(&id, "disconnected");
         }
         self.captures.expire(now);
-        self.checks.expire(now);
+        self.expire_checks();
         self.expire_leases();
         self.settle_missing();
         self.look_after_drafts();

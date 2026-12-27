@@ -1983,7 +1983,7 @@ impl<'a> Document<'a> {
         let plain = self.catalog.template(name).filter(|_| preset.is_none());
         let Some(component) = preset.map(Preset::component).or(plain.map(|_| name)) else {
             self.reach(id, scope, slot)?;
-            return Err(EditError::UnavailableComponent(None));
+            return Err(self.catalog.unavailable(name));
         };
         let (target, element) = self.place(id, index, scope, slot, &[Placed::named(component)])?;
         let at = element.map_or(target.range.start, |element| element.range.start);
@@ -2418,7 +2418,7 @@ impl<'a> Document<'a> {
             .catalog
             .preset(name)
             .filter(|preset| is_container(preset.component()))
-            .ok_or(EditError::UnavailableComponent(None))?;
+            .ok_or_else(|| self.catalog.unavailable(name))?;
         self.all_fit(preset.component(), run.iter().copied())?;
         self.stays(layer, &Placed::named(preset.component()))?;
         let (mut snippet, tag, import) = self.snippet(preset, element.range.start)?;
@@ -2864,7 +2864,7 @@ impl<'a> Document<'a> {
             .catalog
             .component(name)
             .filter(|component| component.container)
-            .ok_or(EditError::UnavailableComponent(None))?;
+            .ok_or_else(|| self.catalog.unavailable(name))?;
         if next.name == layer.name {
             return Ok(Edited::new(&self.source, Vec::new()));
         }
