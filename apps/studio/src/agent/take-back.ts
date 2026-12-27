@@ -86,7 +86,8 @@ export const canTakeBack = ({ kind, after, home }: LayerChange) =>
 export async function takeBack(change: LayerChange, old: string) {
   const { kind, node, before, index } = change;
   const { client, document } = getSession();
-  const { edit, model, selection } = getState();
+  // The source of the layers that the change is about. The edit server can have another one.
+  const { edit, model, selection, source: now } = getState();
   // The person did not select anything else. See `removeLayers`.
   const inside = (id: string) =>
     pathTo(model.layers, id).some((l) => l.id === node);
@@ -95,7 +96,6 @@ export async function takeBack(change: LayerChange, old: string) {
       [node],
       selection.filter((id) => !inside(id)),
     );
-  const now = edit.source;
   const summary = `Take back a change of ${nameOfLayer(before!)}`;
   if (kind === "moved") {
     const { home } = change;

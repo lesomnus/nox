@@ -1,5 +1,5 @@
 import type { Page } from "@playwright/test";
-import { expect, test } from "./studio";
+import { expect, test, type Studio } from "./studio";
 
 const source = `import { Stack, Text } from "@lesomnus/nox";
 
@@ -394,6 +394,37 @@ test("the box has the keyboard at once, also if the page is slow", async ({
   await expect(studio.layers().nth(1)).toHaveAttribute("aria-selected", "true");
 });
 
+/** What the edit server tells comes later than its answers and than what the agent says. */
+async function delayEvents(studio: Studio, delay: number) {
+  const { page } = studio;
+  await page.routeWebSocket(/\/v1\/events$/, (socket) => {
+    const server = socket.connectToServer();
+    server.onMessage((data) => void setTimeout(() => socket.send(data), delay));
+  });
+  await page.reload();
+  await studio.loaded();
+}
+
+test("a change can be taken back right after another one", async ({
+  studio,
+  page,
+}) => {
+  await delayEvents(studio, 500);
+  const { marks, card } = parts(page);
+  await studio.selectLayer(0);
+  await polish(page);
+  await expect(marks).toHaveCount(3);
+  for (const [kind, name, left] of [
+    ["removed", "Removed Text", 2],
+    ["changed", "Changed Stack", 1],
+  ] as const) {
+    await page.locator(`.overlay .mark-open[data-kind="${kind}"]`).click();
+    await card(name).getByRole("button", { name: "Take back" }).click();
+    await expect(marks).toHaveCount(left);
+  }
+  await expect(page.getByRole("alert")).toHaveCount(0);
+});
+
 /** Clicks Save in the page at the very moment at which it can be. */
 const saveAtOnce = (page: Page, where: string) =>
   page.evaluate((where) => {
@@ -414,13 +445,7 @@ test("a draft can be saved at the moment it is finished", async ({
   studio,
   page,
 }) => {
-  // What the edit server tells is later than what the agent says.
-  await page.routeWebSocket(/\/v1\/events$/, (socket) => {
-    const server = socket.connectToServer();
-    server.onMessage((data) => void setTimeout(() => socket.send(data), 300));
-  });
-  await page.reload();
-  await studio.loaded();
+  await delayEvents(studio, 300);
   const { box, field } = parts(page);
   await studio.selectLayer(0);
   await page.keyboard.press("Control+k");
