@@ -177,6 +177,7 @@ fn read(source: &str, file: &str) -> Option<Vec<Found>> {
         told: Vec::new(),
         requests: Vec::new(),
         opened: false,
+        runs: Vec::new(),
         steps: Cell::new(STEPS),
     };
     reader.run();
@@ -699,6 +700,8 @@ struct Reader<'s, 'a> {
     /// Places that make an `XMLHttpRequest`, whose address comes later.
     requests: Vec<Span>,
     opened: bool,
+    /// Calls that run code from elsewhere, with all that they are given.
+    runs: Vec<Span>,
     /// How often names are still followed.
     steps: Cell<u32>,
 }
@@ -1182,7 +1185,7 @@ impl<'a> Reader<'_, 'a> {
                 self.address(name, address, at, at);
             }
         }
-        self.told.push(at);
+        self.runs.push(at);
         self.unknown(Reach::Code, name, Unclear::Elsewhere, at, at);
     }
 
@@ -1194,6 +1197,8 @@ impl<'a> Reader<'_, 'a> {
             }
             "XMLHttpRequest" => self.requests.push(at),
             "Image" => {}
+            // `new Worker(URL.createObjectURL(…))` is one question.
+            "URL.createObjectURL" if self.runs.iter().any(|r| r.contains_inclusive(at)) => {}
             "URL.createObjectURL" => {
                 self.unknown(Reach::Code, name, Unclear::Elsewhere, at, at);
             }

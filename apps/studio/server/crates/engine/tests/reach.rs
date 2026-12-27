@@ -1,6 +1,8 @@
 //! What a change can reach that the file could not before. Every trick here is one that a person who
 //! reads the code quickly can miss.
 
+use std::collections::BTreeSet;
+
 use nox_studio_engine::{Capability, Reach, Unclear, capabilities, package_of};
 
 const EMPTY: &str = "export default () => null;\n";
@@ -301,6 +303,13 @@ fn code_out_of_sight_needs_a_grant_and_names_the_hosts_in_it() {
         }
     }
     assert!(missed.is_empty(), "{missed:#?}");
+    let found = all("new Worker(URL.createObjectURL(new Blob([\"fetch('//a.dev')\"])))");
+    let asked: BTreeSet<_> = found.iter().filter_map(|c| c.grant.as_deref()).collect();
+    assert_eq!(asked.len(), 2, "{found:?}");
+    assert!(
+        found.iter().all(|c| c.name != "URL.createObjectURL"),
+        "{found:?}"
+    );
     let found = all("new Worker('/w.js')");
     assert!(unclear(&found).contains(&Unclear::Elsewhere), "{found:?}");
 }
