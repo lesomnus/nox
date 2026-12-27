@@ -248,3 +248,36 @@ test.describe("the same with code in it", () => {
     await studio.saved(cards(card("{name}"), name));
   });
 });
+
+for (const [name, inner, reason] of [
+  ["form", "<form>", "A form cannot be inside another form."],
+  ["link", '<a href="#top">', "cannot be inside"],
+])
+  test.describe(`the outermost element with a ${name} in it`, () => {
+    const source = `import { Stack, Text } from "@lesomnus/nox";
+
+export default function Screen() {
+  return (
+    <Stack gap={8}>
+      ${inner}
+        <Text>Inside</Text>
+      </${inner.slice(1).split(/[ >]/)[0]}>
+      <Text>Outside</Text>
+    </Stack>
+  );
+}
+`;
+    test.use({ source });
+    test("is refused inside of that", async ({ studio, page }) => {
+      await studio.selectLayer(0);
+      await page.keyboard.press("Control+c");
+      await studio.selectLayer(2);
+      await page.keyboard.press("Control+v");
+      await expect(page.locator(".studio-status")).toContainText(reason);
+      expect(studio.read()).toBe(source);
+      // Anywhere else it can.
+      await studio.selectLayer(3);
+      await page.keyboard.press("Control+v");
+      await expect(studio.layers()).toHaveCount(8);
+    });
+  });
