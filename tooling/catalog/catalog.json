@@ -2956,8 +2956,6 @@
           "kind": "number",
           "unit": "count",
           "min": 1,
-          "css": true,
-          "syntax": "tracks",
           "fractions": true
         },
         { "name": "collapseAt", "kind": "number", "unit": "px" },

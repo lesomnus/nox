@@ -236,7 +236,7 @@ pub struct Spec {
     pub values: Option<usize>,
     #[serde(default)]
     pub tracks: bool,
-    /// The CSS is a list of tracks in `fr`.
+    /// Also takes a list of tracks in `fr`, and no other CSS.
     #[serde(default)]
     pub fractions: bool,
     #[serde(default)]
