@@ -56,27 +56,39 @@ export function Thread({
   /** Where the pane was, to tell which way it went. */
   const last = useRef(0);
   const [behind, setBehind] = useState(false);
+  /** When the person last did something here that can scroll. */
+  const touched = useRef(-Infinity);
+  const touch = () => (touched.current = performance.now());
+  const down = () => {
+    const pane = viewport.current;
+    if (pane && follow.current) pane.scrollTop = pane.scrollHeight;
+  };
   useLayoutEffect(() => {
     const pane = viewport.current;
     if (!pane || !content.current) return;
-    const down = () => {
-      if (follow.current) pane.scrollTop = pane.scrollHeight;
-    };
     const sizes = new ResizeObserver(down);
     sizes.observe(content.current);
     sizes.observe(pane);
-    down();
     return () => sizes.disconnect();
   }, []);
   const toEnd = () => {
     follow.current = true;
     setBehind(false);
-    const pane = viewport.current;
-    if (pane) pane.scrollTop = pane.scrollHeight;
+    down();
   };
   useLayoutEffect(toEnd, [latest]);
   return (
-    <div className="thread-area">
+    <div
+      className="thread-area"
+      onWheel={(e) => {
+        // More text can come before the browser tells that the pane has moved.
+        if (e.deltaY < 0 && viewport.current?.scrollTop) follow.current = false;
+      }}
+      onKeyDownCapture={touch}
+      onTouchMoveCapture={touch}
+      onPointerDownCapture={touch}
+      onPointerMoveCapture={(e) => e.buttons && touch()}
+    >
       <ScrollArea
         viewportRef={viewport}
         scrollbarLabel="Scroll conversation"
@@ -86,7 +98,12 @@ export function Thread({
           // The event can come after the text has grown, which nobody did by scrolling.
           if (scrollHeight - scrollTop - clientHeight < 40)
             follow.current = true;
-          else if (scrollTop < last.current) follow.current = false;
+          else if (scrollTop < last.current) {
+            // Text that got shorter moves the pane up as well, and more can have come since.
+            if (performance.now() - touched.current < 1000)
+              follow.current = false;
+            down();
+          }
           last.current = scrollTop;
           setBehind(!follow.current);
         }}

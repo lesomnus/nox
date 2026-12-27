@@ -1086,6 +1086,8 @@ p.card-hint.card-hint {
 }
 .queue {
   display: grid;
+  /* One long line would make the only column as wide as itself. */
+  grid-template-columns: minmax(0, 1fr);
   gap: 4px;
   margin: 0 0 6px;
   padding: 0;
@@ -1107,6 +1109,10 @@ p.card-hint.card-hint {
   white-space: nowrap;
 }
 .queue small {
+  max-width: 45%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   font-size: 11px;
   color: var(--ui-muted);
 }
