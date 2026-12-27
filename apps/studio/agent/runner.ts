@@ -20,6 +20,7 @@ import type {
   Mention,
   NewChatEvent,
   Outcome,
+  StepGroup,
 } from "../src/client/chat";
 import { StudioClient } from "../src/client/client";
 import { shorten as summaryOf } from "../src/client/review";
@@ -31,19 +32,18 @@ import { readCatalog, screenText } from "./context";
 import { keepPicture, readPicture, type Picture } from "./pictures";
 import {
   buildPrompt,
-  layerNames,
-  type Names,
+  edits,
   standing,
   systemFor,
   toolAnswer,
   toolPlaces,
   toolProblem,
-  toolSteps,
   toolTargets,
   toolTitle,
 } from "./prompt";
 import type { Provider } from "./provider";
 import { Scripted } from "./scripted";
+import { askedFor, describeEdit, Layers } from "./steps";
 
 const PROMPT_LIMIT = 20_000;
 const RUNNING_LIMIT = 4;
@@ -234,7 +234,10 @@ export class AgentRunner {
   }
   private pictures = (id: string) => join(this.folder, id);
 
-  /** Stops the turn and discards its task. */
+  /**
+   * Stops the turn and discards its task. If the agent only waited for a permission, what it did
+   * before stays for review.
+   */
   async cancel(id: string) {
     const chat = this.get(id);
     chat.running?.abort();
@@ -528,9 +531,17 @@ export class AgentRunner {
     const thought = new Words((delta) => emit({ type: "thought", delta }));
     const tools = new Map<
       string,
-      { name: string; title: string; steps?: string[]; input: unknown }
+      {
+        name: string;
+        title: string;
+        steps?: string[];
+        groups?: StepGroup[];
+        asks?: string;
+        at?: number;
+        input: unknown;
+      }
     >();
-    let names: Names = new Map();
+    const layers = new Layers();
     let failure: string | undefined;
     /** What the agent said by ending its task, if it says nothing after. */
     let answer = "";
@@ -546,11 +557,8 @@ export class AgentRunner {
         unwatch = client.listen(watch);
         renewal = setInterval(() => void renew(client, task!.id), RENEW_MS);
         emit({ type: "status", status: "working" });
-        const screen = await this.screen(client, task, chat);
-        // The first edit can come before anything was read.
-        if (screen) names = new Map([[screen.path, screen.names]]);
         await provider.run({
-          prompt: turn.prompt(screen?.text),
+          prompt: turn.prompt(await this.screen(client, task, chat, layers)),
           message: turn.message,
           images: turn.images,
           system: systemFor(readCatalog(this.options.server.catalog)),
@@ -572,9 +580,23 @@ export class AgentRunner {
           tool: (call, name, input) => {
             thought.flush();
             said.flush();
-            const steps = toolSteps(name, input, names);
-            const title = toolTitle(name, input);
-            const tool = { name, title, ...(steps.length && { steps }) };
+            const asks =
+              name === "studio_request_scope" && input !== undefined
+                ? askedFor(input)
+                : undefined;
+            const { reason } = (input ?? {}) as { reason?: unknown };
+            const { revision } = (input ?? {}) as { revision?: unknown };
+            const { steps, groups } = edits(name, input)
+              ? describeEdit(input, layers.of(revision))
+              : { steps: asks ? [String(reason)] : [], groups: [] };
+            const title = asks ? `Asked for ${asks}` : toolTitle(name, input);
+            const tool = {
+              name,
+              title,
+              ...(steps.length && { steps }),
+              ...(groups.length && { groups }),
+              ...(asks && { asks, at: Date.now() }),
+            };
             tools.set(call, { ...tool, input });
             const places = toolTargets(name, input);
             emit({
@@ -593,6 +615,8 @@ export class AgentRunner {
             const given = tools.get(call);
             if (!given) return;
             const { input, ...tool } = given;
+            const { revision } = (input ?? {}) as { revision?: unknown };
+            if (!failed) layers.hear(result, revision);
             const places = failed
               ? undefined
               : toolPlaces(tool.name, input, result);
@@ -602,9 +626,10 @@ export class AgentRunner {
             } catch {
               // The agent has seen it. Only the chat goes without.
             }
-            if (!failed) names = layerNames(result, names);
             if (!failed && tool.name === "studio_commit")
               answer = String((input as { note?: string })?.note ?? "");
+            if (!failed && /_(?:read|edit|undo)$/.test(tool.name) && task)
+              void this.learn(client, task.id, layers);
             const detail = failed
               ? toolProblem(result)
               : toolAnswer(tool.name, result);
@@ -654,11 +679,20 @@ export class AgentRunner {
     emit({ type: "done", outcome, at: Date.now(), ...(after && { after }) });
   }
 
+  /** What the layers of a draft show, for the words of the next step. */
+  private async learn(client: StudioClient, id: string, known: Layers) {
+    const { files } = await client
+      .call("task.read", { task: id })
+      .catch(() => ({ files: [] }));
+    known.learn(files);
+  }
+
   /** What the model gets to see of the screen before it asks. It can still read it by itself. */
   private async screen(
     client: StudioClient,
     { id, targets, ...allowed }: TaskWithDrafts,
     { approver }: Chat,
+    known: Layers,
   ) {
     try {
       const selected = client.state?.selections[approver]?.document;
@@ -668,6 +702,7 @@ export class AgentRunner {
       const file =
         files.find((f) => f.document === document) ??
         (await client.call("document.read", { document })).document;
+      known.learn([...files, file]);
       const { components, functions, jsx } = target;
       const parts = [
         ...(components ?? []),
@@ -680,7 +715,7 @@ export class AgentRunner {
       const others = targets.filter((t) => t !== target);
       const { documents } = client.state!;
       const named = [...(components ?? []), ...(jsx ?? [])];
-      const text = screenText(
+      return screenText(
         file,
         allowed,
         [
@@ -689,8 +724,6 @@ export class AgentRunner {
         ],
         named.length === 1 ? named[0] : undefined,
       );
-      const names = new Map(file.model.layers.map((l) => [l.id, l.name]));
-      return { text, path: file.path, names };
     } catch {
       return undefined;
     }
@@ -732,6 +765,9 @@ export class AgentRunner {
     if (task.state === "committed") return "saved";
     if (answered(task)) return "answered";
     if (!isActive(task)) return "cancelled";
+    // Nobody said no to what is there. The person only did not want to answer the question.
+    const unanswered = discard && !!task.expansion && !!task.changes.length;
+    if (unanswered) discard = false;
     if (discard || !task.changes.length) {
       const { seq } = await client.call("task.rollback", { task: id });
       await client.reached(seq);
@@ -745,7 +781,7 @@ export class AgentRunner {
       });
       await client.reached(seq);
     }
-    return "review";
+    return unanswered ? "stopped" : "review";
   }
 
   private emit(chat: Chat, turn: number, data: NewChatEvent) {

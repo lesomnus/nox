@@ -46,6 +46,7 @@ The resources `nox://guide`, `nox://catalog`, `nox://docs/component-composition`
 - **No tool approves anything.** The adapter has the agent token, and the edit server accepts answers about scope and execution from human sessions only.
 - **A call can be repeated.** The request ID of an edit follows from the task, the draft and the commands, so the same call after a lost answer is not applied twice.
 - **Screenshots.** Only the browser of the person can draw the running screen, so `studio_screenshot` asks it and waits. It works while a task is open and Studio shows the file. At the width of the canvas that is what the canvas shows. At another one the page loads the screen in a second frame that nobody sees, because `below` and other scripts lay a screen out by the size it really has; what the person did in the app is not in it. The picture waits until the frame has every file of the draft and rests. The result is a PNG image and its size, `frame` width and `revision`. `cut` is true if the page is higher than the 1600 pixels of the picture. New code is in it once the person let it run, which `shows_your_draft` tells. `not_your_version_of` names files of the draft that are in it in another version, and `classes_without_css` new classes that no style sheet has a rule for. Tailwind 4 reads drafts as well (`vite/draft-classes.ts`), and version 3 only what was saved. The code of the screen draws the picture, so it is as trustworthy as that code.
+- **Permissions.** `studio_request_scope` answers an agent of your own after at most 50 seconds, because many clients give up on a call after a minute. It can then ask again. In the chat of Studio the call waits until the person answers or stops the turn (`crates/mcp/src/patience.rs`).
 - **After a restart.** A finished draft outlives the session that made it. When the person writes the next message, the page hands the draft to the new session of the chat with `task.continue`.
 - **Leases.** The adapter renews them while the agent works. When it ends, the draft is discarded and the files return to the person at once. If it is killed, that happens when the lease expires, after at most a minute. After 10 minutes without a tool call it stops renewing. A submitted task keeps waiting for the person in all of these cases.
 
@@ -82,7 +83,7 @@ The page talks to Vite under `/__nox/agent`. Only pages of this server get an an
 | `POST /chats/:id/messages`    | The same. `task` is the open task the turn goes on with, or null.                                    |
 | `DELETE /chats/:id`           | Deletes a conversation that is not running, with its pictures                                        |
 | `GET /chats/:id/images/:name` | A picture of the conversation                                                                        |
-| `POST /chats/:id/cancel`      | `{}`. Ends the turn and discards its task.                                                           |
+| `POST /chats/:id/cancel`      | `{}`. Ends the turn. Discards its task, unless it waited for a permission.                           |
 | `GET /chats/:id/events`       | Server-sent events, from the start or after `?after=` or `Last-Event-ID`                             |
 
 A message can also have
@@ -95,7 +96,7 @@ A message can also have
 If `task` is null, the page has 30 seconds to begin one with `session` as the actor. The events are `turn`, `status`, `task`, `thought`, `text`, `tool`, `usage`, `error` and `done`; `ChatEvent` has their types.
 
 - `text` and `thought` have a `delta`, at most one every 40 ms. A thought is a summary of what the model considers. The page shows it while it is new, and as a step of its own once a text or a tool follows.
-- `tool` comes when a call begins, once more when its input is complete, and when it is done, always with the same `call`. `steps` says each command in words, and `places` which layer it is about, in the version named by `revision`.
+- `tool` comes when a call begins, once more when its input is complete, and when it is done, always with the same `call`. `steps` says each command in words, `groups` the same with everything alike in one line (each names its `steps` by index), and `places` which layer it is about, in the version named by `revision`.
 - `turn` and `done` have the time as `at`. `after` of `done` is the last event of the edit server that the turn led to. The page has to know that one before it offers to save the draft.
 
 ## What this does not control

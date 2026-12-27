@@ -12,6 +12,7 @@ use tokio::sync::mpsc;
 use tokio::task::AbortHandle;
 
 use crate::content;
+use crate::patience;
 use crate::studio::{Studio, keep_alive};
 use crate::tools::{self, Part};
 
@@ -187,9 +188,12 @@ async fn call(studio: &Arc<Studio>, params: &Value) -> Result<Value, RpcError> {
     let empty = json!({});
     let arguments = params.get("arguments").unwrap_or(&empty);
     studio.touch();
-    let outcome = tools::call(studio, name, arguments)
-        .await
-        .ok_or_else(|| error(-32602, format!("There is no tool {name}.")))?;
+    let outcome = if studio.is_chat() && name == patience::SCOPE {
+        patience::ask(studio, arguments).await
+    } else {
+        tools::call(studio, name, arguments).await
+    };
+    let outcome = outcome.ok_or_else(|| error(-32602, format!("There is no tool {name}.")))?;
     studio.touch();
     let (parts, is_error) = match outcome {
         Ok(parts) => (parts, false),

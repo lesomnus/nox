@@ -81,5 +81,10 @@ it("follows the layers of an edit to its new version", () => {
   ];
   const answer = JSON.stringify({ revision: "r2", layers });
   expect(toolPlaces("studio_edit", added, answer)?.nodes).toEqual(["n2"]);
+  const pasted = {
+    path: "a.tsx",
+    commands: [{ type: "paste", id: "n0", source: "<Button>Go</Button>" }],
+  };
+  expect(toolPlaces("studio_edit", pasted, answer)?.nodes).toEqual(["n2"]);
   expect(toolPlaces("studio_edit", input, "broken")).toBeUndefined();
 });

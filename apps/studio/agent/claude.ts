@@ -19,6 +19,9 @@ const KEYS = [
   "CLAUDE_CODE_USE_FOUNDRY",
 ];
 
+/** A person can take their time to answer a request for permission. */
+const PATIENCE_MS = 7 * 24 * 60 * 60 * 1000;
+
 /**
  * Claude Code tells the model the email address of the account it is logged in with, and has no
  * setting against it. So a login is only used if the person asks for that.
@@ -39,6 +42,8 @@ function environment(emptyConfig: string) {
     CLAUDE_CODE_DISABLE_AUTO_MEMORY: "1",
     CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: "1",
     ENABLE_CLAUDEAI_MCP_SERVERS: "false",
+    // A call that waits for the person is not stuck.
+    CLAUDE_CODE_MCP_TOOL_IDLE_TIMEOUT: "0",
   };
 }
 
@@ -96,7 +101,9 @@ export class Claude implements Provider {
           ...thinking(this.model),
           // No shell, no files, no web. Only the server below.
           tools: [],
-          mcpServers: { [SERVER]: { type: "stdio", ...turn.mcp } },
+          mcpServers: {
+            [SERVER]: { type: "stdio", ...turn.mcp, timeout: PATIENCE_MS },
+          },
           strictMcpConfig: true,
           allowedTools: [PREFIX + "*"],
           permissionPrompts: "none",

@@ -117,6 +117,11 @@ impl Studio {
         }
     }
 
+    /// Whether this serves the chat of Studio, which waits for an answer as long as it takes.
+    pub fn is_chat(&self) -> bool {
+        self.borrowed.is_some()
+    }
+
     pub fn touch(&self) {
         if let Ok(mut used) = self.used.lock() {
             *used = Instant::now();

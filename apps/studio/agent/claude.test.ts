@@ -5,7 +5,7 @@ import type { AddressInfo } from "node:net";
 import { homedir, tmpdir, userInfo } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { defaultScope, delegateTask } from "../src/client/review";
+import { approveScope, defaultScope, delegateTask } from "../src/client/review";
 import { Claude, DEFAULT_MODEL } from "./claude";
 import { AgentRunner } from "./runner";
 import { PIXEL, pretendCanvas, PROFILE, Workspace } from "./testing";
@@ -69,7 +69,13 @@ function readable(body: Body) {
     .concat("\n");
 }
 
-const options = { skip: !!process.env.NOX_SKIP_STUDIO_SERVER, timeout: 60_000 };
+const options = {
+  skip: !!process.env.NOX_SKIP_STUDIO_SERVER,
+  timeout: 60_000 + 2 * Number(process.env.NOX_STUDIO_TEST_WAIT ?? 0),
+};
+
+/** Set it to more than two minutes to see that nothing in the SDK loses patience either. */
+const WAIT_MS = Number(process.env.NOX_STUDIO_TEST_WAIT ?? 3000);
 
 /** The real SDK and the real tools with a pretended model, to see what leaves this machine. */
 describe("Claude provider", options, () => {
@@ -243,6 +249,49 @@ describe("Claude provider", options, () => {
       expect(sent).not.toContain(secret);
     expect(sent).not.toMatch(new RegExp(`\\b${userInfo().username}\\b`, "i"));
     expect(sent).not.toMatch(/userEmail|[\w.]+@[\w-]+\.(com|org|net)\b/);
+  });
+
+  it("gets one answer to a request for permission, whenever that comes", async () => {
+    workspace = await Workspace.start({ "profile.tsx": PROFILE });
+    const human = await workspace.client();
+    const { document } = await human.call("document.open", {
+      path: "profile.tsx",
+    });
+    await pretend([
+      {
+        type: "tool_use",
+        id: "toolu_ask",
+        name: "mcp__nox-studio__studio_request_scope",
+        input: { reason: "A chart", imports: ["charts"], wait_seconds: 1 },
+      },
+      { type: "text", text: "Thank you." },
+    ]);
+    const { server, stateDir } = workspace;
+    runner = new AgentRunner({ server, stateDir, provider: new Claude() });
+    const prompt = "Add a chart";
+    const { chat, session } = await runner.start({
+      prompt,
+      approver: human.session,
+    });
+    const scope = defaultScope({ document: document.id });
+    const task = await delegateTask(human, {
+      summary: prompt,
+      actor: session,
+      scope,
+    });
+    const now = () => human.state!.tasks.find((t) => t.id === task.id)!;
+    await vi.waitFor(() => expect(now().expansion).toBeTruthy(), 30_000);
+    await new Promise((resolve) => setTimeout(resolve, WAIT_MS));
+    const turns = () => bodies.filter((b) => b.tools?.length);
+    expect(turns()).toHaveLength(1);
+    await approveScope(human, now());
+    await new Promise<void>((resolve) =>
+      runner.follow(chat, 0, (e) => e.type === "done" && resolve()),
+    );
+    expect(turns()).toHaveLength(2);
+    const told = JSON.stringify(turns()[1].messages.at(-1));
+    expect(told).toContain("approved");
+    expect(told).toContain("charts");
   });
 
   it("uses a login of Claude Code only if the person allows it", async () => {

@@ -255,6 +255,25 @@ export type ChangeLine = {
   /** It is about elements that can be seen. */
   layout?: boolean;
 };
+/** So many names of a module are in a line. */
+const NAMED = 3;
+/** Imports as one line, such as “useState from react, Table, Text and 2 more from @lesomnus/nox”. */
+function fromAll(imports: ChangeSummary["importsAdded"]) {
+  const modules = new Map<string, string[]>();
+  for (const { module, name } of imports)
+    modules.set(module, [...(modules.get(module) ?? []), name]);
+  return [...modules]
+    .map(([module, names]) => {
+      // One more is as short as its name.
+      const some = names.length > NAMED + 1 ? names.slice(0, NAMED) : names;
+      const rest = names.length - some.length;
+      const all = rest ? [...some, `${rest} more`] : some;
+      const last = all.length > 1 ? ` and ${all.at(-1)}` : all[0];
+      return `${all.slice(0, -1).join(", ")}${last} from ${module}`;
+    })
+    .join("; ");
+}
+
 /** What changed, in lines such as "Added ProfileCard.toggleFollow". */
 export function changeLines({
   symbolsChanged,
@@ -269,14 +288,17 @@ export function changeLines({
       text: `${verbs[s.change]} ${symbol(s.name)}`,
       ...(s.name.endsWith(".jsx") && { layout: true }),
     })),
-    ...importsAdded.map((i) => ({
-      kind: "added" as const,
-      text: `Imported ${i.name} from ${i.module}`,
-    })),
-    ...importsRemoved.map((i) => ({
-      kind: "removed" as const,
-      text: `No longer imports ${i.name} from ${i.module}`,
-    })),
+    ...(importsAdded.length
+      ? [{ kind: "added" as const, text: `Imported ${fromAll(importsAdded)}` }]
+      : []),
+    ...(importsRemoved.length
+      ? [
+          {
+            kind: "removed" as const,
+            text: `No longer imports ${fromAll(importsRemoved)}`,
+          },
+        ]
+      : []),
   ];
 }
 /** The same lines as plain text. */

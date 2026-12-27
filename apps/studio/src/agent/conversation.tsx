@@ -20,7 +20,12 @@ import { Glyph } from "../icons";
 import { Inline, Markdown } from "./markdown";
 import { reveal } from "../canvas/view";
 import {
-  current,
+  firstSentence,
+  isHandedIn,
+  latestThought,
+  tellingParts,
+} from "./prose";
+import {
   getState,
   hover,
   layerById,
@@ -28,7 +33,7 @@ import {
   selectAll,
   useStudio,
 } from "../state/store";
-import { timeText } from "./progress";
+import { Elapsed, idsNow, timeText } from "./progress";
 import { editTurn, refreshChats, retryTurn, useAssistant } from "./state";
 import { isMine, TaskCard, useServer } from "./task-card";
 
@@ -233,6 +238,7 @@ function Picture({ url, label }: { url: string; label: string }) {
 
 const endings: Partial<Record<NonNullable<ChatTurn["outcome"]>, string>> = {
   cancelled: "Stopped. Nothing was changed.",
+  stopped: "Stopped before you answered. What was done so far is in the draft.",
   interrupted: "Studio restarted during this request. Its draft was discarded.",
 };
 function Turn({
@@ -290,7 +296,7 @@ function Turn({
           </div>
         )}
       </Request>
-      {groups(parts).map((group, index) =>
+      {groups(tellingParts(parts)).map((group, index) =>
         Array.isArray(group) ? (
           <Lookups key={index} parts={group} chat={chat} />
         ) : group.type === "text" ? (
@@ -318,12 +324,12 @@ function Turn({
           </div>
         ),
       )}
-      {running && !busy && (
+      {running && !busy && !isHandedIn(turn) && (
         <p className="card-line" role="status">
           <ActivityDots className="working-dots" />
           {thought.trim() ? (
             <span className="thought" role="presentation" aria-hidden="true">
-              <Inline text={thought.trim()} />
+              {latestThought(thought)}
             </span>
           ) : status === "waiting" ? (
             "Starting…"
@@ -332,8 +338,10 @@ function Turn({
           )}
         </p>
       )}
+      {(!children || outcome === "stopped") && ending && (
+        <p className="card-line">{ending}</p>
+      )}
       {children}
-      {!children && ending && <p className="card-line">{ending}</p>}
       {usage && status === "done" && (
         <p className="usage" title={usageTitle(usage)}>
           {count(usage.input + usage.output)} tokens
@@ -356,7 +364,21 @@ const alone = new Set(["studio_edit", "studio_request_scope"]);
 /** Edits stand on their own. Reading and checking between them is one line. */
 function groups(parts: ChatPart[]) {
   const result: (ChatPart | ToolPart[])[] = [];
+  const asked = new Map(
+    parts.flatMap((p) =>
+      p.type === "tool" && p.name === "studio_request_scope"
+        ? [[p.title, p]]
+        : [],
+    ),
+  );
   for (const part of parts) {
+    // An agent elsewhere asks again until there is an answer. That is one question.
+    if (
+      part.type === "tool" &&
+      part.name === "studio_request_scope" &&
+      asked.get(part.title) !== part
+    )
+      continue;
     const last = result.at(-1);
     if (part.type !== "tool" || alone.has(part.name)) result.push(part);
     else if (Array.isArray(last)) last.push(part);
@@ -365,9 +387,9 @@ function groups(parts: ChatPart[]) {
   return result;
 }
 
-/** What the agent thought before a step. The first line tells whether the rest is of interest. */
+/** What the agent thought before a step, as one line. All of it is a click away. */
 function Thought({ text }: { text: string }) {
-  const [first, ...rest] = text.split(/\n+/);
+  const { first } = firstSentence(text);
   return (
     <Row
       state="done"
@@ -378,7 +400,7 @@ function Thought({ text }: { text: string }) {
         </span>
       }
     >
-      {rest.length > 0 && <Markdown text={rest.join("\n\n")} />}
+      <Markdown text={text} />
     </Row>
   );
 }
@@ -388,6 +410,7 @@ function Row({
   glyph = "check",
   title,
   open: initial,
+  aside,
   children,
 }: {
   state: ToolPart["state"];
@@ -395,6 +418,8 @@ function Row({
   glyph?: string;
   title: React.ReactNode;
   open?: boolean;
+  /** Stays in sight next to a long title. */
+  aside?: React.ReactNode;
   children?: React.ReactNode;
 }) {
   const [chosen, setChosen] = useState<boolean>();
@@ -426,6 +451,7 @@ function Row({
           />
         )}
         <span>{title}</span>
+        {aside}
         {children && <Glyph name="chevron" size={12} />}
       </Head>
       {open && <div className="tool-detail">{children}</div>}
@@ -433,26 +459,28 @@ function Row({
   );
 }
 
-/** Selects the layer a step was about, if it still is on the canvas. */
+/** Selects the layers that steps were about, if they still are on the canvas. */
 function StepLink({
   places,
-  index,
+  steps,
   children,
 }: {
   places: Places | undefined;
-  index: number;
+  /** By their places in the edit. */
+  steps: number[];
   children: React.ReactNode;
 }) {
-  const node = places?.nodes[index];
+  const nodes = steps.flatMap((index) => places?.nodes[index] ?? []);
   const file = useStudio((s) => s.model.file);
   // One that goes away under the pointer says no goodbye.
   const pointed = useRef(false);
   useEffect(() => () => void (pointed.current && hover("")), []);
-  if (!node || places!.path !== file) return children;
+  if (!nodes.length || places!.path !== file) return children;
+  const found = () =>
+    idsNow(nodes, places!.revision).filter((id) => layerById(getState(), id));
   const point = (on: boolean) => {
     pointed.current = on;
-    const id = on ? current(node, places!.revision) : "";
-    hover(layerById(getState(), id) ? id : "");
+    hover((on && found()[0]) || "");
   };
   return (
     <button
@@ -465,11 +493,10 @@ function StepLink({
       onFocus={() => point(true)}
       onBlur={() => point(false)}
       onClick={() => {
-        const id = current(node, places!.revision);
-        if (!layerById(getState(), id))
-          return notify("This element is not there any more.");
-        selectAll([id]);
-        reveal(id);
+        const ids = found();
+        if (!ids.length) return notify("This element is not there any more.");
+        selectAll(ids);
+        reveal(ids.at(-1)!);
       }}
     >
       {children}
@@ -477,12 +504,35 @@ function StepLink({
   );
 }
 
+/** A request for more permissions, with what became of it. The reason is one click away. */
+function Question({ part }: { part: ToolPart }) {
+  const { state, title, asks, at, detail, steps = [] } = part;
+  const waits = state === "running" && !!asks;
+  const text = waits
+    ? `Waiting for you to allow ${asks}`
+    : asks && detail && state === "done"
+      ? // “You allowed it”, or not.
+        detail.replace(/ it$/, "") + ` ${asks}`
+      : [title.replace(/\.$/, ""), detail].filter(Boolean).join(". ");
+  return (
+    <Row
+      state={state}
+      glyph="lock"
+      title={text}
+      aside={waits && <Elapsed since={at} />}
+    >
+      {steps.length > 0 && <p className="tool-reason">{steps.join(" ")}</p>}
+    </Row>
+  );
+}
+
 function Edit({ part, open }: { part: ToolPart; open: boolean }) {
   const { places } = part;
   const { state, title, steps = [], detail } = part;
-  const several = steps.length > 1;
-  if (part.name === "studio_request_scope")
-    return <Row state={state} title={detail ? `${title} ${detail}.` : title} />;
+  const lines =
+    part.groups ?? steps.map((text, index) => ({ text, steps: [index] }));
+  const several = lines.length > 1;
+  if (part.name === "studio_request_scope") return <Question part={part} />;
   return (
     <Row
       state={state}
@@ -491,8 +541,11 @@ function Edit({ part, open }: { part: ToolPart; open: boolean }) {
         several ? (
           title
         ) : (
-          <StepLink places={detail ? undefined : places} index={0}>
-            <Inline text={steps[0] ?? title} />
+          <StepLink
+            places={detail ? undefined : places}
+            steps={lines[0]?.steps ?? []}
+          >
+            <Inline text={lines[0]?.text ?? title} />
           </StepLink>
         )
       }
@@ -502,10 +555,10 @@ function Edit({ part, open }: { part: ToolPart; open: boolean }) {
           {detail && <p className="tool-problem">{detail}</p>}
           {several && (
             <ul>
-              {steps.map((step, index) => (
+              {lines.map(({ text, steps }, index) => (
                 <li key={index}>
-                  <StepLink places={places} index={index}>
-                    <Inline text={step} />
+                  <StepLink places={places} steps={steps}>
+                    <Inline text={text} />
                   </StepLink>
                 </li>
               ))}

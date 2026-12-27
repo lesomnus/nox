@@ -20,9 +20,13 @@ export type AgentStatus = {
   /** How to connect an agent the person already runs. Contains no secret. */
   external: { config: string; command: string };
 };
-/** How a turn ended. After `review` the task waits for `commitTask` or `discardTask`. */
+/**
+ * How a turn ended. After `review` the task waits for `commitTask` or `discardTask`, and after
+ * `stopped` as well: the person stopped the agent while it waited for a permission.
+ */
 export type Outcome =
   | "review"
+  | "stopped"
   | "saved"
   | "answered"
   | "cancelled"
@@ -59,6 +63,8 @@ export type Usage = {
   /** In US dollars, as the provider estimates it. */
   cost?: number;
 };
+/** Steps of an edit that are told in one line, by their places in `steps`. */
+export type StepGroup = { text: string; steps: number[] };
 /** The layers each step of an edit was about, in the version it made. */
 export type Places = {
   path: string;
@@ -96,6 +102,12 @@ type EventData =
       state: ToolState;
       /** What an edit does, one line per command. */
       steps?: string[];
+      /** The same with everything alike in one line. */
+      groups?: StepGroup[];
+      /** What a request for permission is about, which is open while the call runs. */
+      asks?: string;
+      /** When the agent asked. */
+      at?: number;
       /** While it runs, in the version that the agent changes. */
       places?: Places;
       detail?: string;
@@ -142,6 +154,9 @@ export type ChatPart =
       title: string;
       state: ToolState;
       steps?: string[];
+      groups?: StepGroup[];
+      asks?: string;
+      at?: number;
       places?: Places;
       detail?: string;
       image?: string;
@@ -384,7 +399,10 @@ export class Chat {
     });
   }
 
-  /** Stops the running turn and discards what it changed. */
+  /**
+   * Stops the running turn and discards what it changed. An agent that waits for a permission
+   * leaves it for review.
+   */
   async cancel() {
     await request(this.options, `/chats/${this.id}/cancel`, {});
   }

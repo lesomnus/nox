@@ -149,7 +149,7 @@ type Input = {
 };
 
 /** Whether a call changes the draft. */
-const edits = (name: string, input: unknown) =>
+export const edits = (name: string, input: unknown) =>
   name === "studio_edit" && !(input as Input | undefined)?.dry_run;
 
 /** One line for the chat about a tool call. */
@@ -209,17 +209,22 @@ export function toolTitle(name: string, input: unknown) {
 
 type Command = Record<string, unknown> & { type?: string };
 
-type Listed = { id: string; name: string; new?: boolean };
+type Listed = {
+  id: string;
+  name: string;
+  depth?: number;
+  new?: boolean;
+  properties?: Record<string, unknown>;
+};
 /** A layer in an answer, which is one line if its values are in the source next to it. */
-function listed(layer: string | Listed): Listed[] {
+export function listed(layer: string | Listed): Listed[] {
   if (typeof layer !== "string") return [layer];
-  const [, id, name] = /^\s*(\S+) (.*?) :\d+(?: \[|$)/.exec(layer) ?? [];
-  return id ? [{ id, name }] : [];
+  const [, indent, id, name] =
+    /^( *)(\S+) (.*?) :\d+(?: \[|$)/.exec(layer) ?? [];
+  return id ? [{ id, name, depth: indent.length / 2 }] : [];
 }
-type Answer = {
-  path?: string;
+export type Answer = {
   revision?: string;
-  valid?: boolean;
   layers?: (string | Listed)[];
   /** Runs such as `n5..n40 -> n6..n41`. */
   renumbered?: string[];
@@ -228,7 +233,7 @@ type Answer = {
 };
 
 /** Which node an ID of the version before an edit is now, or null if it is gone. */
-function moves({ renumbered = [], removed = [] }: Answer) {
+export function moves({ renumbered = [], removed = [] }: Answer) {
   const run = (text: string) => {
     const [, kind, from, to = from] =
       /^([a-z])(\d+)(?:\.\.[a-z](\d+))?$/.exec(text) ?? [];
@@ -251,116 +256,6 @@ function moves({ renumbered = [], removed = [] }: Answer) {
   };
 }
 
-/** The names of the nodes in each file, by their IDs. */
-export type Names = ReadonlyMap<string, ReadonlyMap<string, string>>;
-
-/** What the nodes are called after a tool returned, if it told anything of them. */
-export function layerNames(result: string, before: Names): Names {
-  const now = new Map(before);
-  const take = (answer: Answer) => {
-    const { path, layers, valid } = answer;
-    if (!path || valid || !Array.isArray(layers)) return;
-    const next = new Map<string, string>();
-    // An edit tells only what it changed.
-    if (!layers.some((l) => typeof l === "string")) {
-      const moved = moves(answer);
-      for (const [id, name] of before.get(path) ?? []) {
-        const to = moved(id);
-        if (to) next.set(to, name);
-      }
-    }
-    for (const { id, name } of layers.flatMap(listed)) next.set(id, name);
-    now.set(path, next);
-  };
-  try {
-    const answer: Answer = JSON.parse(result);
-    for (const file of answer.files ?? [answer]) take(file);
-  } catch {
-    // It was a picture, or text.
-  }
-  return now;
-}
-
-/** What an edit does, one line per command, for somebody who does not read code. */
-export function toolSteps(
-  name: string,
-  input: unknown,
-  files: Names,
-): string[] {
-  const { path, commands } = (input ?? {}) as Input;
-  const names = files.get(String(path)) ?? new Map<string, string>();
-  if (!edits(name, input) || !Array.isArray(commands)) return [];
-  const node = (id: unknown) => names.get(String(id)) ?? "an element";
-  const symbol = (value: unknown) => `\`${value}\``;
-  const component = (value: unknown) => String(value).split(".").at(-1);
-  const declared = (code: unknown) => {
-    const [, found] =
-      String(code).match(/(?:const|let|function|class)\s+([\w$]+)/) ?? [];
-    return found ? symbol(found) : "code";
-  };
-  const element = (code: unknown) =>
-    String(code).match(/<([A-Za-z][\w.]*)/)?.[1] ?? "an element";
-  const text = (value: unknown) => {
-    const line = String(value).replace(/\s+/g, " ");
-    return line.length > 60 ? line.slice(0, 59) + "…" : line;
-  };
-  const describe = (c: Command): string | string[] => {
-    switch (c.type) {
-      case "set":
-        return c.name === "content"
-          ? `Changed the text of ${node(c.id)} to “${text(c.value)}”`
-          : `Changed ${c.name} on ${node(c.id)} to ${text(c.value)}`;
-      case "unset":
-        return `Reset ${c.name} on ${node(c.id)}`;
-      case "insert":
-        return `Added ${component(c.name)} to ${node(c.id)}`;
-      case "move":
-        return `Moved ${node(c.id)}`;
-      case "reparent":
-        return `Moved ${node(c.id)} into ${node(c.parent)}`;
-      case "wrap":
-        return `Put ${component(c.name)} around ${node(c.id)}${c.to === undefined || c.to === c.id ? "" : " and its siblings"}`;
-      case "unwrap":
-        return `Removed ${node(c.id)} and kept its content`;
-      case "retag":
-        return `Turned ${node(c.id)} into ${component(c.name)}`;
-      case "paste":
-        return `Added ${element(c.source)} to ${node(c.id)}`;
-      case "duplicate":
-        return `Duplicated ${node(c.id)}`;
-      case "remove":
-        return `Removed ${node(c.id)}`;
-      case "batch":
-        return Array.isArray(c.commands) ? c.commands.flatMap(describe) : [];
-      case "extract":
-        return `Made a component ${c.name} of ${node(c.id)}${c.to === undefined || c.to === c.id ? "" : " and its siblings"}`;
-      case "expose":
-        return `Made ${c.name === "content" ? "the text" : c.name} of ${node(c.id)} the property ${c.as} of its component`;
-      case "add_state":
-        return `Added state ${symbol(c.name)} to ${c.component}`;
-      case "add_function":
-      case "add_const":
-        return `Added ${declared(c.code)} to ${c.component}`;
-      case "remove_declaration":
-        return `Removed ${symbol(c.symbol)}`;
-      case "replace_declaration":
-      case "replace_body":
-        return `Rewrote ${symbol(c.symbol)}`;
-      case "add_import":
-        return `Imported ${symbol(c.name)} from ${c.module}`;
-      case "remove_import":
-        return `Removed the import of ${symbol(c.name)}`;
-      case "set_attribute":
-        return `Set ${c.name} on ${node(c.id)}`;
-      case "insert_jsx":
-        return `Added ${element(c.code)} to ${node(c.id)}`;
-      default:
-        return "Rewrote a part of the code";
-    }
-  };
-  return commands.flatMap(describe);
-}
-
 /** The layers that a call is about while it runs, as the agent named them. */
 export function toolTargets(name: string, input: unknown): Places | undefined {
   const { path, revision, commands } = (input ?? {}) as Input;
@@ -374,7 +269,7 @@ export function toolTargets(name: string, input: unknown): Places | undefined {
   return { path, revision, nodes: commands.flatMap(find) };
 }
 
-/** The layers the steps of an edit are about, one for each line of `toolSteps`. */
+/** The layers the steps of an edit are about, one for each step of `describeEdit`. */
 export function toolPlaces(
   name: string,
   input: unknown,
@@ -393,8 +288,8 @@ export function toolPlaces(
       const made =
         c.type === "insert"
           ? c.name
-          : c.type === "insert_jsx" &&
-            /^\s*<([\w.]+)/.exec(String(c.code))?.[1];
+          : (c.type === "insert_jsx" || c.type === "paste") &&
+            /^\s*<([\w.]+)/.exec(String(c.code ?? c.source))?.[1];
       const at = made ? added.findIndex((l) => l.name === made) : -1;
       // The next one with this name is of the next command.
       if (at >= 0) return added.splice(at, 1)[0].id;
