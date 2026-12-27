@@ -1,8 +1,8 @@
 import { paletteItem } from "../../../../tooling/catalog";
-import { toggleShown } from "./actions";
+import { revealWhenShown } from "../canvas/view";
 import { isForeign } from "./nesting";
 import { emptySlots } from "./slots";
-import { activeLayer, getState, insert, subscribe } from "./store";
+import { activeLayer, getState, insert, openFresh, subscribe } from "./store";
 import { insertPart } from "./table";
 
 /** Components that are closed until something opens them, so a new one would not be seen. */
@@ -24,7 +24,7 @@ function homeIn(parent: string, component: string) {
     : undefined;
 }
 
-/** Adds a component and selects it. A dialog or a drawer is shown while designing. */
+/** Adds a component and selects it. A dialog or a drawer is shown for as long as it is selected. */
 export async function insertShown(
   parent: string,
   name: string,
@@ -44,7 +44,8 @@ export async function insertShown(
     const layer = activeLayer(state);
     if (state.model.revision === before || layer?.name !== component)
       return false;
-    if (!state.opened.ids.includes(layer.id)) toggleShown(layer.id);
+    openFresh(layer.id);
+    revealWhenShown(layer.id);
     return true;
   };
   if (show()) return done;

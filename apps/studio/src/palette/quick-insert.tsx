@@ -14,6 +14,7 @@ import {
   catalogName,
   fitsRoot,
   homeless,
+  isFull,
   refusalOfNew,
 } from "../state/nesting";
 import { insertShown } from "../state/overlays";
@@ -69,7 +70,9 @@ export function QuickInsert() {
                 : l;
               return home || [];
             });
-            const [home] = homes;
+            // One that is full comes last, as in `insertTarget`.
+            const home =
+              homes.find((l) => at || !isFull(layers, l, name)) ?? homes[0];
             const isFirst = !slot && fitsRoot(layers, name);
             const fits = !item.problem && (isFirst || !!home);
             const suit =

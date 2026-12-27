@@ -16,6 +16,7 @@ import {
   noProject,
   paletteItem,
   specifierOf,
+  fromOf,
   type ComponentName,
   type LayerScope,
   type Path,
@@ -201,7 +202,9 @@ const brief = (spec: PropField): Partial<WireProperty> => ({
   ...(spec.signed && { signed: true }),
   ...(spec.required && { required: true }),
   ...(spec.slot && { slot: true }),
-  ...(spec.default !== undefined && { default: spec.default }),
+  ...(spec.default !== undefined
+    ? { default: spec.default }
+    : spec.coded && { coded: true }),
 });
 /** Whether elements can be the value of a property. */
 const takesElements = (spec: PropField) =>
@@ -344,9 +347,13 @@ export function inspect(
     if (kind.declaration) {
       for (const [name, spec] of declaredProps(ast, kind.declaration))
         if (!specs.has(name)) specs.set(name, spec);
-      for (const [name, value] of defaultsOf(kind.declaration)) {
+      for (const [name, value] of defaultsOf(ast, kind.declaration)) {
         const spec = specs.get(name);
-        if (spec) specs.set(name, { ...spec, default: value });
+        if (spec)
+          specs.set(name, {
+            ...spec,
+            ...(value === undefined ? { coded: true } : { default: value }),
+          });
       }
     }
     for (const attr of tag?.attributes.properties ?? []) {
@@ -805,6 +812,15 @@ export function inspect(
     const module = specifierOf(project, file, item.from, all.map(moduleIn));
     const names = single ? tag : [name];
     return { tag, changes: [createImport(ast, module, names, style)] };
+  }
+  /** How this file names one in its directory, and that one this file. */
+  function neighbor(path: string) {
+    const used = ast.statements.flatMap((s) =>
+      ts.isImportDeclaration(s) && ts.isStringLiteral(s.moduleSpecifier)
+        ? [s.moduleSpecifier.text]
+        : [],
+    );
+    return specifierOf(project, file, fromOf(project, path, used), used);
   }
   /** The layers directly inside an element, without those that code puts there. */
   const inside = (node: Element) =>
@@ -1485,7 +1501,12 @@ export function inspect(
       if (module !== undefined) {
         const changes = [
           cut,
-          createImport(ast, module, [name], style),
+          createImport(
+            ast,
+            neighbor(file.replace(/[^/]*$/, `${module.slice(2)}.tsx`)),
+            [name],
+            style,
+          ),
           ...exportTypes(ast, types, style),
         ];
         const start = shift(changes.slice(1), range.start);
@@ -2094,7 +2115,9 @@ export function inspect(
         return line ? [line + newline] : [];
       });
       if (types.size)
-        lines.push(importTypes(ast, file, [...types], style) + newline);
+        lines.push(
+          importTypes(ast, neighbor(file), [...types], style) + newline,
+        );
       return `${directives.join("")}${lines.join("")}${lines.length ? newline : ""}`;
     },
     /** The source without the import of a component, which nothing may use. */

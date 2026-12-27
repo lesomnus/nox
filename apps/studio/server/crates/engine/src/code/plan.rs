@@ -618,6 +618,7 @@ impl<'a> File<'a> {
         let last = imports().next_back();
         let quote = last
             .and_then(|(_, import)| self.text(import.source).chars().next())
+            .or_else(|| self.style.quoted("").chars().next())
             .unwrap_or('"');
         let semicolon = match last {
             Some((item, _)) => self.semicolon([item]),

@@ -17,6 +17,18 @@ pub struct Project {
     /// How a file can name a directory of the app: `@/` and `/src/`.
     #[serde(default)]
     pub aliases: Vec<(String, String)>,
+    /// How most files of the app import others, for one that has no such import yet.
+    #[serde(default)]
+    pub imports: Imports,
+}
+
+#[derive(Debug, Clone, Default, Deserialize)]
+pub struct Imports {
+    /// What they write at the end of a module: nothing, `.js`, or `.tsx` for the extension that it
+    /// has.
+    pub ending: String,
+    /// Whether they use an alias for another directory.
+    pub alias: bool,
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -139,8 +151,8 @@ impl Project {
         self.components.iter().any(|c| c.modules.contains(&path))
     }
 
-    /// The module with an extension if the file writes those, whatever the rest of the app does.
-    fn ending(&self, module: &str, used: &[&str]) -> String {
+    /// The imports of other code of the app.
+    fn own<'u>(&self, used: &[&'u str]) -> Vec<&'u str> {
         let is_own = |u: &&str| {
             u.starts_with("./")
                 || u.starts_with("../")
@@ -153,8 +165,34 @@ impl Project {
                 && (u.rsplit_once('.'))
                     .is_some_and(|(_, end)| !end.is_empty() && end.chars().all(word))
         };
-        let own: Vec<&str> = used.iter().copied().filter(is_own).collect();
-        let own: Vec<&str> = own.into_iter().filter(|u| !is_other(u)).collect();
+        let own = used.iter().copied().filter(is_own);
+        own.filter(|u| !is_other(u)).collect()
+    }
+
+    /// What a new import of a file names, as `from` of a component does. `path` is relative to the
+    /// root.
+    pub fn from_of(&self, path: &str, used: &[&str]) -> String {
+        let own = self.own(used);
+        let sources = |u: &&str| matches!(code_ending(u), Some(".ts" | ".tsx"));
+        let ending = if own.is_empty() {
+            self.imports.ending.as_str()
+        } else if own.iter().any(|u| code_ending(u).is_none()) {
+            ""
+        } else if own.iter().any(sources) {
+            ".tsx"
+        } else {
+            ".js"
+        };
+        match (ending, code_ending(path)) {
+            ("", _) => module_of_file(path),
+            (".js", Some(end)) => format!("/{}.js", &path[..path.len() - end.len()]),
+            _ => format!("/{path}"),
+        }
+    }
+
+    /// The module with an extension if the file writes those, whatever the rest of the app does.
+    fn ending(&self, module: &str, used: &[&str]) -> String {
+        let own = self.own(used);
         if own.is_empty() {
             return module.into();
         }
@@ -176,16 +214,24 @@ impl Project {
         }
         let module = &self.ending(module, used);
         let path = &module[1..];
-        for (name, target) in &self.aliases {
+        let mut from: Vec<&str> = file.split('/').collect();
+        from.pop();
+        let to: Vec<&str> = path.split('/').collect();
+        let is_near = from == to[..to.len() - 1];
+        let is_first = self.own(used).is_empty();
+        let aliases = if is_near && used.iter().any(|u| u.starts_with("./")) {
+            &[]
+        } else {
+            self.aliases.as_slice()
+        };
+        for (name, target) in aliases {
             if let Some(rest) = module.strip_prefix(target.as_str())
-                && used.iter().any(|u| u.starts_with(name.as_str()))
+                && (used.iter().any(|u| u.starts_with(name.as_str()))
+                    || (is_first && !is_near && self.imports.alias))
             {
                 return format!("{name}{rest}");
             }
         }
-        let mut from: Vec<&str> = file.split('/').collect();
-        from.pop();
-        let to: Vec<&str> = path.split('/').collect();
         let shared = (from.iter().zip(&to[..to.len() - 1]))
             .take_while(|(a, b)| a == b)
             .count();
