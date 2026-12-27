@@ -25,7 +25,7 @@ import {
 } from "../state/parts";
 import { nameOfLayer, runChoice, setProps } from "../state/store";
 import { Field, LockedField, Row, type FieldProps } from "./fields";
-import { labelOf, spokenName, spokenWithin, within } from "./sections";
+import { isNox, labelOf, spokenName, spokenWithin, within } from "./sections";
 
 /** What something new begins with, or nothing if only code can give all it needs. */
 export function starter(spec: PropField): Value | undefined {
@@ -171,6 +171,7 @@ function Members({ layer, field }: FieldProps) {
       {rest && (
         <OwnName
           label={`Another name in ${spokenWithin(field.name, layer)}`}
+          emoji={isNox(layer)}
           taken={parts.map((p) => p.name)}
           add={(name) =>
             void setProps(layer.id, {
@@ -186,10 +187,13 @@ function Members({ layer, field }: FieldProps) {
 /** Where any name can be, such as that of another emoji, one can be typed. */
 function OwnName({
   label,
+  emoji,
   taken,
   add,
 }: {
   label: string;
+  /** What the names of Nox are for. Those of the app can mean anything. */
+  emoji: boolean;
   taken: readonly (string | undefined)[];
   add: (name: string) => void;
 }) {
@@ -205,7 +209,11 @@ function OwnName({
         if (!own) return;
         if (taken.includes(own)) return setProblem(`${own} is there already.`);
         if (!isRestName(own))
-          return setProblem("Type an emoji, or a short name without spaces.");
+          return setProblem(
+            emoji
+              ? "Type an emoji, or a short name without spaces."
+              : "Type a name of up to 32 characters, without spaces and slashes.",
+          );
         setName("");
         add(own);
       }}
@@ -214,7 +222,7 @@ function OwnName({
         aria-label={label}
         aria-invalid={!!problem || undefined}
         aria-describedby={problem ? id : undefined}
-        placeholder="Another emoji or name"
+        placeholder={emoji ? "Another emoji or name" : "Another name"}
         value={name}
         onChange={(e) => {
           setName(e.target.value);
