@@ -5,6 +5,7 @@ import {
   Button,
   DescriptionList,
   Section,
+  SectionColumn,
   SectionGroup,
   SectionHeading,
   SectionLayout,
@@ -302,5 +303,38 @@ export const Actions: Story = {
         </Button>
       </SectionLayout>
     );
+  },
+};
+
+export const ResponsiveColumns: Story = {
+  args: {
+    maxWidth: "none",
+    children: (
+      <>
+        <SectionGroup aria-label="Directory" columns="2fr 3fr" collapseAt={640}>
+          <SectionColumn>
+            <Section>Profile</Section>
+            <Section>Directory</Section>
+            <SectionGroup columns={2}>
+              <Section>Password</Section>
+              <Section>Account</Section>
+            </SectionGroup>
+          </SectionColumn>
+          <SectionColumn>
+            <Section>Hosts</Section>
+            <Section>Connections</Section>
+          </SectionColumn>
+        </SectionGroup>
+        <SectionGroup
+          aria-label="Permissions"
+          columns={2}
+          collapseAt={640}
+          reverseOnCollapse
+        >
+          <Section>Bindings</Section>
+          <Section>Methods</Section>
+        </SectionGroup>
+      </>
+    ),
   },
 };

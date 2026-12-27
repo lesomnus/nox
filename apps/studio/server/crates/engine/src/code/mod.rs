@@ -28,6 +28,7 @@ pub use restore::{Extraction, Merge};
 use std::collections::HashMap;
 
 use crate::Engine;
+use crate::catalog::nearest;
 use crate::document::{Tracker, revision};
 use crate::edit::{Change, Edited as Step};
 use crate::error::EditError;
@@ -87,6 +88,11 @@ impl Engine {
             for (at, command) in commands.iter().enumerate() {
                 index = at;
                 batch.run(command)?;
+                batch.note_names(at);
+            }
+            if let Err((at, error)) = batch.name_all() {
+                index = at;
+                return Err(error);
             }
             batch.prune()?;
             Ok(batch.finish(file))
@@ -288,6 +294,12 @@ struct Batch<'a> {
     left: Vec<String>,
     /// What the present code command adds to the top level.
     made: Option<String>,
+    /// What JSX names although nothing in the file has the name, and the command that brought it.
+    unnamed: Vec<(String, usize)>,
+    /// What was so before.
+    unknown: Vec<String>,
+    /// The engine writes an import of Nox itself, which needs no permission.
+    own_import: bool,
 }
 
 impl<'a> Batch<'a> {
@@ -314,7 +326,83 @@ impl<'a> Batch<'a> {
             dropped: Vec::new(),
             left: Vec::new(),
             made: None,
+            unnamed: Vec::new(),
+            unknown: unknown_names(source, &syntax()?),
+            own_import: false,
         })
+    }
+
+    /// Later commands can still declare or import what this one uses.
+    fn note_names(&mut self, index: usize) {
+        for name in unknown_names(&self.source, &self.syntax) {
+            let is_noted = self.unnamed.iter().any(|(noted, _)| *noted == name);
+            if !is_noted && !self.unknown.contains(&name) {
+                self.unnamed.push((name, index));
+            }
+        }
+    }
+
+    /// Imports the components of Nox that code uses. Anything else without a meaning would only
+    /// fail once the screen runs.
+    fn name_all(&mut self) -> Result<(), (usize, CodeError)> {
+        for (name, index) in std::mem::take(&mut self.unnamed) {
+            if !unknown_names(&self.source, &self.syntax).contains(&name) {
+                continue;
+            }
+            let catalog = &self.engine.catalog;
+            let refused = |error| (index, error);
+            if catalog.component(&name).is_none() {
+                let instead = self.instead_of(&name);
+                return Err(refused(CodeError::UnknownComponent { name, instead }));
+            }
+            let import = CodeAction::AddImport {
+                module: catalog.module.clone(),
+                name,
+                alias: None,
+                type_only: false,
+            };
+            let style = catalog.format.of(self.file);
+            self.own_import = true;
+            let done = self.write(&import, Some(style));
+            self.own_import = false;
+            done.map_err(refused)?;
+        }
+        Ok(())
+    }
+
+    /// What somebody can do who wrote the name of a component that the file does not have.
+    fn instead_of(&self, name: &str) -> String {
+        let catalog = &self.engine.catalog;
+        let project = &catalog.project.components;
+        let is_component = |name: &&String| name.starts_with(|c: char| c.is_uppercase());
+        let items = self.syntax.items.iter();
+        let items = items.filter(|item| item.kind != SymbolKind::Type);
+        let own: Vec<_> = items
+            .flat_map(|item| &item.names)
+            .filter(is_component)
+            .map(String::as_str)
+            .collect();
+        let of_app = project.iter().find(|c| c.component.name == name);
+        if let Some(own) = of_app {
+            return format!(" Import it from {} first.", own.from);
+        }
+        let all = (own.iter().copied())
+            .chain(catalog.components.iter().map(|c| c.name.as_str()))
+            .chain(project.iter().map(|c| c.component.name.as_str()));
+        let near = nearest(name, all);
+        let mut text = String::new();
+        if !near.is_empty() {
+            text += &format!(" Did you mean {}?", near.join(" or "));
+        }
+        let ending = format!(".{}", name.to_lowercase());
+        let mut presets = catalog.presets.iter().map(|p| &p.name);
+        if let Some(preset) = presets.find(|p| p.replace('-', "").ends_with(&ending)) {
+            text += &format!(" It is an arrangement: use `insert` with {preset}.");
+        }
+        if !own.is_empty() {
+            text += &format!(" The file has {}.", own.join(", "));
+        }
+        text + " Declare or import anything else first."
     }
 
     fn run(&mut self, command: &EditCommand) -> Result<(), CodeError> {
@@ -528,7 +616,7 @@ impl<'a> Batch<'a> {
         after.made = made.as_deref();
         verify::boundaries(before, after, &changes)?;
         verify::nesting(before.syntax, after.syntax)?;
-        verify::permissions(before, after, self.scope, |_| false)?;
+        verify::permissions(before, after, self.scope, |module| self.is_own(module))?;
 
         let document = self.engine.document(self.source.as_str(), self.file);
         let (step, next, syntax) = if style.is_some() {
@@ -537,7 +625,7 @@ impl<'a> Batch<'a> {
             let (mut before, mut after) = self.versions(&step.source, &syntax);
             before.vacant = vacant;
             after.made = made.as_deref();
-            verify::permissions(before, after, self.scope, |_| false)?;
+            verify::permissions(before, after, self.scope, |module| self.is_own(module))?;
             (step, next, syntax)
         } else {
             let next = self.engine.document(step.source.clone(), self.file);
@@ -561,6 +649,10 @@ impl<'a> Batch<'a> {
         self.source = step.source;
         self.syntax = syntax;
         Ok(())
+    }
+
+    fn is_own(&self, module: &str) -> bool {
+        self.own_import && module == self.engine.catalog.module
     }
 
     /// No component of Nox got an attribute that the catalog does not know. Those that were there
@@ -767,6 +859,25 @@ impl<'a> Batch<'a> {
             source: self.source,
         }
     }
+}
+
+/// The components in JSX that nothing in the file declares or imports, wherever that would be.
+fn unknown_names(source: &str, syntax: &Syntax) -> Vec<String> {
+    let mut found: Vec<String> = Vec::new();
+    for element in &syntax.elements {
+        let tag = element.name.of(source);
+        let root = tag.split('.').next().unwrap_or(tag).trim();
+        let is_component = root.starts_with(|c: char| c.is_uppercase()) || tag.contains('.');
+        let is_known = !is_component
+            || root == "this"
+            || verify::is_top(syntax, root)
+            || syntax.bindings.iter().any(|(name, _)| name == root)
+            || found.iter().any(|name| name == root);
+        if !is_known {
+            found.push(root.to_owned());
+        }
+    }
+    found
 }
 
 fn copy(change: &Change) -> Change {

@@ -34,12 +34,70 @@ fn quoted<'a>(names: impl Iterator<Item = &'a str>) -> String {
         .join(", ")
 }
 
+/// The properties that a component or an element of HTML takes, by the catalog.
+fn accepted<'c>(catalog: &'c Value, layer: &Value) -> Vec<&'c Value> {
+    let html = &catalog["html"];
+    let project = &catalog["project"];
+    let lists = if layer["html"] == true {
+        vec![&html["tags"]]
+    } else {
+        vec![
+            &catalog["components"],
+            &project["components"],
+            &project["locals"],
+        ]
+    };
+    let mut all = lists.into_iter().flat_map(items);
+    let Some(found) = all.find(|c| c["name"] == layer["name"]) else {
+        return Vec::new();
+    };
+    let has_looks = layer["html"] == true || found["styled"] == true;
+    let common = items(&html["common"]).iter().filter(|_| has_looks);
+    items(&found["fields"]).iter().chain(common).collect()
+}
+
+/// What can be written for a property.
+fn values(field: &Value, catalog: &Value) -> Option<String> {
+    let text = |name: &str| field[name].as_str();
+    let options = items(&field["options"]);
+    if !options.is_empty() {
+        let options: Vec<_> = options.iter().map(Value::to_string).collect();
+        return Some(format!("one of {}", options.join(", ")));
+    }
+    let mut takes = Vec::new();
+    match text("kind") {
+        Some("boolean") => return Some("true or false".into()),
+        Some("number" | "space") => takes.push(match text("unit") {
+            Some(unit) => format!("a number of {unit}"),
+            None => "a number".into(),
+        }),
+        _ => {}
+    }
+    let tokens = text("tokens").map_or(&[][..], |kind| items(&catalog["tokens"][kind]));
+    let names = tokens.iter().chain(items(&field["keywords"]));
+    let names: Vec<_> = names.map(Value::to_string).collect();
+    takes.extend((!names.is_empty()).then(|| format!("one of {}", names.join(", "))));
+    if field["css"] == true && !takes.is_empty() {
+        let is_shares = field["fractions"] == true;
+        takes.push(
+            if is_shares {
+                "shares as text such as 2fr 3fr"
+            } else {
+                "CSS as text"
+            }
+            .into(),
+        );
+    }
+    (!takes.is_empty()).then(|| takes.join(", or "))
+}
+
 /// Better words for a refusal of a command. `document` has the version that it was for.
 pub fn advice(
     failure: &Failure,
     command: &Value,
     document: &Value,
     shown: Option<&View>,
+    catalog: &Value,
 ) -> Option<String> {
     let text = |name: &str| command[name].as_str().unwrap_or_default();
     let reason = failure.details["reason"].as_str().unwrap_or(&failure.code);
@@ -49,7 +107,7 @@ pub fn advice(
     let layers = items(&document["model"]["layers"]);
     let layer = layers.iter().find(|l| l["id"] == command["id"])?;
     let scope = shown.and_then(|s| s.scope_of(layer));
-    of_layer(reason, command, layer, scope).or_else(|| {
+    of_layer(reason, command, layer, scope, catalog).or_else(|| {
         let id = text("id");
         let name = layer["name"].as_str().unwrap_or_default();
         match reason {
@@ -103,7 +161,13 @@ fn of_code(reason: &str, failure: &Failure, command: &Value, document: &Value) -
     }
 }
 
-fn of_layer(reason: &str, command: &Value, layer: &Value, scope: Option<&str>) -> Option<String> {
+fn of_layer(
+    reason: &str,
+    command: &Value,
+    layer: &Value,
+    scope: Option<&str>,
+    catalog: &Value,
+) -> Option<String> {
     let text = |name: &str| command[name].as_str().unwrap_or_default();
     let (id, name) = (text("id"), text("name"));
     let kind = layer["name"].as_str().unwrap_or_default();
@@ -145,12 +209,18 @@ fn of_layer(reason: &str, command: &Value, layer: &Value, scope: Option<&str>) -
             })
         }
         "unknown_property" => {
-            let known = fields.iter().filter_map(|f| f["name"].as_str());
-            let known: Vec<_> = known.filter(|n| *n != "data-nox-name").collect();
+            // The model leaves out most of what nobody has set.
+            let all = fields.iter().chain(accepted(catalog, layer));
+            let mut known: Vec<_> = Vec::new();
+            for name in all.filter_map(|f| f["name"].as_str()) {
+                if name != "data-nox-name" && !known.contains(&name) {
+                    known.push(name);
+                }
+            }
             let takes = if known.is_empty() {
                 "Nothing of it can be set.".to_owned()
             } else {
-                format!("It has {}.", quoted(known.into_iter()))
+                format!("It takes {}.", quoted(known.into_iter()))
             };
             let inside = if name == "content" {
                 " `content` is only there where an element has text and nothing else in it. Otherwise change the element with the text."
@@ -164,11 +234,14 @@ fn of_layer(reason: &str, command: &Value, layer: &Value, scope: Option<&str>) -
         "required_property" => Some(format!(
             "{kind} needs `{name}`, so {id} cannot be without it. Give it another value with `set`."
         )),
-        "invalid_value" => {
-            let options = items(&field?["options"]);
-            let options: Vec<_> = options.iter().map(Value::to_string).collect();
-            (!options.is_empty())
-                .then(|| format!("`{name}` of {kind} takes one of {}.", options.join(", ")))
+        "invalid_value" | "invalid_css" => {
+            let own = accepted(catalog, layer);
+            let own = own.into_iter().find(|f| f["name"] == name);
+            // A part of a value, such as a rule of `below`, takes something else than the whole.
+            let is_whole = command["path"].is_null();
+            let takes = values(field.or(own).filter(|_| is_whole)?, catalog)
+                .or_else(|| values(own?, catalog))?;
+            Some(format!("`{name}` of {kind} takes {takes}."))
         }
         "locked_property" => {
             if let Some(why) = layer["locked"].as_str() {

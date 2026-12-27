@@ -139,8 +139,12 @@ impl Core {
             .map(|t| {
                 let execution = t.execution() == Execution::Denied;
                 format!(
-                    "{} {} {:?} {execution} {}",
-                    t.id, t.step, t.state, t.approver
+                    "{} {} {:?} {execution} {} {}",
+                    t.id,
+                    t.step,
+                    t.state,
+                    t.approver,
+                    t.types.view(),
                 )
             })
             .collect();

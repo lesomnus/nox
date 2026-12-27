@@ -666,9 +666,9 @@ export class AgentRunner {
               answer = String((input as { note?: string })?.note ?? "");
             if (!failed && /_(?:read|edit|undo)$/.test(tool.name) && task)
               void this.learn(client, task.id, layers);
-            const detail = failed
+            const { detail, told } = failed
               ? toolProblem(result)
-              : toolAnswer(tool.name, result);
+              : { detail: toolAnswer(tool.name, result), told: undefined };
             emit({
               type: "tool",
               call,
@@ -676,6 +676,7 @@ export class AgentRunner {
               state: failed ? "failed" : "done",
               ...(places && { places }),
               ...(detail && { detail }),
+              ...(told && { told }),
               ...(image && { image }),
             });
           },

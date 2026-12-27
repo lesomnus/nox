@@ -344,6 +344,11 @@ export function isCss(
   syntax: CssSyntax,
   { values, signed = false }: { values?: number; signed?: boolean } = {},
 ) {
+  // `SectionGroup` reads these itself, so not even `inherit` is one.
+  if (syntax === "fractions")
+    return text
+      .split(/ +/)
+      .every((part) => /^\d+(\.\d+)?fr$/.test(part) && parseFloat(part) > 0);
   const nodes = read(text);
   if (!nodes?.length) return false;
   if (
@@ -397,4 +402,5 @@ export const cssHints: Record<CssSyntax, string> = {
   border: "Use a border such as 1px solid #1a73e8.",
   ratio: "Use a ratio such as 16 / 9.",
   tracks: "Use tracks such as 1fr 2fr, 240px or minmax(0, 1fr).",
+  fractions: "Use shares of the width such as 2fr 3fr.",
 };

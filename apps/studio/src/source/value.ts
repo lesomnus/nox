@@ -18,9 +18,11 @@ const unsafeCss = /[;{}<>\\\u0000-\u001f\u007f\u2028\u2029]/;
 export const syntaxOf = (field: PropField): CssSyntax | undefined =>
   "tracks" in field && field.tracks
     ? "tracks"
-    : field.css
-      ? (field.syntax ?? (field.kind === "color" ? "color" : "length"))
-      : undefined;
+    : field.fractions
+      ? "fractions"
+      : field.css
+        ? (field.syntax ?? (field.kind === "color" ? "color" : "length"))
+        : undefined;
 
 /** Text that is one CSS value of the right type. A mistyped token such as `2xl` is not. */
 const isValidCss = (value: string, field: PropField) => {

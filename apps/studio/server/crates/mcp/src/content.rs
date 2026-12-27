@@ -95,6 +95,11 @@ pub fn prompt(params: &Value) -> Option<Value> {
     }))
 }
 
+/// The catalog of the workspace, or the one that this program was built with.
+pub fn parsed(own: Option<&str>) -> Value {
+    serde_json::from_str(own.unwrap_or(CATALOG)).unwrap_or_default()
+}
+
 /// Names of all components, or the full entries of some. `own` is the catalog of the workspace.
 pub fn catalog(names: &[&str], own: Option<&str>) -> Result<Value, String> {
     let mut catalog: Value =

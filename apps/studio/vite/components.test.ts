@@ -490,5 +490,9 @@ export const card = Card;
         "Argument of type 'number' is not assignable to parameter of type 'string'.",
     },
   ]);
+  // Both tags have the name, which is one error.
+  const lost = `${base}export const lost = (\n  <Lost>\n    x\n  </Lost>\n);\n`;
+  const found = check(lost)!.filter((e) => e.message.includes("'Lost'"));
+  expect(found.map((e) => e.line)).toEqual([6]);
   expect(check(base)).toEqual([]);
 });
