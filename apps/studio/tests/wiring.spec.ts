@@ -335,6 +335,25 @@ export default function Page() {
       .toContain('import { FormField, Stack, Text } from "@lesomnus/nox";');
     await expect(page.getByText("No issues.")).toBeVisible();
   });
+  test("never go to the next issue if one goes away under the pointer", async ({
+    studio,
+    page,
+  }) => {
+    await page.getByRole("button", { name: "3 Issues" }).click();
+    const fixes = page.locator(".issue-fix");
+    await expect(fixes).toHaveText([/^Use the label/, /^Make it/, /^Remove/]);
+    await fixes.first().hover();
+    await page.mouse.down();
+    // Somebody else solves it before the button is let go.
+    const solved = studio.read().replace(' aria-label="Label"', "");
+    await studio.writeOutside(solved);
+    await expect(fixes).toHaveText([/^Make it/, /^Remove/]);
+    await page.mouse.up();
+    // An edit from the release would be saved before this one.
+    await fixes.last().click();
+    await expect.poll(studio.read).not.toContain("Box");
+    expect(studio.read()).toBe(solved.replace("Box, ", ""));
+  });
 });
 
 test.describe("fields side by side", () => {
