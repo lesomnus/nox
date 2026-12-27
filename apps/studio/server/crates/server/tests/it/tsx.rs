@@ -253,12 +253,19 @@ async fn reports_reach_everyone_until_the_content_changes() {
         })
     };
     let problem = json!([{ "message": "name is undefined", "line": 3 }]);
+    let ran = async || {
+        let shown = json!({ "document": card.id });
+        human.ok("document.preview", shown).await["ran"] == true
+    };
+    assert!(!ran().await);
     // Nothing was wrong before, so this is no news.
     viewer.ok("preview.report", report(json!([]))).await;
+    assert!(ran().await);
     viewer.ok("preview.report", report(problem.clone())).await;
     let heard = events.wait("preview.reported").await;
     assert_eq!(heard["diagnostics"], problem);
     assert_eq!(heard["session"], viewer.session);
+    assert!(!ran().await);
     let state = human.ok("state.read", json!({})).await;
     assert_eq!(state["diagnostics"][0], heard);
 

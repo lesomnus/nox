@@ -5,6 +5,7 @@
 mod content;
 mod opened;
 mod patience;
+mod ran;
 mod rpc;
 mod studio;
 mod tools;

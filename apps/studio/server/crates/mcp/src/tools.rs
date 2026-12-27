@@ -1205,13 +1205,12 @@ async fn screenshot(studio: &Studio, given: &Arguments<'_>) -> Outcome<Vec<Part>
 
 async fn preview(studio: &Studio, given: &Arguments<'_>) -> Outcome<Value> {
     let (_, task) = current(studio, given).await?;
-    // Vite and the browser need a moment for the last edit.
-    sleep(Duration::from_millis(1200)).await;
+    let seen = crate::ran::settled(studio, &task).await?;
     let (state, mine) = studio.state().await?;
     let task = choose(&mine, task["id"].as_str())?;
     let mut files = Vec::new();
     let mut good = true;
-    for document in items(&task["attached"]) {
+    for document in items(&task["attached"]).iter().chain(&seen.others) {
         let shown = studio
             .call("document.preview", json!({ "document": document }))
             .await?;
@@ -1232,6 +1231,11 @@ async fn preview(studio: &Studio, given: &Arguments<'_>) -> Outcome<Value> {
         }
         let withheld = &shown["withheld"];
         good &= problems.is_empty();
+        let doubt = if problems.is_empty() {
+            seen.doubt(&shown)
+        } else {
+            ""
+        };
         files.push(json!({
             "path": shown["path"],
             "shows_your_draft": withheld.is_null(),
@@ -1240,7 +1244,7 @@ async fn preview(studio: &Studio, given: &Arguments<'_>) -> Outcome<Value> {
             "note": match withheld["execution"].as_str() {
                 Some("denied") => "The person refused to run this code.",
                 Some(_) => "Your code does not run until the person allows it. The preview shows the version before it.",
-                None => "",
+                None => doubt,
             },
         }));
     }

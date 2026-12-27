@@ -492,6 +492,53 @@ export default function Screen() {
     );
   });
 
+  it("says that a draft runs only once a browser has run it", async () => {
+    const human = await start();
+    const { use } = await agent();
+    const { task } = await delegate(human);
+    const path = "profile.tsx";
+    const [document] = task.attached;
+    const { revision: before } = await use("studio_read", { path });
+    await human.call("selection.publish", {
+      selection: { document, revision: before },
+    });
+    const commands = [{ type: "set", id: "n0", name: "gap", value: 16 }];
+    const { revision } = await use("studio_edit", {
+      path,
+      revision: before,
+      commands,
+    });
+    const report = (diagnostics: { message: string }[]) =>
+      human.call("preview.report", {
+        document,
+        revision,
+        stage: "render",
+        diagnostics,
+      });
+    const silent = await use("studio_preview");
+    expect(silent.files[0].note).toContain("Do not say that it works");
+    // The page answers while the agent asks.
+    const asked = use("studio_preview");
+    setTimeout(() => void report([]), 2000);
+    expect((await asked).files).toEqual([
+      expect.objectContaining({ path, problems: [], note: "" }),
+    ]);
+    await report([{ message: "“./words” has no export “subtitle”." }]);
+    expect(await use("studio_preview")).toMatchObject({
+      ok: false,
+      files: [
+        {
+          problems: [
+            {
+              stage: "render",
+              message: "“./words” has no export “subtitle”.",
+            },
+          ],
+        },
+      ],
+    });
+  });
+
   it("holds code to the properties of Nox and to the types of the app", async () => {
     const human = await start();
     const { use } = await agent();

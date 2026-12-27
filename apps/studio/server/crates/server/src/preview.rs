@@ -4,11 +4,13 @@
 //! disk. There is at most one open task per document, so clients do not have to choose. Code that
 //! an AI session wrote is not part of it until it may run.
 
+use std::collections::BTreeMap;
+
 use serde_json::{Value, json};
 
 use crate::engine_api::{Diagnostic, guarded};
 use crate::error::{Code, Failure, Outcome};
-use crate::protocol::{DocumentPreview, PreviewReport, Stage};
+use crate::protocol::{DocumentPreview, PreviewReport, SessionKind, Stage};
 use crate::studio::{Actor, Core};
 use crate::tasks::Execution;
 
@@ -45,7 +47,11 @@ impl Report {
 }
 
 #[derive(Default)]
-pub struct Reports(Vec<Report>);
+pub struct Reports {
+    open: Vec<Report>,
+    /// The revision of each document that a browser has rendered last without an error.
+    ran: BTreeMap<String, String>,
+}
 
 impl Core {
     pub(crate) fn working(&self, id: &str) -> Outcome<Working<'_>> {
@@ -91,6 +97,7 @@ impl Core {
                 "revision": revision,
                 "execution": execution,
             })),
+            "ran": self.reports.ran.get(id).is_some_and(|r| r == working.revision),
             "source": working.source,
             "code": code,
             "model": self.model(working.source, path)?,
@@ -119,7 +126,15 @@ impl Core {
             )
             .with(json!({ "document": params.document, "revision": current })));
         }
-        let mut reports = std::mem::take(&mut self.reports.0);
+        if params.stage == Stage::Render && actor.kind == SessionKind::Human {
+            let (document, revision) = (params.document.clone(), params.revision.clone());
+            if params.diagnostics.is_empty() {
+                self.reports.ran.insert(document, revision);
+            } else {
+                self.reports.ran.remove(&document);
+            }
+        }
+        let mut reports = std::mem::take(&mut self.reports.open);
         reports.retain(|r| r.document != params.document || r.revision == params.revision);
         let earlier = reports.iter().position(|r| {
             r.document == params.document && r.session == actor.id && r.stage == params.stage
@@ -137,7 +152,7 @@ impl Core {
         if !report.diagnostics.is_empty() {
             reports.push(report);
         }
-        self.reports.0 = reports;
+        self.reports.open = reports;
         if changed {
             self.emit("preview.reported", view);
         }
@@ -147,7 +162,7 @@ impl Core {
     /// Reports about content that is still being worked on.
     pub(crate) fn report_views(&self) -> Vec<Value> {
         self.reports
-            .0
+            .open
             .iter()
             .filter(|r| {
                 self.working(&r.document)
@@ -159,10 +174,10 @@ impl Core {
 
     /// Nobody could withdraw the reports of a session that ended.
     pub(crate) fn withdraw_reports(&mut self, session: &str) {
-        let (ended, kept): (Vec<_>, Vec<_>) = std::mem::take(&mut self.reports.0)
+        let (ended, kept): (Vec<_>, Vec<_>) = std::mem::take(&mut self.reports.open)
             .into_iter()
             .partition(|r| r.session == session);
-        self.reports.0 = kept;
+        self.reports.open = kept;
         for mut report in ended {
             report.diagnostics.clear();
             self.emit("preview.reported", report.view());
