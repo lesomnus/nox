@@ -30,16 +30,18 @@ export default defineConfig({
 });
 ```
 
-| Option       | Meaning                                                                        |
-| ------------ | ------------------------------------------------------------------------------ |
-| `root`       | Only files below it can be opened. Default: the directory of the configuration |
-| `screens`    | Patterns for the menu of screens. Default: every TSX file                      |
-| `screen`     | The screen to start with. `npx nox-studio <file>` does the same                |
-| `setup`      | The module described below                                                     |
-| `vite`       | Another Vite configuration, as a path or an object. `false` for none           |
-| `port`       | Default: 6010, or the next free port. Also `--port`                            |
-| `stateDir`   | Default: `.nox-studio` in `root`                                               |
-| `components` | What to say about components of the app. See below                             |
+| Option         | Meaning                                                                                                            |
+| -------------- | ------------------------------------------------------------------------------------------------------------------ |
+| `root`         | Only files below it can be opened. Default: the directory of the configuration                                     |
+| `screens`      | Patterns for the menu of screens. Default: every TSX file                                                          |
+| `screen`       | The screen to start with. `npx nox-studio <file>` does the same                                                    |
+| `setup`        | The module described below                                                                                         |
+| `vite`         | Another Vite configuration, as a path or an object. `false` for none                                               |
+| `port`         | Default: 6010, or the next free port. Also `--port`                                                                |
+| `stateDir`     | Default: `.nox-studio` in `root`                                                                                   |
+| `frameNetwork` | Where the code of the screens may go: `open` (default), `listed` or `same-origin`. Also `NOX_STUDIO_FRAME_NETWORK` |
+| `frameHosts`   | The hosts for `listed`, such as `api.example.com`. Also `NOX_STUDIO_FRAME_HOSTS`, with commas                      |
+| `components`   | What to say about components of the app. See below                                                                 |
 
 The setup module runs in the browser, together with the screen. It gives screens what the app has around them: global styles, a session, a router, a theme and data.
 

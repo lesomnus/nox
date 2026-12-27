@@ -3,7 +3,10 @@ import type { IncomingMessage, ServerResponse } from "node:http";
 import { fileURLToPath } from "node:url";
 import type { ViteDevServer } from "vite";
 import { SCREEN_HOST } from "../src/frame/protocol";
+import type { FrameNetwork } from "../src/client/network";
+import { screenPolicy, studioPolicy } from "./network";
 import { isLoopback, isOwnPage } from "./proxy";
+import { refuseFile } from "./reading";
 
 const page = fileURLToPath(new URL("../src/frame/frame.html", import.meta.url));
 
@@ -26,6 +29,15 @@ const isOwnRequest = (req: IncomingMessage) =>
     ? req.headers["sec-fetch-site"] === "same-origin"
     : isOwnPage(req));
 
+/** Where Vite tells about changes, if that is not the address of the page. */
+function updatesOf({ config }: ViteDevServer) {
+  const { hmr } = config.server;
+  if (typeof hmr !== "object") return undefined;
+  const at = hmr.clientPort ?? hmr.port;
+  if (!hmr.host && !at) return undefined;
+  return `${hmr.protocol ?? "ws"}://${hmr.host ?? SCREEN_HOST}${at ? `:${at}` : ""}`;
+}
+
 /** A page to look at, and not a module or data that a page asks for. */
 const isDocument = ({ headers }: IncomingMessage) =>
   ["document", "iframe", "frame"].includes(
@@ -42,6 +54,7 @@ export async function separateOrigins(
   vite: ViteDevServer,
   /** The screen of a frame that does not name one. */
   screen: string,
+  network: FrameNetwork,
   req: IncomingMessage,
   res: ServerResponse,
   next: (error?: unknown) => void,
@@ -50,19 +63,18 @@ export async function separateOrigins(
   // Vite answers these to anybody. Opening a file in the editor of this machine is for Studio only.
   if (internal(path) && (isScreenHost(req) || !isOwnRequest(req)))
     return void res.writeHead(403).end();
+  if (refuseFile(vite.config, req.url ?? "", res)) return;
+  const place = { port: port(req), updates: updatesOf(vite) };
   if (!isScreenHost(req)) {
-    res.setHeader("content-security-policy", "frame-ancestors 'self'");
+    res.setHeader("content-security-policy", studioPolicy(network, place));
     res.setHeader("x-frame-options", "SAMEORIGIN");
     // Here the page would run the screen's code beside the session of Studio.
     if (/frame(\.|%2e)html$/i.test((req.url ?? "").split(/[?#]/)[0]))
       return void res.writeHead(404).end();
     return next();
   }
-  // Browsers ignore IPv6 addresses here, and complain about them.
-  const studio = ["127.0.0.1", "localhost"]
-    .map((host) => `http://${host}${port(req)}`)
-    .join(" ");
-  res.setHeader("content-security-policy", `frame-ancestors ${studio}`);
+  // Also for a script, because a worker has the policy that comes with it.
+  res.setHeader("content-security-policy", screenPolicy(network, place));
   // The version of the screen is all that a frame may ask for.
   if (path.startsWith("/__nox/") && path !== "/__nox/screen")
     return void res.writeHead(403).end();

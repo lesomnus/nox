@@ -6,6 +6,7 @@ import { noxStudio } from "./vite";
 import { slashes } from "./vite/components";
 import { base, packageRoot as workspace } from "./vite/config";
 import { LiveApp } from "./vite/live-app";
+import { networkFrom } from "./vite/network";
 import { findScreens } from "./vite/screens";
 
 // Studio on the examples of this repository. `vite/project.ts` opens other projects.
@@ -61,6 +62,7 @@ export default defineConfig(async () => ({
       app: process.env.NOX_STUDIO_TYPES === "off" ? undefined : await openApp(),
       ownNox: true,
       stateDir,
+      network: networkFrom(),
       executionPolicy: executionPolicy(process.env.NOX_STUDIO_EXECUTION_POLICY),
     }),
   ],
