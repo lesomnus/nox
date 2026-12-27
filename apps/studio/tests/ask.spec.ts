@@ -339,6 +339,29 @@ test("a layer that only moved can go back to its place", async ({
     .toMatch(/Lin Park<\/Text>\s*<Text variant="muted">Designer/);
 });
 
+test("a container around a layer is the only change, and can go again", async ({
+  studio,
+  page,
+}) => {
+  const { in: button, marks, card } = parts(page);
+  await studio.selectLayer(0);
+  await polish(page);
+  await studio.layers().filter({ hasText: "Designer" }).click();
+  await page.locator(".viewport").focus();
+  await page.keyboard.press("Control+g");
+  await expect(marks).toHaveCount(4);
+  await page.locator('.overlay .mark-open[data-kind="wrapped"]').click();
+  const wrapped = card("Wrapped in Stack");
+  // What is inside is not new.
+  await expect(wrapped).not.toContainText("Designer");
+  await wrapped.getByRole("button", { name: "Take back" }).click();
+  await expect(marks).toHaveCount(3);
+  await button("Save").click();
+  await expect
+    .poll(() => studio.read())
+    .toMatch(/Lin Park<\/Text>\s*<Text variant="muted">Designer/);
+});
+
 for (const [name, size] of [
   ["low", { width: 1280, height: 420 }],
   ["narrow", { width: 900, height: 560 }],

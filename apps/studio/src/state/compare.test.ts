@@ -1,0 +1,153 @@
+import { expect, it } from "vitest";
+import { inspect } from "../source/tsx";
+import { layerChanges } from "./compare";
+
+const layers = (body: string) =>
+  inspect(
+    `import { Box, Button, Divider, Grid, Stack, Text } from "@lesomnus/nox";
+export default () => (${body});`,
+    "a.tsx",
+  ).model.layers;
+/** Each change with the tag it is about, and the text inside of it. */
+const changes = (before: string, after: string) =>
+  layerChanges(layers(before), layers(after)).map((c) => {
+    const { opening, fields } = (c.after ?? c.before)!;
+    const text = fields.find((f) => f.name === "content")?.value;
+    return `${c.kind} ${opening.replace(/\s+/g, " ")}${text ?? ""}`;
+  });
+const stack = (...parts: string[]) => `<Stack>${parts.join("")}</Stack>`;
+
+const section = (name: string, count: number, box = "<Box padding={8}>") =>
+  `<Stack gap={8}><Text as="h2">${name}</Text><Stack direction="row">
+    ${box}<Text>Open</Text><Text>${count}</Text></Box>
+    ${box}<Text>Done</Text><Text>${count * 3}</Text></Box>
+  </Stack><Button>See all</Button></Stack>`;
+const [orders, stock, refunds, people] = [
+  section("Orders", 12),
+  section("Stock", 26),
+  section("Refunds", 33),
+  section("People", 19),
+];
+
+it("marks a section that moved, and none that others moved around", () => {
+  expect(
+    changes(
+      stack(orders, stock, people, refunds),
+      stack(orders, refunds, stock, people),
+    ),
+  ).toEqual(["moved <Stack gap={8}>"]);
+  // One of the dividers has to come along.
+  const line = "<Divider />";
+  expect(
+    changes(
+      stack(orders, line, stock, line, refunds),
+      stack(refunds, line, orders, line, stock),
+    ),
+  ).toEqual(["moved <Stack gap={8}>", "moved <Divider />"]);
+});
+
+it("marks what else is different in a section that moved", () => {
+  expect(
+    changes(
+      stack(orders, stock, people, refunds),
+      stack(
+        orders,
+        section("Refunds", 33, "<Box padding={8} border>"),
+        stock,
+        people,
+      ),
+    ),
+  ).toEqual([
+    "moved <Stack gap={8}>",
+    "changed <Box padding={8} border>",
+    "changed <Box padding={8} border>",
+  ]);
+});
+
+/** The same list with one more. */
+const plus = (list: string[], at: number, one: string) => [
+  ...list.slice(0, at),
+  one,
+  ...list.slice(at),
+];
+const row = (name: string, role: string) =>
+  `<Stack direction="row"><Text>${name}</Text><Text>${role}</Text><Button>Edit</Button></Stack>`;
+const rows = [row("Lin", "Design"), row("Ada", "Code"), row("Sam", "Text")];
+
+it("marks one row that was pasted among others", () => {
+  for (const at of [0, 1, 2, 3])
+    for (const pasted of [row("Kim", "Code"), rows[1]])
+      expect(changes(stack(...rows), stack(...plus(rows, at, pasted)))).toEqual(
+        ['added <Stack direction="row">'],
+      );
+});
+
+it("marks one row that was pasted before one that is different", () => {
+  expect(
+    changes(
+      stack(...rows),
+      stack(rows[0], row("Kim", "Sales"), row("Ada", "Lead"), rows[2]),
+    ),
+  ).toEqual(['added <Stack direction="row">', "changed <Text>Lead"]);
+});
+
+it("marks the container that is put around a layer", () => {
+  const button = "<Button>Edit</Button>";
+  const old = stack("<Text>A</Text>", button, ...rows);
+  const box = (inside: string) => `<Box padding={4}>${inside}</Box>`;
+  expect(changes(old, stack("<Text>A</Text>", box(button), ...rows))).toEqual([
+    "wrapped <Box padding={4}>",
+  ]);
+  // The layer can be different too.
+  const solid = '<Button variant="solid">Edit</Button>';
+  expect(changes(old, stack("<Text>A</Text>", box(solid), ...rows))).toEqual([
+    "wrapped <Box padding={4}>",
+    'changed <Button variant="solid">Edit',
+  ]);
+  expect(changes(old, box(old))).toEqual(["wrapped <Box padding={4}>"]);
+  // And back.
+  expect(changes(stack("<Text>A</Text>", box(button), ...rows), old)).toEqual([
+    "removed <Box padding={4}>",
+  ]);
+});
+
+it("marks another container around the same layers", () => {
+  expect(
+    changes(
+      stack(orders, `<Stack gap={4}>${rows.join("")}</Stack>`),
+      stack(orders, `<Grid columns={3}>${rows.join("")}</Grid>`),
+    ),
+  ).toEqual(["changed <Grid columns={3}>"]);
+});
+
+it("does not mark a tag that only has other line breaks", () => {
+  expect(
+    changes(
+      `<Grid columns={3} below={[{ width: 480, columns: 1 }]}><Text>A</Text></Grid>`,
+      `<Grid
+        columns={3}
+        below={[
+          { width: 480, columns: 1 },
+        ]}
+      ><Text>A</Text></Grid>`,
+    ),
+  ).toEqual([]);
+  expect(changes('<Box title="a b" />', '<Box title="a  b" />')).toHaveLength(
+    1,
+  );
+});
+
+it("is quick with a large screen", () => {
+  const many = (at: number, extra: string) =>
+    stack(
+      ...plus(
+        Array.from({ length: 400 }, (_, i) => section(`Part ${i}`, i + at)),
+        7,
+        extra,
+      ),
+    );
+  const [before, after] = [layers(many(0, "")), layers(many(1, row("A", "B")))];
+  const start = performance.now();
+  layerChanges(before, after);
+  expect(performance.now() - start).toBeLessThan(1500);
+});

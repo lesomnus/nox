@@ -1,10 +1,12 @@
 import { expect, it } from "vitest";
-import { layerChanges } from "../state/marks";
+import { layerChanges } from "../state/compare";
 import { inspect } from "../source/tsx";
 import { codeOf } from "./change-card";
-import { importsOf, oldProperties, withOldTag } from "./take-back";
+import { canTakeBack, importsOf, oldProperties, withOldTag } from "./take-back";
 
-const screen = (body: string) => `import { Stack, Text } from "@lesomnus/nox";
+const screen = (
+  body: string,
+) => `import { Box, Grid, Stack, Text } from "@lesomnus/nox";
 export default () => (
   ${body}
 );`;
@@ -27,6 +29,30 @@ it("gives a container its old tag and keeps what changed inside of it", () => {
     after: "<Stack gap={16} wrap>",
   });
   expect(withOldTag(...found)).toBe("<Stack gap={8}><Text>A</Text></Stack>");
+});
+
+it("gives the same things their old container", () => {
+  const found = only(
+    "<Stack gap={8}><Text>A</Text><Text>B</Text></Stack>",
+    "<Grid columns={2}><Text>A</Text><Text>B</Text></Grid>",
+  );
+  expect(found[0].kind).toBe("changed");
+  expect(withOldTag(...found)).toBe(
+    "<Stack gap={8}><Text>A</Text><Text>B</Text></Stack>",
+  );
+});
+
+it("takes back one new layer only if nothing older is inside", () => {
+  const [wrapped] = only(
+    "<Stack><Text>A</Text></Stack>",
+    "<Stack><Box padding={8}><Text>A</Text></Box></Stack>",
+  );
+  expect([wrapped.kind, canTakeBack(wrapped)]).toEqual(["wrapped", true]);
+  const [gone] = only(
+    "<Stack><Box padding={8}><Text>A</Text></Box></Stack>",
+    "<Stack><Text>A</Text></Stack>",
+  );
+  expect([gone.kind, canTakeBack(gone)]).toEqual(["removed", false]);
 });
 
 it("takes the text back together with the tag", () => {

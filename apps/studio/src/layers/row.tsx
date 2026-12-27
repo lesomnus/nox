@@ -85,6 +85,8 @@ export type RowHandlers = {
 
 const marked: Record<Mark, string> = {
   added: "Added by the agent",
+  wrapped: "Put around others by the agent",
+  moved: "Moved by the agent",
   changed: "Changed by the agent",
 };
 
