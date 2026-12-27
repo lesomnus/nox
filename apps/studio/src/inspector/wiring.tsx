@@ -35,12 +35,16 @@ import {
 } from "../state/wiring";
 import { Row } from "./fields";
 
+/** The handlers that `Wiring` is about, which have no place among the other properties then. */
+export const handledHere = (layer: Layer, source: string) =>
+  needsState(layer) || wiredTo(layer, source) ? [] : clicksOf(layer);
+
 /** What a layer does in the running screen, and how to change that without writing code. */
 export function Wiring({ layer }: { layer: Layer }) {
   const source = useStudio((s) => s.source);
   if (needsState(layer)) return <State layer={layer} />;
   if (wiredTo(layer, source)) return <SharedState layer={layer} />;
-  const events = clicksOf(layer);
+  const events = handledHere(layer, source);
   if (events.length) return <Interactions layer={layer} events={events} />;
   return null;
 }

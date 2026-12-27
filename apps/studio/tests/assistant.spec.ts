@@ -196,10 +196,14 @@ test("a granted permission lets the agent go on", async ({ studio, page }) => {
   const row = page.frameLocator(".art iframe").locator('[data-nox-node="n1"]');
   await expect(row).toHaveCSS("flex-direction", "column");
   await button("Save").first().click();
-  const rule = 'below={{ width: 480, direction: "column", align: "stretch" }}';
-  await studio.saved(
-    withFollow.replace('row" gap={12}', `row" gap={12} ${rule}`),
-  );
+  const flat = '      <Stack direction="row" gap={12}>';
+  const stacked = `      <Stack
+        direction="row"
+        gap={12}
+        below={{ width: 480, direction: "column", align: "stretch" }}
+      >`;
+  expect(withFollow).toContain(flat);
+  await studio.saved(withFollow.replace(flat, stacked));
 });
 
 test("stopping brings back the screen, the file and the controls", async ({

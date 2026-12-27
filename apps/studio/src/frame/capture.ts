@@ -10,6 +10,8 @@ const VIEWPORT = 800;
 const HEIGHT_MAX = 1600;
 /** A picture of one element shows a little of what is around it. */
 const MARGIN = 16;
+const NAMES_MAX = 20;
+const LAYER = "[data-nox-node],[data-nox-root]";
 const FETCH_MS = 4000;
 const SVG = "http://www.w3.org/2000/svg";
 const XHTML = "http://www.w3.org/1999/xhtml";
@@ -255,6 +257,62 @@ async function write(width: number, height: number) {
 const textOf = (file: XMLDocument) =>
   new XMLSerializer().serializeToString(file);
 
+/**
+ * The layers that go on past the right edge of the page, where nobody sees them: the outermost
+ * ones, and those with a text that does. What an element inside the page clips or scrolls is not
+ * meant, nor what waits beside the page to be moved in.
+ */
+function pastRight(page: Document, width: number, within?: Element | null) {
+  const view = page.defaultView!;
+  const found = new Set<string>();
+  const range = page.createRange();
+  const isPast = ({ left, right, width: own }: DOMRect, end: number) =>
+    own > 1 && Math.min(right, end) > width + 1 && left < end;
+  const note = (element: Element) => {
+    const layer = element.closest(LAYER);
+    const id =
+      layer?.getAttribute("data-nox-node") ??
+      layer?.getAttribute("data-nox-root")?.split(" ")[0];
+    if (id) found.add(id);
+  };
+  const clipOf = (element: Element) =>
+    view.getComputedStyle(element).overflowX === "visible"
+      ? Infinity
+      : element.getBoundingClientRect().right;
+  const visit = (element: Element, clip: number) => {
+    const style = view.getComputedStyle(element);
+    if (style.display === "none") return;
+    const { position } = style;
+    const box = element.getBoundingClientRect();
+    // A dialog is not clipped by what is around it.
+    let end = position === "fixed" ? Infinity : clip;
+    if (style.visibility === "visible" && isPast(box, end)) {
+      const isBeside = position === "fixed" || position === "absolute";
+      if (!isBeside || box.left < width) note(element);
+      return;
+    }
+    end = Math.min(end, clipOf(element));
+    for (const child of element.childNodes) {
+      if (child.nodeType === Node.ELEMENT_NODE) visit(child as Element, end);
+      else if (child.nodeType === Node.TEXT_NODE && child.textContent?.trim()) {
+        range.selectNodeContents(child);
+        if (
+          style.visibility === "visible" &&
+          isPast(range.getBoundingClientRect(), end)
+        )
+          note(element);
+      }
+    }
+  };
+  const body = page.querySelector("body")!;
+  let clip = Infinity;
+  for (let e = within?.parentElement; e && body.contains(e) && e !== body; )
+    [clip, e] = [Math.min(clip, clipOf(e)), e.parentElement];
+  if (within) visit(within, clip);
+  else for (const child of body.children) visit(child, clip);
+  return [...found].slice(0, NAMES_MAX);
+}
+
 /** Lays the file out in a hidden frame, because an image does not tell where anything is. */
 async function layOut(text: string, width: number, node?: string) {
   const frame = document.createElement("iframe");
@@ -287,7 +345,8 @@ async function layOut(text: string, width: number, node?: string) {
     const box = found?.getBoundingClientRect();
     if (box && !box.width && !box.height)
       throw new Error(`${node} has no size on the screen.`);
-    return { height: Math.max(1, Math.ceil(bottom)), box };
+    const past = pastRight(page, width, found);
+    return { height: Math.max(1, Math.ceil(bottom)), box, past };
   } finally {
     frame.remove();
     URL.revokeObjectURL(url);
@@ -300,7 +359,7 @@ export async function capture(width: number, node?: string): Promise<Captured> {
     (n) => getComputedStyle(n).backgroundColor,
   );
   const file = await write(width, VIEWPORT);
-  const { height, box } = await layOut(textOf(file), width, node);
+  const { height, box, past } = await layOut(textOf(file), width, node);
   file.documentElement.setAttribute("height", String(height));
   const image = new Image();
   // Chromium lets a canvas be read after a data URL, but not after a blob.
@@ -327,5 +386,6 @@ export async function capture(width: number, node?: string): Promise<Captured> {
     width: canvas.width,
     height: canvas.height,
     cut: bottom - top > HEIGHT_MAX,
+    past,
   };
 }

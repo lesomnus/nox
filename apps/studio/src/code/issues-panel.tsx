@@ -5,6 +5,7 @@ import { Glyph } from "../icons";
 import { iconOf } from "../layers/row";
 import { appInfo } from "../state/app";
 import { dismissBlocked, useBlocked } from "../state/blocked";
+import { dismissHint, useHint } from "../state/hint";
 import { useIssues, useProblems } from "../state/issues";
 import type { Issue } from "../state/lint";
 import {
@@ -31,9 +32,11 @@ export function IssuesPanel() {
   const [review, setReview] = useState<string>();
   const { notices } = appInfo();
   const blocked = useBlocked();
+  const hint = useHint();
   return (
     <ScrollArea scrollbarLabel="Scroll issues">
-      {issues.length + problems.length + notices.length + blocked.length ? (
+      {hint ||
+      issues.length + problems.length + notices.length + blocked.length ? (
         <ul className="issues">
           {notices.map((notice) => (
             <li key={notice} data-notice="">
@@ -42,6 +45,21 @@ export function IssuesPanel() {
               <small>project</small>
             </li>
           ))}
+          {hint && (
+            <li data-notice="">
+              <Glyph name="alert" size={14} />
+              <span>{hint}</span>
+              <small>project</small>
+              <Button
+                type="button"
+                className="issue-fix"
+                aria-label="Dismiss the hint"
+                onClick={() => dismissHint(hint)}
+              >
+                Dismiss
+              </Button>
+            </li>
+          )}
           {problems.map(({ message, line }, index) => (
             <li key={"problem" + index} data-problem="">
               <button

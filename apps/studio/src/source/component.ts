@@ -3,14 +3,46 @@ import type { PropField } from "../../../../tooling/catalog";
 import { constantsOf, defaultsIn, type Plain } from "./defaults";
 import { scalar } from "./literal";
 
-type Fields = Map<string, PropField>;
+/** With the property of the catalog that it has the type of, such as `Text.weight`. */
+export type SourceField = PropField & { like?: string };
+type Fields = Map<string, SourceField>;
+
+/** What `React.ComponentProps<typeof Text>["weight"]` is about, or `<"button">["type"]`. */
+export type Like = {
+  /** A tag of HTML is a text. */
+  of: ts.EntityName | string;
+  name: string;
+};
+function likeOf(type: ts.TypeNode | undefined): Like | undefined {
+  if (!type) return;
+  if (ts.isParenthesizedTypeNode(type)) return likeOf(type.type);
+  if (ts.isUnionTypeNode(type)) {
+    const [only, other] = type.types.filter((t) => !isEmpty(t));
+    return other ? undefined : likeOf(only);
+  }
+  if (!ts.isIndexedAccessTypeNode(type)) return;
+  const text = (t: ts.TypeNode) =>
+    ts.isLiteralTypeNode(t) && ts.isStringLiteral(t.literal)
+      ? t.literal.text
+      : undefined;
+  const { objectType: props, indexType } = type;
+  if (!ts.isTypeReferenceNode(props) || props.typeArguments?.length !== 1)
+    return;
+  const { typeName } = props;
+  const called = ts.isIdentifier(typeName) ? typeName : typeName.right;
+  if (!/^ComponentProps(With(out)?Ref)?$/.test(called.text)) return;
+  const [tag] = props.typeArguments;
+  const of = ts.isTypeQueryNode(tag) ? tag.exprName : text(tag);
+  const name = text(indexType);
+  return of === undefined || name === undefined ? undefined : { of, name };
+}
+const isEmpty = (t: ts.TypeNode) =>
+  t.kind === ts.SyntaxKind.UndefinedKeyword ||
+  (ts.isLiteralTypeNode(t) && t.literal.kind === ts.SyntaxKind.NullKeyword);
 
 /** The kind of editor a type needs, if it is one of the simple ones. */
 function fieldOf(type: ts.TypeNode | undefined): PropField | undefined {
   if (!type) return;
-  const isEmpty = (t: ts.TypeNode) =>
-    t.kind === ts.SyntaxKind.UndefinedKeyword ||
-    (ts.isLiteralTypeNode(t) && t.literal.kind === ts.SyntaxKind.NullKeyword);
   if (ts.isUnionTypeNode(type)) {
     const types = type.types.filter((t) => !isEmpty(t));
     if (types.length === 1) return fieldOf(types[0]);
@@ -48,19 +80,22 @@ function fieldOf(type: ts.TypeNode | undefined): PropField | undefined {
 export function declaredProps(
   ast: ts.SourceFile,
   declaration: ts.Node,
+  /** What the catalog says about a property of an element. */
+  look: (like: Like) => SourceField | undefined,
 ): Fields {
   const fields: Fields = new Map();
   const type = propsType(declaration);
-  const members = type && membersOf(ast, type);
-  for (const member of members ?? []) {
+  const found = type && membersOf(ast, type);
+  for (const member of found?.members ?? []) {
     if (!ts.isPropertySignature(member)) continue;
     const { name } = member;
     if (!ts.isIdentifier(name) && !ts.isStringLiteral(name)) continue;
-    const field = fieldOf(member.type);
+    const like = likeOf(member.type);
+    const field = like ? look(like) : fieldOf(member.type);
     if (field && !unsettable(name.text))
       fields.set(name.text, {
         ...field,
-        ...(!member.questionToken && { required: true }),
+        required: !member.questionToken || undefined,
       });
   }
   return fields;
@@ -90,6 +125,23 @@ function functionOf(node: ts.Node): ts.FunctionLikeDeclaration | undefined {
     value = value.arguments[0];
   return functionOf(value);
 }
+/** What the source says about what goes between the tags of a component. */
+export function insideOf(
+  ast: ts.SourceFile,
+  declaration: ts.Node,
+): "any" | "text" | undefined {
+  const type = propsType(declaration);
+  const found = type && membersOf(ast, type);
+  if (found?.withChildren) return "any";
+  const children = found?.members
+    .filter(ts.isPropertySignature)
+    .filter((m) => /^["']?children["']?$/.test(m.name.getText(ast)))
+    .at(-1);
+  const field = fieldOf(children?.type);
+  if (field?.kind === "slot") return "any";
+  if (field?.kind === "text") return field.slot ? "any" : "text";
+}
+
 function propsType(node: ts.Node): ts.TypeNode | undefined {
   // const Card: FC<Props> = …
   if (ts.isVariableDeclaration(node) && node.initializer && node.type)
@@ -98,15 +150,29 @@ function propsType(node: ts.Node): ts.TypeNode | undefined {
       : undefined;
   return functionOf(node)?.parameters[0]?.type;
 }
-function membersOf(ast: ts.SourceFile, type: ts.TypeNode) {
-  if (ts.isTypeLiteralNode(type)) return type.members;
-  if (!ts.isTypeReferenceNode(type) || !ts.isIdentifier(type.typeName)) return;
-  const name = type.typeName.text;
+type Members = { members: readonly ts.TypeElement[]; withChildren?: boolean };
+function membersOf(
+  ast: ts.SourceFile,
+  type: ts.TypeNode,
+  isNamed = false,
+): Members | undefined {
+  if (ts.isTypeLiteralNode(type)) return { members: type.members };
+  if (!ts.isTypeReferenceNode(type)) return;
+  const { typeName, typeArguments } = type;
+  const called = ts.isIdentifier(typeName) ? typeName : typeName.right;
+  if (called.text === "PropsWithChildren") {
+    const [rest] = typeArguments ?? [];
+    if (isNamed && rest && ts.isTypeReferenceNode(rest)) return;
+    const members = rest && membersOf(ast, rest, isNamed)?.members;
+    return { members: members ?? [], withChildren: true };
+  }
+  if (isNamed || !ts.isIdentifier(typeName)) return;
+  const name = typeName.text;
   for (const outer of ast.statements) {
     if (ts.isInterfaceDeclaration(outer) && outer.name.text === name)
-      return outer.members;
+      return { members: outer.members };
     if (ts.isTypeAliasDeclaration(outer) && outer.name.text === name)
-      return ts.isTypeLiteralNode(outer.type) ? outer.type.members : undefined;
+      return membersOf(ast, outer.type, true);
   }
 }
 

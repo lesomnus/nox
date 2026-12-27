@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import type { Page } from "@playwright/test";
-import { expect, test } from "./studio";
+import { expect, slowEvents, test } from "./studio";
 
 const source = `import { Stack, Text, Box } from "@lesomnus/nox";
 
@@ -136,6 +136,35 @@ test("pictures are pasted and dropped, and go to the agent", async ({
   await page.reload();
   await expect(chat).toContainText("What is this?", { timeout: 20_000 });
   expect((await pixels(page, /Attached picture 1/, [[9, 9]])).width).toBe(1568);
+});
+
+test("a file that may change is called that, also on a slow connection", async ({
+  studio,
+  page,
+}) => {
+  // What the edit server tells comes later than its answers.
+  await page.routeWebSocket(/\/v1\/events$/, (socket) => {
+    const server = socket.connectToServer();
+    server.onMessage((data) => void setTimeout(() => socket.send(data), 1000));
+  });
+  await page.reload();
+  await studio.loaded();
+  const { input, options, chat, button } = parts(page);
+  await studio.selectLayer(1);
+  await page.keyboard.press("Control+j");
+  await input.pressSequentially("Look at @detail");
+  await expect(options.getByRole("option").first()).toContainText("detail.tsx");
+  await input.press("Tab");
+  await button("The agent may change detail.tsx").click();
+  await input.fill("Use the same gap everywhere");
+  await input.press("Enter");
+  await expect(chat).toContainText("detail.tsx (may change)");
+  await expect(chat).toContainText("The gap is 28px in", { timeout: 20_000 });
+  await page
+    .getByRole("region", { name: "Ready for you to review" })
+    .getByRole("button", { name: "Discard" })
+    .click();
+  await expect(chat).toContainText("Discarded");
 });
 
 test("layers and files are named with @, and a file can be opened to changes", async ({
@@ -332,4 +361,34 @@ export default function Plans() {
     await input.press("Enter");
     await expect(input).toHaveValue("Like @Starter plan ");
   });
+});
+
+test("a request knows what was done a moment ago, also if the page hears of it late", async ({
+  studio,
+  page,
+}) => {
+  await slowEvents(page, 700);
+  await page.reload();
+  await studio.loaded();
+  const { input, options, dock, chat, button } = parts(page);
+  await studio.selectLayer(1);
+  await page.keyboard.press("Control+j");
+  await input.pressSequentially("Like @detail");
+  await expect(options.getByRole("option").first()).toContainText("detail.tsx");
+  await input.press("Tab");
+  await button("The agent may change detail.tsx").click();
+  await input.fill("Change the title to Mina");
+  await input.press("Enter");
+  // The file was opened for the request.
+  await expect(chat).toContainText("detail.tsx (may change)");
+  await expect(chat).toContainText("The title says “Mina” now.");
+  await expect(dock).toBeVisible();
+  // The agent discards its draft, and the next one is about the same file.
+  await button("Change this message").click();
+  await input.fill("Change the title to Noa");
+  await input.press("Enter");
+  await expect(chat).toContainText("The title says “Noa” now.");
+  await dock.getByRole("button", { name: "Discard" }).click();
+  await expect(dock).toHaveCount(0);
+  expect(studio.read()).toBe(source);
 });

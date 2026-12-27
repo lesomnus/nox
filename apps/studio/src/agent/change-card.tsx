@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Button } from "@lesomnus/nox";
 import { CloseIcon } from "@lesomnus/nox/icons/semantic";
 import { isActive, readTask, type TaskWithDrafts } from "../client";
@@ -12,28 +12,39 @@ import {
   isReviewing,
   layerById,
   nameOfLayer,
+  notify,
   useStudio,
 } from "../state/store";
+import type { LayerChange } from "../state/compare";
 import {
-  keyOf,
+  areKnown,
+  sameChange,
+  subjectOf,
   useLayerChanges,
   useMarksShown,
-  type LayerChange,
 } from "../state/marks";
 import { useTexts } from "./changes";
 import { DiffTable } from "./diff-view";
-import { inspect, useAskShows, useAssistant } from "./state";
-import { canTakeBack, isWhole, takeBack, whatItTakes } from "./take-back";
+import { inspect, updateInspected, useAskShows, useAssistant } from "./state";
+import {
+  canTakeBack,
+  isTagOnly,
+  isWhole,
+  takeBack,
+  whatItTakes,
+} from "./take-back";
 import { Actions, isMine, useServer } from "./task-card";
 
 const words = {
   added: "Added",
+  wrapped: "Wrapped in",
   changed: "Changed",
   moved: "Moved",
   removed: "Removed",
 };
 const glyphs = {
   added: "add",
+  wrapped: "frame",
   changed: "pencil",
   moved: "repeat",
   removed: "minus",
@@ -51,8 +62,10 @@ export function ChangeButton({
   /** Among those of the same element. */
   order?: number;
 }) {
-  const key = keyOf(change);
-  const open = useAssistant((s) => s.inspected === key);
+  const open = useAssistant(
+    ({ inspected }) =>
+      !!inspected && subjectOf(inspected.change) === subjectOf(change),
+  );
   return (
     <button
       type="button"
@@ -63,7 +76,7 @@ export function ChangeButton({
       aria-expanded={open}
       title={`${titleOf(change)}. Click to see the code.`}
       onPointerDown={(e) => e.stopPropagation()}
-      onClick={() => inspect(open ? undefined : key)}
+      onClick={() => inspect(open ? undefined : change)}
     >
       <Glyph name={glyphs[change.kind]} size={10} />
     </button>
@@ -78,8 +91,8 @@ function dedent(source: string, from: number, to: number) {
 }
 /** The code that a change is about. What is inside of a changed container is not part of it. */
 export function codeOf(change: LayerChange, old: string, now: string) {
-  const { kind, before, after } = change;
-  const tag = kind === "changed" && !isWhole(change);
+  const { before, after } = change;
+  const tag = isTagOnly(change);
   const piece = (source: string, layer: LayerChange["after"]) =>
     layer
       ? dedent(source, layer.start, tag ? layer.openingEnd : layer.end)
@@ -89,26 +102,60 @@ export function codeOf(change: LayerChange, old: string, now: string) {
 
 /** The change that somebody opened, if it still is one. */
 function useInspected() {
-  const key = useAssistant((s) => s.inspected);
+  const inspected = useAssistant((s) => s.inspected);
   const changes = useLayerChanges();
   const shown = useMarksShown();
   const design = useStudio((s) => s.mode === "design");
   const holder = useStudio(holderOf);
+  const file = useStudio((s) => s.model.file);
   const task = useServer()?.tasks.find((t) => t.id === holder?.task?.id);
-  const index = changes.findIndex((c) => keyOf(c) === key);
-  if (index < 0 || !shown || !design || !task || !isActive(task)) return null;
-  return { change: changes[index], changes, task };
+  const change = useMemo(
+    () => inspected && sameChange(inspected.change, changes),
+    [inspected, changes],
+  );
+  if (!inspected || !change || !shown || !design) return null;
+  if (!task || !isActive(task)) return null;
+  if (inspected.task !== task.id || inspected.file !== file) return null;
+  const { serial } = inspected;
+  return { serial, change, changes, task };
+}
+
+/** Keeps the open change in step with the draft, and closes it once it is not there any more. */
+function useFollowing() {
+  const inspected = useAssistant((s) => s.inspected);
+  const changes = useLayerChanges();
+  const file = useStudio((s) => s.model.file);
+  const holder = useStudio((s) => holderOf(s)?.task?.id);
+  const server = useServer();
+  useEffect(() => {
+    if (!inspected || !server) return;
+    const { serial, change, leaving } = inspected;
+    const task = server.tasks.find((t) => t.id === inspected.task);
+    // It was saved or discarded, or belongs to another screen, as anybody can see.
+    if (!task || !isActive(task) || inspected.file !== file)
+      return updateInspected(serial, undefined);
+    if (holder !== task.id || !areKnown(changes)) return;
+    const now = sameChange(change, changes);
+    if (now)
+      return void (now !== change && updateInspected(serial, { change: now }));
+    updateInspected(serial, undefined);
+    if (!leaving)
+      notify(
+        `“${titleOf(change)}” was closed. The draft no longer has this change.`,
+      );
+  }, [inspected, changes, file, holder, server]);
 }
 
 /** One change of a draft: its code before and after, next to its layer. */
 export function ChangeCard() {
+  useFollowing();
   const found = useInspected();
   const inBox = useAskShows(found?.task.id);
   if (!found || inBox) return null;
   const { change } = found;
   return (
     <Anchored
-      key={keyOf(change)}
+      key={found.serial}
       className="change-card"
       gap={10}
       area={() => {
@@ -129,14 +176,16 @@ export function ChangeCard() {
 /** The same in the box of the request, which would be in the way of another one. */
 export function ChangeInBox() {
   const found = useInspected();
-  return found && <Details key={keyOf(found.change)} {...found} />;
+  return found && <Details key={found.serial} {...found} />;
 }
 
 function Details({
+  serial,
   change,
   changes,
   task,
 }: {
+  serial: number;
   change: LayerChange;
   changes: readonly LayerChange[];
   task: TaskWithDrafts;
@@ -171,7 +220,7 @@ function Details({
   }, [file, change]);
   const at = changes.indexOf(change);
   const go = (by: number) =>
-    inspect(keyOf(changes[(at + by + changes.length) % changes.length]));
+    inspect(changes[(at + by + changes.length) % changes.length]);
   return (
     <div className="change" role="group" aria-label={titleOf(change)}>
       <header>
@@ -226,9 +275,11 @@ function Details({
           tabIndex={0}
           data-nox-focus-ring=""
         >
-          {code.before === code.after ? (
+          {code.before === code.after || change.kind === "moved" ? (
             <p className="diff-skipped">
-              The same code, in another place among its neighbors.
+              {code.before === code.after
+                ? "The same code, in another place."
+                : "In another place. What else is different in it has its own marks."}
             </p>
           ) : (
             <DiffTable
@@ -253,10 +304,12 @@ function Details({
                 title="Undo brings it back. The other changes stay in the draft."
                 onClick={act(async () => {
                   setBusy(true);
+                  updateInspected(serial, { leaving: true });
                   try {
                     await takeBack(change, file.before);
-                    inspect(undefined);
+                    updateInspected(serial, undefined);
                   } finally {
+                    updateInspected(serial, { leaving: false });
                     setBusy(false);
                   }
                 })}
@@ -269,7 +322,8 @@ function Details({
           )}
         </Actions>
       ) : (
-        reviewing && (
+        reviewing &&
+        !canTakeBack(change) && (
           <p className="card-hint">
             This one cannot be taken back alone. Change it by hand, or discard
             the draft.

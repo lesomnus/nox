@@ -190,6 +190,8 @@ async function reasonFor(error: unknown) {
 }
 
 let slot: ReturnType<typeof draw>;
+/** What is open for a picture only. */
+let shown: readonly string[] = [];
 function planFor(revision: string) {
   const plan = state?.plans.find((p) => p.revision === revision);
   return plan && { ...plan, commands: withoutShown(plan.commands) };
@@ -199,7 +201,7 @@ function redraw() {
   if (between || loading) return;
   const { revision } = screen.model;
   const plan = planFor(revision);
-  if (plan) keepOpen(plan.opened);
+  if (plan) keepOpen([...plan.opened, ...shown]);
   clearLive();
   slot = draw(plan);
   outline();
@@ -552,8 +554,12 @@ function receive(message: ToFrame) {
       if (loading) return;
       return show({ ...screen });
     case "capture": {
-      const { key, width, node, classes = [] } = message;
+      const { key, width, node, classes = [], open = [] } = message;
       let revision = "";
+      if (open.length) {
+        shown = open;
+        redraw();
+      }
       return void Promise.all([import("./capture"), settle(width, moves)])
         .then(async ([{ capture }]) => {
           // The page can have another version since it was asked.
@@ -568,7 +574,12 @@ function receive(message: ToFrame) {
           (picture) => post({ type: "captured", key, revision, picture }),
           (e: Error) =>
             post({ type: "captured", key, revision, problem: e.message }),
-        );
+        )
+        .finally(() => {
+          if (shown !== open) return;
+          shown = [];
+          redraw();
+        });
     }
     case "scroll":
       return scrollBy({ top: message.by, behavior: "instant" });

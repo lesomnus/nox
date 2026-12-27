@@ -185,3 +185,53 @@ export default function Screen() {
     await expect(screen).toHaveAttribute("data-ui-theme", "dark");
   });
 });
+
+test.describe("several messages at once", () => {
+  const several = `import { Button, Dialog, DialogBody, Stack, Text } from "@lesomnus/nox";
+
+export default function Screen() {
+  return (
+    <Stack gap={8}>
+      <Text>On the screen</Text>
+      <Dialog open={false} onClose={() => {}} aria-label="Ask">
+        <DialogBody>
+          <Button type="button">Inside</Button>
+        </DialogBody>
+      </Dialog>
+    </Stack>
+  );
+}
+`;
+  test.use({ source: several, viewport: { width: 1000, height: 560 } });
+  test("stand below each other, and every button can be reached", async ({
+    studio,
+    page,
+  }) => {
+    await studio.selectLayer(0);
+    await studio.field("gap").fill("12");
+    await studio.field("gap").press("Enter");
+    await studio.saved(several.replace("gap={8}", "gap={12}"));
+    studio.write(several.replace("</Stack>", "<Stack>"));
+    const top = page.locator(".canvas-top");
+    await expect(top.getByRole("alert")).toContainText("syntax error");
+    await page.keyboard.press("Control+z");
+    await expect(
+      top.getByRole("status", { name: "Undo and redo" }),
+    ).toContainText("cannot be undone");
+    await studio.layers().filter({ hasText: "Inside" }).last().click();
+    await expect(
+      top.getByRole("status", { name: "Not on the canvas" }),
+    ).toBeVisible();
+    const buttons = await top.getByRole("button").all();
+    expect(buttons.length).toBeGreaterThan(2);
+    for (const button of buttons) await button.click({ trial: true });
+    const boxes = await top.evaluate((node) =>
+      [...node.children].map((c) => {
+        const { top, bottom } = c.getBoundingClientRect();
+        return [top, bottom];
+      }),
+    );
+    for (const [i, [top]] of boxes.entries())
+      if (i) expect(top).toBeGreaterThanOrEqual(boxes[i - 1][1]);
+  });
+});

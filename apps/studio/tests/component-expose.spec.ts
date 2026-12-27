@@ -136,6 +136,31 @@ function Note({
   await studio.saved(source);
 });
 
+// Nothing here has read the types of the app, as in the moment after a change.
+test("a look becomes a property with the same choices at once", async ({
+  studio,
+  page,
+}) => {
+  await edit(studio, "First", "Note");
+  await studio.click(studio.screen().getByText("First", { exact: true }));
+  await studio.button("Make a property…").click();
+  await dialog(page).getByRole("radio", { name: "Weight" }).check();
+  await dialog(page).getByLabel("Name").fill("look");
+  await submit(page);
+  await expect(dialog(page)).toHaveCount(0);
+  await expect
+    .poll(studio.read)
+    .toContain('look?: React.ComponentProps<typeof Text>["weight"];');
+  await leave(studio, page);
+  await studio.click(studio.screen().getByText("Second"));
+  const look = page.getByRole("combobox", { name: "Look", exact: true });
+  await expect(look).toHaveText("bold");
+  await studio.choose("look", "semibold");
+  await expect
+    .poll(studio.read)
+    .toContain('<Note title="Second" look="semibold" />');
+});
+
 test("what is inside of an element becomes the content of the component", async ({
   studio,
   page,
@@ -297,4 +322,32 @@ test.describe("what applies as long as a use says nothing", () => {
     await expect.poll(studio.read).toContain("<Offer />");
     await expect(off).toBeChecked();
   });
+});
+
+test("says why a use of a component has nothing to make a property of", async ({
+  studio,
+  page,
+}) => {
+  const search = async (text: string) => {
+    await studio.click(
+      studio.screen().getByText(text, { exact: true }).first(),
+    );
+    await page.keyboard.press("Control+/");
+    await page
+      .getByRole("combobox", { name: "Find an action" })
+      .fill("make a property");
+    return page.getByRole("option", { name: "Make a property…" });
+  };
+  const item = await search("First");
+  await expect(item).toHaveAttribute("aria-disabled", "true");
+  await expect(item).toContainText("Open Note first");
+  await page.keyboard.press("Enter");
+  // The list stays, and says it below as well.
+  await expect(page.locator(".quick-hint")).toContainText("Open Note first");
+  await page.keyboard.press("Escape");
+
+  // A layer that has nothing of its own set.
+  await edit(studio, "First", "Note");
+  await studio.click(studio.screen().getByText("First", { exact: true }));
+  await expect(await search("First")).toBeVisible();
 });

@@ -39,7 +39,7 @@ import { canBecome, kindsFor } from "../state/nesting";
 import { isMixed, mergeLayers } from "./merge";
 import { pathTo } from "../state/tree";
 import { walk } from "./walk";
-import { Wiring } from "./wiring";
+import { handledHere, Wiring } from "./wiring";
 import { FrameWidth } from "../toolbar/frame-width";
 import { Appearance, isAppearance } from "./appearance";
 import { AutoLayout } from "./auto-layout";
@@ -334,7 +334,11 @@ function Properties({
   const mixed = !several && runsOf(layer).length > 0;
   const locked = useStudio(lockedBy);
   const waiting = useStudio((s) => s.choices.length > 0);
-  const hiddenProps = chosen.flatMap((l) => ownOf(l)?.hiddenProps ?? []);
+  const source = useStudio((s) => s.source);
+  const hiddenProps = [
+    ...chosen.flatMap((l) => ownOf(l)?.hiddenProps ?? []),
+    ...(several ? [] : handledHere(chosen[0], source)),
+  ];
   return (
     <>
       <Title chosen={chosen} layers={layers} locked={!!locked} />

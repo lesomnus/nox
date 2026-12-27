@@ -70,6 +70,16 @@ export function exposable(
 export const canExpose = (layer: Layer, state?: StudioState) =>
   exposable(layer, state).length > 0;
 
+/** Why nothing of a layer can become a property, if somebody asks for that. */
+export function notExposable(layer: Layer, state: StudioState) {
+  if (canExpose(layer, state)) return;
+  if (layer.local || layer.external)
+    return `Open ${layer.name} first. What is inside of it can become a property.`;
+  if (!state.component)
+    return "Only what is inside of a component can become a property. Create a component of it first.";
+  return "It has no text and no value of its own yet. Set one first.";
+}
+
 /** A name for the property that nothing in the component has yet. */
 export function nameFor({ name }: Exposable, layer: Layer) {
   if (name === "children") return name;

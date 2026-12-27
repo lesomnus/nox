@@ -127,3 +127,18 @@ test("a component of the same file takes something inside", async ({
     await undo();
   }
 });
+
+test.describe("before the types of the app are read", () => {
+  test.use({ types: false });
+
+  test("a component takes what its source says", async ({ studio, page }) => {
+    await studio.selectLayer(2);
+    await page.keyboard.press("/");
+    await page
+      .getByRole("combobox", { name: "Find a component" })
+      .fill("divider");
+    await page.keyboard.press("Enter");
+    const inside = "<Plain>\n        <Divider />\n      </Plain>";
+    await studio.saved(source.replace("<Plain />", inside));
+  });
+});

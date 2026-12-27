@@ -240,6 +240,79 @@ test("undo of a component that somebody changed brings its content back", async 
   expect(readFileSync(file, "utf8")).toBe(changed);
 });
 
+test("a step in a file that somebody else put back is not offered", async ({
+  studio,
+  page,
+}) => {
+  test.setTimeout(120_000);
+  const file = await createCount(studio, page);
+  const other = await studio.another();
+  const window = other.page;
+  await other.layers().filter({ hasText: "Count" }).click();
+  await other.button("Edit component").click();
+  await expect(bar(window)).toContainText("Count");
+  await other.loaded();
+  await other.selectLayer(0);
+  await other.field("padding").fill("30");
+  await other.field("padding").press("Enter");
+  await expect.poll(() => readFileSync(file, "utf8")).toContain("padding={30}");
+  await other.button("Close component").click();
+  await expect(bar(window)).toHaveCount(0);
+  await other.loaded();
+
+  await studio.loaded();
+  await page.keyboard.press("Control+z");
+  await page
+    .getByRole("button", { name: "Put it back into the screen" })
+    .click();
+  const back = source.replace("padding={8}", "padding={30}");
+  await studio.saved(back);
+  await other.saved(back);
+  await window.keyboard.press("Control+z");
+  const notice = window.getByRole("status", { name: "Undo and redo" });
+  await expect(notice).toContainText("“Set padding on Box” cannot be undone");
+  await expect(notice).toContainText("count.tsx was deleted since.");
+  await expect(notice.getByRole("button")).toHaveCount(1);
+  await window.keyboard.press("h");
+  const entry = window
+    .getByRole("listitem")
+    .filter({ hasText: "Set padding on Box" });
+  await expect(entry).toContainText("Cannot be undone: its file was deleted");
+  await expect(
+    entry.getByRole("button", { name: "Undo", exact: true }),
+  ).toHaveCount(0);
+  await window.context().close();
+});
+
+test("History takes a new component back and brings it again", async ({
+  studio,
+  page,
+}) => {
+  const file = await createCount(studio, page);
+  const saved = studio.read();
+  const created = readFileSync(file, "utf8");
+  await page.keyboard.press("h");
+  const entry = page
+    .getByRole("listitem")
+    .filter({ hasText: "Create component Count" });
+  await entry.getByRole("button", { name: "Undo", exact: true }).click();
+  await studio.saved(source);
+  expect(existsSync(file)).toBe(false);
+  await expect(studio.screen().getByText("3", { exact: true })).toBeVisible();
+  await entry.getByRole("button", { name: "Redo", exact: true }).click();
+  await studio.saved(saved);
+  expect(readFileSync(file, "utf8")).toBe(created);
+  await studio.loaded();
+  // One that changed since asks here as well.
+  writeFileSync(file, created.replace("padding={8}", "padding={30}"));
+  await entry.getByRole("button", { name: "Undo", exact: true }).click();
+  await page
+    .getByRole("button", { name: "Put it back into the screen" })
+    .click();
+  await studio.saved(source.replace("padding={8}", "padding={30}"));
+  expect(existsSync(file)).toBe(false);
+});
+
 test("a component can stay in the file of the screen", async ({
   studio,
   page,

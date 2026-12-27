@@ -46,7 +46,26 @@ impl From<Span> for Range {
 }
 
 /// Properties with what they take.
-pub type Fields = Vec<(String, Spec)>;
+pub type Fields = Vec<PropType>;
+
+/// What the source of a component says about one of its props.
+#[derive(Debug)]
+pub struct PropType {
+    pub name: String,
+    pub spec: Spec,
+    /// The property of an element whose type it has. The document knows which one that is, and
+    /// takes its `spec` over.
+    pub of: Option<Like>,
+    /// The name of that property in the model.
+    pub like: Option<String>,
+}
+
+/// `React.ComponentProps<typeof Text>["weight"]`, or `<"button">["type"]`.
+#[derive(Debug)]
+pub struct Like {
+    pub tag: Tag,
+    pub name: String,
+}
 
 /// The parts of a file the engine needs, copied out of the arena.
 #[derive(Debug, Default)]
@@ -199,7 +218,8 @@ pub enum Context {
 #[derive(Debug)]
 pub enum Props {
     Members(Fields),
-    Named(String),
+    /// With a name, and whether it is in `PropsWithChildren`.
+    Named(String, bool),
 }
 
 /// A value import. Type-only names are kept because they take part in the formatting.
@@ -708,8 +728,9 @@ impl<'a> Visit<'a> for Names {
 /// A type or an interface with a name, and its members if it is an object.
 fn object_type(statement: &Statement) -> Option<(String, Option<Fields>)> {
     fn alias(it: &TSTypeAliasDeclaration) -> (String, Option<Fields>) {
-        let members = match &it.type_annotation {
-            TSType::TSTypeLiteral(it) => Some(props(&it.members)),
+        let members = match props_type(&it.type_annotation) {
+            Some(Props::Members(members)) => Some(members),
+            // What it has is somewhere else if it only names another one.
             _ => None,
         };
         (it.id.name.to_string(), members)
@@ -735,7 +756,30 @@ fn object_type(statement: &Statement) -> Option<(String, Option<Fields>)> {
 
 /// Names that are no properties a designer sets.
 pub fn is_reserved(name: &str) -> bool {
-    matches!(name, "key" | "ref" | "children")
+    matches!(name, "key" | "ref" | CHILDREN)
+}
+
+pub const CHILDREN: &str = "children";
+
+/// What a component takes between its tags.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum Inside {
+    Any,
+    Text,
+}
+
+impl Inside {
+    /// What the type of `children` in the source says, if it is one of the simple ones.
+    pub fn of(fields: &[PropType]) -> Option<Self> {
+        let it = fields.iter().find(|it| it.name == CHILDREN)?;
+        match it.spec.kind {
+            _ if it.of.is_some() => None,
+            Kind::Slot => Some(Self::Any),
+            Kind::Text if it.spec.slot => Some(Self::Any),
+            Kind::Text => Some(Self::Text),
+            _ => None,
+        }
+    }
 }
 
 /// The props with a type that an editor can offer.
@@ -746,18 +790,22 @@ fn props(members: &[TSSignature]) -> Fields {
             continue;
         };
         let Some(name) = key(&it.key) else { continue };
-        let spec = it
-            .type_annotation
-            .as_ref()
-            .and_then(|t| spec(&t.type_annotation));
-        let Some(mut spec) = spec.filter(|_| !is_reserved(&name)) else {
+        let Some(it_is) = it.type_annotation.as_ref().map(|t| &t.type_annotation) else {
+            continue;
+        };
+        let of = like(it_is);
+        let spec = spec(it_is).or_else(|| of.as_ref().map(|_| Spec::new(Kind::Text)));
+        let Some(mut spec) = spec.filter(|_| name == CHILDREN || !is_reserved(&name)) else {
             continue;
         };
         spec.required = !it.optional;
-        match found.iter_mut().find(|(n, _)| *n == name) {
-            Some(known) => known.1 = spec,
-            None => found.push((name, spec)),
-        }
+        found.retain(|known| known.name != name);
+        found.push(PropType {
+            name,
+            spec,
+            of,
+            like: None,
+        });
     }
     found
 }
@@ -827,13 +875,95 @@ fn spec(it: &TSType) -> Option<Spec> {
     }
 }
 
+/// The property of an element that a type is about, with or without `undefined`.
+fn like(it: &TSType) -> Option<Like> {
+    let text = |it: &TSType| match it {
+        TSType::TSLiteralType(it) => match &it.literal {
+            TSLiteral::StringLiteral(it) => Some(it.value.as_str()?.to_owned()),
+            _ => None,
+        },
+        _ => None,
+    };
+    let it = match it {
+        TSType::TSUnionType(it) => {
+            let is_empty =
+                |t: &&TSType| matches!(t, TSType::TSUndefinedKeyword(_) | TSType::TSNullKeyword(_));
+            let mut types = it.types.iter().filter(|t| !is_empty(t));
+            return types
+                .next()
+                .filter(|_| types.next().is_none())
+                .and_then(like);
+        }
+        TSType::TSParenthesizedType(it) => return like(&it.type_annotation),
+        TSType::TSIndexedAccessType(it) => it,
+        _ => return None,
+    };
+    let TSType::TSTypeReference(props) = &it.object_type else {
+        return None;
+    };
+    let props_name = match &props.type_name {
+        TSTypeName::IdentifierReference(it) => it.name.as_str(),
+        TSTypeName::QualifiedName(it) => it.right.name.as_str(),
+        TSTypeName::ThisExpression(_) => return None,
+    };
+    let is_props = matches!(
+        props_name,
+        "ComponentProps" | "ComponentPropsWithRef" | "ComponentPropsWithoutRef"
+    );
+    let [of] = props.type_arguments.as_ref()?.params.as_slice() else {
+        return None;
+    };
+    let tag = match of {
+        TSType::TSTypeQuery(it) => match &it.expr_name {
+            TSTypeQueryExprName::IdentifierReference(it) => Tag::Name(it.name.to_string()),
+            TSTypeQueryExprName::QualifiedName(it) => match &it.left {
+                TSTypeName::IdentifierReference(left) => {
+                    Tag::Member(left.name.to_string(), it.right.name.to_string())
+                }
+                _ => return None,
+            },
+            _ => return None,
+        },
+        of => Tag::Html(text(of)?),
+    };
+    let name = text(&it.index_type)?;
+    is_props.then_some(Like { tag, name })
+}
+
 fn props_type(it: &TSType) -> Option<Props> {
     match it {
         TSType::TSTypeLiteral(it) => Some(Props::Members(props(&it.members))),
-        TSType::TSTypeReference(it) => match &it.type_name {
-            TSTypeName::IdentifierReference(it) => Some(Props::Named(it.name.to_string())),
-            _ => None,
-        },
+        TSType::TSTypeReference(it) => {
+            let (name, is_member) = match &it.type_name {
+                TSTypeName::IdentifierReference(it) => (it.name.as_str(), false),
+                TSTypeName::QualifiedName(it) => (it.right.name.as_str(), true),
+                TSTypeName::ThisExpression(_) => return None,
+            };
+            if name != "PropsWithChildren" {
+                return (!is_member).then(|| Props::Named(name.into(), false));
+            }
+            let rest = it.type_arguments.as_ref().and_then(|it| it.params.first());
+            match rest.map(props_type) {
+                Some(Some(Props::Named(name, _))) => Some(Props::Named(name, true)),
+                rest => {
+                    let mut fields = match rest {
+                        Some(Some(Props::Members(fields))) => fields,
+                        _ => Vec::new(),
+                    };
+                    fields.retain(|it| it.name != CHILDREN);
+                    fields.push(PropType {
+                        name: CHILDREN.into(),
+                        spec: Spec {
+                            slot: true,
+                            ..Spec::new(Kind::Text)
+                        },
+                        of: None,
+                        like: None,
+                    });
+                    Some(Props::Members(fields))
+                }
+            }
+        }
         _ => None,
     }
 }

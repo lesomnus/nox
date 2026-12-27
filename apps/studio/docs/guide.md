@@ -113,7 +113,7 @@ Studio writes a change to the first of these places that applies:
 
 1. Where the element already says it.
 2. The property of the component, such as `radius` of a `Box`.
-3. A Tailwind class, if the project has Tailwind. An element with a `style` and no class keeps to its `style`.
+3. A Tailwind class, if the project switched that on. It is an experiment and needs Tailwind 4. An element with a `style` and no class keeps to its `style`.
 4. The `style` of the element.
 
 ### Style sheets
@@ -196,7 +196,7 @@ If you work in a narrow frame of **Compare widths**, **Applies to** at the top o
 
 ![The Components panel](images/components.png)
 
-**Components** has everything that Nox offers. If the screen uses components of the app itself, they are listed under **This project**. Studio knows their properties from the code. A developer can [describe them better](../package/README.md#the-apps-own-components).
+**Components** has everything that Nox offers. The components of the app itself are listed under **This project**. Studio knows their properties from the code. A developer can [describe them better](../package/README.md#the-apps-own-components).
 
 - **Repeated** at the top of the properties means that the element is in a list. A change shows in every copy, so Studio asks first.
 - A Dialog, a Drawer or a menu is closed while you design. The eye in its row in Layers opens it so that you can edit what is inside. This does not change the file.
@@ -218,7 +218,7 @@ To change the inside, open the component:
 
 A file that only has a component of a screen opens like this as well, for example from **Open file** or when Undo or the Assistant leads there. It is not in the list of screens. If the component goes away, because you undo what made it, Studio goes back by itself.
 
-Where a component shows what each use puts into it, Layers has a row such as **children** What a use puts here. If the use you came from puts nothing there, the canvas shows a dashed box with that name.
+Where a component shows what each use puts into it, Layers has a row such as **children** that says “What a use puts here”. If the use you came from puts nothing there, the canvas shows a dashed box with that name.
 
 A component inside of it opens in the same way. A component cannot go into itself, or into one that it contains, because it would then never end. Studio says which one contains which. If the code has such a loop already, the canvas says that the component renders itself without end, and you can still remove one of the elements that make it.
 
@@ -325,13 +325,13 @@ A color that is equal to one of the theme looks the same now. As a token it also
 
 ## Take something back
 
-`Ctrl+Z` takes back your last change in the open file, and `Ctrl+Shift+Z` repeats it. One drag is one step, and so is a whole request to the assistant. If your last change was in another file, Studio offers to open that file and undo it there. A change cannot be undone after another program saved the file, and Studio says so.
+`Ctrl+Z` takes back your last change in the open file, and `Ctrl+Shift+Z` repeats it. One drag is one step, and so is a whole request to the assistant. If your last change was in another file, Studio offers to open that file and undo it there. A change cannot be undone after another program saved the file, or while the file is deleted, and Studio says so.
 
-`H` opens **History** with everything that was saved while Studio is running. Click an entry to see what it changed. Its **Undo** takes back that entry.
+`H` opens **History** with what was saved in Studio, the newest first. Click an entry to see what it changed. Its **Undo** takes back that entry.
 
 ![History with a request to the assistant, and what it changed](images/history.png)
 
-Undo takes back only what you did in this window. History ends when Studio is restarted. Older versions are in Git.
+`Ctrl+Z` takes back only what you did in this window. Both are still there after you load the page again or restart Studio. For older versions, use Git.
 
 ## Work with others
 
@@ -345,18 +345,18 @@ One window changes a file at a time. While somebody else drags or an assistant w
 
 ![A screen that has an error. The last version that worked stays on the canvas](images/problem.png)
 
-| What you see                           | What to do                                                                                                                                                                                                                                                                              |
-| -------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| The canvas has an error                | The last version that worked stays visible. Click the error to see the line in **Code**. `Ctrl+Z` helps if it was you                                                                                                                                                                   |
-| The screen needs properties            | Choose **Preview states…** and give it example values                                                                                                                                                                                                                                   |
-| A property cannot be changed           | Code decides it. The field names the line                                                                                                                                                                                                                                               |
-| A component cannot be put somewhere    | Studio says why. A Text, for example, holds no other components                                                                                                                                                                                                                         |
-| “Your change was not saved”            | Somebody changed the same property or text, or the element is gone. Look at the new version and make the change again                                                                                                                                                                   |
-| Everything is disabled                 | Look at the toolbar for who is editing. New code of the assistant may wait for your answer                                                                                                                                                                                              |
-| Issues has a number                    | Open it. It lists missing labels, buttons without an action and similar things. Most have a button that fixes them                                                                                                                                                                      |
-| Studio is disconnected                 | Check the terminal where it was started. Start it again if it has ended. Values that you type in Properties meanwhile are saved then, but not those under **Style sheet**. If somebody else changed the same property or text, Studio lists what it could not save, and you can copy it |
-| It says that another Studio is running | Only one can run for a project. Use the one that is open, or end it                                                                                                                                                                                                                     |
-| A frame says that it cannot be reached | The browser does not open `screen.localhost`. Try Chrome                                                                                                                                                                                                                                |
+| What you see                                          | What to do                                                                                                                                                                                                                                                                              |
+| ----------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| The canvas has an error                               | The last version that worked stays visible. Click the error to see the line in **Code**. `Ctrl+Z` helps if it was you                                                                                                                                                                   |
+| The screen needs properties                           | Choose **Preview states…** and give it example values                                                                                                                                                                                                                                   |
+| A property cannot be changed                          | Code decides it. The field names the line                                                                                                                                                                                                                                               |
+| A component cannot be put somewhere                   | Studio says why. A Text, for example, holds no other components                                                                                                                                                                                                                         |
+| “Your change was not saved”                           | Somebody changed the same property or text, or the element is gone. Look at the new version and make the change again                                                                                                                                                                   |
+| Everything is disabled                                | Look at the toolbar for who is editing. New code of the assistant may wait for your answer                                                                                                                                                                                              |
+| Issues has a number                                   | Open it. It lists missing labels, buttons without an action and similar things. Most have a button that fixes them                                                                                                                                                                      |
+| Studio is disconnected                                | Check the terminal where it was started. Start it again if it has ended. Values that you type in Properties meanwhile are saved then, but not those under **Style sheet**. If somebody else changed the same property or text, Studio lists what it could not save, and you can copy it |
+| The terminal says that another edit server is running | Only one Studio can run for a project. Use the one that is open, or end it                                                                                                                                                                                                              |
+| “The screen does not load”                            | The browser does not open `screen.localhost`. Try Chrome                                                                                                                                                                                                                                |
 
 ## Shortcuts
 

@@ -17,7 +17,7 @@ s15 display: block; padding-top: 0px; padding-right: 0px; padding-bottom: 0px; p
 s16 display: flex; box-sizing: border-box; color: rgb(204, 204, 204); font-family: "Geist Variable", system-ui, sans-serif; font-size: 14px; line-height: 19.6px; flex-shrink: 0; align-items: center; justify-self: end; row-gap: 4px; column-gap: 4px
 s17 display: flex; padding-top: 8px; padding-right: 36px; padding-left: 36px; color: rgb(204, 204, 204); font-family: "Geist Variable", system-ui, sans-serif; font-size: 14px; line-height: 19.6px; flex-direction: column; flex-grow: 1; flex-basis: 0%
 s18 display: flex; box-sizing: border-box; border-top-left-radius: 10px; border-top-right-radius: 10px; background-color: rgb(24, 24, 24); color: rgb(204, 204, 204); font-family: "Geist Variable", system-ui, sans-serif; font-size: 14px; line-height: 19.6px; flex-direction: column; row-gap: 4px; column-gap: 4px
-s19 position: relative; box-sizing: border-box; border-top-left-radius: 10px; border-top-right-radius: 10px; background-color: rgb(24, 24, 24); color: rgb(204, 204, 204); font-family: "Geist Variable", system-ui, sans-serif; font-size: 14px; line-height: 19.6px; overflow-x: hidden; overflow-y: hidden; flex-grow: 1; flex-basis: 0%
+s19 position: relative; box-sizing: border-box; border-top-left-radius: 10px; border-top-right-radius: 10px; background-color: rgb(24, 24, 24); color: rgb(204, 204, 204); font-family: "Geist Variable", system-ui, sans-serif; font-size: 14px; line-height: 19.6px; flex-grow: 1; flex-basis: 0%
 s20 box-sizing: border-box; border-top-left-radius: 10px; border-top-right-radius: 10px; color: rgb(204, 204, 204); font-family: "Geist Variable", system-ui, sans-serif; font-size: 14px; line-height: 19.6px; overflow-x: auto; overflow-y: auto
 s21 display: flow-root; box-sizing: border-box; color: rgb(204, 204, 204); font-family: "Geist Variable", system-ui, sans-serif; font-size: 14px; line-height: 19.6px
 s22 color: rgb(204, 204, 204); font-family: "Geist Variable", system-ui, sans-serif; font-size: 11px; line-height: 15.4px
@@ -42,7 +42,7 @@ s40 box-sizing: border-box; padding-top: 2px; padding-right: 8px; padding-bottom
 s41 box-sizing: border-box; padding-top: 12px; padding-bottom: 12px; color: rgb(160, 160, 160); font-family: "Geist Variable", system-ui, sans-serif; font-size: 11px; line-height: 15.4px; text-align: center; overflow-wrap: anywhere
 s42 position: relative; cursor: pointer; padding-top: 6px; padding-right: 10px; padding-bottom: 6px; padding-left: 10px; border-top-left-radius: 6px; border-top-right-radius: 6px; border-bottom-right-radius: 6px; border-bottom-left-radius: 6px; background-color: color(srgb 0.13 0.13 0.13); box-shadow: rgb(237, 237, 237) 0px 0px 0px 0px, color(srgb 0.93 0.93 0.93 / 0.28) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px; color: rgb(160, 160, 160); font-family: "Geist Variable", system-ui, sans-serif; font-size: 11px; line-height: 15.4px; overflow-wrap: anywhere
 s43 display: flex; position: relative; box-sizing: border-box; z-index: 1; cursor: pointer; color: rgb(160, 160, 160); font-family: "Geist Variable", system-ui, sans-serif; font-size: 11px; line-height: 15.4px; text-align: center; overflow-wrap: anywhere; align-items: center; justify-content: center; row-gap: 4px; column-gap: 4px
-s44 position: absolute; box-sizing: border-box; opacity: 0; z-index: 1; pointer-events: none; background-image: linear-gradient(rgb(24, 24, 24), rgba(0, 0, 0, 0)); color: rgb(204, 204, 204); font-family: "Geist Variable", system-ui, sans-serif; font-size: 14px; line-height: 19.6px
+s44 position: absolute; box-sizing: border-box; opacity: 0; z-index: 1; pointer-events: none; border-top-left-radius: 10px; border-top-right-radius: 10px; background-image: linear-gradient(rgb(24, 24, 24), rgba(0, 0, 0, 0)); color: rgb(204, 204, 204); font-family: "Geist Variable", system-ui, sans-serif; font-size: 14px; line-height: 19.6px
 s45 position: absolute; box-sizing: border-box; z-index: 1; pointer-events: none; background-image: linear-gradient(to top, rgb(24, 24, 24), rgba(0, 0, 0, 0)); color: rgb(204, 204, 204); font-family: "Geist Variable", system-ui, sans-serif; font-size: 14px; line-height: 19.6px
 s46 position: absolute; box-sizing: border-box; z-index: 2; color: rgb(204, 204, 204); font-family: "Geist Variable", system-ui, sans-serif; font-size: 14px; line-height: 19.6px
 s47 position: absolute; box-sizing: border-box; z-index: 1; cursor: grab; color: rgb(204, 204, 204); font-family: "Geist Variable", system-ui, sans-serif; font-size: 14px; line-height: 19.6px
@@ -55,19 +55,18 @@ s53 position: absolute; box-sizing: border-box; opacity: 0; z-index: 1; pointer-
 s54 position: absolute; box-sizing: border-box; z-index: 2; pointer-events: none; color: rgb(204, 204, 204); font-family: "Geist Variable", system-ui, sans-serif; font-size: 14px; line-height: 19.6px
 s55 box-sizing: border-box; color: rgb(160, 160, 160); font-family: "Geist Variable", system-ui, sans-serif; font-size: 11px; line-height: 15.4px; text-align: center; overflow-wrap: anywhere
 s56 display: block; box-sizing: border-box; color: rgb(204, 204, 204); font-family: "Geist Variable", system-ui, sans-serif; font-size: 14px; line-height: 19.6px; text-align: center; overflow-wrap: anywhere
-s57 position: relative; box-sizing: border-box; background-color: rgb(16, 16, 16); color: rgb(204, 204, 204); font-family: "Geist Variable", system-ui, sans-serif; font-size: 14px; line-height: 19.6px; overflow-x: hidden; overflow-y: hidden; flex-grow: 1; flex-basis: 0%
+s57 position: relative; box-sizing: border-box; background-color: rgb(16, 16, 16); color: rgb(204, 204, 204); font-family: "Geist Variable", system-ui, sans-serif; font-size: 14px; line-height: 19.6px; flex-grow: 1; flex-basis: 0%
 s58 box-sizing: border-box; color: rgb(204, 204, 204); font-family: "Geist Variable", system-ui, sans-serif; font-size: 14px; line-height: 19.6px; overflow-x: auto; overflow-y: auto
-s59 display: flow-root; box-sizing: border-box; padding-right: 14px; color: rgb(204, 204, 204); font-family: "Geist Variable", system-ui, sans-serif; font-size: 14px; line-height: 19.6px
-s60 display: grid; box-sizing: border-box; padding-bottom: 8px; color: rgb(204, 204, 204); font-family: "Geist Variable", system-ui, sans-serif; font-size: 14px; line-height: 19.6px; row-gap: 32px; column-gap: 32px
-s61 display: grid; box-sizing: border-box; color: rgb(204, 204, 204); font-family: "Geist Variable", system-ui, sans-serif; font-size: 14px; line-height: 19.6px; row-gap: 4px; column-gap: 4px
-s62 display: grid; box-sizing: border-box; padding-top: 12px; padding-right: 12px; padding-bottom: 12px; padding-left: 12px; border-top-left-radius: 10px; border-top-right-radius: 10px; border-bottom-right-radius: 2px; border-bottom-left-radius: 2px; background-color: rgb(24, 24, 24); color: rgb(204, 204, 204); font-family: "Geist Variable", system-ui, sans-serif; font-size: 14px; line-height: 19.6px; row-gap: 4px; column-gap: 4px
-s63 display: grid; box-sizing: border-box; padding-top: 12px; padding-right: 12px; padding-bottom: 12px; padding-left: 12px; border-top-left-radius: 2px; border-top-right-radius: 2px; border-bottom-right-radius: 10px; border-bottom-left-radius: 10px; background-color: rgb(24, 24, 24); color: rgb(204, 204, 204); font-family: "Geist Variable", system-ui, sans-serif; font-size: 14px; line-height: 19.6px; row-gap: 4px; column-gap: 4px
-s64 position: absolute; box-sizing: border-box; opacity: 0; z-index: 1; pointer-events: none; background-image: linear-gradient(rgb(16, 16, 16), rgba(0, 0, 0, 0)); color: rgb(204, 204, 204); font-family: "Geist Variable", system-ui, sans-serif; font-size: 14px; line-height: 19.6px
-s65 position: absolute; box-sizing: border-box; opacity: 0; z-index: 1; pointer-events: none; background-image: linear-gradient(to top, rgb(16, 16, 16), rgba(0, 0, 0, 0)); color: rgb(204, 204, 204); font-family: "Geist Variable", system-ui, sans-serif; font-size: 14px; line-height: 19.6px
-s66 display: grid; box-sizing: border-box; padding-top: 12px; padding-right: 12px; padding-bottom: 12px; padding-left: 12px; border-top-left-radius: 2px; border-top-right-radius: 2px; border-bottom-right-radius: 2px; border-bottom-left-radius: 2px; background-color: rgb(24, 24, 24); color: rgb(204, 204, 204); font-family: "Geist Variable", system-ui, sans-serif; font-size: 14px; line-height: 19.6px; row-gap: 4px; column-gap: 4px
-s67 position: absolute; box-sizing: border-box; z-index: 1; pointer-events: none; background-image: linear-gradient(to top, rgb(16, 16, 16), rgba(0, 0, 0, 0)); color: rgb(204, 204, 204); font-family: "Geist Variable", system-ui, sans-serif; font-size: 14px; line-height: 19.6px
-s68 position: sticky; box-sizing: border-box; z-index: 2; color: rgb(204, 204, 204); backdrop-filter: blur(16px); font-family: "Geist Variable", system-ui, sans-serif; font-size: 11px; line-height: 15.4px
-s69 box-sizing: border-box; padding-top: 0px; padding-right: 8px; padding-bottom: 0px; padding-left: 8px; color: rgb(160, 160, 160); font-family: "Geist Variable", system-ui, sans-serif; font-size: 11px; font-weight: 400; line-height: 15.4px; text-align: left
+s59 display: grid; box-sizing: border-box; padding-bottom: 8px; color: rgb(204, 204, 204); font-family: "Geist Variable", system-ui, sans-serif; font-size: 14px; line-height: 19.6px; row-gap: 32px; column-gap: 32px
+s60 display: grid; box-sizing: border-box; color: rgb(204, 204, 204); font-family: "Geist Variable", system-ui, sans-serif; font-size: 14px; line-height: 19.6px; row-gap: 4px; column-gap: 4px
+s61 display: grid; box-sizing: border-box; padding-top: 12px; padding-right: 12px; padding-bottom: 12px; padding-left: 12px; border-top-left-radius: 10px; border-top-right-radius: 10px; border-bottom-right-radius: 2px; border-bottom-left-radius: 2px; background-color: rgb(24, 24, 24); color: rgb(204, 204, 204); font-family: "Geist Variable", system-ui, sans-serif; font-size: 14px; line-height: 19.6px; row-gap: 4px; column-gap: 4px
+s62 display: grid; box-sizing: border-box; padding-top: 12px; padding-right: 12px; padding-bottom: 12px; padding-left: 12px; border-top-left-radius: 2px; border-top-right-radius: 2px; border-bottom-right-radius: 10px; border-bottom-left-radius: 10px; background-color: rgb(24, 24, 24); color: rgb(204, 204, 204); font-family: "Geist Variable", system-ui, sans-serif; font-size: 14px; line-height: 19.6px; row-gap: 4px; column-gap: 4px
+s63 position: absolute; box-sizing: border-box; opacity: 0; z-index: 1; pointer-events: none; background-image: linear-gradient(rgb(16, 16, 16), rgba(0, 0, 0, 0)); color: rgb(204, 204, 204); font-family: "Geist Variable", system-ui, sans-serif; font-size: 14px; line-height: 19.6px
+s64 position: absolute; box-sizing: border-box; opacity: 0; z-index: 1; pointer-events: none; background-image: linear-gradient(to top, rgb(16, 16, 16), rgba(0, 0, 0, 0)); color: rgb(204, 204, 204); font-family: "Geist Variable", system-ui, sans-serif; font-size: 14px; line-height: 19.6px
+s65 display: grid; box-sizing: border-box; padding-top: 12px; padding-right: 12px; padding-bottom: 12px; padding-left: 12px; border-top-left-radius: 2px; border-top-right-radius: 2px; border-bottom-right-radius: 2px; border-bottom-left-radius: 2px; background-color: rgb(24, 24, 24); color: rgb(204, 204, 204); font-family: "Geist Variable", system-ui, sans-serif; font-size: 14px; line-height: 19.6px; row-gap: 4px; column-gap: 4px
+s66 position: absolute; box-sizing: border-box; z-index: 1; pointer-events: none; background-image: linear-gradient(to top, rgb(16, 16, 16), rgba(0, 0, 0, 0)); color: rgb(204, 204, 204); font-family: "Geist Variable", system-ui, sans-serif; font-size: 14px; line-height: 19.6px
+s67 position: sticky; box-sizing: border-box; z-index: 2; color: rgb(204, 204, 204); backdrop-filter: blur(16px); font-family: "Geist Variable", system-ui, sans-serif; font-size: 11px; line-height: 15.4px
+s68 box-sizing: border-box; padding-top: 0px; padding-right: 8px; padding-bottom: 0px; padding-left: 8px; color: rgb(160, 160, 160); font-family: "Geist Variable", system-ui, sans-serif; font-size: 11px; font-weight: 400; line-height: 15.4px; text-align: left
 
 # layout-resource-pages--list
 div 0 0 1280 720 s0
@@ -634,9 +633,9 @@ div 0 0 1280 720 s0
                                 span 641.5 1940.3 54 15.4 s43
                 div 93 78 1151 0 s44
                 div 93 696 1151 24 s45
-                div 1224 225 24 320 s46
-                  div 1224 225 24 96 s47
-                    span 1234 225 4 96 s48
+                div 1240 225 24 320 s46
+                  div 1240 225 24 96 s47
+                    span 1250 225 4 96 s48
 div 0 720 1280 0 s0
 
 # layout-resource-pages--loading
@@ -707,7 +706,7 @@ div 0 0 1280 720 s0
                             span 1064 233 111.8 11 s49
                 div 93 78 1151 0 s44
                 div 93 720 1151 0 s53
-                div 1224 321 24 128 s54
+                div 1240 321 24 128 s54
 div 0 720 1280 0 s0
 
 # layout-resource-pages--empty
@@ -753,7 +752,7 @@ div 0 0 1280 720 s0
                             div 101 80.8 1135 39.4 s41
                 div 93 78 1151 0 s44
                 div 93 720 1151 0 s53
-                div 1224 321 24 128 s54
+                div 1240 321 24 128 s54
 div 0 720 1280 0 s0
 
 # layout-resource-pages--error-state
@@ -802,7 +801,7 @@ div 0 0 1280 720 s0
                                   span 714.5 100.3 27 15.4 s43
                 div 93 78 1151 0 s44
                 div 93 720 1151 0 s53
-                div 1224 321 24 128 s54
+                div 1240 321 24 128 s54
 div 0 720 1280 0 s0
 
 # layout-resource-pages--detail
@@ -827,14 +826,14 @@ div 0 0 1280 720 s0
           main 57 42 1223 678 s17
             div 93 50 1151 670 s57
               div 93 50 1151 670 s58
-                div 93 50 1151 99.2 s59
-                  div 93 50 1137 99.2 s60
-                    div 93 50 1137 91.2 s61
-                      section 93 50 1137 43.6 s62
-                      section 93 97.6 1137 43.6 s63
-              div 93 50 1151 0 s64
-              div 93 720 1151 0 s65
-              div 1224 321 24 128 s54
+                div 93 50 1151 99.2 s21
+                  div 93 50 1151 99.2 s59
+                    div 93 50 1151 91.2 s60
+                      section 93 50 1151 43.6 s61
+                      section 93 97.6 1151 43.6 s62
+              div 93 50 1151 0 s63
+              div 93 720 1151 0 s64
+              div 1240 321 24 128 s54
 div 0 720 1280 0 s0
 
 # layout-resource-pages--long-detail
@@ -859,65 +858,65 @@ div 0 0 1280 720 s0
           main 57 42 1223 678 s17
             div 93 50 1151 670 s57
               div 93 50 1151 670 s58
-                div 93 50 1151 2002.9 s59
-                  div 93 50 1137 2002.9 s60
-                    div 93 50 1137 1994.9 s61
-                      section 93 50 1137 43.6 s62
-                      section 93 97.6 1137 43.6 s66
-                      section 93 145.2 1137 43.6 s66
-                      section 93 192.8 1137 43.6 s66
-                      section 93 240.4 1137 43.6 s66
-                      section 93 288 1137 43.6 s66
-                      section 93 335.6 1137 43.6 s66
-                      section 93 383.2 1137 43.6 s66
-                      section 93 430.8 1137 43.6 s66
-                      section 93 478.3 1137 43.6 s66
-                      section 93 525.9 1137 43.6 s66
-                      section 93 573.5 1137 43.6 s66
-                      section 93 621.1 1137 43.6 s66
-                      section 93 668.7 1137 43.6 s66
-                      section 93 716.3 1137 43.6 s66
-                      section 93 763.9 1137 43.6 s66
-                      section 93 811.5 1137 43.6 s66
-                      section 93 859.1 1137 43.6 s66
-                      section 93 906.7 1137 43.6 s66
-                      section 93 954.3 1137 43.6 s66
-                      section 93 1001.9 1137 43.6 s66
-                      section 93 1049.5 1137 43.6 s66
-                      section 93 1097.1 1137 43.6 s66
-                      section 93 1144.7 1137 43.6 s66
-                      section 93 1192.3 1137 43.6 s66
-                      section 93 1239.8 1137 43.6 s66
-                      section 93 1287.4 1137 43.6 s66
-                      section 93 1335 1137 43.6 s66
-                      section 93 1382.6 1137 43.6 s66
-                      section 93 1430.2 1137 43.6 s66
-                      section 93 1477.8 1137 43.6 s66
-                      section 93 1525.4 1137 43.6 s66
-                      section 93 1573 1137 43.6 s66
-                      section 93 1620.6 1137 43.6 s66
-                      section 93 1668.2 1137 43.6 s66
-                      section 93 1715.8 1137 43.6 s66
-                      section 93 1763.4 1137 43.6 s66
-                      section 93 1811 1137 43.6 s66
-                      section 93 1858.6 1137 43.6 s66
-                      section 93 1906.2 1137 43.6 s66
-                      section 93 1953.8 1137 43.6 s66
-                      section 93 2001.3 1137 43.6 s63
-              div 93 50 1151 0 s64
-              div 93 696 1151 24 s67
-              div 1224 225 24 320 s46
-                div 1224 225 24 96 s47
-                  span 1234 225 4 96 s48
+                div 93 50 1151 2002.9 s21
+                  div 93 50 1151 2002.9 s59
+                    div 93 50 1151 1994.9 s60
+                      section 93 50 1151 43.6 s61
+                      section 93 97.6 1151 43.6 s65
+                      section 93 145.2 1151 43.6 s65
+                      section 93 192.8 1151 43.6 s65
+                      section 93 240.4 1151 43.6 s65
+                      section 93 288 1151 43.6 s65
+                      section 93 335.6 1151 43.6 s65
+                      section 93 383.2 1151 43.6 s65
+                      section 93 430.8 1151 43.6 s65
+                      section 93 478.3 1151 43.6 s65
+                      section 93 525.9 1151 43.6 s65
+                      section 93 573.5 1151 43.6 s65
+                      section 93 621.1 1151 43.6 s65
+                      section 93 668.7 1151 43.6 s65
+                      section 93 716.3 1151 43.6 s65
+                      section 93 763.9 1151 43.6 s65
+                      section 93 811.5 1151 43.6 s65
+                      section 93 859.1 1151 43.6 s65
+                      section 93 906.7 1151 43.6 s65
+                      section 93 954.3 1151 43.6 s65
+                      section 93 1001.9 1151 43.6 s65
+                      section 93 1049.5 1151 43.6 s65
+                      section 93 1097.1 1151 43.6 s65
+                      section 93 1144.7 1151 43.6 s65
+                      section 93 1192.3 1151 43.6 s65
+                      section 93 1239.8 1151 43.6 s65
+                      section 93 1287.4 1151 43.6 s65
+                      section 93 1335 1151 43.6 s65
+                      section 93 1382.6 1151 43.6 s65
+                      section 93 1430.2 1151 43.6 s65
+                      section 93 1477.8 1151 43.6 s65
+                      section 93 1525.4 1151 43.6 s65
+                      section 93 1573 1151 43.6 s65
+                      section 93 1620.6 1151 43.6 s65
+                      section 93 1668.2 1151 43.6 s65
+                      section 93 1715.8 1151 43.6 s65
+                      section 93 1763.4 1151 43.6 s65
+                      section 93 1811 1151 43.6 s65
+                      section 93 1858.6 1151 43.6 s65
+                      section 93 1906.2 1151 43.6 s65
+                      section 93 1953.8 1151 43.6 s65
+                      section 93 2001.3 1151 43.6 s62
+              div 93 50 1151 0 s63
+              div 93 696 1151 24 s66
+              div 1240 225 24 320 s46
+                div 1240 225 24 96 s47
+                  span 1250 225 4 96 s48
 div 0 720 1280 0 s0
 
 # layout-resource-pages--reference
 div 0 0 1280 74 s0
   div 0 0 1280 74 s1
     table 0 0 1280 74 s22
-      thead 0 0 1280 28 s68
+      thead 0 0 1280 28 s67
         tr 0 0 1280 28 s23
-          th 0 0 1280 28 s69
+          th 0 0 1280 28 s68
       tbody 0 28 1280 46 s23
         tr 0 28 1280 46 s23
           td 0 28 1280 46 s40

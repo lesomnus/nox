@@ -11,7 +11,7 @@ use super::outline::{entries, find};
 use super::snippet::{self, Nature, nature};
 use super::syntax::{Syntax, encloses};
 use crate::document::revision;
-use crate::edit::Change;
+use crate::edit::{Change, indent_of, newline};
 use crate::parse::Range;
 
 /// How much of a revision an ID carries.
@@ -106,7 +106,7 @@ pub fn is_current(id: &str, source: &str) -> bool {
     id.split_once('.').map(|(given, _)| given) == prefix
 }
 
-/// Checks that the text is what the range holds now, then takes it literally.
+/// Checks that the text is what the range holds now, then takes it literally, unless it is JSX.
 pub fn replace(
     source: &str,
     syntax: &Syntax,
@@ -115,6 +115,8 @@ pub fn replace(
     range: Range,
     text: &str,
 ) -> Result<Option<Change>, CodeError> {
+    // JSX gets the layout of the file afterwards, for which its lines have to start where they would.
+    let mut jsx = None;
     match kind {
         RangeKind::Declaration | RangeKind::Statement => {
             const SAME: &str = "one declaration with the same name and nature";
@@ -132,13 +134,13 @@ pub fn replace(
         }
         RangeKind::Jsx => {
             if syntax.jsx.contains(&range) {
-                snippet::element_or_fragment(text)?;
+                jsx = Some(snippet::element_or_fragment(text)?);
             } else {
                 snippet::expression(text)?;
             }
         }
         RangeKind::Element => {
-            snippet::element(text)?;
+            jsx = Some(snippet::element(text)?);
         }
         RangeKind::Import => {
             const IMPORT: &str = "one import declaration";
@@ -148,8 +150,9 @@ pub fn replace(
             }
         }
     }
-    Ok((range.of(source) != text).then(|| Change {
-        range,
-        text: text.into(),
-    }))
+    let text = jsx.map_or_else(
+        || text.into(),
+        |jsx| jsx.indented(indent_of(source, range.start), newline(source)),
+    );
+    Ok((range.of(source) != text).then_some(Change { range, text }))
 }
