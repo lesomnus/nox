@@ -1,5 +1,6 @@
 {
   "sources": {
+    "composer": "import { CommentComposer, Stack } from \"@lesomnus/nox\";\n\nexport default function Reply() {\n  return (\n    <Stack>\n      <CommentComposer\n        label=\"Write a reply\"\n        submitLabel=\"Send\"\n        value=\"\"\n        onChange={() => {}}\n        onSubmit={() => {}}\n      />\n    </Stack>\n  );\n}\n",
     "card": "import { Stack, Text } from \"@lesomnus/nox\";\nimport type { Holder } from \"./holder\";\n\nconst LIMIT = 3;\n\nexport function ProfileCard({ holder }: { holder: Holder }) {\n  const label = holder.name; // shown first\n  const rename = () => {\n    save(label);\n  };\n\n  return (\n    <Stack gap={8}>\n      <Text>{label}</Text>\n      <Text onClick={rename}>Rename</Text>\n    </Stack>\n  );\n}\n\n// The other card must not change.\nexport function OtherCard() {\n  const rename = () => {};\n  return <Stack onClick={rename}>Other</Stack>;\n}\n\nfunction save(name: string) {\n  if (name.length > LIMIT) console.log(name);\n}\n",
     "react": "import { Stack, Text } from \"@lesomnus/nox\";\nimport { useState } from \"react\";\nimport type { Holder } from \"./holder\";\n\nconst LIMIT = 3;\n\nexport function ProfileCard({ holder }: { holder: Holder }) {\n  const label = holder.name; // shown first\n  const rename = () => {\n    save(label);\n  };\n\n  return (\n    <Stack gap={8}>\n      <Text>{label}</Text>\n      <Text onClick={rename}>Rename</Text>\n    </Stack>\n  );\n}\n\n// The other card must not change.\nexport function OtherCard() {\n  const rename = () => {};\n  return <Stack onClick={rename}>Other</Stack>;\n}\n\nfunction save(name: string) {\n  if (name.length > LIMIT) console.log(name);\n}\n",
     "stateful": "import { Stack, Text } from \"@lesomnus/nox\";\nimport { useState } from \"react\";\nimport type { Holder } from \"./holder\";\n\nconst LIMIT = 3;\n\nexport function ProfileCard({ holder }: { holder: Holder }) {\n  const [open, setOpen] = useState(false);\n  const label = holder.name; // shown first\n  const rename = () => {\n    save(label);\n  };\n\n  return (\n    <Stack gap={8}>\n      <Text>{label}</Text>\n      <Text onClick={rename}>Rename</Text>\n    </Stack>\n  );\n}\n\n// The other card must not change.\nexport function OtherCard() {\n  const rename = () => {};\n  return <Stack onClick={rename}>Other</Stack>;\n}\n\nfunction save(name: string) {\n  if (name.length > LIMIT) console.log(name);\n}\n",
@@ -4331,6 +4332,46 @@
           ],
           "jsxNodesChanged": 1,
           "bytesChanged": 102
+        }
+      }
+    },
+    {
+      "name": "connect: a text whose event has it in the field",
+      "source": "composer",
+      "scope": "file",
+      "commands": [
+        {
+          "type": "connect_state",
+          "id": "n1",
+          "name": "draft",
+          "init": "\"\"",
+          "value": "value",
+          "event": "onChange",
+          "reads": "currentTarget.value"
+        }
+      ],
+      "expect": {
+        "output": "import { CommentComposer, Stack } from \"@lesomnus/nox\";\nimport { useState } from \"react\";\n\nexport default function Reply() {\n  const [draft, setDraft] = useState(\"\");\n  return (\n    <Stack>\n      <CommentComposer\n        label=\"Write a reply\"\n        submitLabel=\"Send\"\n        value={draft}\n        onChange={(event) => setDraft(event.currentTarget.value)}\n        onSubmit={() => {}}\n      />\n    </Stack>\n  );\n}\n",
+        "summary": {
+          "symbolsChanged": [
+            {
+              "name": "Reply.draft",
+              "change": "added"
+            },
+            {
+              "name": "Reply.jsx",
+              "change": "modified"
+            }
+          ],
+          "importsAdded": [
+            {
+              "module": "react",
+              "name": "useState",
+              "local": "useState"
+            }
+          ],
+          "jsxNodesChanged": 1,
+          "bytesChanged": 137
         }
       }
     },

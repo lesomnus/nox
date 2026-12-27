@@ -225,6 +225,9 @@ pub enum CodeAction {
         /// What the event sets it to. Without it, the event brings the value.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         sets: Option<String>,
+        /// Where the event has the value, such as `currentTarget.value`.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        reads: Option<String>,
     },
     /// Renames the state that an attribute of an element shows, and its setter. Does nothing where
     /// that could change what another name means.

@@ -28,10 +28,12 @@ pub fn steps(file: &File, node: usize, action: &CodeAction) -> Result<Vec<CodeAc
             value,
             event,
             sets,
+            reads,
         } => {
-            let changes = |state: &str| match sets {
-                None => setter_of(state),
-                Some(value) => format!("() => {}({value})", setter_of(state)),
+            let changes = |state: &str| match (sets, reads) {
+                (None, None) => setter_of(state),
+                (Some(value), _) => format!("() => {}({value})", setter_of(state)),
+                (_, Some(path)) => format!("(event) => {}(event.{path})", setter_of(state)),
             };
             // One that this module connected can get another state.
             let shown = code(file, element, value);
