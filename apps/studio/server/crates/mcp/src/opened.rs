@@ -45,6 +45,9 @@ fn around(model: &Value, position: u64) -> Option<&Value> {
     items(&model["components"]).iter().rfind(inside)
 }
 
+/// Every use of a component that the file shows more than once.
+const DEFINITION: &str = "definition";
+
 pub struct View<'a> {
     model: &'a Value,
     /// Without one, the file is a screen.
@@ -107,11 +110,30 @@ impl<'a> View<'a> {
     }
 
     /// The scope that a command about a layer has to name, as code shows the layer more than once.
+    /// Whoever opened a component has said already that all of its copies change.
     pub fn scope_of(&self, layer: &'a Value) -> Option<&'a str> {
         let unlock = |f: &'a Value| f["unlock"].as_str();
         let named = layer["scope"].as_str();
         let named = named.or_else(|| layer["scoped"]["scope"].as_str());
-        named.or_else(|| items(&layer["fields"]).iter().find_map(unlock))
+        let named = named.or_else(|| items(&layer["fields"]).iter().find_map(unlock));
+        named.filter(|scope| *scope != DEFINITION || self.open.is_none())
+    }
+
+    /// Adds the scope that opening the component has chosen.
+    pub fn complete(&self, command: &mut Map<String, Value>) {
+        if self.open.is_none() || command.contains_key("scope") {
+            return;
+        }
+        let shared = |layer: &&Value| {
+            let scopes = [&layer["scope"], &layer["scoped"]["scope"]];
+            let fields = items(&layer["fields"]).iter().map(|f| &f["unlock"]);
+            scopes.into_iter().chain(fields).any(|s| *s == DEFINITION)
+        };
+        let id = command.get("id");
+        let layer = self.layers().find(|l| id == Some(&l["id"]));
+        if layer.as_ref().is_some_and(shared) {
+            command.insert("scope".into(), json!(DEFINITION));
+        }
     }
 
     /// The components of the file, if there is more than the one that is shown.

@@ -93,7 +93,7 @@ What `locked` and `locked_properties` name cannot be changed, and a rule applies
 
 ### One element that is shown several times
 
-An element inside `.map`, or in a component that the file uses more than once, has a `scope`. A change shows in every copy. If that is what was asked, add `"scope": "template"` or `"scope": "definition"`, as the layer has it, to the command. If only one copy should change, that needs code.
+An element inside `.map`, or in a component that the file uses more than once, has a `scope`. A change shows in every copy. If that is what was asked, add `"scope": "template"` or `"scope": "definition"`, as the layer has it, to the command. In a component that you opened with `component`, you need no `definition`: you have chosen it. If only one copy should change, that needs code.
 
 ### Components of the app
 

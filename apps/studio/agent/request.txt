@@ -67,9 +67,21 @@ Prefer design commands. They need no code, show at once, and keep the screen edi
 
 `slot` is a property that takes an element, such as `icon`. A layer that is the value of one has it as `prop`.
 
+A layer tells what these commands can do with it:
+
+| Of a layer          | Means                                                                                           |
+| ------------------- | ----------------------------------------------------------------------------------------------- |
+| `properties`        | What it has now, for `set` and `unset`. A property that is missing here is not set              |
+| `set_by_code`       | Properties with an expression. Only `set_attribute` changes them                                |
+| `locked_properties` | Properties that no command for design can change, with the reason                               |
+| `locked`            | The same for the whole layer                                                                    |
+| `scope`             | It is shown several times. A command has to name this scope, see below                          |
+| `placement`         | Why it cannot be moved, wrapped or duplicated. With `removable`, it can be removed all the same |
+| `container`         | An element of HTML or a component of the app that takes children. The catalog tells it for Nox  |
+
 ### Parts of a property
 
-`below`, `columns`, `rows`, the `style` of an HTML element and some properties of the app's components are arrays or objects. If they are written as literals, the layer lists their `parts`, and `path` leads to one:
+`below`, `columns`, `rows`, the `style` of an HTML element and some properties of the app's components are arrays or objects. If they are written as literals, `properties` has them as such, and `path` leads to a part of the value. `{ "code": "…" }` in one is an expression, which stays as it is:
 
 ```json
 [
@@ -106,13 +118,11 @@ Prefer design commands. They need no code, show at once, and keep the screen edi
 { "type": "set", "id": "r0", "name": "border-radius", "value": 12 }
 ```
 
-A field with `locked` cannot be changed, and a rule applies to every element with its class. In a file that is not a CSS Module, that is every element of the app. The task has to name the style sheet; otherwise ask with `studio_request_scope`.
+What `locked` and `locked_properties` name cannot be changed, and a rule applies to every element with its class. In a file that is not a CSS Module, that is every element of the app. The task has to name the style sheet; otherwise ask with `studio_request_scope`.
 
 ### One element that is shown several times
 
-An element inside `.map`, or in an open component that the file uses more than once, has `scoped` with a `scope`, and its properties have `unlock`. A change shows in every copy. If that is what was asked, add `"scope": "template"` or `"scope": "definition"` to the command. If only one copy should change, that needs code.
-
-`placement.reason` says why an element cannot be moved. `removable` layers can still be removed, together with their condition.
+An element inside `.map`, or in a component that the file uses more than once, has a `scope`. A change shows in every copy. If that is what was asked, add `"scope": "template"` or `"scope": "definition"`, as the layer has it, to the command. In a component that you opened with `component`, you need no `definition`: you have chosen it. If only one copy should change, that needs code.
 
 ### Components of the app
 

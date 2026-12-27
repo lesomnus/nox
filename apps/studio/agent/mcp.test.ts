@@ -374,10 +374,12 @@ export default function Screen() {
     const opened = await use("studio_read", { path, component });
     expect(names(opened)).toEqual(["n0 Stack", "n1 Text", "n2 Text"]);
     expect(opened.open_component).toBe("Card");
-    const changed = await edit([{ ...gap, scope: "definition" }], {
-      component,
-    });
+    // Opening it is the choice to change every copy, so the layers ask for no scope.
+    expect(opened.layers[0]).toMatchObject({ properties: { gap: 4 } });
+    expect(opened.layers[0].scope).toBeUndefined();
+    const changed = await edit([gap], { component });
     expect(changed.error).toBeUndefined();
+    expect(changed.layers[0].properties.gap).toBe(16);
     expect(names(changed)).toEqual(names(opened));
     // What is around it is another place.
     const outside = await use("studio_edit", {

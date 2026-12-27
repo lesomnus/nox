@@ -788,12 +788,20 @@ async fn edit(studio: &Studio, given: &Arguments<'_>, dry_run: bool) -> Outcome<
             })?;
         }
         let mut edit = command.clone();
+        let is_design = command.get("type").is_some_and(|t| {
+            let scoped = OPERATIONS.iter().chain(&["list"]);
+            scoped.into_iter().any(|name| t == name)
+        });
+        if let (Some(shown), true) = (&shown, is_design) {
+            shown.complete(&mut edit);
+        }
         edit.insert("document".into(), document["id"].clone());
         edit.insert("revision".into(), json!(revision));
         edits.push(Value::Object(edit));
     }
     let id = task["id"].as_str().unwrap_or_default();
-    let commands = given.0["commands"].to_string();
+    // Opening a component changes what the commands mean.
+    let commands = json!([named, given.0["commands"]]).to_string();
     let params = json!({ "task": id, "edits": edits, "dryRun": dry_run });
     let result = if dry_run {
         studio.call("task.batch", params).await
@@ -1185,7 +1193,7 @@ export default function Screen({ wide, items, ...rest }: any) {
     }
 
     #[test]
-    fn shows_plain_values_inside_a_component() {
+    fn asks_no_scope_of_whoever_opened_the_component() {
         let source = r#"import { Stack, Text } from "@lesomnus/nox";
 function Card({ title }: { title: string }) {
   return <Stack gap="sm"><Text>{title}</Text></Stack>;
@@ -1196,8 +1204,19 @@ export default function Screen() {
 "#;
         let layers = read(source, "screen.tsx", Some("Card"));
         assert_eq!(layers[0]["properties"], json!({ "gap": "sm" }));
-        assert_eq!(layers[0]["scope"], "definition");
+        assert_eq!(layers[0]["scope"], Value::Null);
         assert_eq!(layers[1]["set_by_code"], json!(["content"]));
+
+        let model = json!(nox_studio_engine::inspect(source, "screen.tsx"));
+        let with_scope = |component, id: &str| {
+            let mut command = json!({ "type": "set", "id": id });
+            let command = command.as_object_mut().unwrap();
+            let shown = View::new(&model, component, None);
+            shown.ok().unwrap().complete(command);
+            command.get("scope").cloned()
+        };
+        assert_eq!(with_scope(Some("Card"), "n0"), Some(json!("definition")));
+        assert_eq!(with_scope(None, "n2"), None);
     }
 
     #[test]
