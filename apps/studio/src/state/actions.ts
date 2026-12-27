@@ -389,3 +389,22 @@ export function selectionActions(): { label: string; items: Action[] }[] {
     },
   ];
 }
+
+/** The same for a menu. What cannot be done now is disabled there, with the reason right below. */
+export const menuActions = () =>
+  selectionActions().map(({ label, items }) => ({
+    label,
+    items: items.flatMap(({ problem, ...item }): ActionMenuItem[] =>
+      problem
+        ? [
+            { ...item, disabled: true },
+            {
+              label: problem,
+              className: "menu-reason",
+              disabled: true,
+              run: () => {},
+            },
+          ]
+        : [item],
+    ),
+  }));

@@ -5,7 +5,7 @@ import { AddIcon, MoreIcon } from "@lesomnus/nox/icons/semantic";
 import { nameAttribute, type Layer } from "../../../../tooling/catalog";
 import { insertTarget } from "../canvas/edits";
 import { tableActions } from "../state/table";
-import { selectionActions } from "../state/actions";
+import { menuActions } from "../state/actions";
 import { nodeOf, rectOf, useMeasured } from "../canvas/dom";
 import { showCode } from "../code/reveal";
 import { Glyph } from "../icons";
@@ -241,7 +241,7 @@ const Title = memo(function Title({
           label="Layer actions"
           triggerClassName="icon-button"
           triggerContent={<MoreIcon />}
-          groups={selectionActions()}
+          groups={menuActions()}
           status={fixed && whyFixed(fixed)}
         />
       </header>

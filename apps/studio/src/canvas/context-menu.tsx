@@ -1,22 +1,6 @@
 import { ActionMenu } from "@lesomnus/nox";
-import { selectionActions, type Action } from "../state/actions";
+import { menuActions } from "../state/actions";
 import { setState, useStudio } from "../state/store";
-
-/** What cannot be done now is disabled, with the reason right below. */
-const explained = (items: Action[]) =>
-  items.flatMap(({ problem, ...item }) =>
-    problem
-      ? [
-          { ...item, disabled: true },
-          {
-            label: problem,
-            className: "menu-reason",
-            disabled: true,
-            run: () => {},
-          },
-        ]
-      : [item],
-  );
 
 /** The menu of a right click, on the canvas and in Layers. */
 export function ContextMenu() {
@@ -35,10 +19,7 @@ export function ContextMenu() {
         }}
         position={() => ({ left: at.x, top: at.y })}
         motion={false}
-        groups={selectionActions().map(({ label, items }) => ({
-          label,
-          items: explained(items),
-        }))}
+        groups={menuActions()}
       />
     </div>
   );
