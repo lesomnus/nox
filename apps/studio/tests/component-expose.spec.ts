@@ -246,3 +246,50 @@ test.describe("with the types of the app", () => {
     await expect(studio.screen().getByRole("button")).toHaveText("Text");
   });
 });
+
+test.describe("what applies as long as a use says nothing", () => {
+  const given = offer.replace(
+    '<Button type="button" variant="solid">',
+    '<Button type="button" disabled variant="solid">',
+  );
+  test.use({ types: true, files: { "offer.tsx": given } });
+  test("is shown, and the first change is one", async ({ studio, page }) => {
+    const file = studio.file.replace("profile.tsx", "offer.tsx");
+    await edit(studio, "Buy", "Offer");
+    for (const [field, name] of [
+      ["Disabled", "off"],
+      ["Variant", "look"],
+    ]) {
+      await studio.click(studio.screen().getByText("Buy"));
+      await studio.button("Make a property…").click();
+      await dialog(page).getByRole("radio", { name: field }).click();
+      await dialog(page).getByLabel("Name").fill(name);
+      await submit(page);
+      await expect(dialog(page)).toHaveCount(0);
+      await expect
+        .poll(() => readFileSync(file, "utf8"))
+        .toContain(`{${name}}`);
+      await studio.loaded();
+    }
+    expect(readFileSync(file, "utf8")).toContain("off = true");
+    expect(readFileSync(file, "utf8")).toContain('look = "solid"');
+    await leave(studio, page);
+
+    await studio.click(studio.screen().getByText("Buy"));
+    const off = page.getByRole("checkbox", { name: "Off", exact: true });
+    await expect(off).toBeChecked({ timeout: 60_000 });
+    await expect(
+      page.getByRole("combobox", { name: "Look", exact: true }),
+    ).toHaveText("solid");
+    await off.click();
+    await expect.poll(studio.read).toContain("<Offer off={false} />");
+    await expect(off).not.toBeChecked();
+    await expect(
+      studio.screen().getByRole("button", { name: "Buy" }),
+    ).toBeEnabled();
+    // Back at what applies anyway, which nothing has to say.
+    await off.click();
+    await expect.poll(studio.read).toContain("<Offer />");
+    await expect(off).toBeChecked();
+  });
+});
