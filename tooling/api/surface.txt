@@ -699,6 +699,98 @@ type ColorPickerSliderProps
   ...InputHTMLAttributes without form, max, min, name, step, type, value
   ...RefAttributes
 type ColorValue = ThemeToken<"color"> | Css
+component Comment(CommentProps)
+component CommentActions
+  ...AriaAttributes
+  ...Attributes
+  ...DOMAttributes
+  ...HTMLAttributes
+  ...RefAttributes
+type CommentActionsProps
+  ...AriaAttributes
+  ...Attributes
+  ...DOMAttributes
+  ...HTMLAttributes
+  ...RefAttributes
+component CommentComposer(CommentComposerProps)
+  default inputProps = {}
+type CommentComposerProps
+  busy?: boolean
+  decorate?: (value: string) => DocumentFragment | undefined
+  disabled?: boolean
+  inputProps?: Omit<ComponentPropsWithRef<"textarea">, "value" | "defaultValue" | "children" | "disabled" | "autoFocus" | "onChange">
+  label: string
+  onCancel?: () => void
+  onChange: ChangeEventHandler<HTMLTextAreaElement>
+  onSubmit: (value: string) => void
+  status?: ReactNode
+  submitDisabled?: boolean
+  submitIcon?: ReactNode
+  submitLabel: string
+  suggestions?: ReactNode
+  toolbar?: ReactNode
+  value: string
+  ...AriaAttributes
+  ...Attributes
+  ...DOMAttributes without children
+  ...FormHTMLAttributes
+  ...HTMLAttributes
+  ...RefAttributes
+component CommentDateDivider(CommentDateDividerProps)
+type CommentDateDividerProps
+  locale?: string
+  previous?: Timestamp
+  value: Timestamp
+  ...AriaAttributes
+  ...Attributes
+  ...DOMAttributes
+  ...HTMLAttributes
+  ...RefAttributes
+component CommentFormatToolbar(CommentFormatToolbarProps)
+type CommentFormatToolbarProps
+  disabled?: boolean
+  items: readonly { value: string; label: string; icon: ReactNode; }[]
+  onSelect: (value: string) => void
+  ...AriaAttributes
+  ...Attributes
+  ...DOMAttributes without children
+  ...HTMLAttributes
+  ...RefAttributes
+type CommentProps
+  actions?: ReactNode
+  author: ReactNode
+  avatar?: ReactNode
+  metadata?: ReactNode
+  reactions?: ReactNode
+  replyTo?: ReactNode
+  ...AriaAttributes
+  ...Attributes
+  ...DOMAttributes
+  ...HTMLAttributes
+  ...RefAttributes
+component CommentReactions(CommentReactionsProps)
+  default disabled = false
+  default myReactions = []
+type CommentReactionsProps
+  disabled?: boolean | ((reaction: string, selected: boolean) => boolean)
+  myReactions?: readonly string[]
+  onToggle: (reaction: string) => void
+  reactions: Readonly<Record<string, number>>
+  ...AriaAttributes
+  ...Attributes
+  ...DOMAttributes without children
+  ...HTMLAttributes
+  ...RefAttributes
+component CommentThread(CommentThreadProps)
+type CommentThreadProps
+  count: number
+  expanded: boolean
+  onExpandedChange: (expanded: boolean) => void
+  ...AriaAttributes
+  ...Attributes
+  ...DOMAttributes without onChange
+  ...HTMLAttributes
+  ...RefAttributes
 component CompactNumber(CompactNumberProps)
 type CompactNumberProps
   animateInitial?: boolean
@@ -1566,6 +1658,18 @@ component ListDetailPages
 component ListPage(ResourcePageProps)
 const MAX_STIPPLE_METABALLS: 32
 const MONOSPACE_FONT_FALLBACK: "\"Geist Mono Variable\", ui-monospace, SFMono-Regular, Consolas, monospace"
+component Mention
+  ...AriaAttributes
+  ...Attributes
+  ...DOMAttributes
+  ...HTMLAttributes
+  ...RefAttributes
+type MentionProps
+  ...AriaAttributes
+  ...Attributes
+  ...DOMAttributes
+  ...HTMLAttributes
+  ...RefAttributes
 component MenuDivider
   ...AriaAttributes
   ...Attributes
@@ -1971,6 +2075,25 @@ type RangeSelectionOptions<Key extends string | number>
   items: readonly Key[]
   onSelectionChange: (selected: Set<Key>) => void
   selected: ReadonlySet<Key>
+component ReactionPicker(ReactionPickerProps)
+  default myReactions = []
+type ReactionPickerProps
+  choices: readonly string[]
+  decoration?: ReactNode
+  effect?: "sparkle" | "none"
+  effectOptions?: ButtonEffectOptions
+  loading?: boolean
+  minLoadingDuration?: number
+  myReactions?: readonly string[]
+  onToggle: (reaction: string) => void
+  pressTarget?: string
+  ref?: Ref<HTMLButtonElement>
+  rowAware?: boolean
+  variant?: "default" | "solid" | "outline" | "toolbar"
+  ...AriaAttributes
+  ...ButtonHTMLAttributes
+  ...DOMAttributes without onClick
+  ...HTMLAttributes
 type RecentChoices
   recent: readonly string[]
   remember: remember(value: string): void;
@@ -2937,7 +3060,7 @@ type ToggleButtonProps
   ...ButtonHTMLAttributes
   ...DOMAttributes
   ...HTMLAttributes
-type UIMessage = "Daily activity" | "Activity intensity" | "Less" | "More" | "Search" | "Search options" | "Search results" | "Close search" | "Result {current} of {count}" | "Image preview" | "Drag to move the image when zoomed in." | "Loading image…" | "The image could not be loaded." | "Image zoom" | "Choose date" | "Calendar for {label}" | "Previous month" | "Next month" | "Today" | "Filter by {label}" | "Clear" | "Apply" | "Clear date" | "Done" | "{count} selected" | "Choose a start date" | "Choose an end date" | "This selection is unavailable." | "Search {label}" | "Scroll {label} choices" | "Scroll {label}" | "No matches" | "Recently selected" | "Loading…" | "Could not load choices" | "Clear {label}" | "Cancel" | "Confirm" | "Working…" | "Action failed" | "Dismiss error" | "Action failed. Please try again." | "Retry" | "Edit {label}" | "{label} choices" | "Inherited: {value}" | "Reset to inherited value" | "{label} custom value" | "Terminal {number}" | "Terminal tabs" | "Close {name}" | "New terminal" | "Hide terminal" | "Workspace terminal" | "Resize terminal" | "Resize panes" | "Reconnect" | "Copied" | "Copy" | "Remove tag {tag}" | "About {label}" | "Copy failed" | "Clipboard access failed. Use the terminal context menu to copy."
+type UIMessage = "Show comment actions" | "Comment actions" | "Hide replies" | "1 reply" | "{count} replies" | "React" | "React with {reaction}" | "Scroll reactions" | "Formatting" | "Daily activity" | "Activity intensity" | "Less" | "More" | "Search" | "Search options" | "Search results" | "Close search" | "Result {current} of {count}" | "Image preview" | "Drag to move the image when zoomed in." | "Loading image…" | "The image could not be loaded." | "Image zoom" | "Choose date" | "Calendar for {label}" | "Previous month" | "Next month" | "Today" | "Filter by {label}" | "Clear" | "Apply" | "Clear date" | "Done" | "{count} selected" | "Choose a start date" | "Choose an end date" | "This selection is unavailable." | "Search {label}" | "Scroll {label} choices" | "Scroll {label}" | "No matches" | "Recently selected" | "Loading…" | "Could not load choices" | "Clear {label}" | "Cancel" | "Confirm" | "Working…" | "Action failed" | "Dismiss error" | "Action failed. Please try again." | "Retry" | "Edit {label}" | "{label} choices" | "Inherited: {value}" | "Reset to inherited value" | "{label} custom value" | "Terminal {number}" | "Terminal tabs" | "Close {name}" | "New terminal" | "Hide terminal" | "Workspace terminal" | "Resize terminal" | "Resize panes" | "Reconnect" | "Copied" | "Copy" | "Remove tag {tag}" | "About {label}" | "Copy failed" | "Clipboard access failed. Use the terminal context menu to copy."
 component UIProvider
   children: ReactNode
   locale?: string
@@ -3077,6 +3200,7 @@ function formatOffsetDateTime(date: Date): string
 function formatRelativeDateTime(date: Date, locale: string, now = Date.now(), { compact = false }: RelativeTimeFormatOptions = {}): string
 function liquidEmptyContour(remaining: number | undefined): string
 const localStorageThemeStorage: ThemeStorage
+const mentionClassName: string
 function menuPixelSize(node: HTMLElement): number
 function monospaceFont(element?: Element): string
 function moveGridSelection(index: number, count: number, columns: number, key: string): number
@@ -3342,6 +3466,9 @@ type LinkProps
 type Location
   href: string
   state: unknown
+type ReactionProps
+  myReactions?: readonly string[]
+  onToggle: (reaction: string) => void
 type Resize = (id: string, ratio: number) => void
 type SharedProps
   children: ReactNode
@@ -3381,6 +3508,7 @@ type ThemeSnapshot
   preference: ThemePreference
   ready: boolean
   saving: boolean
+type Timestamp = Date | string | number
 
 ## Custom properties of ./styles.css
 
@@ -3461,6 +3589,8 @@ type ThemeSnapshot
 --ui-color-picker-handle-size
 --ui-color-picker-plane-height
 --ui-color-picker-width
+--ui-comment-avatar-size
+--ui-comment-gap
 --ui-confirm-button-background
 --ui-confirm-button-color
 --ui-control-inline-inset
