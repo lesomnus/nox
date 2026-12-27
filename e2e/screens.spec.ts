@@ -112,8 +112,10 @@ for (const screen of Object.keys(screens) as (keyof typeof screens)[])
         return [...frame.querySelectorAll("*")]
           .filter(
             (node) =>
-              !node.closest("[data-table-section]") &&
-              node.getBoundingClientRect().right > right + 0.5,
+              // The rail of a ScrollArea is 8px outside by default.
+              !node.closest(
+                '[data-table-section], [data-scroll-area="rail"]',
+              ) && node.getBoundingClientRect().right > right + 0.5,
           )
           .map((node) => node.outerHTML.slice(0, 120));
       });
