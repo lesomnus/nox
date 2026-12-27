@@ -212,6 +212,60 @@ test("a draft has the CSS of its classes before it is saved", async ({
   }
 });
 
+test("CSS that arrives late does not replace what is newer", async ({
+  app,
+  studio,
+}) => {
+  const { page } = studio;
+  await layer(studio, "main").click();
+  const outside = await agentOf(app, studio);
+  try {
+    const path = await outside.ask("Give it more room");
+    const pad = (name: string, own: string, size: number) =>
+      outside.edit(path, (id) => [
+        {
+          type: "set",
+          id: id(name),
+          name: "className",
+          // Studio draws no variant by itself.
+          value: `${own} min-[1px]:p-[${size}px]`,
+        },
+      ]);
+    let release = () => {};
+    const released = new Promise<void>((resolve) => (release = resolve));
+    let count = 0;
+    let hold = () => {};
+    const held = new Promise<void>((resolve) => (hold = resolve));
+    await page.route(/\/app\.css\?(.*&)?t=\d+/, async (route) => {
+      if (count++) return route.continue();
+      const response = await route.fetch();
+      hold();
+      await released;
+      await route.fulfill({ response });
+    });
+    await pad("h1", "text-lg", 61);
+    await held;
+    await pad("div", "card", 62);
+    const card = studio.screen().locator(".card");
+    await expect(card).toHaveCSS("padding-top", "62px");
+    const late = page.waitForEvent("requestfinished", (r) =>
+      /\/app\.css\?/.test(r.url()),
+    );
+    release();
+    await late;
+    const seen = await outside.look();
+    expect(seen.classes_without_css).toBeUndefined();
+    await expect(card).toHaveCSS("padding-top", "62px");
+    await expect(studio.screen().locator("h1")).toHaveCSS(
+      "padding-top",
+      "61px",
+    );
+    await outside.use("studio_cancel");
+  } finally {
+    await outside.close();
+  }
+});
+
 test("edits that follow each other at once all have their CSS", async ({
   app,
   studio,
