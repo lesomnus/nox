@@ -69,8 +69,12 @@ export async function delegateTask(
         t.approver === client.session &&
         t.attached.some((d) => documents.includes(d)),
     );
-  // One that was saved or discarded a moment ago is not in the way.
-  if (find()) await client.caughtUp();
+  // One that was saved or discarded a moment ago is not in the way. It can have been the agent that
+  // discarded it, for another message in place of the last one, so the server is asked how far it is.
+  if (find()) {
+    await client.call("document.read", { document: documents[0] });
+    await client.caughtUp();
+  }
   const earlier = find();
   if (earlier)
     throw new StudioError(
