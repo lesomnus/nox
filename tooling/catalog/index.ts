@@ -38,7 +38,7 @@ export { synonyms, tagWords, words } from "./synonyms";
  * Format and content version. Removing or renaming an entry, field or option is
  * a major change. Additions are minor. The tests compare it with baseline.ts.
  */
-export const catalogVersion = "1.5.0";
+export const catalogVersion = "1.6.0";
 
 const definitions = { ...primitives, ...controls };
 export type ComponentName = keyof typeof definitions;
