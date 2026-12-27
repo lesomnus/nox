@@ -528,7 +528,7 @@ function Question({ part }: { part: ToolPart }) {
 
 function Edit({ part, open }: { part: ToolPart; open: boolean }) {
   const { places } = part;
-  const { state, title, steps = [], detail } = part;
+  const { state, title, steps = [], detail, told } = part;
   const lines =
     part.groups ?? steps.map((text, index) => ({ text, steps: [index] }));
   const several = lines.length > 1;
@@ -564,11 +564,20 @@ function Edit({ part, open }: { part: ToolPart; open: boolean }) {
               ))}
             </ul>
           )}
+          {told && <Told text={told} />}
         </>
       ) : undefined}
     </Row>
   );
 }
+
+/** What the agent was told, for somebody who wants to know more. */
+const Told = ({ text }: { text: string }) => (
+  <details className="tool-told">
+    <summary>What the assistant was told</summary>
+    <p>{text}</p>
+  </details>
+);
 
 function Lookups({ parts, chat }: { parts: ToolPart[]; chat: string }) {
   const running = parts.find((p) => p.state === "running");
@@ -591,7 +600,9 @@ function Lookups({ parts, chat }: { parts: ToolPart[]; chat: string }) {
   if (parts.length === 1)
     return (
       <>
-        <Row state={parts[0].state} title={line(parts[0])} />
+        <Row state={parts[0].state} title={line(parts[0])}>
+          {parts[0].told && <Told text={parts[0].told} />}
+        </Row>
         {shots}
       </>
     );
@@ -605,6 +616,7 @@ function Lookups({ parts, chat }: { parts: ToolPart[]; chat: string }) {
           {parts.map((part) => (
             <li key={part.call} data-state={part.state}>
               {line(part)}
+              {part.told && <Told text={part.told} />}
             </li>
           ))}
         </ul>

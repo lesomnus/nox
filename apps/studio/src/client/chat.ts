@@ -111,6 +111,8 @@ type EventData =
       /** While it runs, in the version that the agent changes. */
       places?: Places;
       detail?: string;
+      /** What the agent read when the call failed, in the words that are for it. */
+      told?: string;
       /** The name of a picture the tool returned. */
       image?: string;
     }
@@ -159,6 +161,8 @@ export type ChatPart =
       at?: number;
       places?: Places;
       detail?: string;
+      /** What the agent read when the call failed, in the words that are for it. */
+      told?: string;
       image?: string;
     }
   | { type: "error"; message: string };

@@ -162,24 +162,24 @@ The first message on a stream is a snapshot. Every later message is an event.
 - `state.tasks` includes the `drafts` of open tasks and the last 100 ended tasks.
 - A client that reads too slowly gets a new snapshot in the middle of the stream. Handle a snapshot at any time.
 
-| Event               | Data                                                                                                                                                                                                                          |
-| ------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `session.opened`    | `session`: `id`, `kind`, `label`, `color`, `connected`                                                                                                                                                                        |
-| `session.changed`   | `session`. A stream connected or disconnected.                                                                                                                                                                                |
-| `session.closed`    | `session` (ID), `reason`: `closed` or `expired`                                                                                                                                                                               |
-| `document.opened`   | `document`: `id`, `path`, `revision`, `source`                                                                                                                                                                                |
-| `document.changed`  | `document`, `previousRevision`, `origin`. `origin.kind` is `save` (with `session`), `commit` (with `session` and `task`), `undo` or `redo` (with `session` and `entry`), or `external`.                                       |
-| `lease.changed`     | `document` (ID), `lease` or null, `reason`: `acquired`, `delegated`, `released`, `reclaimed`, `expired`, `disconnected`, `session_closed`, `external_change` or `deleted`                                                     |
-| `document.deleted`  | `document` (ID)                                                                                                                                                                                                               |
-| `task.changed`      | `task`. It began, changed state or scope, or has an open or answered expansion.                                                                                                                                               |
-| `task.draft`        | `task` (ID), `step`, `state`, `execution`, `changes`, `capabilities`, `acknowledged`, `byHand`, `drafts`: the changed files with `document`, `baseRevision`, `revision`, `source` and `preview`. Also sent when code may run. |
-| `selection.changed` | `session`, `selection` or null. A closed session loses its selection without an event.                                                                                                                                        |
-| `preview.reported`  | `document`, `revision`, `session`, `stage`, `diagnostics`. Empty `diagnostics` withdraw an earlier report.                                                                                                                    |
-| `capture.requested` | `capture` (ID), `session` (who is asked), `task`, `document`, `width`, `node`                                                                                                                                                 |
-| `check.requested`   | `check` (ID). Tool sessions answer.                                                                                                                                                                                           |
-| `history.changed`   | `history`: `entries`, `undo`, `redo`                                                                                                                                                                                          |
-| `catalog.changed`   | Nothing. Components have other properties now, so ask for `document.preview` again. The revision of a document can be the same.                                                                                               |
-| `recovery.finished` | `files`: `path`, `result`. An interrupted write was put right.                                                                                                                                                                |
+| Event               | Data                                                                                                                                                                                                                                   |
+| ------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `session.opened`    | `session`: `id`, `kind`, `label`, `color`, `connected`                                                                                                                                                                                 |
+| `session.changed`   | `session`. A stream connected or disconnected.                                                                                                                                                                                         |
+| `session.closed`    | `session` (ID), `reason`: `closed` or `expired`                                                                                                                                                                                        |
+| `document.opened`   | `document`: `id`, `path`, `revision`, `source`                                                                                                                                                                                         |
+| `document.changed`  | `document`, `previousRevision`, `origin`. `origin.kind` is `save` (with `session`), `commit` (with `session` and `task`), `undo` or `redo` (with `session` and `entry`), or `external`.                                                |
+| `lease.changed`     | `document` (ID), `lease` or null, `reason`: `acquired`, `delegated`, `released`, `reclaimed`, `expired`, `disconnected`, `session_closed`, `external_change` or `deleted`                                                              |
+| `document.deleted`  | `document` (ID)                                                                                                                                                                                                                        |
+| `task.changed`      | `task`. It began, changed state or scope, or has an open or answered expansion.                                                                                                                                                        |
+| `task.draft`        | `task` (ID), `step`, `state`, `execution`, `changes`, `capabilities`, `acknowledged`, `types`, `byHand`, `drafts`: the changed files with `document`, `baseRevision`, `revision`, `source` and `preview`. Also sent when code may run. |
+| `selection.changed` | `session`, `selection` or null. A closed session loses its selection without an event.                                                                                                                                                 |
+| `preview.reported`  | `document`, `revision`, `session`, `stage`, `diagnostics`. Empty `diagnostics` withdraw an earlier report.                                                                                                                             |
+| `capture.requested` | `capture` (ID), `session` (who is asked), `task`, `document`, `width`, `node`                                                                                                                                                          |
+| `check.requested`   | `check` (ID), `task` (ID, or null). Tool sessions answer.                                                                                                                                                                              |
+| `history.changed`   | `history`: `entries`, `undo`, `redo`                                                                                                                                                                                                   |
+| `catalog.changed`   | Nothing. Components have other properties now, so ask for `document.preview` again. The revision of a document can be the same.                                                                                                        |
+| `recovery.finished` | `files`: `path`, `result`. An interrupted write was put right.                                                                                                                                                                         |
 
 ## Files to open
 
@@ -244,6 +244,7 @@ A task records what was asked, who works on it, and what it may change. It is al
   "expansion": null,
   "decisions": {},
   "followUps": [],
+  "types": { "state": "done", "count": 0, "errors": [] },
   "asked": false,
   "byHand": { "done": [], "undone": [] }
 }
@@ -433,7 +434,9 @@ The server parses code and does not know its types. The development server does,
 2. Everybody gets `check.requested`. A tool session gets the texts with `check.files` and answers with `check.resolve`: the `errors` that the draft has and its base had not, each with `document`, `line` (from 1) and `message`, or a `problem`.
 3. Whoever asked calls `check.read` until it has the answer, which it can read once.
 
-A session has at most 4 open checks. One more replaces the oldest, and each is forgotten after a minute. An error refuses nothing: the MCP adapter shows them to its model.
+The errors also stay with the task, as `types` with `state`, `count` and the first 20 `errors`. The server asks for a check of its own whenever the drafts of an AI session change, whoever changes them, and when a tool session connects. Such a `check.requested` names the `task`; a tool session can wait a moment before it answers, since a newer version takes its place. Until the answer is there the `state` is `checking`, and the errors are those of the version before. It is `unknown` if nobody could tell. A commit does not depend on it. Studio asks the person once more.
+
+A session has at most 4 open checks. One more replaces the oldest, and each is forgotten after a minute. An error refuses nothing: the MCP adapter shows them to its model, and Studio to the person.
 
 ## Working content
 

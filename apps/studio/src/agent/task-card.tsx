@@ -36,6 +36,7 @@ import { Changes, useTexts } from "./changes";
 import { Markdown } from "./markdown";
 import { isLost, LostActions } from "./lost";
 import { agreedTo, asksFor, Reach, TICK_FIRST, useUnanswered } from "./reach";
+import { errorsIn, SaveButton, TypeErrors } from "./type-errors";
 import { endOf, kindsOf, placesOf } from "./words";
 
 export const useServer = () => useServerState(getSession().client);
@@ -146,7 +147,12 @@ export function TaskCard({
         read={() => textsOf(task)}
         drawn={task.execution !== "pending" && task.execution !== "denied"}
       />
-      {!isMine(task) && <Foreign task={task} />}
+      {!isMine(task) && (
+        <>
+          <TypeErrors task={task} read={() => textsOf(task)} />
+          <Foreign task={task} />
+        </>
+      )}
     </Card>
   );
 }
@@ -245,9 +251,10 @@ function Decision({ task }: { task: TaskWithDrafts }) {
       <RunCard task={task} />
       {review && (
         <section className="review-bar" aria-label="Ready for you to review">
-          <div>
+          <TypeErrors task={task} read={() => textsOf(task)} />
+          <div className="review-what">
             <strong>
-              <Glyph name="check" size={14} />
+              <Glyph name={errorsIn(task) ? "pencil" : "check"} size={14} />
               {countOf(task)}
             </strong>
             <small>
@@ -292,11 +299,10 @@ export function Decide({ task }: { task: TaskWithDrafts }) {
     <Actions>
       {(act) => (
         <>
-          <Button
-            type="button"
-            variant="solid"
+          <SaveButton
+            task={task}
             // The first question is whether the code may run.
-            className={execution === "pending" ? undefined : "primary"}
+            primary={execution !== "pending"}
             disabled={execution === "denied" || unanswered}
             title={
               execution === "denied"
@@ -305,10 +311,8 @@ export function Decide({ task }: { task: TaskWithDrafts }) {
                   ? `Saved code runs. ${TICK_FIRST}.`
                   : undefined
             }
-            onClick={act(() => saveDraft(task))}
-          >
-            Save
-          </Button>
+            save={act(() => saveDraft(task))}
+          />
           <Button
             type="button"
             title={

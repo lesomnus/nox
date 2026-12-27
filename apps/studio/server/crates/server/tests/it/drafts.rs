@@ -613,3 +613,73 @@ async fn anybody_can_discard_a_draft_after_a_word_to_confirm_it() {
         "forbidden"
     );
 }
+
+/// Answers the next question about types with these errors. Returns what it was about.
+async fn answer(tool: &Client, events: &mut Events, errors: Value) -> Value {
+    let check = events.wait("check.requested").await["check"].clone();
+    let asked = tool.ok("check.files", json!({ "check": check })).await;
+    let params = json!({ "check": check, "errors": errors });
+    tool.ok("check.resolve", params).await;
+    asked["files"][0].clone()
+}
+
+#[tokio::test]
+async fn the_errors_of_a_draft_stay_with_it_until_it_changes() {
+    let server = Server::tsx(&[("pair.tsx", PAIR)]).await;
+    let (human, ai) = (server.client("human").await, server.client("ai").await);
+    let tool = server.client("tool").await;
+    let mut events = tool.subscribe().await;
+    // Nobody asked for a check. The edit of the person is another version.
+    let (pair, task) = draft(&human, &ai).await;
+    let error = |line: u32| json!([{ "document": pair.id, "line": line, "message": "No." }]);
+    let (first, last) = (events.wait("check.requested").await, error(4));
+    let gone = tool.err("check.files", json!({ "check": first["check"] }));
+    assert_eq!(gone.await, "invalid_request");
+    assert_eq!(first["task"], json!(task));
+    assert_eq!(human.task(&task).await["types"]["state"], "checking");
+    let asked = answer(&tool, &mut events, last.clone()).await;
+    assert_eq!(asked["source"], json!(drafted()));
+    assert_eq!(asked["base"], json!(PAIR));
+    let types = json!({ "state": "done", "count": 1, "errors": last });
+    while events.wait("task.changed").await["task"]["types"] != types {}
+    assert_eq!(human.task(&task).await["types"], types);
+
+    // The errors stay in sight while the next version is looked at.
+    human.ok("task.amend.undo", json!({ "task": task })).await;
+    let now = human.task(&task).await["types"].clone();
+    assert_eq!(
+        (&now["state"], &now["count"]),
+        (&json!("checking"), &json!(1))
+    );
+    answer(&tool, &mut events, json!([])).await;
+    let now = human.task(&task).await["types"].clone();
+    assert_eq!(now, json!({ "state": "done", "count": 0, "errors": [] }));
+
+    human.ok("task.amend.redo", json!({ "task": task })).await;
+    answer(&tool, &mut events, error(4)).await;
+    drop((tool, events));
+    let (server, key) = restart(server, human, ai).await;
+    let human = resumed(&server, &key).await;
+    assert_eq!(human.task(&task).await["types"], types);
+}
+
+#[tokio::test]
+async fn a_draft_is_looked_at_once_somebody_can() {
+    let server = Server::tsx(&[("pair.tsx", PAIR)]).await;
+    let (human, ai) = (server.client("human").await, server.client("ai").await);
+    let (pair, task) = draft(&human, &ai).await;
+    assert_eq!(human.task(&task).await["types"]["state"], "unknown");
+    let tool = server.client("tool").await;
+    let mut events = tool.subscribe().await;
+    assert_eq!(
+        answer(&tool, &mut events, json!([])).await["document"],
+        pair.id.as_str()
+    );
+    assert_eq!(human.task(&task).await["types"]["state"], "done");
+
+    // One that gives no answer leaves the question open.
+    human.ok("task.amend.undo", json!({ "task": task })).await;
+    server.clock.advance(60_000);
+    server.studio.refresh();
+    assert_eq!(human.task(&task).await["types"]["state"], "unknown");
+}

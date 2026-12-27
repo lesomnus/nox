@@ -10,6 +10,8 @@ export type CheckTypes = (
 ) => Promise<TypeProblem[] | undefined>;
 
 const TOO_LONG = 30_000;
+/** A person who drags something makes a version with every move. */
+const PAUSE = 300;
 
 /**
  * Answers the edit server when it asks whether the types of a draft are right. Returns a function
@@ -57,8 +59,21 @@ export function followChecks(
   };
   // One at a time. What was replaced meanwhile has no files any more when its turn comes.
   let last = Promise.resolve();
-  return client.listen((message) => {
-    if (message.type === "event" && message.event === "check.requested")
-      last = last.then(() => answer(message.data.check));
+  const enqueue = (id: string) => void (last = last.then(() => answer(id)));
+  const waiting = new Map<string, ReturnType<typeof setTimeout>>();
+  const stop = client.listen((message) => {
+    if (message.type !== "event" || message.event !== "check.requested") return;
+    const { check: id, task } = message.data;
+    if (!task) return enqueue(id);
+    clearTimeout(waiting.get(task));
+    const start = () => {
+      waiting.delete(task);
+      enqueue(id);
+    };
+    waiting.set(task, setTimeout(start, PAUSE));
   });
+  return () => {
+    stop();
+    for (const timer of waiting.values()) clearTimeout(timer);
+  };
 }
