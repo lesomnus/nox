@@ -435,16 +435,19 @@ function Review({
 function Answer({ turn }: { turn: ChatTurn }) {
   const error = turn.parts.filter((p) => p.type === "error").at(-1);
   const text =
-    turn.outcome === "cancelled"
-      ? "Stopped. Nothing was changed."
-      : turn.outcome === "review" || turn.outcome === "saved"
-        ? ""
-        : textOf(turn);
+    turn.outcome === "review" || turn.outcome === "saved" ? "" : textOf(turn);
   if (error?.type === "error")
     return (
       <p className="card-problem" role="alert">
         {error.message}
       </p>
+    );
+  // These are words of Studio, which are short enough to be shown whole.
+  if (turn.outcome === "cancelled")
+    return (
+      <div className="ask-text">
+        <p>Stopped. Nothing was changed.</p>
+      </div>
     );
   return text ? <Summary key={turn.turn} text={text} /> : null;
 }
