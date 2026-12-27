@@ -25,7 +25,7 @@ pub(super) struct Version {
 }
 
 impl Version {
-    fn of(draft: &Draft) -> Self {
+    pub(super) fn of(draft: &Draft) -> Self {
         Self {
             revision: draft.revision.clone(),
             source: draft.source.clone(),

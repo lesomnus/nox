@@ -1,6 +1,6 @@
 //! Code from the caller, parsed on its own before it gets near the file.
 
-use oxc::ast::ast::{Expression, Statement};
+use oxc::ast::ast::{Expression, JSXChild, Statement};
 use oxc::span::GetSpan;
 
 use super::error::CodeError;
@@ -225,6 +225,44 @@ pub fn element(text: &str) -> Result<Snippet<'_>, CodeError> {
     parenthesized(text, "one JSX element", |e| {
         matches!(e, Expression::JSXElement(_))
     })
+}
+
+/// One element, or several next to each other, also in a fragment that only holds them together.
+pub fn elements(text: &str) -> Result<Snippet<'_>, CodeError> {
+    const EXPECTED: &str = "one JSX element, or several next to each other";
+    let text = trim(text)?;
+    let inner = text.strip_prefix("<>").and_then(|t| t.strip_suffix("</>"));
+    let text = inner.map_or(text, |inner| inner.trim_matches(is_space));
+    let one = parenthesized(text, EXPECTED, |e| matches!(e, Expression::JSXElement(_)));
+    if one.is_ok() {
+        return one;
+    }
+    let source = format!("<>{text}</>");
+    let whole = Range {
+        start: 0,
+        end: source.len(),
+    };
+    let fits = with_program(&source, |p| {
+        let [Statement::ExpressionStatement(it)] = p.body.as_slice() else {
+            return false;
+        };
+        let Expression::JSXFragment(fragment) = &it.expression else {
+            return false;
+        };
+        let is_element = |child: &JSXChild| match child {
+            JSXChild::Element(_) => true,
+            JSXChild::Text(text) => is_blank(&text.value),
+            _ => false,
+        };
+        let has_element = |c: &JSXChild| matches!(c, JSXChild::Element(_));
+        Range::from(fragment.span) == whole
+            && fragment.children.iter().all(is_element)
+            && fragment.children.iter().any(has_element)
+    });
+    if fits != Some(true) {
+        return Err(CodeError::InvalidSnippet(EXPECTED));
+    }
+    Ok(Snippet::new("<>", text, "</>"))
 }
 
 pub fn element_or_fragment(text: &str) -> Result<Snippet<'_>, CodeError> {

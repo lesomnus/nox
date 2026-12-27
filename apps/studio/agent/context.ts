@@ -10,8 +10,18 @@ import {
   viewOf,
 } from "../src/state/component";
 
-type Field = { name: string; options?: readonly (string | number)[] };
-type Component = { name: string; container?: boolean; fields: Field[] };
+type Field = {
+  name: string;
+  options?: readonly (string | number)[];
+  signature?: string;
+};
+type Component = {
+  name: string;
+  container?: boolean;
+  fields: Field[];
+  bindings?: Record<string, { type: string; required?: boolean }>;
+  events?: Record<string, { signature: string; required?: boolean }>;
+};
 /** The parts of a catalog file that are told. */
 export type CatalogFile = {
   module: string;
@@ -32,14 +42,15 @@ const SIZING =
 const quoted = (value: string | number) =>
   /\s/.test(String(value)) ? `"${value}"` : value;
 
-/** Every component with its properties and what they take, in about two thousand tokens. */
+/** Every component with its properties and what they take, in about three thousand tokens. */
 export function catalogText(catalog: CatalogFile) {
   const { module, tokens, components, project } = catalog;
   // The others are components under their own names.
   const presets = (catalog.presets ?? []).filter((p) => /\./.test(p.name));
   const box = components.find((c) => c.name === "Box")?.fields ?? [];
   const boxed = box.map((f) => f.name).filter((n) => !SIZING.includes(n));
-  const line = ({ name, container, fields }: Component) => {
+  const line = (component: Component) => {
+    const { name, container, fields, bindings = {}, events = {} } = component;
     const has = new Set(fields.map((f) => f.name));
     const groups = [
       { word: "SIZING", names: SIZING },
@@ -51,17 +62,28 @@ export function catalogText(catalog: CatalogFile) {
     const told = new Set(groups.flatMap((g) => g.names));
     const rest = fields
       .filter((f) => !told.has(f.name) && f.name !== "data-nox-name")
-      .map(({ name, options }) =>
-        options?.length && options.length <= 8
-          ? `${name}=${options.map(quoted).join("|")}`
-          : name,
+      .map(({ name, options, signature }) =>
+        signature
+          ? `${name}: \`${signature}\``
+          : options?.length && options.length <= 8
+            ? `${name}=${options.map(quoted).join("|")}`
+            : name,
       );
     const all = [...rest, ...groups.map((g) => g.word)];
-    return `- ${name}${container ? " (container)" : ""}: ${all.join(", ") || "no properties"}`;
+    const values = Object.entries(bindings).filter(
+      ([name]) => !fields.some((f) => f.name === name),
+    );
+    const code = [
+      ...values.map(([name, { type }]) => `${name}: \`${type}\``),
+      ...Object.entries(events).map(
+        ([name, { signature }]) => `${name}: \`${signature}\``,
+      ),
+    ];
+    return `- ${name}${container ? " (container)" : ""}: ${all.join(", ") || "no properties"}${code.length ? `; in code ${code.join(", ")}` : ""}`;
   };
   return `## Components of \`${module}\`
 
-Each with its properties; \`studio_catalog\` has their limits and details. SIZING stands for ${SIZING.join(", ")}. SURFACE stands for ${boxed.filter((n) => n !== "data-nox-name").join(", ")}, as in Box.
+Each with its properties; \`studio_catalog\` has their limits and details. SIZING stands for ${SIZING.join(", ")}. SURFACE stands for ${boxed.filter((n) => n !== "data-nox-name").join(", ")}, as in Box. What stands after "in code" are values and handlers, for \`set_attribute\` and \`insert_jsx\`. A handler gets exactly what its signature says: \`(value: string) => void\` takes the setter of a state as it is, \`(event: ChangeEvent) => void\` does not. Beyond these, components take the attributes and events of HTML.
 
 ${components.map(line).join("\n")}
 

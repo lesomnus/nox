@@ -28,6 +28,26 @@ frame rules summary headers abbr scope crossOrigin decoding
 fetchPriority sizes srcSet useMap children
 `);
 
+/** What every element of the DOM tells about. Each has a variant with `Capture` at its end. */
+export const domEvents: readonly string[] = names(`
+onCopy onCut onPaste onCompositionEnd onCompositionStart onCompositionUpdate
+onFocus onBlur onChange onBeforeInput onInput onReset onSubmit onInvalid
+onLoad onError onKeyDown onKeyPress onKeyUp onAbort onCanPlay
+onCanPlayThrough onDurationChange onEmptied onEncrypted onEnded onLoadedData
+onLoadedMetadata onLoadStart onPause onPlay onPlaying onProgress
+onRateChange onSeeked onSeeking onStalled onSuspend onTimeUpdate
+onVolumeChange onWaiting onAuxClick onClick onContextMenu onDoubleClick
+onDrag onDragEnd onDragEnter onDragExit onDragLeave onDragOver onDragStart
+onDrop onMouseDown onMouseEnter onMouseLeave onMouseMove onMouseOut
+onMouseOver onMouseUp onSelect onTouchCancel onTouchEnd onTouchMove
+onTouchStart onPointerDown onPointerMove onPointerUp onPointerCancel
+onPointerEnter onPointerLeave onPointerOver onPointerOut onScroll
+onScrollEnd onWheel onAnimationStart onAnimationEnd onAnimationIteration
+onToggle onBeforeToggle onTransitionCancel onTransitionEnd onTransitionRun
+onTransitionStart
+onGotPointerCapture onLostPointerCapture onCancel
+`);
+
 /** Presentation attributes of the svg behind an Icon. */
 export const svgAttributes: readonly string[] = names(`
 accentHeight accumulate additive alignmentBaseline allowReorder

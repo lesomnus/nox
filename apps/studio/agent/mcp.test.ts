@@ -152,6 +152,7 @@ describe("MCP adapter", options, () => {
       "studio_catalog",
       "studio_edit",
       "studio_validate",
+      "studio_undo",
       "studio_request_scope",
       "studio_preview",
       "studio_screenshot",
@@ -374,10 +375,12 @@ export default function Screen() {
     const opened = await use("studio_read", { path, component });
     expect(names(opened)).toEqual(["n0 Stack", "n1 Text", "n2 Text"]);
     expect(opened.open_component).toBe("Card");
-    const changed = await edit([{ ...gap, scope: "definition" }], {
-      component,
-    });
+    // Opening it is the choice to change every copy, so the layers ask for no scope.
+    expect(opened.layers[0]).toMatchObject({ properties: { gap: 4 } });
+    expect(opened.layers[0].scope).toBeUndefined();
+    const changed = await edit([gap], { component });
     expect(changed.error).toBeUndefined();
+    expect(changed.layers[0].properties.gap).toBe(16);
     expect(names(changed)).toEqual(names(opened));
     // What is around it is another place.
     const outside = await use("studio_edit", {
@@ -390,6 +393,199 @@ export default function Screen() {
     const unknown = await use("studio_read", { path, component: "Badge" });
     expect(unknown.error.code).toBe("unknown_component");
     expect(unknown.error.details.components).toEqual(["Card", "Screen"]);
+  });
+
+  it("makes a component of elements, and a property of a value", async () => {
+    const human = await start();
+    const { use } = await agent();
+    const path = "profile.tsx";
+    const { task } = await delegate(human);
+    let { revision } = await use("studio_read", { path });
+    const edit = (command: object, more = {}) =>
+      use("studio_edit", { path, revision, commands: [command], ...more });
+
+    const extract = { type: "extract", id: "n2", name: "ProfileName" };
+    const refused = (await edit(extract)).error;
+    expect(refused.code).toBe("out_of_scope");
+    expect(refused.message).toContain("needs the whole file");
+    const wanted = { reason: "A component of its own.", targets: [{ path }] };
+    const asked = use("studio_request_scope", wanted);
+    const open = () => human.state!.tasks.find((t) => t.id === task.id)!;
+    await vi.waitFor(() => expect(open().expansion).toBeTruthy());
+    await approveScope(human, open());
+    expect((await asked).answer).toBe("approved");
+
+    const code = "function ProfileName() {\n  return <Text>Name</Text>;\n}";
+    const nested = { type: "add_function", component: "ProfileCard", code };
+    const inside = (await edit(nested)).error;
+    expect(inside.details.reason).toBe("nested_component");
+    expect(inside.message).toContain("`extract`");
+    const unknown = (await edit({ ...nested, component: "ProfileName" })).error;
+    expect(unknown.message).toContain("The file has: ProfileCard, Footer.");
+
+    const extracted = await edit(extract);
+    expect(extracted.error).toBeUndefined();
+    ({ revision } = extracted);
+    const component = "ProfileName";
+    const { layers, source } = await use("studio_read", { path, component });
+    expect(source).toContain("function ProfileName(");
+    const exposed = await edit(
+      { type: "expose", id: layers[0].id, name: "content", as: "label" },
+      { component },
+    );
+    expect(exposed.error).toBeUndefined();
+    const now = await use("studio_read", { path });
+    expect(now.source).toMatch(/label = "[^"]+"/);
+    // Neither is code that a person has to let run.
+    expect(open().execution).toBe("not_needed");
+  });
+
+  it("gets all of a long request", async () => {
+    const human = await start();
+    const { use } = await agent();
+    const request = `${"Please look at every line of the card. ".repeat(12)}\n\n- And keep the name.`;
+    const { task } = await delegate(human, {}, request);
+    expect(task.summary).toHaveLength(160);
+    expect((await use("studio_task")).request).toBe(request);
+  });
+
+  it("takes back its last edits", async () => {
+    const human = await start();
+    const { use } = await agent();
+    const { task } = await delegate(human);
+    const path = "profile.tsx";
+    let { revision } = await use("studio_read", { path });
+    const set = async (id: string, name: string, value: unknown) => {
+      const commands = [{ type: "set", id, name, value }];
+      ({ revision } = await use("studio_edit", { path, revision, commands }));
+    };
+    await set("n0", "gap", 16);
+    await set("n0", "padding", 32);
+    await set("n2", "content", "Engineer ".repeat(20));
+    const { steps } = await use("studio_task");
+    expect(steps).toHaveLength(3);
+    expect(steps[0]).toEqual({
+      paths: [path],
+      commands: [{ type: "set", id: "n0", name: "gap", value: 16 }],
+    });
+    expect(steps[2].commands[0].value).toHaveLength(80);
+
+    const undone = await use("studio_undo", { steps: 2 });
+    expect(undone).toMatchObject({ taken_back: 2, files: [{ path }] });
+    expect(undone.files[0].layers[0].properties).toEqual({
+      gap: 16,
+      padding: 24,
+    });
+    // It goes on from there.
+    ({ revision } = undone.files[0]);
+    await set("n0", "gap", 12);
+    expect((await use("studio_undo", { steps: 5 })).error).toMatchObject({
+      code: "history_conflict",
+      message: "Only the last 2 edits of this draft can be taken back.",
+    });
+    expect((await use("studio_undo", { steps: 2 })).note).toContain("Nothing");
+    expect(human.state!.tasks.find((t) => t.id === task.id)!.changes).toEqual(
+      [],
+    );
+  });
+
+  it("holds code to the properties of Nox and to the types of the app", async () => {
+    const human = await start();
+    const { use } = await agent();
+    await delegate(human);
+    const tool = await workspace.client("tool");
+    const seen: { source: string; base: string }[] = [];
+    tool.listen(async (message) => {
+      if (message.type !== "event" || message.event !== "check.requested")
+        return;
+      const { check } = message.data;
+      const { files } = await tool.call("check.files", { check });
+      seen.push(...files);
+      const [{ document }] = files;
+      const errors = [{ document, line: 7, message: "No." }];
+      await tool.call("check.resolve", { check, errors });
+    });
+    const path = "profile.tsx";
+    const { revision } = await use("studio_read", { path });
+    const write = (name: string, code: string) => ({
+      path,
+      revision,
+      commands: [{ type: "set_attribute", id: "n0", name, code }],
+    });
+    const { error } = await use(
+      "studio_edit",
+      write("onOpenChange", "() => {}"),
+    );
+    expect(error.details.reason).toBe("unknown_attribute");
+    expect(error.message).toContain("Stack has no property `onOpenChange`.");
+
+    const edit = write("onClick", "() => {}");
+    const errors = [{ path, line: 7, message: "No." }];
+    const checked = await use("studio_validate", edit);
+    expect(checked).toMatchObject({ valid: true, type_errors: errors });
+    expect(seen[0].base).toBe(PROFILE);
+    expect(seen[0].source).toContain("onClick");
+    expect((await use("studio_edit", edit)).type_errors).toEqual(errors);
+    // It is told once, since not every error can be fixed.
+    expect((await use("studio_commit")).error).toMatchObject({
+      code: "type_errors",
+      details: { type_errors: errors },
+    });
+    expect((await use("studio_commit")).result).toBe("submitted");
+
+    const gone = tool.call("check.files", { check: "k-99" });
+    await expect(gone).rejects.toThrow("no such check");
+  });
+
+  it("adds declarations to the file itself", async () => {
+    const human = await start();
+    const { use } = await agent();
+    const { task } = await delegate(human);
+    const path = "profile.tsx";
+    const { revision } = await use("studio_read", { path });
+    const commands = [
+      { type: "add_const", code: 'const ROLES = ["Designer"];' },
+      {
+        type: "insert_jsx",
+        id: "n0",
+        code: "<Text>One</Text>\n<Text>Two</Text>",
+      },
+    ];
+    const edit = { path, revision, commands };
+    const { error } = await use("studio_edit", edit);
+    expect(error.message).toContain("Ask with studio_request_scope");
+    const asked = use("studio_request_scope", {
+      reason: "A list.",
+      targets: [{ path }],
+    });
+    const open = () => human.state!.tasks.find((t) => t.id === task.id)!;
+    await vi.waitFor(() => expect(open().expansion).toBeTruthy());
+    await approveScope(human, open());
+    await asked;
+    expect((await use("studio_edit", edit)).error).toBeUndefined();
+    const { source } = await use("studio_read", { path, include: ["source"] });
+    expect(source).toContain('nox";\n\nconst ROLES = ["Designer"];\n\nexport');
+    expect(source).toContain("<Text>One</Text>\n      <Text>Two</Text>");
+  });
+
+  it("reads the parts of a style sheet that it has", async () => {
+    const path = "card.module.css";
+    const human = await start({ [path]: ".card {\n  color: red;\n}\n" });
+    const { use } = await agent();
+    const { task } = await delegate(human);
+    const targets = [{ path }];
+    const asked = use("studio_request_scope", { reason: "A rule.", targets });
+    const open = () => human.state!.tasks.find((t) => t.id === task.id)!;
+    await vi.waitFor(() => expect(open().expansion).toBeTruthy());
+    await approveScope(human, open());
+    await asked;
+    const read = await use("studio_read", {
+      path,
+      include: ["source", "outline", "ranges"],
+    });
+    expect(read.error).toBeUndefined();
+    expect(read).toMatchObject({ ranges: [], outline: [] });
+    expect(read.source).toContain(".card");
   });
 
   it("starts in the component that the task is about", async () => {
@@ -452,6 +648,7 @@ export default function Screen() {
         node: "n1",
         name: "Text",
         component: "ProfileCard",
+        tag: "<Text>",
         of_my_task: true,
       }),
     ]);

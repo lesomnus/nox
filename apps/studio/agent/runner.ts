@@ -346,6 +346,8 @@ export class AgentRunner {
         kept,
         amended,
         screen,
+        tag: selected?.tag,
+        line: selected?.line,
       });
     chat.ended = this.run(chat, session, provider, {
       turn,
