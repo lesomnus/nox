@@ -49,6 +49,27 @@ export type Mention =
   | { kind: "file"; path: string; write: boolean };
 /** A new picture in base64, or the name of one that the chat has. */
 export type Attachment = { data: string } | { name: string };
+/** Something in the file that has a better place. See `state/tidy.ts`. */
+export type TidyItem = {
+  kind: string;
+  /** Each as `n1 Stack`, in the version that the page shows. */
+  layers: string[];
+  property: string;
+  has: string;
+  to?: string;
+  /** Whether the screen looks the same afterwards, and otherwise what is different. */
+  look: "exact" | "changes" | "unsure";
+  by?: string;
+  note?: string;
+  /** Design commands that do it. */
+  commands: Record<string, unknown>[];
+};
+/** What a request to tidy up is about. */
+export type TidyList = {
+  items: TidyItem[];
+  /** How many were left out. */
+  more: number;
+};
 /** What a message can have besides its text. */
 export type Extras = {
   mentions?: Mention[];
@@ -57,6 +78,7 @@ export type Extras = {
   replaces?: number;
   /** The file was saved elsewhere, which ended an earlier attempt. */
   again?: boolean;
+  tidy?: TidyList;
 };
 export type Usage = {
   /** Tokens, with those from the cache. */

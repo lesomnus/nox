@@ -130,6 +130,20 @@ test("a component", async ({ studio, page }) => {
   await shoot(page, "edit-component");
 });
 
+test("tidy", async ({ studio, page }) => {
+  const source = studio
+    .read()
+    .replace('gap="lg"\n      padding="lg"', "gap={14}\n      padding={16}")
+    .replace('<Stack gap="sm">', "<Stack style={{ gap: 8 }}>")
+    .replace('background="surface"\n    >', 'background="#1a1a1a"\n    >');
+  await studio.writeOutside(source);
+  await page.getByRole("button", { name: /^Tidy · / }).click();
+  await expect(page.getByRole("region", { name: "Tidy" })).toContainText(
+    "2 px more",
+  );
+  await shoot(page, "tidy");
+});
+
 test("open file", async ({ studio, page }) => {
   await expect(studio.layers().first()).toBeVisible();
   await page.keyboard.press("Control+o");

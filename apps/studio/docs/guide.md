@@ -21,6 +21,7 @@ This guide uses `Ctrl`. On a Mac, press ⌘ instead. Press `?` in Studio for the
 - [Make it do something](#make-it-do-something)
 - [Try the screen](#try-the-screen)
 - [Ask the assistant](#ask-the-assistant)
+- [Tidy](#tidy)
 - [Take something back](#take-something-back)
 - [Work with others](#work-with-others)
 - [When something is wrong](#when-something-is-wrong)
@@ -306,6 +307,21 @@ While the assistant works, you cannot edit the file yourself. When its draft is 
 If you close the window that asked, the draft is not lost. Open the screen in another window and choose **Take over this draft**. **Discard…** works in every window, after a question.
 
 ![A bar above a draft whose window was closed, with the button to take it over](images/take-over.png)
+
+## Tidy
+
+Put values in the quick way: a gap of 14, a color you picked, a `style` here and there. Tidy moves them afterwards to what the project really uses.
+
+If Studio finds something, **Properties** has a line such as **Tidy · 9**, about the selected layer and everything in it, or about the whole screen with nothing selected. Click it for the list. A line of the list selects its layer.
+
+- **Exact** — The screen stays as it is: a gap of 16 is the token `lg`, a `style` says what the component has a property for, a value applies anyway, or a container does nothing. **Apply 7 exact ones** does all of them as one step, without the assistant.
+- **For you to look at** — A value is near a token, and the line says by how much the screen changes. Or Studio cannot tell alone, for example with a color that five layers repeat. **Ask the assistant for the other 2** makes a draft of them, which says what moved and by how much. **Save** or **Discard** it like any other.
+
+You can also ask in your own words with **Tidy this screen**, or `/tidy` in the box of `Ctrl+K`. The assistant then does both kinds in one draft and lists them apart.
+
+A color that is equal to one of the theme looks the same now. As a token it also follows light and dark, so look at the other theme once.
+
+![The list of what is untidy on a screen, with the two ways to tidy up](images/tidy.png)
 
 ## Take something back
 

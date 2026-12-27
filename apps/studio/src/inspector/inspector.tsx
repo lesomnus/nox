@@ -55,6 +55,7 @@ import { Editable, Field, NumberField, usePreviewCleanup } from "./fields";
 import { hasSides, isPadding, Padding } from "./padding";
 import { isStyled, paddingProps } from "../state/padding";
 import { StyleSheets } from "./sheet";
+import { Tidy } from "./tidy";
 import {
   isRare,
   labelOf,
@@ -116,6 +117,7 @@ export function Inspector() {
   );
 }
 
+const nothing: readonly string[] = [];
 function ScreenProperties() {
   const { file, layers } = useStudio((s) => s.model);
   const component = useStudio((s) => s.component);
@@ -131,6 +133,7 @@ function ScreenProperties() {
           {layers.length} {layers.length === 1 ? "layer" : "layers"}
         </small>
       </header>
+      <Tidy selection={nothing} />
       <section className="inspector-section" aria-label="Frame">
         <h3>Frame width</h3>
         <FrameWidth />
@@ -286,6 +289,7 @@ function Properties({
   const names = new Set(chosen.map((l) => l.name));
   usePreviewCleanup();
   const instance = useStudio((s) => s.instance);
+  const selection = useStudio((s) => s.selection);
   const layers = useStudio(layersOf);
   /** The size of all of them, if it is the same. */
   const common = (axis: "width" | "height") => {
@@ -347,6 +351,7 @@ function Properties({
           {waiting && " Your change is saved then."}
         </p>
       )}
+      <Tidy selection={selection} />
       {!several && (
         <Editable className="inspector-fields">
           <AppliesTo layer={chosen[0]} />
