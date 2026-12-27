@@ -46,6 +46,15 @@ import { askedFor, describeEdit, Layers, pasted } from "./steps";
 
 const PROMPT_LIMIT = 20_000;
 const RUNNING_LIMIT = 4;
+/** An agent that was stopped is gone by then. */
+const GONE_MS = 10_000;
+const wait = (ms: number) =>
+  new Promise<void>((resolve) => setTimeout(resolve, ms).unref());
+const aborted = (signal: AbortSignal) =>
+  new Promise<void>((resolve) => {
+    if (signal.aborted) return resolve();
+    signal.addEventListener("abort", () => resolve(), { once: true });
+  });
 const CHAT_LIMIT = 50;
 const HANDOVER_MS = 30_000;
 const RENEW_MS = 20_000;
@@ -77,6 +86,8 @@ type Chat = Stored & {
   running?: AbortController;
   /** Resolves when the running turn has ended. */
   ended?: Promise<void>;
+  /** Resolves when the agent of a turn that was stopped is gone, which is later. */
+  gone?: Promise<unknown>;
   listeners: Set<(event: ChatEvent) => void>;
 };
 
@@ -256,6 +267,8 @@ export class AgentRunner {
     const chats = [...this.chats.values()];
     for (const chat of chats) chat.running?.abort();
     await Promise.all(chats.map((chat) => chat.ended));
+    const gone = Promise.all(chats.map((chat) => chat.gone));
+    await Promise.race([gone, wait(GONE_MS)]);
     await Promise.all(chats.map((chat) => this.leave(chat)));
     await Promise.all(this.leaving);
     if (this.secrets) rmSync(this.secrets, { recursive: true, force: true });
@@ -509,7 +522,9 @@ export class AgentRunner {
       signal: AbortSignal;
     },
   ) {
-    const emit = (event: NewChatEvent) => this.emit(chat, turn.turn, event);
+    let over = false;
+    const emit = (event: NewChatEvent) =>
+      over || this.emit(chat, turn.turn, event);
     const abort = new AbortController();
     const stop = () => abort.abort();
     turn.signal.addEventListener("abort", stop);
@@ -557,8 +572,14 @@ export class AgentRunner {
         unwatch = client.listen(watch);
         renewal = setInterval(() => void renew(client, task!.id), RENEW_MS);
         emit({ type: "status", status: "working" });
-        await provider.run({
-          prompt: turn.prompt(await this.screen(client, task, chat, layers)),
+        // The one before has the same session, in which it could still change something.
+        const stopped = aborted(abort.signal);
+        await Promise.race([chat.gone, wait(GONE_MS), stopped]);
+        const prompt = turn.prompt(
+          await this.screen(client, task, chat, layers),
+        );
+        const work = provider.run({
+          prompt,
           message: turn.message,
           images: turn.images,
           system: systemFor(readCatalog(this.options.server.catalog)),
@@ -642,6 +663,9 @@ export class AgentRunner {
             });
           },
         });
+        // A model that is told to stop, or a picture on its way, can take seconds.
+        await Promise.race([work, stopped]);
+        chat.gone = work.catch(() => {});
       }
     } catch (e) {
       if (!abort.signal.aborted) failure = explain((e as Error).message);
@@ -670,9 +694,15 @@ export class AgentRunner {
       emit({ type: "error", message: failure });
       outcome = "failed";
     }
+    over = true;
     const { epoch, seq } = client.state ?? {};
     const after = epoch && seq !== undefined ? { epoch, seq } : undefined;
-    emit({ type: "done", outcome, at: Date.now(), ...(after && { after }) });
+    this.emit(chat, turn.turn, {
+      type: "done",
+      outcome,
+      at: Date.now(),
+      ...(after && { after }),
+    });
   }
 
   /** What the layers of a draft show, for the words of the next step. */

@@ -434,7 +434,10 @@ function tellWork(chat: Chat | undefined) {
   const agentTask = now?.running
     ? openTask(getSession().client, now)?.id
     : undefined;
-  if (agentTask !== getState().agentTask) setStudio({ agentTask });
+  const agentStopping = now?.turns.at(-1)?.status === "stopping";
+  const shown = getState();
+  if (agentTask !== shown.agentTask || agentStopping !== !!shown.agentStopping)
+    setStudio({ agentTask, agentStopping });
 }
 /** Sends what waits once the agent is done, unless the person stopped it. */
 function advance(chat: Chat) {

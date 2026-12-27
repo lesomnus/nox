@@ -92,6 +92,10 @@ export const isMine = (task: TaskWithDrafts) =>
   task.approver === getSession().client.session;
 
 /** What became of a task so far. What the person has to decide is in the `Dock`. */
+/** Whether a task ended before it changed anything, which its card has no words for. */
+export const leftNothing = (task: TaskWithDrafts) =>
+  taskPhase(task) === "discarded" && !task.changes.length;
+
 export function TaskCard({
   task,
   note = false,
@@ -108,8 +112,7 @@ export function TaskCard({
   const phase = taskPhase(task);
   if (phase === "saved") return <Saved task={task} />;
   if (phase === "discarded" || phase === "cancelled") {
-    const nothing = phase === "discarded" && !task.changes.length;
-    return answered || nothing ? null : <Ended task={task} />;
+    return answered || leftNothing(task) ? null : <Ended task={task} />;
   }
   const files = task.changes.map((changes) => ({
     path: pathIn(state)(changes.document) ?? changes.file,
@@ -215,8 +218,33 @@ export function Dock() {
     </div>
   );
 }
+/** Ends what the agent does. It says so at once, although the agent needs a moment. */
+export function StopButton({
+  asks,
+  stopping,
+  ...button
+}: {
+  /** The agent waits for a permission. */
+  asks: boolean;
+  stopping: boolean;
+  onClick: () => unknown;
+  variant?: "solid";
+  className?: string;
+}) {
+  return (
+    <Button
+      type="button"
+      title={stopTitle(asks)}
+      disabled={stopping}
+      {...button}
+    >
+      <Glyph name="stop" size={12} />
+      {stopping ? "Stopping…" : "Stop"}
+    </Button>
+  );
+}
 /** An agent that waits for a permission is stopped without a loss. */
-export const stopTitle = (asks: boolean) =>
+const stopTitle = (asks: boolean) =>
   asks
     ? "Stop without an answer. What the agent did so far stays for you to review."
     : "Stop and discard this draft";

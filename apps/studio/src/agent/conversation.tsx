@@ -35,7 +35,7 @@ import {
 } from "../state/store";
 import { Elapsed, idsNow, timeText } from "./progress";
 import { editTurn, refreshChats, retryTurn, useAssistant } from "./state";
-import { isMine, TaskCard, useServer } from "./task-card";
+import { isMine, leftNothing, TaskCard, useServer } from "./task-card";
 
 type ToolPart = Extract<ChatPart, { type: "tool" }>;
 
@@ -148,7 +148,7 @@ export function Conversation({ chat }: { chat: Chat }) {
             latest={index === turns.length - 1}
             canRetry={!state.running}
           >
-            {task && last && (
+            {task && last && !leftNothing(task) && (
               <TaskCard task={task} answered={turn.outcome === "answered"} />
             )}
           </Turn>
@@ -341,7 +341,13 @@ function Turn({
           </div>
         ),
       )}
-      {running && !busy && !isHandedIn(turn) && (
+      {status === "stopping" && (
+        <p className="card-line" role="status">
+          <ActivityDots className="working-dots" />
+          Stopping…
+        </p>
+      )}
+      {running && status !== "stopping" && !busy && !isHandedIn(turn) && (
         <p className="card-line" role="status">
           <ActivityDots className="working-dots" />
           {thought.trim() ? (

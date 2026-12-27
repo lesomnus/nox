@@ -39,7 +39,7 @@ import {
   useComponent,
   workElsewhere,
 } from "./state";
-import { stopTitle, useServer } from "./task-card";
+import { StopButton, useServer } from "./task-card";
 
 /** The request with what it is about and what the agent may change. */
 export function Composer({
@@ -277,16 +277,13 @@ export function Composer({
             <Glyph name="Image" size={14} />
           </Button>
           {running && onStop && (
-            <Button
-              type="button"
+            <StopButton
               variant="solid"
               className="composer-stop"
-              title={stopTitle(asks)}
+              asks={!!asks}
+              stopping={turn?.status === "stopping"}
               onClick={onStop}
-            >
-              <Glyph name="stop" size={12} />
-              Stop
-            </Button>
+            />
           )}
           {(!running || !!draft.trim()) && (
             <Button
