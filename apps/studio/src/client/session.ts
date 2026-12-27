@@ -8,6 +8,7 @@ import {
 import type { ClientMessage, StudioClient } from "./client";
 import { changeClasses, splitClassList } from "../source/classes";
 import { Links } from "./links";
+import { Refusals, type Refusal } from "./refusals";
 import { matchLayers, type Match } from "./match";
 import { modelOf } from "./models";
 import {
@@ -117,10 +118,15 @@ export type EditState = {
   missed: Missed | null;
   /** What went wrong when the working document was parsed, transformed or rendered. */
   diagnostics: (Diagnostic & { stage: Stage | "syntax" })[];
-  /** The source changed under an edit of this client, which was dropped. `dismiss` clears it. */
+  /**
+   * The source changed under an edit of this client, which was dropped. `dismiss` clears it, or an
+   * edit of the same property.
+   */
   conflict: Problem | null;
-  /** Why the last edit was refused. The next edit or `dismiss` clears it. */
+  /** Why the last edit was refused, which stays as long, or why undo and the like did not work. */
   error: Problem | null;
+  /** The edits that were not made because of a `conflict` or an `error`, in words. */
+  refused: string[];
   /**
    * Edits the rendered screen does not show yet, with the node IDs of the rendered revision.
    * Draw them on top of it. See `applyOverlay`.
@@ -482,6 +488,7 @@ export class EditSession {
   private opening: Promise<void> | undefined;
   private conflict: Problem | null = null;
   private error: Problem | null = null;
+  private refusals = new Refusals();
   private stop: () => void;
 
   /** Opens a document by its path in the workspace. */
@@ -633,18 +640,21 @@ export class EditSession {
     commands: readonly AnyCommand[],
     { at = this.state.revision, summary, extend, create, free }: EditOptions,
   ) {
-    this.conflict = this.error = null;
+    this.begin(commands, at);
     const pending: Pending = { base: at, commands: [] };
-    const work = this.enqueue(async () => {
-      const done = await this.runWhole(commands, pending, {
-        summary,
-        extend,
-        create,
-        free,
-      });
-      if (!done) throw interrupted();
-      return done;
-    });
+    const work = this.enqueue(
+      async () => {
+        const done = await this.runWhole(commands, pending, {
+          summary,
+          extend,
+          create,
+          free,
+        });
+        if (!done) throw interrupted();
+        return done;
+      },
+      () => this.refusal(pending, commands, summary),
+    );
     return this.confirm(pending, summary, work);
   }
 
@@ -669,7 +679,7 @@ export class EditSession {
     } catch (e) {
       if (edit.late) {
         this.miss(this.unsentOf(pending, edit), e as Error);
-        this.error = this.conflict = null;
+        this.refusals.forget(pending);
       }
       throw e;
     } finally {
@@ -889,8 +899,14 @@ export class EditSession {
       // The screen may have caught up with the position before this one.
       if (!this.pending.includes(pending)) this.pending.push(pending);
       if (!work) {
-        this.conflict = this.error = null;
-        work = this.enqueue(() => this.perform(gesture));
+        this.begin(pending.commands, base);
+        work = this.enqueue(
+          () => this.perform(gesture),
+          () => ({
+            ...this.refusal(pending, pending.commands, summary),
+            dragged: !ending,
+          }),
+        );
         // `commit` and `cancel` tell the caller. The state tells everyone else.
         work.catch(() => {
           ending ??= "cancel";
@@ -1109,9 +1125,59 @@ export class EditSession {
     await client.reached(seq);
   }
 
+  /** Somebody has read what `state` says about a problem. */
   dismiss() {
-    this.conflict = this.error = null;
+    // The edits that were not made come after what is in front of them.
+    if (this.conflict || this.error) this.conflict = this.error = null;
+    else this.refusals.clear();
     this.notify();
+  }
+  /** Whether there is a problem that is not about an edit. It is over once the file has changed. */
+  get isPassing() {
+    return !!(this.conflict || this.error);
+  }
+  /** How many edits were refused so far, for `takeRefusals`. */
+  get refusalMark() {
+    return this.refusals.mark;
+  }
+  /** Takes back the refusals since then, for whoever tells about them in another way. */
+  takeRefusals(mark: number) {
+    this.conflict = this.error = null;
+    const found = this.refusals.since(mark);
+    this.notify();
+    return found;
+  }
+  /** Whether the last one was a drag that somebody still holds. */
+  get dragRefused() {
+    return !!this.refusals.last?.dragged;
+  }
+
+  /** An edit starts. What it does again needs no notice any more. */
+  private begin(commands: readonly AnyCommand[], at: string, sheet?: string) {
+    this.conflict = this.error = null;
+    const way = (base: string, id: string) => {
+      if (base === at) return id;
+      const [before, now] = [this.modelOf(base), this.modelOf(at)];
+      const own = this.links.between(base, at);
+      if (own) return own(id);
+      const others =
+        this.links.trace(base, at, true) ??
+        (before && now
+          ? (id: string) => matchLayers(before.layers, now.layers).get(id)
+          : undefined);
+      return others?.(id)?.to ?? null;
+    };
+    this.refusals.again(commands, this.clash, way, sheet);
+  }
+  private refusal(
+    edit: Pending,
+    commands: readonly AnyCommand[],
+    summary = commands.length
+      ? this.nameOf(commands as readonly NodeCommand[], edit)
+      : undefined,
+  ) {
+    const { base } = edit;
+    return { edit, base, commands, said: summary, dragged: false };
   }
 
   /** Tells that the screen shows this revision without an error. */
@@ -1163,13 +1229,17 @@ export class EditSession {
       .catch(() => {});
   }
 
-  private async enqueue<T>(run: () => Promise<T>): Promise<T> {
+  private async enqueue<T>(
+    run: () => Promise<T>,
+    /** The edit that this is. */
+    edit?: () => Omit<Refusal, "problem" | "outside">,
+  ): Promise<T> {
     this.waiting++;
     const result = this.queue.then(async () => {
       try {
         return await run();
       } catch (e) {
-        this.fail(e);
+        this.fail(e, edit?.());
         throw e;
       } finally {
         this.waiting--;
@@ -1181,7 +1251,7 @@ export class EditSession {
     return result;
   }
 
-  private fail(e: unknown) {
+  private fail(e: unknown, edit?: Omit<Refusal, "problem" | "outside">) {
     const { code, message, details } =
       e instanceof StudioError
         ? e
@@ -1202,7 +1272,10 @@ export class EditSession {
       code === "history_conflict" && typeof created === "string"
         ? { entry: String(entry), path: created, fits: !!fits }
         : undefined;
-    if (outside) this.conflict = { code, message: conflict().message };
+    if (edit) {
+      const problem = { code, message: outside ? conflict().message : message };
+      this.refusals.add({ ...edit, problem, outside });
+    } else if (outside) this.conflict = { code, message: conflict().message };
     else
       this.error = {
         ...{ code, message },
@@ -1787,10 +1860,13 @@ export class EditSession {
     this.sync();
   }
 
-  /** Says that an edit was not made, because somebody else changed the same thing meanwhile. */
-  refuse() {
-    this.conflict = { code: "revision_conflict", message: conflict().message };
-    this.error = null;
+  /**
+   * Says that an edit of a style sheet was not made, because somebody else changed the same thing
+   * meanwhile. `sheet` has to tell its rule.
+   */
+  refuseSheet(sheet: string, commands: readonly NodeCommand[], said: string) {
+    this.begin(commands, "", sheet);
+    this.fail(conflict(), { base: "", commands, said, sheet, dragged: false });
     this.notify();
   }
 
@@ -1800,24 +1876,35 @@ export class EditSession {
     revision: string,
     commands: readonly NodeCommand[],
     summary: string,
+    /** Names the rule, for `refuseSheet`. */
+    sheet: string,
   ) {
-    this.conflict = this.error = null;
+    this.begin(commands, revision, sheet);
     const { client } = this;
-    return this.enqueue(async () => {
-      const edits = commands.map((c) => ({ ...c, document, revision }));
-      const patience = Date.now() + HELD_MS;
-      for (;;)
-        try {
-          const { seq } = await client.call("task.run", { summary, edits });
-          await client.reached(seq);
-          return;
-        } catch (e) {
-          const { code } = e as StudioError;
-          const held = code === "lease_held" || code === "document_busy";
-          if (!held || Date.now() > patience) throw e;
-          await new Promise((resolve) => setTimeout(resolve, HELD_PAUSE_MS));
-        }
-    });
+    return this.enqueue(
+      async () => {
+        const edits = commands.map((c) => ({ ...c, document, revision }));
+        const patience = Date.now() + HELD_MS;
+        for (;;)
+          try {
+            const { seq } = await client.call("task.run", { summary, edits });
+            await client.reached(seq);
+            return;
+          } catch (e) {
+            const { code } = e as StudioError;
+            const held = code === "lease_held" || code === "document_busy";
+            if (!held || Date.now() > patience) throw e;
+            await new Promise((resolve) => setTimeout(resolve, HELD_PAUSE_MS));
+          }
+      },
+      () => ({
+        base: revision,
+        commands,
+        said: summary,
+        sheet,
+        dragged: false,
+      }),
+    );
   }
 
   /** The step of this document that waits for the one in `stepElsewhere`, if there is one. */
@@ -2196,6 +2283,7 @@ export class EditSession {
     );
     const syntax = latest?.diagnostics ?? [];
     const byHand = this.reviewed()?.task.byHand;
+    const { last } = this.refusals;
     return {
       connected: client.status === "ready",
       model: shown.model,
@@ -2225,8 +2313,12 @@ export class EditSession {
             : r.diagnostics.map((d) => ({ ...d, stage: r.stage })),
         ),
       ],
-      conflict: this.conflict,
-      error: this.error,
+      conflict:
+        this.conflict ?? (!this.error && last?.outside ? last.problem : null),
+      error:
+        this.error ??
+        (!this.conflict && last && !last.outside ? last.problem : null),
+      refused: this.conflict || this.error ? [] : this.refusals.said,
       missed: this.missed.edits.length
         ? { saved: this.missed.saved, edits: [...this.missed.edits] }
         : null,

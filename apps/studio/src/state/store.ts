@@ -760,10 +760,11 @@ export async function whenFree(
       // `leaveWaiting` leaves nothing behind, so this is for what came after it.
       if (session !== screen) return false;
     }
+    const mark = session.refusalMark;
     if (await act()) return true;
     // Somebody took the file at the same moment, or else the edit itself was refused.
     if (session !== screen || !isLocked(state)) return false;
-    session.dismiss();
+    session.takeRefusals(mark);
   }
 }
 /**
@@ -959,11 +960,14 @@ const staging = (
   return stageMove(layers, move.id, move.to);
 };
 
-// When a refusal appeared, and for which version of the file.
+// When something else than an edit was refused, and for which version of the file.
 let refused: { since: number; revision: string } | undefined;
-/** A refusal explains one version of the file. Drop it once a later one is saved. */
-function forgetRefusal({ conflict, error, savedRevision, busy }: EditState) {
-  if (!conflict && !error) return (refused = undefined);
+/**
+ * That undo did not work explains one version of the file. Drop it once a later one is saved. What
+ * an edit did not do is still to be done then.
+ */
+function forgetRefusal({ savedRevision, busy }: EditState) {
+  if (!session.isPassing) return (refused = undefined);
   const now = Date.now();
   refused ??= { since: now, revision: savedRevision };
   if (refused.revision === savedRevision || busy) return;
@@ -988,13 +992,20 @@ export function connect(edit: EditSession) {
   edit.seen = (revision) => knownVersion(revision)?.model;
   edit.itemize = (commands, layers = []) => itemize(commands, layers);
   const { client } = edit;
+  let told = edit.refusalMark;
   const unsubscribe = edit.subscribe(() => {
     if (!state) return;
     const { conflict, error } = edit.getState();
+    const mark = told;
+    told = edit.refusalMark;
     // The person holds the pointer, so tell them why the drag stops, not that a save failed.
-    if ((conflict || error) && gestureActive()) {
+    // An edit from before the drag is another matter.
+    if (
+      (edit.isPassing || (told > mark && edit.dragRefused)) &&
+      gestureActive()
+    ) {
       cancelGesture();
-      edit.dismiss();
+      edit.takeRefusals(mark);
       if (error) notify(error.message);
       else notify("The file changed during the drag, so it was cancelled.");
     }
@@ -2441,13 +2452,14 @@ export async function saveText(edit: TextEdit, text: string) {
   if (text === (edit.now ?? edit.value)) return;
   const raw = layerById(state, id)?.fields.find((f) => f.name === field)?.value;
   const next = isRun(field) ? keepEdges(String(raw ?? ""), text) : text;
+  const mark = session.refusalMark;
   if (await setProps(id, { [field]: next }, revision, edit.added)) return;
   const there = nameIn(id, revision, state.model.revision);
   const now = there ? textIn(state.model, there, field) : undefined;
   const lost =
     now === undefined ? "gone" : now === edit.value ? "refused" : "changed";
   // The editor explains it, next to what was typed.
-  if (lost !== "refused") session.dismiss();
+  if (lost !== "refused") session.takeRefusals(mark);
   if (state.editing) return;
   setState({
     editing: { ...edit, key: ++editors, id: there, draft: text, lost, now },

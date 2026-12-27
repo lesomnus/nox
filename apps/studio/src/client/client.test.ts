@@ -453,10 +453,16 @@ describe.skipIf(process.env.NOX_SKIP_STUDIO_SERVER)("edit session", () => {
     // An edit of what the save changed would overwrite it.
     const stale = await failure(edit.set("n3", "content", "Five", { at }));
     expect(stale.code).toBe("revision_conflict");
-    // Everything else is as it was.
+    expect(edit.getState().refused).toHaveLength(2);
+    // Everything else is as it was. Setting the gap again settles that one only.
     await edit.set("n0", "gap", 9, { at });
-    expect(edit.getState().conflict).toBeNull();
     expect(read()).toBe(external.replace("gap={8}", "gap={9}"));
+    expect(edit.getState().conflict).toMatchObject({ code: stale.code });
+    expect(edit.getState().refused).toHaveLength(1);
+    await edit.undo();
+    expect(edit.getState().refused).toHaveLength(1);
+    await edit.set("n3", "content", "Six");
+    expect(edit.getState()).toMatchObject({ conflict: null, refused: [] });
   });
 
   it("moves an edit to what somebody else saved a moment before", async () => {
