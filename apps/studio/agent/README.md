@@ -24,20 +24,25 @@ The agent then appears in Studio as an AI session, and a person delegates a task
 | `studio_selection`     | Shows what the person selected                                               |
 | `studio_documents`     | Lists open files and who edits them                                          |
 | `studio_read`          | Source, layers, outline and replaceable ranges of a file, as in the draft    |
-| `studio_catalog`       | Components of Nox and of the app, their properties, tokens and presets       |
-| `studio_edit`          | Changes one file with design and code commands, all or none                  |
-| `studio_validate`      | Checks the same commands without changing anything                           |
+| `studio_catalog`       | Names of the components and presets, or the properties of some               |
+| `studio_edit`          | Changes one file with design and code commands, all or none, or checks them  |
 | `studio_undo`          | Takes back the last edits of the task                                        |
 | `studio_request_scope` | Asks the person for more files, kinds of change or imports, and waits        |
 | `studio_preview`       | Tells whether the draft runs, and its problems                               |
 | `studio_screenshot`    | A picture of the screen or one element in the draft, at a chosen frame width |
-| `studio_commit`        | Ends the task: saves it if the person allowed that, or submits it for review |
+| `studio_commit`        | Ends the task: saved, submitted for review, or with an answer and no change  |
 | `studio_cancel`        | Discards the task                                                            |
 
 The resources `nox://guide`, `nox://catalog`, `nox://docs/component-composition` and `nox://docs/code-api` and the prompt `edit_nox_screen` explain the workflow and the components.
 
 - **Commands.** `studio_edit` takes the design commands of the [protocol](../server/PROTOCOL.md), with `path` for a part of a property, `list` for its lists, `scope` for repeated and shared elements and `renumber` for IDs that are used twice.
 - **A component is one element.** `studio_read` lists the layers of the screen, and a component of the file is one of them, as it is for the person (`crates/mcp/src/opened.rs`). `component` in `studio_read` and `studio_edit` opens one. Without it, a command about its inside is refused with `inside_component`. A task that may change only one component begins there. The edit server knows nothing of this; it checks the targets of the task.
+- **Answers are short.** What a tool returns stays in the conversation of the model, which pays for it again with every call. So an edit returns only the layers that changed and the node IDs that differ, a read has one line for each layer next to the source, and at most five type errors are told.
+- **A refusal says what to do.** The engine says what is wrong to a person who has the element in front of them. `crates/mcp/src/refusal.rs` adds what an agent needs: which properties there are, which `scope` to name, why a rule is locked.
+- **Types never stop an edit.** An edit is done before its types are checked. The adapter waits up to 12 seconds, and 3 after a check that took longer; then the answer has `"types": "not checked"`. `studio_commit` holds a result back at most twice for a request, and only for errors that it has not named before. Errors that the file had when the task began do not count.
+- **Nobody is asked twice.** The edit server keeps the answers to `studio_request_scope` with the task. The same request gets the same answer, until the person asks for something new.
+- **More on the same draft.** While a person reviews the draft of an external agent, their next request goes to it with `task.continue`. `studio_task` shows it in `asked_since`, and waits for it with `wait_seconds`.
+- **An answer without a change.** `studio_commit` with a `note` ends a task that has no changes. The page shows the note.
 - **No tool approves anything.** The adapter has the agent token, and the edit server accepts answers about scope and execution from human sessions only.
 - **A call can be repeated.** The request ID of an edit follows from the task, the draft and the commands, so the same call after a lost answer is not applied twice.
 - **Screenshots.** Only the browser of the person can draw the running screen, so `studio_screenshot` asks it and waits. It works while a task is open and Studio shows the file. The result is a PNG image and its size, `frame` width and `revision`. `cut` is true if the page is higher than the 1600 pixels of the picture. New code is in it once the person let it run, which `shows_your_draft` tells. The code of the screen draws the picture, so it is as trustworthy as that code.

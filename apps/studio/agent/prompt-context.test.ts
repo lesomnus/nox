@@ -63,7 +63,8 @@ it("follows the layers of an edit to its new version", () => {
   };
   const result = JSON.stringify({
     revision: "r2",
-    renamed_nodes: [{ from: "n1", to: "n3" }, { from: "n2" }],
+    renumbered: ["n0..n1 -> n2..n3"],
+    removed: ["n2"],
   });
   expect(toolPlaces("studio_edit", input, result)).toEqual({
     path: "a.tsx",
@@ -75,10 +76,8 @@ it("follows the layers of an edit to its new version", () => {
     commands: [{ type: "insert_jsx", id: "n0", code: "<Button>Go</Button>" }],
   };
   const layers = [
-    { id: "n0", name: "Stack", depth: 0 },
-    { id: "n1", name: "Text", depth: 1 },
-    { id: "n2", name: "Button", depth: 1 },
-    { id: "n3", name: "Box", depth: 0 },
+    { id: "n1", name: "Button" },
+    { id: "n2", name: "Button", new: true },
   ];
   const answer = JSON.stringify({ revision: "r2", layers });
   expect(toolPlaces("studio_edit", added, answer)?.nodes).toEqual(["n2"]);

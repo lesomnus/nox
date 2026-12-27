@@ -23,7 +23,7 @@ import type {
 } from "../src/client/chat";
 import { StudioClient } from "../src/client/client";
 import { shorten as summaryOf } from "../src/client/review";
-import { StudioError } from "../src/client/protocol";
+import { StudioError, type Task } from "../src/client/protocol";
 import { isActive, type TaskWithDrafts } from "../src/client/state";
 import { mcpAdapter, type EditServer } from "../vite/edit-server";
 import { Claude } from "./claude";
@@ -32,6 +32,7 @@ import { keepPicture, readPicture, type Picture } from "./pictures";
 import {
   buildPrompt,
   layerNames,
+  type Names,
   standing,
   systemFor,
   toolAnswer,
@@ -520,7 +521,8 @@ export class AgentRunner {
       if (text !== shown) emit({ type: "task", ...event });
       shown = text;
       // The person took the files back or discarded the task.
-      if (state === "cancelled" || state === "rolled_back") stop();
+      if (state === "cancelled" || (state === "rolled_back" && !answered(now)))
+        stop();
     };
     const said = new Words((delta) => emit({ type: "text", delta }));
     const thought = new Words((delta) => emit({ type: "thought", delta }));
@@ -528,8 +530,10 @@ export class AgentRunner {
       string,
       { name: string; title: string; steps?: string[]; input: unknown }
     >();
-    let names = new Map<string, string>();
+    let names: Names = new Map();
     let failure: string | undefined;
+    /** What the agent said by ending its task, if it says nothing after. */
+    let answer = "";
     let unwatch = () => {};
     let renewal: ReturnType<typeof setInterval> | undefined;
     try {
@@ -542,8 +546,11 @@ export class AgentRunner {
         unwatch = client.listen(watch);
         renewal = setInterval(() => void renew(client, task!.id), RENEW_MS);
         emit({ type: "status", status: "working" });
+        const screen = await this.screen(client, task, chat);
+        // The first edit can come before anything was read.
+        if (screen) names = new Map([[screen.path, screen.names]]);
         await provider.run({
-          prompt: turn.prompt(await this.screen(client, task, chat)),
+          prompt: turn.prompt(screen?.text),
           message: turn.message,
           images: turn.images,
           system: systemFor(readCatalog(this.options.server.catalog)),
@@ -554,6 +561,7 @@ export class AgentRunner {
           },
           signal: abort.signal,
           text: (delta) => {
+            answer = "";
             thought.flush();
             said.add(delta);
           },
@@ -594,7 +602,9 @@ export class AgentRunner {
             } catch {
               // The agent has seen it. Only the chat goes without.
             }
-            if (!failed) names = layerNames(result) ?? names;
+            if (!failed) names = layerNames(result, names);
+            if (!failed && tool.name === "studio_commit")
+              answer = String((input as { note?: string })?.note ?? "");
             const detail = failed
               ? toolProblem(result)
               : toolAnswer(tool.name, result);
@@ -632,6 +642,8 @@ export class AgentRunner {
     unwatch();
     turn.signal.removeEventListener("abort", stop);
     if (task) watch();
+    if (outcome === "answered" && answer && said.last.trim() !== answer.trim())
+      emit({ type: "text", delta: answer });
     if (failure) {
       this.options.log?.error(`The chat agent failed: ${failure}`);
       emit({ type: "error", message: failure });
@@ -668,7 +680,7 @@ export class AgentRunner {
       const others = targets.filter((t) => t !== target);
       const { documents } = client.state!;
       const named = [...(components ?? []), ...(jsx ?? [])];
-      return screenText(
+      const text = screenText(
         file,
         allowed,
         [
@@ -677,6 +689,8 @@ export class AgentRunner {
         ],
         named.length === 1 ? named[0] : undefined,
       );
+      const names = new Map(file.model.layers.map((l) => [l.id, l.name]));
+      return { text, path: file.path, names };
     } catch {
       return undefined;
     }
@@ -716,6 +730,7 @@ export class AgentRunner {
   ): Promise<Outcome> {
     const { task } = await client.call("task.read", { task: id });
     if (task.state === "committed") return "saved";
+    if (answered(task)) return "answered";
     if (!isActive(task)) return "cancelled";
     if (discard || !task.changes.length) {
       const { seq } = await client.call("task.rollback", { task: id });
@@ -790,6 +805,10 @@ export class AgentRunner {
     }
   }
 }
+
+/** The agent ended the task with an answer in place of a change. */
+const answered = ({ state, reason }: Task) =>
+  state === "rolled_back" && reason === "answered";
 
 const lastTask = (events: ChatEvent[]) =>
   [...events].reverse().find((e) => e.type === "task")?.task ?? null;

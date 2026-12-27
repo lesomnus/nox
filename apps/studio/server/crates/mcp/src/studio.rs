@@ -1,14 +1,17 @@
 //! The session of the agent on the edit server. Protocol: `apps/studio/server/PROTOCOL.md`.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet, VecDeque};
 use std::fs;
 use std::path::PathBuf;
 use std::sync::Mutex as Shared;
+use std::sync::atomic::AtomicBool;
 use std::time::{Duration, Instant};
 
 use serde_json::{Value, json};
 use tokio::sync::Mutex;
 use tokio::time::sleep;
+
+use crate::tools::Sent;
 
 /// A lease lasts a minute.
 const RENEWAL: Duration = Duration::from_secs(20);
@@ -74,8 +77,12 @@ pub struct Studio {
     /// The request IDs of edits, so that a tool call that is sent again is not applied again.
     pub sent: Shared<HashMap<String, String>>,
     pub failed: Shared<HashMap<String, u32>>,
-    /// The step of each task that was not handed over because of its types.
-    pub warned: Shared<HashMap<String, u64>>,
+    /// The last edits as they came first, newest first.
+    pub edits: Shared<VecDeque<Sent>>,
+    /// How often a result was held back for its types, and for which, by task.
+    pub held: Shared<HashMap<String, (u32, HashSet<String>)>>,
+    /// The last check of types took too long.
+    pub slow: AtomicBool,
     http: reqwest::Client,
 }
 
@@ -99,7 +106,9 @@ impl Studio {
             used: Shared::new(Instant::now()),
             sent: Shared::default(),
             failed: Shared::default(),
-            warned: Shared::default(),
+            edits: Shared::default(),
+            held: Shared::default(),
+            slow: AtomicBool::new(false),
             // Loopback never needs a proxy, and one must not see the token.
             http: reqwest::Client::builder()
                 .no_proxy()
