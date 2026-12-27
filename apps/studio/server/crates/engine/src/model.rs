@@ -232,6 +232,10 @@ pub struct Property {
     /// Something applies then that only running the code tells.
     #[serde(default, skip_serializing_if = "is_false")]
     pub coded: bool,
+    /// The property of an element whose type it has, such as `Text.weight` or `button.type`. The
+    /// catalog has the rest about it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub like: Option<String>,
 }
 
 /// One element of an array literal or one member of an object literal.

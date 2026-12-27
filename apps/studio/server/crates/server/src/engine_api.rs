@@ -97,6 +97,12 @@ pub trait Engine: Send + Sync {
         Err("This engine has no catalog.".into())
     }
 
+    /// The same engine for a file next to `files`, each with its path and its source, that are
+    /// different from what the types of the app were read from. Nothing if that makes no difference.
+    fn beside(&self, _files: &[(&str, &str)]) -> Option<Arc<dyn Engine>> {
+        None
+    }
+
     /// Applies all commands or none. Node IDs and range handles refer to `source`, the text
     /// before the first command. An engine that cannot follow nodes across its own edits has to
     /// refuse, and so does one that cannot tell whether a change is inside the scope.
