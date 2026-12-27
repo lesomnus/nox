@@ -29,7 +29,11 @@ const known = new Map<string, Known>();
 let latest: Known | undefined;
 
 /** Makes every model again, because the same source means more now. */
-export const forgetModels = () => known.clear();
+export function forgetModels() {
+  known.clear();
+  // The next model takes over the layers that are the same in the file.
+  latest = undefined;
+}
 
 /** A layer with every part that is the same as before taken from there. */
 function share(layer: Layer, before: Layer | undefined): Layer {
@@ -53,6 +57,7 @@ const alike = (a: WireLayer, b: WireLayer | undefined) =>
   a.local === b.local &&
   a.external === b.external &&
   a.fragment === b.fragment &&
+  a.project === b.project &&
   a.html === b.html &&
   a.drawing === b.drawing &&
   equal(a.fields, b.fields);

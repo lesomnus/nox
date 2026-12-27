@@ -11,6 +11,14 @@ import type {
   WireProperty,
 } from "./model";
 
+/** Kinds that say nothing alone, without the members or the items that a description has. */
+const structured = new Set<PropField["kind"] | undefined>([
+  "object",
+  "list",
+  "style",
+  "breakpoints",
+]);
+
 /** Adds what the source and the catalog already say to the model of an engine. */
 export function expand(
   model: WireModel,
@@ -53,7 +61,17 @@ export function expand(
       fields: [
         ...layer.fields
           .filter((f) => !known || !Object.hasOwn(known, f.name))
-          .map((f) => property(f, described?.get(f.name), f.name, layer)),
+          .flatMap((f) => {
+            const spec = described?.get(f.name);
+            // The engine can know a component of the app a moment earlier than whoever asks here.
+            if (spec || !structured.has(f.kind))
+              return property(f, spec, f.name, layer);
+            const { parts, ...others } = f;
+            const locked = f.locked ?? f.source;
+            return parts || locked !== undefined
+              ? ({ ...others, kind: "text", locked: locked ?? "{…}" } as const)
+              : [];
+          }),
         ...Object.entries(known ?? {}).map(([name, spec]) =>
           property(present.get(name), spec, name, layer),
         ),
