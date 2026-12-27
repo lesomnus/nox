@@ -4,6 +4,7 @@ import { reveal } from "../canvas/view";
 import { Glyph } from "../icons";
 import { iconOf } from "../layers/row";
 import { appInfo } from "../state/app";
+import { dismissBlocked, useBlocked } from "../state/blocked";
 import { useIssues, useProblems } from "../state/issues";
 import type { Issue } from "../state/lint";
 import {
@@ -29,9 +30,10 @@ export function IssuesPanel() {
   /** The issue whose fix is being looked at. */
   const [review, setReview] = useState<string>();
   const { notices } = appInfo();
+  const blocked = useBlocked();
   return (
     <ScrollArea scrollbarLabel="Scroll issues">
-      {issues.length + problems.length + notices.length ? (
+      {issues.length + problems.length + notices.length + blocked.length ? (
         <ul className="issues">
           {notices.map((notice) => (
             <li key={notice} data-notice="">
@@ -51,6 +53,23 @@ export function IssuesPanel() {
                 <span>{message}</span>
                 {line && <small>line {line}</small>}
               </button>
+            </li>
+          ))}
+          {blocked.map(({ to }) => (
+            <li key={`blocked ${to}`} data-blocked="">
+              <Glyph name="lock" size={14} />
+              <span>
+                The screen tried to reach {to}, which the frame policy blocks.
+              </span>
+              <small>network</small>
+              <Button
+                type="button"
+                className="issue-fix"
+                aria-label={`Dismiss: ${to}`}
+                onClick={() => dismissBlocked(to)}
+              >
+                Dismiss
+              </Button>
             </li>
           ))}
           {issues.map((issue, index) => {

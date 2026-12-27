@@ -7,7 +7,7 @@ description = "Reads and edits Nox components in TSX without reprinting the file
 
 [dependencies]
 # The AST has no stability promise between releases.
-oxc = { version = "=0.164.0", features = ["ast_visit"] }
+oxc = { version = "=0.164.0", features = ["ast_visit", "semantic"] }
 ryu-js = "1"
 serde = { version = "1", features = ["derive"] }
 serde_json = { version = "1", features = ["float_roundtrip", "preserve_order"] }

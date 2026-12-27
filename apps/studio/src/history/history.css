@@ -183,3 +183,17 @@
 .history-files small[data-who="me"] {
   color: var(--studio-accent-text);
 }
+.history-agreed {
+  display: grid;
+  gap: 3px;
+  margin: 4px 0 8px;
+  padding: 0 0 0 30px;
+  list-style: none;
+  font-size: 12px;
+  color: var(--ui-muted);
+}
+.history-agreed li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}

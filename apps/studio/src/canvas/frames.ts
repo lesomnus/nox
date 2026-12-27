@@ -1,6 +1,7 @@
 import type { ScreenVersion } from "../client/version";
 import { modifiers, reservedKey } from "../frame/keys";
 import type { Input } from "../frame/protocol";
+import { addBlocked } from "../state/blocked";
 import {
   getSession,
   getState,
@@ -143,7 +144,7 @@ function heard(link: FrameLink, message: Heard) {
   else if (message.type === "navigate") {
     const { url, newTab } = message;
     setState({ away: { url: String(url), newTab: !!newTab } });
-  }
+  } else if (message.type === "blocked") addBlocked(message.url);
 }
 
 export const linkEvents: LinkEvents = {
@@ -183,5 +184,6 @@ export const retry = () => {
 /** Loads the screen anew in every frame, for what the running app keeps or left behind. */
 export const reloadFrames = () => {
   closeSpare();
+  setState({ blocked: [] });
   for (const link of dom.links) link?.post({ type: "reload" });
 };

@@ -59,7 +59,7 @@ Open it with the Assistant button or Ctrl/Cmd+J, and ask for a change in your ow
 
 1. **Scope** — The switches under the request say what the agent may do: change layout and text, write custom elements, add behavior, and change imports from the listed modules. The first one limits it to the component around the selection, or to the one that is open, or allows the whole file. On a screen, the agent works with instances like you do, and has to open a component of the file to change its inside. If a request needs more, the agent asks and tells why. If you refuse, it goes on inside the first scope or stops.
 2. **Work** — The canvas follows the draft. Changed elements have an orange outline there, which the eye above the canvas hides, and a dot in Layers. You can select, zoom, pan and use Preview meanwhile. The controls are off until the draft is finished, so that the two of you do not change the same thing. A message that you send waits until the agent is done. **Stop** discards the draft and gives you the file back.
-3. **New code** — Code that the agent wrote runs only after you choose **Run code**. The question is in the chat, and the canvas has a button that leads there. Until then the canvas shows the version without it. A change of layout or text by itself shows at once.
+3. **New code** — Code that the agent wrote runs only after you choose **Run code**. The question is in the chat, and the canvas has a button that leads there. Until then the canvas shows the version without it. The question lists what the code newly does: which computers it talks to, what it imports, and whether it uses storage, the clipboard or other windows. If it talks to a computer that the file did not call before, or Studio cannot tell where, tick that by name first. A change of layout or text by itself shows at once.
 4. **Result** — Nothing is written to the file until you choose **Save**. **Discard** leaves it as it was. Until then you can go on by hand. Your edits go into the draft, Ctrl/Cmd+Z takes them back one by one, and Save and Discard are about all of it. Both are above the request and on the canvas. Another message goes on with the same draft. **Compare** shows the code or pictures of the screen, before and after, at the width of the window, and a change of the layout selects its elements. After saving, **Undo this change** takes back everything the request did.
 
 A draft waits for the window that asked for it, and the file is only for viewing in the others. If that window is closed, any other one offers **Take over this draft** a moment later, and then Save, Discard and edits by hand work there. A window that only loads again keeps its draft. **Discard…** is there in every window at any time and asks first, because it discards the draft for everybody.
@@ -99,7 +99,8 @@ The model gets your request, the conversation, the selection, and the source, la
 ### Limits
 
 - A scope holds for edits through Studio. An agent with its own file or shell tools can write files directly. Studio notices that but cannot prevent it.
-- Code that you run can do what the screen can: use the network and read the source files that Vite serves. It cannot reach the edit server or your keys. See [The screen runs elsewhere](#the-screen-runs-elsewhere).
+- Code that you run can do what the screen can: use the network and read the source files of the project. It cannot reach the edit server or your keys. See [The screen runs elsewhere](#the-screen-runs-elsewhere).
+- What the question about new code says is advice and not a sandbox. Studio reads the changed files and not the modules that they import, and code can hide what it does. To be sure that nothing leaves, set [the network of the screen](#the-network-of-the-screen).
 - You cannot change the file yourself while the agent works, or while new code waits for your answer.
 - The agent can take pictures only of the screen that is open in the window that asked. They lack iframes of other sites, and a layout that a script computes from the width of the window looks as it does on the canvas.
 - A review can be answered only in the window that made the request.
@@ -131,6 +132,8 @@ Studio is served from `http://127.0.0.1:6010`. The screen is in iframes from `ht
 | Part                              | Does                                                                                 |
 | --------------------------------- | ------------------------------------------------------------------------------------ |
 | `vite/origins.ts`                 | Tells the two origins apart and sets who may frame which                             |
+| `vite/network.ts`                 | The policy for the network of the screen                                             |
+| `vite/reading.ts`                 | Which files a screen may have                                                        |
 | `src/frame/protocol.ts`           | The messages between Studio and a frame. Nothing else crosses                        |
 | `src/frame/`                      | The document in the frame: runs the screen, draws drafts, measures, forwards input   |
 | `src/canvas/link.ts`, `frames.ts` | Studio's end: one `FrameLink` per frame                                              |
@@ -138,7 +141,7 @@ Studio is served from `http://127.0.0.1:6010`. The screen is in iframes from `ht
 | `src/canvas/follow.ts`            | What is drawn over the screen follows a drag here, without React                     |
 | `src/frame/live.ts`               | Draws the positions of a drag on the elements themselves                             |
 
-- **What the screen's code can reach.** It has no session key and no token, and its origin answers no request to the edit server, the agent or the screen list. It can read the source files that Vite serves, and it can use the network. The iframe is sandboxed, so it cannot replace Studio's page or open windows. Studio takes the layers and the text of a version from Vite, never from the frame, and ignores input that a frame reports at a time when the person is not using the app.
+- **What the screen's code can reach.** It has no session key and no token, and its origin answers no request to the edit server, the agent or the screen list. It can read the source files of the project, and it can use the network unless [a policy](#the-network-of-the-screen) limits it. The iframe is sandboxed, so it cannot replace Studio's page or open windows. Studio takes the layers and the text of a version from Vite, never from the frame, and ignores input that a frame reports at a time when the person is not using the app.
 - **What the screen's code cannot start.** Vite has endpoints with effects, such as `/__open-in-editor`. Only a page of Studio gets an answer from them, not the screen and not another site.
 - **Who can frame what.** Only Studio can frame the screen, and only Studio's own origin can frame Studio.
 - **Coordinates.** A frame reports positions inside its own viewport. `rectOf` adds where the frame starts on the canvas, and the view adds zoom and pan. A frame reports again when anything in it moves.
@@ -149,6 +152,34 @@ Studio is served from `http://127.0.0.1:6010`. The screen is in iframes from `ht
 - **Another screen.** Nothing is loaded again for it either. Every window has its own screen, and the dev server serves all of them at once: `vite/preview.ts` gives a file that somebody shows as a screen a second module, `card.tsx?nox-screen`, which has the marks of the editor. Whoever imports the file gets it without them. The address of a frame names its screen, `/?nox-screen=…`. `src/state/screens.ts` asks the dev server for the file, opens an `EditSession` for the file, and the frames import its module into the document that they have, where Nox and React already are. Style sheets that only the last screen needs are turned off, and the others get the order that a new page has them in. If a module of the last screen does more than declare components and constants, or keeps something that changes, the frame starts a new document instead, so that nothing of it stays. `vite/traces.ts` decides that from the text of the modules, and `src/frame/traces.ts` compares the page itself before and after. What they cannot tell counts as a trace. Such a switch takes about 0.2 s longer.
 - **Start.** The browser gets Studio as one script and one style sheet. The package contains them. In this repository, `vite/prebuilt.ts` builds them, and Nox for the frames, into `node_modules/.cache/nox-studio` when a source has changed, which takes half a minute. When you edit a source of Studio or Nox while the server runs, the open pages load again from the sources. `NOX_STUDIO_SOURCE=1` always serves the sources.
 - **Dialogs.** The screen module gets its JSX runtime from `src/frame/jsx-dev-runtime.ts`, which passes `open` to the dialogs and drawers that are shown while designing. Menus keep their state to themselves, so their buttons are pressed.
+
+### The network of the screen
+
+The app on the canvas talks to its own backend, so a screen can use the network like any page. `NOX_STUDIO_FRAME_NETWORK`, or `frameNetwork` in `nox-studio.config.ts`, closes that with a `Content-Security-Policy` that the browser enforces:
+
+| Mode          | The code of a screen reaches                                                                                                          |
+| ------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
+| `open`        | Everything, as in any browser. This is the default.                                                                                   |
+| `listed`      | The server of Studio, and the hosts of `NOX_STUDIO_FRAME_HOSTS` or `frameHosts`: `api.example.com`, `*.example.com`, `localhost:8080` |
+| `same-origin` | Only the server of Studio, with what the app proxies through it                                                                       |
+
+- The policy covers requests, sockets, scripts, styles, fonts, pictures, media, frames, workers and forms, also of documents and workers that the screen makes itself. Studio's own page holds a frame that tries to go to another address. Embedded objects such as PDF files are off in both strict modes. Updates, fonts and files of the project still work.
+- **An answer to the assistant does not widen it.** If you tick a host that the policy does not list, the question says that it stays blocked.
+- **Issues** names what was blocked: “The screen tried to reach …, which the frame policy blocks.” Requests that a worker makes are blocked without a line there.
+- A proxy in the Vite configuration of the app is a way out that the app has chosen, and stays open.
+- The policy does not cover WebRTC, and a browser can look up the name of a host before it blocks the request. Both can carry a little data out. Do not run code that you know is hostile.
+- A name that is not a host stops the start.
+
+### What a screen can read
+
+The code of a screen can ask the Vite server for files, as every module does.
+
+- It gets the files of the project: the directory of the Studio configuration, `root`, the installed packages, packages of the same workspace that the app depends on, targets of `resolve.alias`, and what the app names in `server.fs.allow`. It does not get other directories of a monorepo.
+- It never gets `.env` files, `*.pem` and `*.crt`, `.git`, the state directory with the token for agents, or what other tools keep in `node_modules/.cache`.
+- Vite by itself serves every file that a module imports, wherever it is. Studio does not: an import of a file outside of these places fails, also as text with `?raw` or `?url`, and so does a request below `/@fs/`. `vite/reading.ts` decides that.
+- A screen can read all sources of the project and not only those that it imports. Limiting it to its own modules would break imports that load later.
+
+### Servers and directories
 
 - Only one edit server can run per checkout. If another Studio is open, a second one exits and says so. `NOX_STUDIO_STATE_DIR` gives the second one a separate state directory. Use it only if the two do not edit the same files.
 - The undo history is kept in the state directory, so it is there after a reload and a restart. Steps of files that changed while no server ran cannot be undone any more, and the History panel says so.

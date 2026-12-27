@@ -29,9 +29,11 @@ use crate::studio::{Actor, Core, ExecutionPolicy};
 
 mod amend;
 mod kept;
+mod reach;
 mod rebase;
 use amend::Amendments;
 pub(crate) use kept::Keeper;
+use reach::Reached;
 use rebase::Lost;
 
 /// How many finished tasks can still be looked up.
@@ -265,6 +267,9 @@ struct Draft {
     code: bool,
     /// What changed since the base, by symbol.
     changes: Option<ChangeSummary>,
+    /// What it can reach that the base cannot. Only for the work of an AI session.
+    #[serde(default)]
+    reached: Reached,
 }
 
 impl Draft {
@@ -327,6 +332,12 @@ pub struct Task {
     amended: Amendments,
     /// How it ended, for a task without drafts.
     ended: Option<(Execution, Vec<Value>)>,
+    /// What the approver agreed to by name, for this task only. See `reach.rs`.
+    #[serde(default)]
+    acknowledged: BTreeSet<String>,
+    /// What it could reach when it ended.
+    #[serde(default)]
+    reached: Vec<Value>,
     /// Whether everybody was told that the window of the approver is closed.
     #[serde(skip)]
     unattended: bool,
@@ -491,6 +502,8 @@ impl Task {
             "step": self.step,
             "execution": self.execution(),
             "changes": self.changes(),
+            "capabilities": self.capabilities(),
+            "acknowledged": self.acknowledged,
             "expansion": self.expansion.as_ref().map(|e| {
                 let mut view = e.wanted.view();
                 view["id"] = json!(e.id);
@@ -627,6 +640,8 @@ impl Core {
             "state": task.state,
             "execution": task.execution(),
             "changes": task.changes(),
+            "capabilities": task.capabilities(),
+            "acknowledged": task.acknowledged,
             "byHand": task.amended.view(),
             "rebased": task.rebased,
             "drafts": drafts,
@@ -732,6 +747,8 @@ impl Core {
             extend: None,
             amended: Amendments::default(),
             ended: None,
+            acknowledged: BTreeSet::new(),
+            reached: Vec::new(),
             unattended: false,
             rebased: 0,
             lost: BTreeMap::new(),
@@ -755,6 +772,7 @@ impl Core {
             shown: None,
             code: false,
             changes: None,
+            reached: Reached::default(),
         })
     }
 
@@ -949,7 +967,12 @@ impl Core {
             } else {
                 guarded(|| self.engine.summarize(&draft.base, &edited.source, path))?
             };
-            results.push(((*document).to_owned(), code, edited, model, total));
+            let reached = if task.is_foreign() {
+                self.reach(&draft.base, &edited.source, path)?
+            } else {
+                Reached::default()
+            };
+            results.push(((*document).to_owned(), code, edited, model, total, reached));
         }
 
         for (document, code, edited, ..) in &results {
@@ -967,14 +990,14 @@ impl Core {
                 .map_err(|f| at(f, first))?;
         }
 
-        let trusted = self.settings.execution == ExecutionPolicy::TrustedSession;
+        let trusted = self.trusts();
         let expires = self.ttl(None)?.saturating_add(self.clock.now());
         let mut files = Vec::new();
         let mut changed = BTreeSet::new();
         let mut resumed = Vec::new();
         if let Some(task) = self.tasks.get_mut(&params.task) {
-            let foreign = task.actor.kind == SessionKind::Ai;
-            for (document, code, edited, model, total) in results {
+            let foreign = task.is_foreign();
+            for (document, code, edited, model, total, reached) in results {
                 let Some(draft) = task.drafts.get_mut(&document) else {
                     continue;
                 };
@@ -992,6 +1015,11 @@ impl Core {
                 }
                 // Only code that is really there counts.
                 let code = code && foreign && draft.start(params.from_base).1 != edited.source;
+                // An address can come with a design edit too, and is loaded as soon as it shows.
+                // This counts what nobody agreed to and not what this edit adds, because an edit
+                // of the base starts over with an address that waited already.
+                let code =
+                    code || foreign && reached.grants().any(|g| !task.acknowledged.contains(g));
                 let before = std::mem::replace(&mut draft.revision, revision);
                 let before = (before, std::mem::replace(&mut draft.source, edited.source));
                 let shown = draft.shown.take();
@@ -1001,6 +1029,7 @@ impl Core {
                 }
                 draft.code = code || (draft.code && !params.from_base);
                 draft.changes = total;
+                draft.reached = reached;
                 if code {
                     task.denied = false;
                 }
@@ -1224,9 +1253,13 @@ impl Core {
             )
             .with(json!({ "step": task.step, "execution": task.execution() })));
         }
+        if params.approve {
+            task.expect_agreed(&params.acknowledge)?;
+        }
         let documents: Vec<_> = task.drafts.keys().cloned().collect();
         if let Some(task) = self.tasks.get_mut(&params.task) {
             if params.approve {
+                task.agree(&params.acknowledge);
                 task.allow_execution();
             } else {
                 task.denied = true;
@@ -1279,11 +1312,20 @@ impl Core {
                 "The approver commits this task. Submit it instead.",
             ));
         }
-        if !approving && execution == Execution::Pending {
+        if self.trusts() {
+            // It ran already, without anybody being asked.
+        } else if approving {
+            task.expect_agreed(&params.acknowledge)?;
+        } else if execution == Execution::Pending || !task.outstanding().is_empty() {
             return Err(Failure::new(
                 Code::ExecutionPending,
                 "Saving code runs it, which the approver has not allowed yet. Submit the task instead.",
             ));
+        }
+        if let Some(task) = self.tasks.get_mut(&params.task)
+            && approving
+        {
+            task.agree(&params.acknowledge);
         }
         self.finish(&params.task)
     }
@@ -1303,6 +1345,7 @@ impl Core {
             .collect();
         let origin = json!({ "kind": "commit", "session": task.actor.id, "task": id });
         let extend = task.extend.clone();
+        let agreed = task.agreed();
         let (summary, actor, owner, commands) = (
             task.summary.clone(),
             task.actor.clone(),
@@ -1325,7 +1368,8 @@ impl Core {
             owner,
             commands,
             written,
-        );
+        )
+        .with_agreed(agreed);
         let entry = self.remember(entry, extend.as_deref());
         let task = self.tasks.get(id)?;
         let mut documents = Vec::new();
@@ -1434,6 +1478,7 @@ impl Core {
                 task: task.clone(),
                 step,
                 shown: true,
+                acknowledge: Vec::new(),
             };
             let mut result = self.commit(caller, commit)?;
             result["files"] = done["files"].take();
@@ -1483,6 +1528,7 @@ impl Core {
         if !task.state.active() {
             return;
         }
+        task.reached = task.capabilities();
         task.ended = Some((task.execution(), task.changes()));
         task.state = state;
         task.reason = reason.map(str::to_owned);

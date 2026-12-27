@@ -43,6 +43,13 @@ fn decode(text: &str) -> Option<(char, usize)> {
     (char != '\0').then_some((char, length + 2))
 }
 
+/// The text of an attribute, whose character references stand for characters.
+pub fn decoded(raw: &str) -> String {
+    let mut atoms = Vec::new();
+    read(raw, 0, raw.len(), &mut atoms);
+    atoms.into_iter().map(|atom| atom.char).collect()
+}
+
 fn read(source: &str, start: usize, end: usize, atoms: &mut Vec<Atom>) {
     let mut at = start;
     while let Some(next) = source[at..end].chars().next() {

@@ -1,4 +1,5 @@
 import { addressFor, screenOrigin } from "../frame/protocol";
+import { addBlocked } from "../state/blocked";
 import { getState } from "../state/store";
 import { dom } from "./dom";
 import { FrameLink } from "./link";
@@ -46,7 +47,10 @@ export function spareAt(width: number) {
       },
       failed: (_, revision, message) => (failure = { revision, message }),
       moved() {},
-      heard() {},
+      heard(_, message) {
+        // The network policy can hold something back at one width only.
+        if (message.type === "blocked") addBlocked(message.url);
+      },
       resized() {},
     });
     iframe.style.width = `${width}px`;
