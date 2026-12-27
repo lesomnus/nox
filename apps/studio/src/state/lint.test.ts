@@ -116,6 +116,11 @@ describe("what a new component brings along", () => {
       why("Form", "CommentComposer"),
     );
     expect(why("Stack", "nox.preset.discussion")).toBeUndefined();
+    // A line of text on the screen has a reason of its own, which is no help.
+    const form = inspect(nox("<Form><Text>A</Text></Form>", "Form, Text"));
+    expect(homeless(form.model.layers, "nox.preset.discussion")).toMatch(
+      /cannot be inside another form/,
+    );
     expect(why("Form", "nox.preset.setting-row")).toBeUndefined();
     expect(why("Form", "nox.preset.text-field")).toBeUndefined();
   });

@@ -289,12 +289,13 @@ export function homeless(layers: readonly Layer[], name: string) {
     return `${nestingProblem(component, ["div"])} Add that first.`;
   if (parents)
     return `${component} belongs directly inside ${parents.join(" or ")}. Add that first.`;
-  const reasons = new Set(
-    layers.filter((l) => l.container).map((l) => refusal(layers, l, name)),
-  );
-  // Several say more about each container than about the component.
-  return (
-    (reasons.size === 1 && [...reasons][0]) ||
-    "This screen has no container for it."
-  );
+  const containers = layers.filter((l) => l.container);
+  // One that holds a layout refuses it for what it is, and a line of text refuses most things.
+  const general = containers.filter((l) => fits(layers, l, "Stack"));
+  for (const some of [general, containers]) {
+    const reasons = new Set(some.map((l) => refusal(layers, l, name)));
+    // Several say more about each container than about the component.
+    if (reasons.size === 1) return [...reasons][0];
+  }
+  return "This screen has no container for it.";
 }
