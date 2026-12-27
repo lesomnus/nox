@@ -52,6 +52,7 @@ import {
   takeSnapshot,
 } from "./measure";
 import { holdMenus, keepOpen, openedNow } from "./opened";
+import { themeForPage } from "./page-theme";
 import { settle } from "./settle";
 import { showStyles, someHidden } from "./sheets";
 import { Traces } from "./traces";
@@ -454,6 +455,7 @@ function watch() {
       (r) => own(r.target) || [...r.addedNodes, ...r.removedNodes].every(own),
     );
     if (drawn) return;
+    followTheme();
     restyled();
     forgetTokens();
     forgetLooks();
@@ -471,8 +473,15 @@ function watch() {
 }
 
 const heard = new Set<() => void>();
+const themeNow = () =>
+  !state ? "dark" : state.themed ? state.theme : themeForPage(state.theme);
+let shownTheme: string | undefined;
+/** The page of the app can look different now, and its components go with it. */
+function followTheme() {
+  if (themeNow() !== shownTheme) for (const notify of heard) notify();
+}
 const theme: ThemeStorage = {
-  read: (): ThemePreference => state?.theme ?? "dark",
+  read: (): ThemePreference => (shownTheme = themeNow()),
   // Studio decides. An app that sets it does so until the next change in Studio.
   write: () => {},
   subscribe: (listener) => {
@@ -515,7 +524,8 @@ function receive(message: ToFrame) {
       begin();
       if (another) void open(state.file);
       if (loading) return;
-      if (before?.theme !== state.theme) for (const notify of heard) notify();
+      if (before?.theme !== state.theme || before.themed !== state.themed)
+        followTheme();
       if (changed) return show({ ...screen });
       redraw();
       return report();
@@ -597,6 +607,7 @@ function Frame() {
   useLayoutEffect(() => {
     if (!now) return;
     between = false;
+    followTheme();
     redraw();
     report();
   }, [now]);

@@ -1,6 +1,6 @@
 import { spacing, themeTokens } from "../../src/primitives/tokens";
 import { cssColors } from "./colors";
-import { htmlData, styled } from "./html";
+import { htmlData, htmlInfo, styled } from "./html";
 import {
   domEvents,
   elementAttributes,
@@ -17,6 +17,14 @@ import {
   holdsText,
   palette,
 } from "./index";
+
+/** The elements of HTML that a component names among its children. */
+const tagsIn = (name: (typeof componentNames)[number]) => {
+  const { accepts } = components[name].slots.children ?? {};
+  return Array.isArray(accepts)
+    ? accepts.filter((child) => htmlInfo(child))
+    : [];
+};
 
 // The catalog as plain data for tools that cannot run TypeScript, such as the Rust engine.
 export const catalogData = () => ({
@@ -37,6 +45,8 @@ export const catalogData = () => ({
     container: containers.includes(name),
     // Any element can be a child, also one the catalog does not know.
     open: components[name].slots.children?.accepts === "any",
+    // Otherwise the elements of HTML that can be one.
+    ...(tagsIn(name).length && { tags: tagsIn(name) }),
     // A single literal between the tags can be edited as the `content` property.
     text: holdsText(name),
     ...(components[name].parents && { parents: components[name].parents }),

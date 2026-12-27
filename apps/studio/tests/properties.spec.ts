@@ -80,3 +80,77 @@ test.describe("values from code", () => {
     );
   });
 });
+
+test.describe("the defaults of components of the app", () => {
+  const parts = `import { Text } from "@lesomnus/nox";
+import { SIZE } from "./size";
+
+const NOTE = "from a const";
+const pick = () => "loud" as const;
+
+export function Meter({ note = NOTE, ratio = 1 / 2, size = SIZE, tone = pick() }: {
+  note?: string;
+  ratio?: number;
+  size?: number;
+  tone?: "calm" | "loud";
+}) {
+  return <Text>{note} {ratio} {size} {tone}</Text>;
+}
+export function Old(props: { live?: boolean; label?: string; on?: boolean }) {
+  const { live = true, label = "Old label", on = Date.now() > 0 } = props;
+  return <Text>{label} {live ? "live" : "dead"} {on ? "on" : "off"}</Text>;
+}
+`;
+  const source = (old = "<Old />") => `import { Stack } from "@lesomnus/nox";
+import { Meter, Old } from "./parts";
+
+function Local(props: { count?: number }) {
+  const { count = 2 * 3 } = props;
+  return <p>{count}</p>;
+}
+
+export default function Screen() {
+  return (
+    <Stack gap={8}>
+      <Meter />
+      ${old}
+      <Local />
+    </Stack>
+  );
+}
+`;
+  test.use({
+    source: source(),
+    files: { "parts.tsx": parts, "size.ts": "export const SIZE = 9;\n" },
+    types: true,
+  });
+  test("are what the code says, or that code says it", async ({
+    studio,
+    page,
+  }) => {
+    test.setTimeout(120_000);
+    await studio.selectLayer(1);
+    const text = (name: string) =>
+      page.getByRole("textbox", { name, exact: true });
+    await expect(text("Note")).toHaveAttribute("placeholder", "from a const", {
+      timeout: 60_000,
+    });
+    await expect(studio.field("ratio")).toHaveAttribute("placeholder", "0.5");
+    await expect(studio.field("size")).toHaveAttribute("placeholder", "9");
+    await expect(
+      page.getByRole("combobox", { name: "Tone", exact: true }),
+    ).toHaveText("Set in code");
+    await studio.selectLayer(3);
+    await expect(studio.field("count")).toHaveAttribute("placeholder", "6");
+    await studio.selectLayer(2);
+    await expect(text("Label")).toHaveAttribute("placeholder", "Old label");
+    const box = (name: string) =>
+      page.getByRole("checkbox", { name, exact: true });
+    await expect(box("On")).toBeChecked({ indeterminate: true });
+    await expect(page.getByText("Set in code")).toBeVisible();
+    await expect(box("Live")).toBeChecked();
+    await box("Live").click();
+    await studio.saved(source("<Old live={false} />"));
+    await expect(studio.screen().getByText("dead")).toBeVisible();
+  });
+});

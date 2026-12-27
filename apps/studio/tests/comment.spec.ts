@@ -348,7 +348,7 @@ export default function Talk() {
     await insert("actions").click();
     await expect(first(page)).toHaveAttribute("aria-label", "Comment actions");
     await page.keyboard.press("Enter");
-    // Not the end of `reactions`, which is there already.
+    // "reactions={" is there from the start.
     await expect.poll(studio.read).toMatch(/\sactions=\{/);
     await studio.saved(studio.read());
     // Whatever somebody types still counts for more.

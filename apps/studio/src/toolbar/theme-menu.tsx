@@ -2,7 +2,10 @@ import { ActionMenu, useTheme, type ActionMenuGroup } from "@lesomnus/nox";
 import { Glyph } from "../icons";
 import { setState, useStudio, type Theme } from "../state/store";
 
-/** Studio and the screen can each be light or dark. The screen follows Studio until it is set. */
+/**
+ * Studio and the screen can each be light or dark. Until it is set, the screen follows Studio, or
+ * the page of an app that is always light or always dark.
+ */
 export function useThemeGroups(): ActionMenuGroup[] {
   const { theme, setPreference } = useTheme();
   const screen = useStudio((s) => s.screenTheme);
@@ -23,7 +26,7 @@ export function useThemeGroups(): ActionMenuGroup[] {
       label: "Screen theme",
       items: [
         {
-          label: "Same as Studio",
+          label: "Automatic",
           checked: !screen,
           run: () => setState({ screenTheme: undefined }),
         },

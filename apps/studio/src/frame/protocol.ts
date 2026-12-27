@@ -168,6 +168,8 @@ export type FrameState = {
   file: string;
   component?: Alone;
   theme: "light" | "dark";
+  /** Somebody chose the theme for the screen, so that the page of the app has no say in it. */
+  themed: boolean;
   design: boolean;
   /** Clicks reach the app while designing. */
   passing: boolean;

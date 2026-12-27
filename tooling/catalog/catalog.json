@@ -2606,6 +2606,7 @@
       "name": "FormField",
       "container": true,
       "open": false,
+      "tags": ["input", "textarea", "select"],
       "text": true,
       "controls": true,
       "fields": [

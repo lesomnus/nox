@@ -259,6 +259,7 @@ export function draw() {
       file: state.model.file,
       component: aloneIn(state),
       theme: themeNow(),
+      themed: !!state.screenTheme,
       design,
       passing,
       plans,

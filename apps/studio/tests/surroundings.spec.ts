@@ -85,7 +85,7 @@ test("Studio and the screen have a theme each", async ({ studio, page }) => {
   await page.waitForTimeout(300);
   await page.reload();
   await expect(screen).toHaveAttribute("data-ui-theme", "dark");
-  await choose("Screen theme", "Same as Studio");
+  await choose("Screen theme", "Automatic");
   await expect(screen).toHaveAttribute("data-ui-theme", "light");
   expect(studio.read()).toBe(profile);
 });
@@ -142,5 +142,46 @@ export default () => <Stack><Text>Alone</Text></Stack>;`,
     });
     await expect(issues).toHaveText("1Issue");
     expect(studio.read()).toContain("Alone");
+  });
+});
+
+test.describe("an app whose page is always light", () => {
+  const css = "body { background: #ffffff; color: #1d2433; }\n";
+  test.use({
+    source: `import { Stack, Text } from "@lesomnus/nox";
+import "./app.css";
+
+export default function Screen() {
+  return (
+    <Stack gap={8}>
+      <Text>Readable</Text>
+    </Stack>
+  );
+}
+`,
+    files: { "app.css": css },
+  });
+  test("has light components until somebody chooses", async ({
+    studio,
+    page,
+  }) => {
+    const screen = studio.screen().locator("html");
+    await expect(page.locator("html")).toHaveAttribute("data-ui-theme", "dark");
+    await expect(screen).toHaveAttribute("data-ui-theme", "light");
+    const choose = async (name: string) => {
+      await studio.button("Theme").click();
+      await page
+        .getByRole("group", { name: "Screen theme" })
+        .getByRole("menuitemcheckbox", { name })
+        .click();
+    };
+    await choose("Dark");
+    await expect(screen).toHaveAttribute("data-ui-theme", "dark");
+    await choose("Automatic");
+    await expect(screen).toHaveAttribute("data-ui-theme", "light");
+    // An app that follows the theme does so again.
+    const css = resolve(dirname(studio.file), "app.css");
+    writeFileSync(css, "body { background: var(--ui-shade-16); }\n");
+    await expect(screen).toHaveAttribute("data-ui-theme", "dark");
   });
 });
