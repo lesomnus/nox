@@ -4,7 +4,7 @@ import {
   type Model,
 } from "../../../../tooling/catalog";
 import { appProject, ownItem, ownOf } from "./app";
-import { componentNamed, screenOf, type Focus } from "./component";
+import { componentNamed, screenOf, usesIn, type Focus } from "./component";
 import { indexOf, subtreeEnd } from "./tree";
 
 type Graph = Readonly<Record<string, readonly string[]>>;
@@ -59,6 +59,28 @@ function circleOf(key: string | undefined) {
  * without end. The edit server has the last word, since it also knows what changed just now.
  */
 export const circleWith = (name: string) => circleOf(ownItem(name)?.declared);
+
+/**
+ * The components of the open file that the palette does not have, with the reason why they cannot
+ * be inserted. Somebody who looks for one by name should learn it.
+ */
+export function restOfFile(): { name: string; problem: string }[] {
+  const { model } = open();
+  const known = new Set(
+    appProject().components.flatMap((c) => (c.hidden ? [] : [c.declared])),
+  );
+  return (model.components ?? []).flatMap((c) => {
+    const key = keyOf(model.file, c.name);
+    if (!c.top || known.has(key)) return [];
+    const circle = circleOf(key);
+    if (circle) return { name: c.name, problem: circle };
+    if (c.exports?.length) return [];
+    const problem = usesIn(model.layers, c)
+      ? "It is not exported. Copy one of its uses and paste it here."
+      : "It is not exported. Do that in the source to insert it.";
+    return { name: c.name, problem };
+  });
+}
 
 /** The components that a layer of what is open uses, with all that it holds. */
 export function usedIn(layers: readonly Layer[], id: string) {

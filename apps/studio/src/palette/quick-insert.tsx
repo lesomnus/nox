@@ -12,7 +12,7 @@ import { pathTo } from "../state/tree";
 import { fitsRoot, homeless, refusalOfNew } from "../state/nesting";
 import { insertShown } from "../state/overlays";
 import { meansColumn, partHome } from "../state/table";
-import { ranked, type Item } from "./components";
+import { ranked, restItems, type Item } from "./components";
 import { Finder } from "./finder";
 
 /** Add a component next to the selection, or at a place chosen on the canvas. */
@@ -47,7 +47,11 @@ export function QuickInsert() {
       empty="No match here."
       onClose={() => setState({ dialog: undefined, insertAt: undefined })}
       find={(query) =>
-        ranked(query)
+        [
+          ...ranked(query),
+          // Next to what is called the same.
+          ...restItems(query).map((item) => ({ item, rank: 0 })),
+        ]
           .map(({ item, rank }) => {
             const { name } = item;
             const slot = at?.slot;

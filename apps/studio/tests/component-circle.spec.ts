@@ -109,6 +109,64 @@ test.describe("with the types of the app", () => {
   });
 });
 
+test.describe("with components of the same file", () => {
+  test.use({
+    source: `import { Stack, Text } from "@lesomnus/nox";
+function Leaf() {
+  return (
+    <Stack gap={4}>
+      <Text>Leaf text</Text>
+    </Stack>
+  );
+}
+function Branch() {
+  return (
+    <Stack gap={4}>
+      <Leaf />
+    </Stack>
+  );
+}
+function Twig() {
+  return <Text>Twig text</Text>;
+}
+export default function Screen() {
+  return (
+    <Stack padding={20} gap={12} width={360}>
+      <Branch />
+      <Leaf />
+      <Twig />
+    </Stack>
+  );
+}
+`,
+    types: true,
+    files: {},
+  });
+  test("the list says why one cannot be inserted", async ({ studio, page }) => {
+    await studio.selectLayer(2);
+    await studio.button("Edit component").click();
+    await expect(bar(page)).toContainText("Leaf");
+    await studio.loaded();
+    await studio.click(studio.screen().getByText("Leaf text"));
+    for (const [name, reason] of [
+      ["Branch", "Branch cannot be inside Leaf: Branch contains Leaf."],
+      ["Leaf", "Leaf cannot be inside itself."],
+      ["Twig", "It is not exported. Copy one of its uses and paste it here."],
+    ]) {
+      const option = page.getByRole("option", { name: new RegExp(`^${name}`) });
+      await expect(async () => {
+        await page.keyboard.press("/");
+        await page
+          .getByRole("combobox", { name: "Find a component" })
+          .fill(name);
+        const text = (await option.isVisible()) && (await option.innerText());
+        await page.keyboard.press("Escape");
+        expect(text).toContain(reason);
+      }).toPass({ timeout: 60_000 });
+    }
+  });
+});
+
 test.describe("while the types are read", () => {
   test.use({
     source,
