@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
 import { inspect } from "../source/tsx";
-import { changedLayers, layerChanges } from "./marks";
+import { changedLayers, changesOf, layerChanges, sameChange } from "./marks";
 
 const screen = (body: string) =>
   `import { Button, Stack, Text } from "@lesomnus/nox";
@@ -81,4 +81,34 @@ it("tells where a moved layer was", () => {
       `<Stack>${a}<Stack>${b}${button}</Stack></Stack>`,
     ),
   ).toEqual([["moved", { node: "n0", index: 1 }]]);
+});
+
+it("finds a change again after the draft went on", () => {
+  const layers = (body: string) => inspect(screen(body), "a.tsx").model.layers;
+  const saved = layers(card);
+  const texts = "<Text>A</Text><Text>B</Text>";
+  const button = "<Button>Go</Button>";
+  const draft = (inside: string, gap = 16) =>
+    changesOf(saved, layers(`<Stack gap={${gap}}>${inside}</Stack>`));
+  const told = (found: ReturnType<typeof sameChange>) =>
+    found && `${found.kind} ${found.node}`;
+
+  const first = draft(`<Text>A</Text>${button}`);
+  expect(first.map(told)).toEqual(["changed n0", "added n2", "removed n0"]);
+  // The text is back, and what is behind it has another ID.
+  const next = draft(`${texts}${button}`);
+  expect(first.map((c) => told(sameChange(c, next)))).toEqual([
+    "changed n0",
+    "added n3",
+    undefined,
+  ]);
+  // Another one that takes the ID of the first is not the same.
+  const other = draft(`<Text>A</Text><Text>New</Text><Text>B</Text>${button}`);
+  expect(told(sameChange(first[1], other))).toBe("added n4");
+  const over = draft(texts, 8);
+  expect(first.map((c) => sameChange(c, over))).toEqual([
+    undefined,
+    undefined,
+    undefined,
+  ]);
 });

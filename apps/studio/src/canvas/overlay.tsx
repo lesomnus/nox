@@ -11,7 +11,7 @@ import { ChangeButton } from "../agent/change-card";
 import { openAsk, useAssistant } from "../agent/state";
 import { Work } from "../agent/work";
 import { Glyph } from "../icons";
-import { keyOf, useLayerChanges, useMarksShown } from "../state/marks";
+import { subjectOf, useLayerChanges, useMarksShown } from "../state/marks";
 import { colorOf, useOthers } from "../state/others";
 import { takesAny } from "../palette/components";
 import { titleOf } from "../state/component";
@@ -751,7 +751,7 @@ function Marks() {
     const gone = change.kind === "removed";
     return nodesOf(change.node).map((node, index) => (
       <Placed
-        key={`${keyOf(change)}-${index}`}
+        key={`${subjectOf(change)}-${index}`}
         on={node}
         className={gone ? "agent-gone" : "agent-mark"}
         data-mark={
