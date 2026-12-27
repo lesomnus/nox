@@ -57,6 +57,11 @@ export type WireProperty = {
   default?: string | number | boolean;
   /** Something applies then that only running the code tells. */
   coded?: boolean;
+  /**
+   * The property of an element whose type it has, such as `Text.weight` or `button.type`. The
+   * catalog has the rest about it.
+   */
+  like?: string;
 };
 
 /** Why code decides where an element appears. */
