@@ -450,3 +450,33 @@ test("keys are about the screen that is on its way, also if that takes a while",
   await page.keyboard.press("Control+Shift+z");
   await studio.saved(without);
 });
+
+test("a click while the canvas goes back selects what is there then", async ({
+  studio,
+  page,
+}) => {
+  const place = page.getByRole("navigation", { name: "Open component" });
+  const chosen = page.locator('[role="treeitem"][aria-selected="true"]');
+  const button = page.getByRole("button", { name: "Close component" });
+  const at = await studio.center(studio.screen().getByText("Only here"));
+  const click = () => page.mouse.click(at.x, at.y);
+  for (const wait of [
+    () => Promise.resolve(),
+    () => expect(place).toHaveCount(0),
+  ]) {
+    await click();
+    await expect(chosen).toContainText("Once");
+    await studio.button("Edit component").click();
+    await expect(place).toContainText("Once");
+    await studio.loaded();
+    await button.click();
+    await wait();
+    await click();
+    await expect(place).toHaveCount(0);
+    await studio.loaded();
+    await expect(chosen).toContainText("Once");
+    // Nothing that comes later takes it away.
+    await page.mouse.move(0, 0);
+    await expect(chosen).toHaveCount(1);
+  }
+});

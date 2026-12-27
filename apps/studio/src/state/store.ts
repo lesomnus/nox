@@ -1417,6 +1417,8 @@ export function screenComes(done: Promise<unknown>) {
     });
   coming = mine;
 }
+/** Whether the canvas still shows the screen that somebody just left. */
+export const screenLeaves = () => !!coming;
 /** Whether something else will be selected in a moment, also if nothing is now. */
 export const selectionArrives = () => !!(waiting ?? coming ?? arriving);
 /**

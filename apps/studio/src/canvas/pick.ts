@@ -5,9 +5,11 @@ import {
   isStill,
   layerById,
   notify,
+  screenLeaves,
   select,
   setFrame,
   startText,
+  toggleSelected,
   type Rect,
 } from "../state/store";
 import { selectChildren } from "../state/actions";
@@ -25,6 +27,7 @@ import {
   pointIn,
   rectOf,
 } from "./dom";
+import { screenSettles } from "./frames";
 import type { FrameNode } from "./mirror";
 import { reveal } from "./view";
 
@@ -75,6 +78,33 @@ function pick(press: Press, how: "level" | "inside" | "deepest") {
 export function pickAt(press: Press, deep = false) {
   const node = pick(press, deep ? "deepest" : "level");
   return node && identify(node);
+}
+/** The last click on a screen that has no layout yet. */
+let early: object | undefined;
+/**
+ * Whether a click came while the canvas goes from one screen to another. On the one that leaves it
+ * means nothing any more, and on the new one it selects what is there once that has its layout.
+ */
+export function clickedEarly(e: React.PointerEvent) {
+  const mine = (early = {});
+  if (screenLeaves()) return true;
+  if (!screenSettles()) return false;
+  const { clientX, clientY, shiftKey } = e;
+  const press = { clientX, clientY };
+  const deep = e.ctrlKey || e.metaKey;
+  const { file } = getState().model;
+  const land = () => {
+    const { model, mode } = getState();
+    if (mine !== early || model.file !== file || mode !== "design") return;
+    if (screenSettles()) return void requestAnimationFrame(land);
+    enterFrame(press);
+    const hit = pickAt(press, deep);
+    if (!hit || !layerById(getState(), hit.id)) return;
+    if (shiftKey) toggleSelected(hit.id, hit.instance);
+    else select(hit.id, hit.instance);
+  };
+  requestAnimationFrame(land);
+  return true;
 }
 export function hoverAt(press: Press, deep = false) {
   hover(pickAt(press, deep)?.id ?? "");
