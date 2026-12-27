@@ -58,7 +58,7 @@ import {
   RunCard,
   saveDraft,
   ScopeRequest,
-  stopTitle,
+  StopButton,
   useServer,
   yoursOf,
 } from "./task-card";
@@ -297,18 +297,15 @@ function Working({
         </span>
         {turn && <Elapsed since={asking ? asking.at : turn.startedAt} />}
         {turn && chat && (
-          <Button
-            type="button"
-            title={stopTitle(!!task?.expansion)}
+          <StopButton
+            asks={!!task?.expansion}
+            stopping={turn.status === "stopping"}
             onClick={() => {
               // This button goes away, and the next request is written there.
               document.getElementById(askId)?.focus();
               return cancelChat(chat);
             }}
-          >
-            <Glyph name="stop" size={12} />
-            Stop
-          </Button>
+          />
         )}
       </p>
       {task?.expansion && (

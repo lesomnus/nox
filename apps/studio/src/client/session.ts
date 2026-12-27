@@ -427,7 +427,6 @@ export class EditSession {
   private versions: string[] = [];
   /** Where the screen is in `versions`. */
   private reachedVersion = 0;
-  private failed: string | undefined;
   /** The version of a finished draft of an agent that the current drag started from. */
   private amending: string | undefined;
   private grants: LeaseGrant[] = [];
@@ -1022,14 +1021,12 @@ export class EditSession {
     this.reachedVersion = next < 0 ? this.arrive(revision) : next;
     this.prune();
     this.notify();
-    if (this.failed === undefined) return;
-    this.failed = undefined;
+    // An agent can wait to hear that its draft runs, of which this page may not know yet.
     void this.report(revision, []);
   }
 
   /** Tells everyone that this revision throws. The screen should keep showing the last good one. */
   renderFailed(revision: string, error: unknown, line?: number) {
-    this.failed = revision;
     const message = error instanceof Error ? error.message : String(error);
     void this.report(revision, [
       { message: message.slice(0, 1000) || "Error", ...(line && { line }) },

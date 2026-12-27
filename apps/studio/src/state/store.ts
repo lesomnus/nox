@@ -289,6 +289,8 @@ export type StudioState = Focus & {
   };
   /** The draft that the agent of the open conversation works on now, also after it finished one. */
   agentTask?: string;
+  /** The person has stopped it, and it needs a moment. */
+  agentStopping?: boolean;
   /** Choices that are saved once nobody else has the file, oldest first. */
   choices: readonly Choice[];
   /** Somebody else has the file, and for longer than a choice waits. */

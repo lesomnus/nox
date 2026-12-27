@@ -621,6 +621,7 @@ button.tool-head:hover {
   margin-top: 12px;
 }
 .card-actions button {
+  flex: none;
   min-height: 28px;
   padding: 4px 12px;
 }
@@ -1159,6 +1160,8 @@ p.card-hint.card-hint {
 }
 .queue {
   display: grid;
+  /* One long line would make the only column as wide as itself. */
+  grid-template-columns: minmax(0, 1fr);
   gap: 4px;
   margin: 0 0 6px;
   padding: 0;
@@ -1180,6 +1183,10 @@ p.card-hint.card-hint {
   white-space: nowrap;
 }
 .queue small {
+  max-width: 45%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   font-size: 11px;
   color: var(--ui-muted);
 }
@@ -1248,6 +1255,10 @@ p.card-hint.card-hint {
   color: var(--studio-accent-text);
 }
 .context b {
+  flex: 0 1 auto;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   font-weight: 600;
 }
 .context span {

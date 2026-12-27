@@ -19,6 +19,7 @@ export function openRequest({ parts }: ChatTurn) {
 /** What the agent does now, in one line. */
 export function statusOf(turn: ChatTurn) {
   const { status, thought, parts } = turn;
+  if (status === "stopping") return "Stopping…";
   const asking = openRequest(turn);
   if (asking) return `Waiting for you to allow ${asking.asks}`;
   const last = parts.at(-1);

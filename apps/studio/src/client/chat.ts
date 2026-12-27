@@ -41,6 +41,8 @@ export type Mention =
       path: string;
       node: string;
       name: string;
+      /** What it says on the screen, by which a person knows it. */
+      label?: string;
       component?: string;
     }
   /** `write` tells whether the request may change the file. */
@@ -62,6 +64,8 @@ export type Usage = {
   output: number;
   /** In US dollars, as the provider estimates it. */
   cost?: number;
+  /** The person has a plan that covers it, so the cost is what an API key would have paid. */
+  plan?: boolean;
 };
 /** Steps of an edit that are told in one line, by their places in `steps`. */
 export type StepGroup = { text: string; steps: number[] };
@@ -174,7 +178,8 @@ export type ChatTurn = {
   mentions: Mention[];
   images: string[];
   usage: Usage | null;
-  status: "waiting" | "working" | "done";
+  /** `stopping` from the moment the person asked this page for it until the agent has ended. */
+  status: "waiting" | "working" | "stopping" | "done";
   /** The ID of a task in `client.state.tasks`. */
   task: string | null;
   parts: ChatPart[];
@@ -224,7 +229,9 @@ function change(turn: ChatTurn, event: ChatEvent): ChatTurn {
   const parts = withThought(turn);
   switch (event.type) {
     case "status":
-      return { ...turn, status: event.status };
+      return turn.status === "stopping"
+        ? turn
+        : { ...turn, status: event.status };
     case "task":
       return { ...turn, task: event.task };
     case "text": {
@@ -259,8 +266,8 @@ function change(turn: ChatTurn, event: ChatEvent): ChatTurn {
       };
     }
     case "usage": {
-      const { input, output, cost } = event;
-      return { ...turn, usage: { input, output, cost } };
+      const { input, output, cost, plan } = event;
+      return { ...turn, usage: { input, output, cost, plan } };
     }
     case "error":
       return {
@@ -408,7 +415,21 @@ export class Chat {
    * leaves it for review.
    */
   async cancel() {
-    await request(this.options, `/chats/${this.id}/cancel`, {});
+    const { turns, running } = this.state;
+    const { turn } = turns.at(-1) ?? {};
+    const tell = (from: ChatTurn["status"][], status: ChatTurn["status"]) =>
+      this.update({
+        turns: this.state.turns.map((t) =>
+          t.turn === turn && from.includes(t.status) ? { ...t, status } : t,
+        ),
+      });
+    if (running) tell(["waiting", "working"], "stopping");
+    try {
+      await request(this.options, `/chats/${this.id}/cancel`, {});
+    } catch (e) {
+      tell(["stopping"], "working");
+      throw e;
+    }
   }
 
   /** Stops listening. The conversation goes on. */

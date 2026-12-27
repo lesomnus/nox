@@ -149,6 +149,7 @@ export function noxStudio({
         stateDir: stateDir ? resolve(stateDir) : join(root, ".nox-studio"),
         log,
       });
+      void runner.announce(log).catch((e) => log.error(String(e)));
       const shown = files;
       followChecks(client, root, app && ((drafts) => app.check(drafts)));
       app?.include(path);

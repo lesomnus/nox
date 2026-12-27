@@ -67,6 +67,8 @@ export class FrameLink {
   height: Height = newHeight;
   /** The focus is in a text field of the app. */
   typing = false;
+  /** The screen that the person could use in this document, which keeps what they did there. */
+  private used: string | undefined;
   private ready = false;
   /** A document of Studio said that it is here, and the event about its load is still to come. */
   private own = false;
@@ -181,6 +183,7 @@ export class FrameLink {
 
   show(state: FrameState) {
     this.state = state;
+    this.noteUse();
     this.next = undefined;
     if (!this.ready) return;
     const text = JSON.stringify(state);
@@ -190,6 +193,19 @@ export class FrameLink {
     this.stale = true;
     // The page alone does not tell when less would do.
     if (this.height.fluid && !gestureActive()) void this.measure();
+  }
+
+  private noteUse() {
+    if (!this.state) return;
+    const { design, passing, file } = this.state;
+    // Nobody sees the spare frame.
+    if ((!design || passing) && this.index >= 0) this.used = file;
+    // Another screen begins anew, and so does this one when it comes back.
+    else if (this.used !== file) this.used = undefined;
+  }
+  /** What the screen shows can come from the person and not from its code. */
+  get wasUsed() {
+    return !!this.used;
   }
 
   post(message: ToFrame) {
@@ -284,6 +300,8 @@ export class FrameLink {
         this.strange = 0;
         this.empty = true;
         this.ready = this.typing = false;
+        this.used = undefined;
+        this.noteUse();
         clearTimeout(this.flying?.timer);
         this.flying = this.next = undefined;
         this.sent = "";

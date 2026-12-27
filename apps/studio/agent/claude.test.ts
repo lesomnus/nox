@@ -206,7 +206,9 @@ describe("Claude provider", options, () => {
         if (event.type === "text") seen.push(event.delta);
         if (event.type === "tool" && event.image) seen.push("a picture");
         if (event.type === "usage")
-          seen.push(`${event.input} in, ${event.output} out`);
+          seen.push(
+            `${event.input} in, ${event.output} out${event.plan ? ", with a plan" : ""}`,
+          );
         if (event.type === "error") seen.push(event.message);
         if (event.type === "done") resolve([...seen, event.outcome]);
       });
