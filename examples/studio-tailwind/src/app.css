@@ -3,6 +3,12 @@
 :root {
 	--project-ink: #1d2433;
 }
+/* The colors of the text are made for a light page, whatever the browser has by default. */
+body {
+	margin: 0;
+	background: #ffffff;
+	color: var(--project-ink);
+}
 @theme {
 	--color-brand: #3b5bdb;
 	--color-ink: var(--project-ink);
