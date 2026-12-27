@@ -675,6 +675,19 @@ pub struct HistoryStep {
     /// Apply it although somebody else has changed the same nodes since.
     #[serde(default)]
     pub force: bool,
+    /// What becomes of a file that came with the entry and that somebody changed since. Without it,
+    /// undo refuses.
+    #[serde(default)]
+    pub changed: Option<ChangedFile>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ChangedFile {
+    /// Its content goes back into the file that it came from.
+    BringBack,
+    /// It stays as it is, next to the file from before.
+    Keep,
 }
 
 #[derive(Debug, Clone, Serialize)]

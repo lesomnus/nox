@@ -21,7 +21,7 @@ pub struct Snippet<'t> {
 
 impl<'t> Snippet<'t> {
     /// Finds the templates after `prefix`, which gives the code the context it needs.
-    fn new(prefix: &str, text: &'t str, suffix: &str) -> Self {
+    pub fn new(prefix: &str, text: &'t str, suffix: &str) -> Self {
         let source = [prefix, text, suffix].concat();
         let templates = read(&source).map(|s| s.templates).unwrap_or_default();
         let shifted = templates.into_iter().map(|t| Range {

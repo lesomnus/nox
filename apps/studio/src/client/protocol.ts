@@ -259,6 +259,8 @@ export type HistoryEntry = {
     path: string;
     changes: ChangeSummary | null;
   }[];
+  /** The path of a file that came with it. Changes of that build on this entry. */
+  created?: string | null;
 };
 export type History = {
   entries: HistoryEntry[];
@@ -369,6 +371,11 @@ type Travel = {
     entry?: string;
     /** Also if somebody else changed the same nodes since. */
     force?: boolean;
+    /**
+     * What becomes of a file that came with the entry and was changed since: its content goes back
+     * into the file it is from, or it stays.
+     */
+    changed?: "bring_back" | "keep";
   };
   result: {
     entry: HistoryEntry;

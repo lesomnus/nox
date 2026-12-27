@@ -10,12 +10,12 @@ use std::time::{SystemTime, UNIX_EPOCH};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
-use crate::documents::Change;
-use crate::engine_api::{ChangeSummary, guarded};
+use crate::documents::{Change, document_id};
+use crate::engine_api::{Action, ChangeSummary, Command, Extraction, guarded};
 use crate::error::{Code, Failure, Outcome};
 use crate::kept::{Loaded, State};
 use crate::merge::{hunks, merge, parts};
-use crate::protocol::{HistoryRead, HistoryStep, NewFile, SessionKind};
+use crate::protocol::{ChangedFile, HistoryRead, HistoryStep, NewFile, SessionKind};
 use crate::sessions::hashed;
 use crate::studio::{Actor, Core};
 use crate::workspace::revision;
@@ -92,6 +92,17 @@ impl Entry {
         self.files.iter().map(|f| f.document.clone()).collect()
     }
 
+    /// The documents, and the file that came with them. What was changed in there builds on it.
+    fn reach(&self) -> BTreeSet<String> {
+        let mut all = self.documents();
+        all.extend(self.created.iter().map(|file| document_id(&file.path)));
+        all
+    }
+
+    fn reaches(&self, documents: &BTreeSet<String>) -> bool {
+        !self.reach().is_disjoint(documents)
+    }
+
     fn bytes(&self) -> usize {
         self.files
             .iter()
@@ -111,6 +122,7 @@ impl Entry {
             "by": { "kind": self.actor.kind, "label": self.actor.label },
             "at": self.at,
             "undone": self.undone.is_some(),
+            "created": self.created.as_ref().map(|file| &file.path),
             "documents": self.files.iter().map(|f| json!({
                 "document": f.document,
                 "path": f.path,
@@ -176,11 +188,11 @@ impl History {
 
     /// The entry of the same owner that has to be undone or redone first because it shares a file.
     fn blocker(&self, entry: &Entry, direction: Direction) -> Option<&Entry> {
-        let documents = entry.documents();
+        let documents = entry.reach();
         let mut others = self
             .entries
             .iter()
-            .filter(|e| e.owner == entry.owner && e.touches(&documents));
+            .filter(|e| e.owner == entry.owner && e.reaches(&documents));
         match direction {
             Direction::Undo => others.rfind(|e| e.id > entry.id && e.undone.is_none()),
             Direction::Redo => others.find(|e| e.id < entry.id && e.undone.is_some()),
@@ -208,14 +220,14 @@ impl History {
         }
         self.versions += 1;
         entry.version = self.versions;
-        self.drop_undone(entry.documents(), Some(&entry.owner));
+        self.drop_undone(entry.reach(), Some(&entry.owner));
         self.entries.push_back(entry);
         let mut bytes: usize = self.entries.iter().map(Entry::bytes).sum();
         while self.entries.len() > 1 && (self.entries.len() > max_entries || bytes > max_bytes) {
             if let Some(oldest) = self.entries.pop_front()
                 && oldest.undone.is_some()
             {
-                self.drop_undone(oldest.documents(), Some(&oldest.owner));
+                self.drop_undone(oldest.reach(), Some(&oldest.owner));
             }
             bytes = self.entries.iter().map(Entry::bytes).sum();
         }
@@ -240,9 +252,9 @@ impl History {
         self.entries.retain(|e| {
             let unreachable = e.undone.is_some()
                 && owner.is_none_or(|owner| e.owner == owner)
-                && e.touches(&lost);
+                && e.reaches(&lost);
             if unreachable {
-                lost.extend(e.documents());
+                lost.extend(e.reach());
             }
             !unreachable
         });
@@ -442,7 +454,12 @@ impl Core {
         let (name, documents) = (entry.name(), entry.documents());
         for document in &documents {
             // Forgets the entry if one of its files changed outside.
-            self.sync(document)?;
+            if let Err(failure) = self.sync(document) {
+                // A file that comes with another entry is not there before that.
+                let entry = self.history.get(&name);
+                let blocker = entry.and_then(|e| self.history.blocker(e, direction));
+                return Err(blocker.map_or(failure, |blocker| blocked(&name, blocker)));
+            }
         }
         let entry = self.history.get(&name).ok_or_else(|| {
             Failure::new(
@@ -455,11 +472,7 @@ impl Core {
             return Err(empty().with(json!({ "entry": name })));
         }
         if let Some(blocker) = self.history.blocker(entry, direction) {
-            return Err(Failure::new(
-                Code::HistoryBlocked,
-                "Another entry that changed the same file comes first.",
-            )
-            .with(json!({ "entry": name, "blockedBy": blocker.name() })));
+            return Err(blocked(&name, blocker));
         }
         let given: BTreeSet<_> = params.leases.iter().map(|l| l.document.clone()).collect();
         if !documents.is_subset(&given) {
@@ -479,11 +492,34 @@ impl Core {
             Direction::Undo => "undo",
             Direction::Redo => "redo",
         };
+        // What the new file has now, and what was before the entry with that in it.
+        let changed = (entry.created.as_ref())
+            .filter(|_| direction == Direction::Undo)
+            .and_then(|file| self.changed_file(file));
+        let back = changed
+            .as_deref()
+            .and_then(|now| guarded(|| self.brought_back(entry, now)).ok().flatten());
+        if let (Some(file), Some(_)) = (&entry.created, &changed)
+            && match params.changed {
+                None => true,
+                Some(ChangedFile::BringBack) => back.is_none(),
+                Some(ChangedFile::Keep) => false,
+            }
+        {
+            let message = format!("{} was changed after it was created.", file.path);
+            return Err(Failure::new(Code::HistoryConflict, message).with(json!({
+                "entry": name,
+                "op": kind,
+                "created": file.path,
+                "fits": back.is_some(),
+            })));
+        }
+        let back = back.filter(|_| params.changed == Some(ChangedFile::BringBack));
         let mut changes = Vec::new();
         let (mut shared, mut fits) = (false, true);
         for file in &entry.files {
             let (from, to) = match direction {
-                Direction::Undo => (&file.after, &file.before),
+                Direction::Undo => (&file.after, back.as_ref().unwrap_or(&file.before)),
                 Direction::Redo => (&file.before, &file.after),
             };
             let current = &self.document(&file.document)?.source;
@@ -520,24 +556,39 @@ impl Core {
                 format!("{who} has changed the same place since, and {what}.")
             };
             return Err(Failure::new(Code::HistoryConflict, message)
-                .with(json!({ "entry": name, "others": others, "force": fits, "op": kind })));
+                .with(json!({ "entry": name, "others": others, "force": fits, "op": kind, "changed": params.changed })));
         }
         let id = entry.id;
-        let created = entry.created.clone();
-        let back = match &created {
+        let mut created = entry.created.clone();
+        let there = match &created {
             Some(file) if direction == Direction::Redo => self.add_file(file, true)?,
             _ => false,
         };
         let origin = json!({ "kind": kind, "session": actor.id, "entry": name });
         if let Err(failure) = self.write(changes, origin) {
-            if let (Some(file), true) = (&created, back) {
-                self.take_file(file);
+            if let (Some(file), true) = (&created, there) {
+                self.take_file(file, &actor.id);
             }
             return Err(failure);
         }
+        // From now on it is the entry that made the file as it was at last, so that redo has that too.
+        if let (Some(before), Some(now)) = (back, changed) {
+            self.history.versions += 1;
+            let version = self.history.versions;
+            if let Some(entry) = self.history.entries.iter_mut().find(|e| e.id == id) {
+                if let [file] = entry.files.as_mut_slice() {
+                    file.before = before;
+                }
+                if let Some(file) = &mut entry.created {
+                    file.source = now;
+                }
+                entry.version = version;
+                created.clone_from(&entry.created);
+            }
+        }
         let kept = match &created {
             Some(file) if direction == Direction::Undo => {
-                (!self.take_file(file)).then(|| file.path.clone())
+                (!self.take_file(file, &actor.id)).then(|| file.path.clone())
             }
             _ => None,
         };
@@ -562,6 +613,46 @@ struct Combined {
 }
 
 impl Core {
+    /// The only file of an entry as it was before, with the present content of the component that the
+    /// entry made of a part of it.
+    fn brought_back(&self, entry: &Entry, now: &str) -> Option<String> {
+        let ([file], Some(created)) = (entry.files.as_slice(), &entry.created) else {
+            return None;
+        };
+        let folder = |path: &str| path.rfind('/').map(|at| path[..at].to_owned());
+        // Its imports would be about other files.
+        if folder(&file.path) != folder(&created.path) {
+            return None;
+        }
+        let mut command = entry.commands.first()?.clone();
+        for name in ["document", "revision"] {
+            command.as_object_mut()?.remove(name);
+        }
+        let command: Command = serde_json::from_value(command).ok()?;
+        let Action::Extract {
+            id,
+            name,
+            to,
+            scope,
+            module: Some(_),
+        } = &command.action
+        else {
+            return None;
+        };
+        let of = Extraction {
+            source: &file.before,
+            file: &file.path,
+            to: to.as_deref(),
+            scope: *scope,
+            name,
+            id,
+        };
+        let merge = |base: &str, one: &str, other: &str| {
+            merge(base, &hunks(base, one), &hunks(base, other))
+        };
+        self.engine.bring_back(&of, (&created.source, now), &merge)
+    }
+
     /// Takes the step between two versions on a file that is neither of them.
     fn combine(&self, from: &str, to: &str, current: &str, path: &str) -> Outcome<Combined> {
         let (step, later) = (hunks(from, to), hunks(from, current));
@@ -585,6 +676,14 @@ impl Core {
             shared,
         })
     }
+}
+
+fn blocked(entry: &str, blocker: &Entry) -> Failure {
+    Failure::new(
+        Code::HistoryBlocked,
+        "Another entry that changed the same file comes first.",
+    )
+    .with(json!({ "entry": entry, "blockedBy": blocker.name() }))
 }
 
 fn gone() -> Failure {

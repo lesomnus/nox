@@ -344,12 +344,32 @@ impl Workspace {
         walk.flatten()
     }
 
-    /// Whether the code of the project seems to import a file. Text that only looks like it counts.
+    /// Whether the code of the project seems to import a file. Text that only looks like it counts,
+    /// and so does a path of the project that could lead there.
     pub fn is_imported(&self, path: &Path) -> bool {
         let Some(stem) = path.file_stem().and_then(|s| s.to_str()) else {
             return true;
         };
         let name = format!("/{stem}");
+        let quotes = ['"', '\'', '`'];
+        // A path from the file itself says exactly what it is about.
+        let is_other = |from: &Path, before: &str| {
+            let module = before.rfind(quotes).map(|at| &before[at + 1..]);
+            let Some(module) = module.filter(|m| m.starts_with('.') && !m.contains('\n')) else {
+                return false;
+            };
+            let mut folder = from.parent().map(Path::to_path_buf).unwrap_or_default();
+            for part in module.split('/') {
+                match part {
+                    "." | "" => {}
+                    ".." => {
+                        folder.pop();
+                    }
+                    part => folder.push(part),
+                }
+            }
+            Some(folder.as_path()) != path.parent()
+        };
         self.walk().any(|entry| {
             let other = entry.path();
             let code = other
@@ -361,6 +381,7 @@ impl Workspace {
                     text.match_indices(&name).any(|(at, _)| {
                         let rest = &text[at + name.len()..];
                         rest.starts_with(['"', '\'', '`', '.', '?'])
+                            && !is_other(other, &text[..at])
                     })
                 })
         })

@@ -42,8 +42,9 @@ pub use catalog::{Catalog, CatalogError, Component, Field, Kind, Preset, Spec};
 pub use circle::Load;
 pub use code::{
     Allow, BatchError, ByteRange, ChangeKind, ChangeSummary, CodeAction, CodeCommand, CodeError,
-    EditCommand, Edited, ImportRef, Outline, RangeHandle, RangeKind, Scope, Symbol, SymbolChange,
-    SymbolKind, Target, Turn, edit_batch, edit_code, outline, ranges, replace, summarize,
+    EditCommand, Edited, Extraction, ImportRef, Merge, Outline, RangeHandle, RangeKind, Scope,
+    Symbol, SymbolChange, SymbolKind, Target, Turn, edit_batch, edit_code, outline, ranges,
+    replace, summarize,
 };
 pub use css::Syntax;
 pub use document::revision;

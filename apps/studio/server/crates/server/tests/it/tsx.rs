@@ -676,22 +676,192 @@ export function Part() {
     human.ok("history.redo", lease().await).await;
     write(&server.path("src/other.tsx"), source);
 
-    // Or works on it, or has changed it.
+    // Or if somebody else works on it.
     let file = human.open("src/part.tsx").await;
-    let token = human.acquire(&file.id).await;
+    let second = server.client("human").await;
+    let token = second.acquire(&file.id).await;
     let undone = human.ok("history.undo", lease().await).await;
     assert_eq!(undone["kept"], "src/part.tsx");
-    human
-        .ok(
-            "lease.release",
-            json!({ "leases": [{ "document": file.id, "token": token }] }),
-        )
-        .await;
+    let release = json!({ "leases": [{ "document": file.id, "token": token }] });
+    second.ok("lease.release", release).await;
     human.ok("history.redo", lease().await).await;
-    write(&server.path("src/part.tsx"), "mine");
+
+    // Whoever takes the step may have it open.
+    human.acquire(&file.id).await;
     let undone = human.ok("history.undo", lease().await).await;
+    assert_eq!(undone["kept"], json!(null));
+    assert!(!there());
+    human.ok("history.redo", lease().await).await;
+    assert_eq!(server.text("src/part.tsx"), part);
+}
+
+#[tokio::test]
+async fn a_file_of_the_same_name_elsewhere_keeps_nothing() {
+    let source = "import { Text } from \"@lesomnus/nox\";
+export default () => <main><Text>One</Text></main>;
+";
+    let elsewhere = "import { Part } from \"./part\";\n";
+    let files = [
+        ("src/screen.tsx", source),
+        ("src/shop/other.tsx", elsewhere),
+    ];
+    let server = Server::tsx(&files).await;
+    let human = server.client("human").await;
+    let (screen, _) = create_part(&human, "n0").await;
+    let params = json!({ "leases": leases(&human, &[&screen]).await });
+    let undone = human.ok("history.undo", params).await;
+    assert_eq!(undone["kept"], json!(null));
+    assert!(!server.path("src/part.tsx").exists());
+}
+
+/// Makes a layer of `src/screen.tsx` a component in `src/part.tsx`.
+async fn create_part(human: &Client, id: &str) -> (Document, String) {
+    let screen = human.open("src/screen.tsx").await;
+    let extract = json!({
+        "document": screen.id, "revision": screen.revision, "id": id, "name": "Part",
+    });
+    let made = human.ok("document.extract", extract).await;
+    let source = made["source"].as_str().unwrap().to_owned();
+    let command = json!({ "type": "extract", "id": id, "name": "Part", "module": "./part" });
+    let params = json!({
+        "summary": "Create component Part", "edits": [edit(&screen, command)],
+        "create": { "path": "src/part.tsx", "source": source },
+    });
+    human.ok("task.run", params).await;
+    (screen, source)
+}
+
+async fn leases(client: &Client, documents: &[&Document]) -> Value {
+    let mut all = Vec::new();
+    for document in documents {
+        let token = client.acquire(&document.id).await;
+        all.push(json!({ "document": document.id, "token": token }));
+    }
+    json!(all)
+}
+
+const PRICES: &str = r#"import { Box, Stack, Text } from "@lesomnus/nox";
+
+export default function Screen({ title }: { title: string }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <Stack gap={8}>
+      <Box padding={4}>
+        <Text onClick={() => setOpen(true)}>{title}</Text>
+        <Text>Header</Text>
+      </Box>
+      <Text>Below</Text>
+    </Stack>
+  );
+}
+"#;
+
+#[tokio::test]
+async fn what_was_changed_in_a_new_component_comes_before_it() {
+    let server = Server::tsx(&[("src/screen.tsx", PRICES)]).await;
+    let human = server.client("human").await;
+    let (screen, made) = create_part(&human, "n1").await;
+    let after = server.text("src/screen.tsx");
+    let created = &human.ok("state.read", json!({})).await["history"]["entries"][0];
+    assert_eq!(created["created"], "src/part.tsx");
+    let part = human.open("src/part.tsx").await;
+    let set = json!({ "type": "set", "id": "n2", "name": "content", "value": "Better" });
+    let params = json!({ "summary": "Change text", "edits": [edit(&part, set)] });
+    let text = human.ok("task.run", params).await["entry"].clone();
+    let create = created["id"].clone();
+    let step = async |entry: &Value, documents: &[&Document]| json!({ "entry": entry, "leases": leases(&human, documents).await });
+    let reply = human
+        .call("history.undo", step(&create, &[&screen]).await)
+        .await;
+    assert_eq!(reply["error"]["code"], "history_blocked");
+    assert_eq!(reply["error"]["details"]["blockedBy"], text);
+    human.ok("history.undo", step(&text, &[&part]).await).await;
+    assert_eq!(server.text("src/part.tsx"), made);
+    let undone = human
+        .ok("history.undo", step(&create, &[&screen]).await)
+        .await;
+    assert_eq!(undone["kept"], json!(null));
+    assert!(!server.path("src/part.tsx").exists());
+    assert_eq!(server.text("src/screen.tsx"), PRICES);
+    // Forward in the same order, with nothing lost on the way.
+    let reply = human.call("history.redo", step(&text, &[]).await).await;
+    assert_eq!(reply["error"]["code"], "history_blocked", "{reply}");
+    human
+        .ok("history.redo", step(&create, &[&screen]).await)
+        .await;
+    assert_eq!(server.text("src/part.tsx"), made);
+    human.ok("history.redo", step(&text, &[&part]).await).await;
+    assert_eq!(
+        server.text("src/part.tsx"),
+        made.replace("Header", "Better")
+    );
+    assert_eq!(server.text("src/screen.tsx"), after);
+}
+
+#[tokio::test]
+async fn a_changed_component_goes_back_into_the_screen() {
+    let changed = |made: &str| {
+        made.replace("{ Box, Text }", "{ Box, Divider, Text }")
+            .replace("padding={4}", "padding={12}")
+            .replace(
+                "      <Text>Header</Text>\n",
+                "      <Divider />\n      <Text>Better words</Text>\n",
+            )
+    };
+    let server = Server::tsx(&[("src/screen.tsx", PRICES)]).await;
+    let human = server.client("human").await;
+    let (screen, made) = create_part(&human, "n1").await;
+    let after = server.text("src/screen.tsx");
+    let now = changed(&made);
+    assert_ne!(now, made);
+    write(&server.path("src/part.tsx"), &now);
+    let step = async |more: Value| {
+        let mut params = json!({ "leases": leases(&human, &[&screen]).await });
+        for (name, value) in more.as_object().unwrap() {
+            params[name] = value.clone();
+        }
+        params
+    };
+    let reply = human.call("history.undo", step(json!({})).await).await;
+    let details = &reply["error"]["details"];
+    assert_eq!(reply["error"]["code"], "history_conflict", "{reply}");
+    assert_eq!(details["created"], "src/part.tsx");
+    assert_eq!(details["fits"], true);
+    assert_eq!(server.text("src/screen.tsx"), after);
+
+    let back = step(json!({ "changed": "bring_back" })).await;
+    let undone = human.ok("history.undo", back).await;
+    assert_eq!(undone["kept"], json!(null));
+    assert!(!server.path("src/part.tsx").exists());
+    let whole = PRICES
+        .replace("{ Box, Stack, Text }", "{ Box, Stack, Text, Divider }")
+        .replace("padding={4}", "padding={12}")
+        .replace(
+            "        <Text>Header</Text>\n",
+            "        <Divider />\n        <Text>Better words</Text>\n",
+        );
+    assert_eq!(server.text("src/screen.tsx"), whole);
+    // Nothing is lost on the way forward and back either.
+    human.ok("history.redo", step(json!({})).await).await;
+    assert_eq!(server.text("src/part.tsx"), now);
+    assert_eq!(server.text("src/screen.tsx"), after);
+    human.ok("history.undo", step(json!({})).await).await;
+    assert_eq!(server.text("src/screen.tsx"), whole);
+    human.ok("history.redo", step(json!({})).await).await;
+
+    // The screen has no place for a property of the component.
+    let own = now.replace("title,", "title, more = 1,");
+    assert_ne!(own, now);
+    write(&server.path("src/part.tsx"), &own);
+    let reply = human.call("history.undo", step(json!({})).await).await;
+    assert_eq!(reply["error"]["details"]["fits"], false);
+    let back = step(json!({ "changed": "bring_back" })).await;
+    assert_eq!(human.err("history.undo", back).await, "history_conflict");
+    let keep = step(json!({ "changed": "keep" })).await;
+    let undone = human.ok("history.undo", keep).await;
     assert_eq!(undone["kept"], "src/part.tsx");
-    assert_eq!(server.text("src/part.tsx"), "mine");
+    assert_eq!(server.text("src/part.tsx"), own);
+    assert_eq!(server.text("src/screen.tsx"), whole);
 }
 
 #[tokio::test]

@@ -10,9 +10,9 @@ use std::sync::Arc;
 use serde::{Deserialize, Deserializer, Serialize, de::Error};
 
 pub use nox_studio_engine::{
-    Action, Allow, ByteRange, ChangeSummary, CodeAction, Command, EditCommand, Edited, Layer,
-    LayerScope, Load, Model, NodeRemap, Outline, Property, RangeHandle, RangeKind, Scope,
-    Target as ScopeTarget, Value as Scalar, is_sheet,
+    Action, Allow, ByteRange, ChangeSummary, CodeAction, Command, EditCommand, Edited, Extraction,
+    Layer, LayerScope, Load, Merge, Model, NodeRemap, Outline, Property, RangeHandle, RangeKind,
+    Scope, Target as ScopeTarget, Value as Scalar, is_sheet,
 };
 
 use crate::error::{Code, Failure, Outcome};
@@ -118,6 +118,17 @@ pub trait Engine: Send + Sync {
         _scope: Option<LayerScope>,
     ) -> Result<String, EditError> {
         Err(EditError::new("This engine makes no components."))
+    }
+
+    /// The source before an extraction with what the new file has `now` instead of what was `made`,
+    /// if that has a place there.
+    fn bring_back(
+        &self,
+        _of: &Extraction,
+        (_made, _now): (&str, &str),
+        _merge: Merge,
+    ) -> Option<String> {
+        None
     }
 
     /// Why an edit of `file` lets a component render itself without end, if it does. `load` reads

@@ -9,6 +9,7 @@ mod error;
 mod model;
 mod outline;
 mod plan;
+mod restore;
 mod snippet;
 mod source;
 mod syntax;
@@ -22,6 +23,7 @@ pub use model::{
     Turn,
 };
 pub use outline::outline;
+pub use restore::{Extraction, Merge};
 
 use crate::Engine;
 use crate::document::{Tracker, revision};
@@ -504,7 +506,7 @@ impl<'a> Batch<'a> {
             let (step, next) = document.arranged(step.touching(touched));
             let syntax = read(&step.source).ok_or(CodeError::InvalidResult)?;
             let (mut before, after) = self.versions(&step.source, &syntax);
-        before.vacant = vacant;
+            before.vacant = vacant;
             verify::permissions(before, after, self.scope, |_| false)?;
             (step, next, syntax)
         } else {
