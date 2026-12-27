@@ -4,8 +4,10 @@ import type {
   ChatSelection,
   Mention,
   Places,
+  TidyList,
 } from "../src/client/chat";
 import { catalogText, type CatalogFile } from "./context";
+import { tidyText } from "./tidy";
 
 const guide = readFileSync(
   new URL("../server/crates/mcp/src/guide.md", import.meta.url),
@@ -71,6 +73,7 @@ export function buildPrompt(
     again,
     kept,
     amended = [],
+    tidy,
     screen,
     tag,
     line,
@@ -82,6 +85,8 @@ export function buildPrompt(
     kept?: boolean;
     /** What the person changed by hand in the open draft. */
     amended?: readonly string[];
+    /** What is untidy, if that is what the person asked about. */
+    tidy?: TidyList;
     /** From `screenText`. */
     screen?: string;
     /** The opening tag and the line of the selection, which several elements can share a name with. */
@@ -135,6 +140,7 @@ export function buildPrompt(
     parts.push(
       `The person has edited your draft by hand since: ${amended.join("; ")}. Read the file again before you edit it, and keep these changes unless the request says otherwise.`,
     );
+  if (tidy) parts.push(tidyText(tidy));
   parts.push(message);
   return parts.join("\n\n");
 }

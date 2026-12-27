@@ -1,5 +1,6 @@
 import { keepPicture } from "./before";
 import { useSyncExternalStore } from "react";
+import { tidyFor } from "./tidy";
 import {
   askForMore,
   type StudioClient,
@@ -29,6 +30,7 @@ import {
 import type { Model } from "../../../../tooling/catalog";
 import { matchLayers } from "../client/match";
 import { isActive } from "../client/state";
+import { viewOf } from "../state/component";
 import { readModel } from "../state/html";
 import { load, save } from "../state/persist";
 import { openScreen } from "../state/screens";
@@ -729,8 +731,8 @@ export async function send(
     const { external } = state;
     // A draft that was saved or discarded a moment ago is not what this goes on with.
     await client.caughtUp();
-    const { selection, others } = away
-      ? await publishFor(on)
+    const { selection, others, tidy } = away
+      ? await publishFor(on, prompt)
       : { selection: await publishNow(), others: on.others };
     const open = chat && !external && openTask(client, chat.getState());
     if (!open && !away) await keepPicture();
@@ -754,9 +756,14 @@ export async function send(
       images: pictures.map((p) => p.source),
       replaces,
       again,
+      tidy,
     };
     // The agent has to find what was changed by hand a moment ago.
     if (open) await settleEdits();
+    if (!away) {
+      const { model, source } = getState();
+      extras.tidy = tidyFor(prompt, model, source, meant());
+    }
     if (external) {
       const points = mentions.map((m) =>
         m.kind === "file" ? m.path : `${m.label ?? m.name} (${m.node})`,
@@ -815,7 +822,7 @@ export async function send(
   }
 }
 /** Tells the agent what was selected when the request was written on another screen. */
-async function publishFor(on: Place) {
+async function publishFor(on: Place, prompt: string) {
   const { client } = getSession();
   const { document, path } = on;
   lent = true;
@@ -823,10 +830,9 @@ async function publishFor(on: Place) {
   const now = await client.call("document.preview", { document });
   const { revision } = now;
   // The agent can have gone on with it since.
+  const model = readModel(now.model, now.source);
   const found =
-    revision === on.revision
-      ? undefined
-      : matchLayers(on.layers, readModel(now.model, now.source).layers);
+    revision === on.revision ? undefined : matchLayers(on.layers, model.layers);
   const nameNow = (id: string) => (found ? found.get(id)?.to : id);
   const last = on.ids.at(-1);
   const node = last && nameNow(last);
@@ -843,7 +849,10 @@ async function publishFor(on: Place) {
     const to = m.kind === "layer" ? nameNow(m.node) : undefined;
     return m.kind === "layer" && to ? [{ ...m, node: to }] : [];
   });
-  return { selection, others };
+  const about = on.ids.flatMap((id) => nameNow(id) ?? []);
+  const { component } = on;
+  const shown = viewOf(model, { component: component ?? undefined });
+  return { selection, others, tidy: tidyFor(prompt, shown, now.source, about) };
 }
 async function publishNow() {
   await publish();

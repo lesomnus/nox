@@ -93,7 +93,7 @@ describe("tokens", () => {
     ).toEqual([]);
   });
   it("leaves the choice between equal ones to somebody", () => {
-    const twins = { ...px, radius: { ...px.radius, xs: 4 } };
+    const twins: typeof px = { ...px, radius: { ...px.radius, xs: 4 } };
     const [found] = find(screen(`<Box radius={4} />`), {
       px: (kind, token) => twins[kind][token],
     });

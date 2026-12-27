@@ -21,6 +21,7 @@ import type {
   NewChatEvent,
   Outcome,
   StepGroup,
+  TidyList,
 } from "../src/client/chat";
 import { StudioClient } from "../src/client/client";
 import { shorten as summaryOf } from "../src/client/review";
@@ -79,6 +80,7 @@ export type Message = {
   images?: Attachment[];
   replaces?: number;
   again?: boolean;
+  tidy?: TidyList;
 };
 type Session = { client: StudioClient; file: string };
 type Chat = Stored & {
@@ -306,7 +308,7 @@ export class AgentRunner {
   }
 
   private async begin(chat: Chat, provider: Provider, message: Message) {
-    const { prompt: text, approver, mentions, again } = message;
+    const { prompt: text, approver, mentions, again, tidy } = message;
     const abort = new AbortController();
     // Before anything else, so that a second message cannot start a second turn.
     if (chat.running || this.closed)
@@ -374,6 +376,7 @@ export class AgentRunner {
         again,
         kept,
         amended,
+        tidy,
         screen,
         tag: selected?.tag,
         line: selected?.line,

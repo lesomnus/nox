@@ -44,6 +44,7 @@ import {
   workElsewhere,
 } from "./state";
 import { actionsFor, suggestionsFor } from "./suggestions";
+import { useTidySuggestion } from "./tidy";
 import { TICK_FIRST, useUnanswered } from "./reach";
 import {
   Actions,
@@ -504,16 +505,20 @@ function Field({
     return () => viewport?.removeEventListener("pointerdown", away);
   }, [!text.trim(), works, !task]);
 
+  const tidy = useTidySuggestion(selection);
   const actions = actionsFor(text);
   const chips = actions
     ? actions.map((a) => ({ ...a, label: `/${a.name}`, detail: a.text }))
     : text || works || task
       ? []
-      : suggestionsFor(
-          selection.flatMap(
-            (id) => model.layers.find((l) => l.id === id) ?? [],
+      : [
+          ...suggestionsFor(
+            selection.flatMap(
+              (id) => model.layers.find((l) => l.id === id) ?? [],
+            ),
           ),
-        ).map((s) => ({ ...s, label: s.text, detail: "" }));
+          ...tidy,
+        ].map((s) => ({ ...s, label: s.text, detail: "" }));
   const blocked = offline
     ? "Studio is disconnected."
     : holder && !holder.mine
