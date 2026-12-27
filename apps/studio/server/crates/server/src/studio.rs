@@ -7,6 +7,7 @@ use std::collections::BTreeMap;
 use std::path::PathBuf;
 use std::sync::mpsc::{Sender, channel};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+use std::time::Duration;
 
 use serde_json::{Value, json};
 use tokio::sync::broadcast;
@@ -40,6 +41,8 @@ pub struct Settings {
     pub own: Vec<PathBuf>,
     /// Where the journal is kept. It must not be shared with another workspace.
     pub state_dir: PathBuf,
+    /// How long to wait at the start for another server of this workspace to end.
+    pub patience: Duration,
     /// How long a session without an event stream may stay silent.
     pub session_ttl: u64,
     /// How long a session may be without its event stream before it loses what it holds. A reload
@@ -79,6 +82,7 @@ impl Settings {
         Self {
             state_dir: root.join(STATE_DIR),
             root,
+            patience: Duration::ZERO,
             own: Vec::new(),
             session_ttl: 5 * 60_000,
             away_grace: 1_200,
@@ -167,7 +171,7 @@ impl Studio {
         clock: Arc<dyn Clock>,
     ) -> std::io::Result<Arc<Self>> {
         let workspace = Workspace::new(&settings.root, &settings.own)?;
-        let journal = Journal::open(&settings.state_dir)?;
+        let journal = Journal::open(&settings.state_dir, settings.patience)?;
         let interrupted = journal.load()?;
         let keeper = Keeper::new(&settings.state_dir);
         let notes = journal.notes();
