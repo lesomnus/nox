@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import type { Layer, Model } from "../../../../tooling/catalog";
+import { matchLayers } from "../client/match";
 import { layerChanges, type LayerChange } from "./compare";
 import { viewOf } from "./component";
 import { readModel } from "./html";
@@ -8,8 +9,12 @@ import { getSession, holderOf, useStudio } from "./store";
 
 export type Mark = Exclude<LayerChange["kind"], "removed">;
 type Marks = ReadonlyMap<string, Mark>;
-export const keyOf = ({ kind, node, index }: LayerChange) =>
-  `${kind} ${node} ${index ?? ""}`;
+/**
+ * What a change is about, which stays the same while the draft goes on. Its place does not: the ID
+ * of a layer is another one as soon as something before it comes or goes.
+ */
+export const subjectOf = ({ kind, before, node }: LayerChange) =>
+  before ? `${kind} ${before.id}` : `new ${node}`;
 /** Which layers of a version are new or differ from an earlier one. */
 export const changedLayers = (
   before: readonly Layer[],
@@ -38,17 +43,48 @@ async function fetchBase() {
 }
 
 // Several places show the changes of the same two versions.
-let latest: { before?: object; after?: object; changes: LayerChange[] } = {
-  changes: none,
+type Versions = {
+  before: readonly Layer[];
+  after: readonly Layer[];
+  changes: LayerChange[];
 };
-function changesOf(before: Model, after: Model) {
-  if (latest.before !== before.layers || latest.after !== after.layers)
-    latest = {
-      before: before.layers,
-      after: after.layers,
-      changes: layerChanges(before.layers, after.layers),
-    };
+let latest: Versions | undefined;
+/** The versions that a change is between, with the others between them. */
+const versions = new WeakMap<LayerChange, Versions>();
+export function changesOf(before: readonly Layer[], after: readonly Layer[]) {
+  if (latest?.before !== before || latest.after !== after) {
+    latest = { before, after, changes: layerChanges(before, after) };
+    for (const change of latest.changes) versions.set(change, latest);
+  }
   return latest.changes;
+}
+/** Whether the changes were compared yet. Without that, one that is missing may still be there. */
+export const areKnown = (changes: readonly LayerChange[]) => changes !== none;
+
+/** The same change in a later state of the draft, or undefined if it is gone. */
+export function sameChange(
+  change: LayerChange,
+  changes: readonly LayerChange[],
+) {
+  if (!changes.length || changes.includes(change))
+    return changes.length ? change : undefined;
+  const was = versions.get(change);
+  const is = versions.get(changes[0]);
+  if (!was || !is) return undefined;
+  const idIn = (id: string, from: readonly Layer[], to: readonly Layer[]) =>
+    from === to ? id : matchLayers(from, to).get(id)?.to;
+  if (change.before) {
+    const id = idIn(change.before.id, was.before, is.before);
+    const found = changes.filter((c) => c.before?.id === id);
+    // One layer can be changed and moved. The other of the two is not the same.
+    const known = was.changes.filter((c) => c.before === change.before);
+    return (
+      found.find((c) => c.kind === change.kind) ??
+      found.find((c) => known.every(({ kind }) => kind !== c.kind))
+    );
+  }
+  const id = idIn(change.node, was.after, is.after);
+  return changes.find((c) => c.kind !== "removed" && c.node === id);
 }
 
 /** What the open task of an AI session changed on the canvas so far. */
@@ -76,7 +112,7 @@ export function useLayerChanges(): readonly LayerChange[] {
     );
     return () => void (active = false);
   }, [revision, base]);
-  return base ? changesOf(viewOf(base, focus), model) : none;
+  return base ? changesOf(viewOf(base, focus).layers, model.layers) : none;
 }
 
 let shown: boolean | undefined;
