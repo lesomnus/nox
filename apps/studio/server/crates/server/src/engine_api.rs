@@ -10,9 +10,9 @@ use std::sync::Arc;
 use serde::{Deserialize, Deserializer, Serialize, de::Error};
 
 pub use nox_studio_engine::{
-    Action, Allow, ByteRange, ChangeSummary, CodeAction, Command, EditCommand, Edited, Extraction,
-    Layer, LayerScope, Load, Merge, Model, NodeRemap, Outline, Property, RangeHandle, RangeKind,
-    Scope, Target as ScopeTarget, Value as Scalar, is_sheet,
+    Action, Allow, ByteRange, Capability, ChangeSummary, CodeAction, Command, EditCommand, Edited,
+    Extraction, Layer, LayerScope, Load, Merge, Model, NodeRemap, Outline, Property, RangeHandle,
+    RangeKind, Reach, Scope, Target as ScopeTarget, Value as Scalar, is_sheet, package_of,
 };
 
 use crate::error::{Code, Failure, Outcome};
@@ -161,6 +161,11 @@ pub trait Engine: Send + Sync {
     /// What differs between two versions, or nothing if one of them cannot be read.
     fn summarize(&self, _before: &str, _after: &str, _file: &str) -> Option<ChangeSummary> {
         None
+    }
+
+    /// What a version of a file can reach that the one before could not, such as another computer.
+    fn capabilities(&self, _before: &str, _after: &str, _file: &str) -> Vec<Capability> {
+        Vec::new()
     }
 
     /// The source as the development server should run it, with whatever marks the editor needs

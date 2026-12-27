@@ -25,6 +25,7 @@ mod parse;
 mod print;
 mod project;
 mod prop_name;
+mod reach;
 mod root;
 mod scope;
 mod sheet;
@@ -54,6 +55,7 @@ pub use model::{
     NodeRemap, Part, Placement, Problem, Property, Step, Value,
 };
 pub use project::{Project, ProjectComponent};
+pub use reach::{Capability, Reach, Unclear, capabilities, package_of};
 pub use sheet::{is_broken as is_broken_sheet, is_sheet};
 pub use style::{Format, Formats};
 

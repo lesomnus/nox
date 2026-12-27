@@ -145,6 +145,31 @@ export type ChangeSummary = {
   bytesChanged: number;
 };
 export type DocumentChange = ChangeSummary & { document: string };
+/** Something that a draft can do and the file could not. See “What the code can reach” there. */
+export type Capability = {
+  document: string;
+  kind:
+    | "network"
+    | "import"
+    | "node"
+    | "storage"
+    | "clipboard"
+    | "window"
+    | "code"
+    | "html";
+  /** What does it, such as `fetch`, or the module that is loaded. */
+  name: string;
+  /** The other computer, if there is one and the source names it. */
+  host: string | null;
+  address: string | null;
+  /** Why nobody can tell what is reached. */
+  unclear: "address" | "alias" | "computed" | "text" | "unreadable" | null;
+  /** What to send as `acknowledge` once the person agreed to it. */
+  grant: string | null;
+  line: number;
+  /** No `package.json` names the package. */
+  missing: boolean;
+};
 /** Whether the code an AI session wrote may run in the preview. */
 export type Execution = "not_needed" | "pending" | "approved" | "denied";
 export type ExecutionPolicy = "ask" | "trusted-session" | "never";
@@ -177,6 +202,10 @@ export type Task = Permissions & {
   execution: Execution;
   /** What the task did so far. */
   changes: DocumentChange[];
+  /** What the drafts of an AI session can do that the files could not. */
+  capabilities: Capability[];
+  /** Every `grant` that the approver agreed to. */
+  acknowledged: string[];
   expansion: Expansion | null;
   decisions: Record<string, boolean>;
   /** What the approver changed in the submitted draft, as summaries of steps to undo and redo. */
@@ -254,6 +283,8 @@ export type HistoryEntry = {
   by: Author;
   at: number;
   undone: boolean;
+  /** What an AI session wrote into it that a person agreed to by name. */
+  acknowledged: Capability[];
   documents: {
     document: string;
     path: string;
@@ -338,6 +369,8 @@ export type Events = {
     state: TaskState;
     execution: Execution;
     changes: DocumentChange[];
+    capabilities: Capability[];
+    acknowledged: string[];
     byHand: ByHand;
     rebased: number;
     drafts: Draft[];
@@ -531,7 +564,13 @@ export type Operations = {
     result: { task: Task };
   };
   "task.execution.resolve": {
-    params: { task: string; step: number; approve: boolean };
+    params: {
+      task: string;
+      step: number;
+      approve: boolean;
+      /** The `grant` of every capability that the person agreed to. */
+      acknowledge?: string[];
+    };
     result: { task: Task };
   };
   "task.run": {
@@ -565,7 +604,12 @@ export type Operations = {
   };
   "task.amend.redo": { params: { task: string }; result: { task: Task } };
   "task.commit": {
-    params: { task: string; step: number; shown?: boolean };
+    params: {
+      task: string;
+      step: number;
+      shown?: boolean;
+      acknowledge?: string[];
+    };
     result: { task: Task; entry: string | null; documents: Revisions };
   };
   /** `force` discards the draft of an AI session that another window answers for. */

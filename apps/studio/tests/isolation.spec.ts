@@ -1,4 +1,7 @@
 import type { Page } from "@playwright/test";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join, resolve } from "node:path";
 import { expect, test, type Studio } from "./studio";
 
 // The browser logs what it blocks.
@@ -378,6 +381,91 @@ test("the screen's code reaches neither the session nor the edit server", async 
   // The page that runs the screen has no copy on Studio's own origin.
   const copy = await page.request.get(`${origin}/src/frame/frame.html`);
   expect(copy.status()).toBe(404);
+});
+
+test.describe("the files", () => {
+  test.use({
+    files: { ".env": "KEY=very-hidden", "notes.txt": "of the project" },
+    logs: /40[34]|500|Failed to reload|outside of the project/,
+  });
+  const leak = /very-hidden|root:x:|gitdir:|"token"/;
+  let outside = "";
+  test.beforeEach(() => {
+    outside = mkdtempSync(join(tmpdir(), "nox-outside-"));
+    writeFileSync(join(outside, "secret.txt"), "very-hidden");
+    writeFileSync(join(outside, "secret.json"), '{ "key": "very-hidden" }');
+  });
+  test.afterEach(() => rmSync(outside, { recursive: true, force: true }));
+
+  test("that a screen can read are those of the project", async ({
+    studio,
+    page,
+  }) => {
+    const { origin, port } = new URL(studio.url);
+    const inside = dirname(studio.file);
+    const up = "/..".repeat(20);
+    const paths = [
+      `/@fs${outside}/secret.txt`,
+      `/@fs${inside}${up}${outside}/secret.txt`,
+      `/@fs${inside}${up.replaceAll("..", "%2e%2e")}${outside}/secret.txt`,
+      `/@fs/${outside}/secret.json`,
+      `/@FS${outside}/secret.txt`,
+      `/%40fs${outside}/secret.txt`,
+      `/@fs/etc/passwd`,
+      `/@fs${inside}/.env`,
+      `/@fs${inside}/%2eenv`,
+      `/@fs${inside}/state/agent.json`,
+      `/@fs${resolve(".git")}`,
+    ];
+    const ends = ["", "?raw", "?import&raw", "?url", "?url&inline", "?raw??"];
+    const frame = await frameOf(studio);
+    const get = (url: string) =>
+      frame.evaluate(async (url) => {
+        const answer = await fetch(url);
+        return { ok: answer.ok, text: await answer.text() };
+      }, url);
+    for (const path of paths)
+      for (const end of ends) {
+        const { text } = await get(path + end);
+        expect(text, path + end).not.toMatch(leak);
+        for (const host of [`127.0.0.1:${port}`, `screen.localhost:${port}`]) {
+          const answer = await page.request.get(origin + path + end, {
+            headers: { host },
+          });
+          expect(await answer.text(), path + end).not.toMatch(leak);
+        }
+      }
+    expect((await get(`/@fs${inside}/notes.txt`)).text).toBe("of the project");
+  });
+
+  for (const [file, end] of [
+    ["secret.txt", "?raw"],
+    ["secret.txt", "?url"],
+    ["secret.json", ""],
+  ])
+    test(`are not read by an import of ${file}${end} from somewhere else`, async ({
+      studio,
+    }) => {
+      const path = join(outside, file);
+      const refused = studio.page.waitForEvent("console", (message) =>
+        message.text().includes("Failed to reload"),
+      );
+      studio.write(
+        studio
+          .read()
+          .replace("import {Stack", `import secret from "${path}${end}";\n$&`) +
+          `\nconsole.log(JSON.stringify(secret));\n`,
+      );
+      await refused;
+      const frame = await frameOf(studio);
+      // Vite serves what a module names, and the module above did.
+      const texts = await frame.evaluate(
+        (urls) =>
+          Promise.all(urls.map((url) => fetch(url).then((a) => a.text()))),
+        ["", "?raw", "?import&raw", "?import"].map((e) => `/@fs${path}${e}`),
+      );
+      expect(texts.join()).not.toMatch(leak);
+    });
 });
 
 test("only a page of Studio can make Vite open an editor", async ({

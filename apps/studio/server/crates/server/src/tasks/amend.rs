@@ -221,7 +221,13 @@ impl Core {
             "summary": edited.summary,
         });
 
+        let reached = self.reach(&draft.base, &edited.source, path)?;
+        let known: Vec<_> = draft.reached.grants().cloned().collect();
+
         if let Some(task) = self.tasks.get_mut(&params.task) {
+            // A person who writes an address agrees to it.
+            let own = reached.grants().filter(|g| !known.contains(g)).cloned();
+            task.acknowledged.extend(own);
             let undone = if replaces {
                 // The earlier position goes, and with it the step.
                 let redo = task.amended.done.pop().map(|s| s.undone);
@@ -258,6 +264,7 @@ impl Core {
                 task.amended.undone = undone;
             }
         }
+        self.assess(&params.task)?;
         self.announce_drafts(&params.task, std::iter::once(&document));
         let view = self.tasks.get(&params.task)?.view();
         Ok(json!({ "task": view, "files": [file], "applied": true }))
@@ -281,6 +288,7 @@ impl Core {
     }
 
     fn amended(&mut self, id: &str, changed: Option<String>) -> Outcome<Value> {
+        self.assess(id)?;
         self.announce_drafts(id, changed.iter());
         Ok(json!({ "task": self.tasks.get(id)?.view() }))
     }

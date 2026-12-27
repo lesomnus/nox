@@ -303,6 +303,8 @@ export type FromFrame =
   /** The window lost the focus. */
   | { type: "blur" }
   /** The app wanted to go somewhere, which would have ended the preview. */
-  | { type: "navigate"; url: string; newTab: boolean };
+  | { type: "navigate"; url: string; newTab: boolean }
+  /** The network policy held something back. */
+  | { type: "blocked"; url: string; directive: string };
 /** Tells the messages apart from those the app sends to its parent. */
 export type Envelope<T> = { nox: T };

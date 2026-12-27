@@ -1,3 +1,4 @@
+import type { Blocked } from "./blocked";
 import { useSyncExternalStore } from "react";
 import {
   type Scalar,
@@ -290,6 +291,8 @@ export type StudioState = Focus & {
   heldLong: boolean;
   /** Where the app wanted to go. The canvas stays. */
   away?: { url: string; newTab: boolean };
+  /** What the network policy kept the screen from. See `blocked.ts`. */
+  blocked: readonly Blocked[];
 };
 
 /** Commands for one version of the file. */
@@ -1183,6 +1186,7 @@ export function replaceScreen(
     choices: same ? choices : [],
     heldLong: same && heldLong,
     away: undefined,
+    blocked: same ? state.blocked : [],
   };
   for (const notify of listeners) notify();
 }
@@ -1220,6 +1224,7 @@ export function showScreen({ model: shown, source }: ScreenVersion) {
       pick: 0,
       choices: [],
       heldLong: false,
+      blocked: [],
       previewStates: {},
       mode: "design",
       rulers: canvas.rulers ?? true,
