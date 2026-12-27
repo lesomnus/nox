@@ -30,18 +30,19 @@ export default defineConfig({
 });
 ```
 
-| Option         | Meaning                                                                                                            |
-| -------------- | ------------------------------------------------------------------------------------------------------------------ |
-| `root`         | Only files below it can be opened. Default: the directory of the configuration                                     |
-| `screens`      | Patterns for the menu of screens. Default: every TSX file                                                          |
-| `screen`       | The screen to start with. `npx nox-studio <file>` does the same                                                    |
-| `setup`        | The module described below                                                                                         |
-| `vite`         | Another Vite configuration, as a path or an object. `false` for none                                               |
-| `port`         | Default: 6010, or the next free port. Also `--port`                                                                |
-| `stateDir`     | Default: `.nox-studio` in `root`                                                                                   |
-| `frameNetwork` | Where the code of the screens may go: `open` (default), `listed` or `same-origin`. Also `NOX_STUDIO_FRAME_NETWORK` |
-| `frameHosts`   | The hosts for `listed`, such as `api.example.com`. Also `NOX_STUDIO_FRAME_HOSTS`, with commas                      |
-| `components`   | What to say about components of the app. See below                                                                 |
+| Option         | Meaning                                                                                                                   |
+| -------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| `root`         | Only files below it can be opened. Default: the directory of the configuration                                            |
+| `screens`      | Patterns for the menu of screens. Default: every TSX file                                                                 |
+| `screen`       | The screen to start with. `npx nox-studio <file>` does the same                                                           |
+| `setup`        | The module described below                                                                                                |
+| `vite`         | Another Vite configuration, as a path or an object. `false` for none                                                      |
+| `port`         | Default: 6010, or the next free port. Also `--port`                                                                       |
+| `stateDir`     | Default: `.nox-studio` in `root`                                                                                          |
+| `frameNetwork` | Where the code of the screens may go: `open` (default), `listed` or `same-origin`. Also `NOX_STUDIO_FRAME_NETWORK`        |
+| `frameHosts`   | The hosts for `listed`, such as `api.example.com`. Also `NOX_STUDIO_FRAME_HOSTS`, with commas                             |
+| `tailwind`     | Experimental: `true` writes classes of Tailwind 4 instead of styles. [See below](#tailwind). Also `NOX_STUDIO_TAILWIND=1` |
+| `components`   | What to say about components of the app. See below                                                                        |
 
 The setup module runs in the browser, together with the screen. It gives screens what the app has around them: global styles, a session, a router, a theme and data.
 
@@ -133,15 +134,26 @@ Properties for elements, such as `icon` or `header` with the type `ReactNode`, a
 
 ## Tailwind
 
-If the app has Tailwind, the inspector and the handles on the canvas read and write classes on HTML elements: layout, spacing, size, color and typography. Dragging the padding of `p-4` makes it `p-6`, and a value that the theme has no name for becomes `p-[13px]`. The theme comes from `@theme` in the style sheets of the project, or from `tailwind.config.*` before version 4.
+In an app with Tailwind, Studio writes styles, as in any other app. The classes of an element are a list that you can change, the fields show what they give the element, and a new value goes to `style`, a property of the component or the rule in a style sheet that it comes from. A class that you add to the list has its CSS once the file is saved. Issues tells you about the setting below until you dismiss it.
+
+### Write classes (experimental)
+
+```ts
+export default defineConfig({ tailwind: true });
+```
+
+`NOX_STUDIO_TAILWIND=1` switches it on for one start, and `0` off. This is an experiment, and it can change or go away.
+
+It needs Tailwind 4. **Tailwind 3 is not supported.** With the setting, Studio says so in the terminal and in Issues, and goes on as without it.
+
+With the setting, the inspector and the handles on the canvas read and write classes on HTML elements: layout, spacing, size, color and typography. Dragging the padding of `p-4` makes it `p-6`, and a value that the theme has no name for becomes `p-[13px]`. The theme comes from `@theme` in the style sheets of the project. Studio does not read a configuration that a style sheet names with `@config`, or what a `@plugin` adds. Classes with those names work, and Studio leaves them alone.
 
 - What an element has in `style` stays there. An element with a `style` and no class gets further styles there as well.
 - Classes with a variant, such as `md:p-4` or `hover:underline`, are chips that Studio leaves alone. They can still win over what the inspector says.
 - `gap-x-2` and `gap-y-2` are **columnGap** and **rowGap** in the inspector. A gap that you drag on the canvas changes the one of its direction if the element has it, and `gap-2` otherwise.
 - A class list that code puts together is locked as a whole.
 - Tailwind writes the CSS of a class when a file has it. Until it arrives, Studio draws what the class stands for. If it has not come after 15 seconds, the page shows the element without it, for example because Tailwind does not read that file.
-- Tailwind 4 looks for classes below the root of the app's Vite configuration, as it does in the app itself.
-- Colors that a `tailwind.config.*` writes as a function are shown the way they are without transparency.
+- Tailwind looks for classes below the root of the app's Vite configuration, as it does in the app itself.
 
 ## Ask an AI agent
 
@@ -158,7 +170,7 @@ An agent that you already use can connect instead. `npx nox-studio mcp --config`
 
 - Studio shows one component of a file: the one in `export`, or else the default export, the one named like the file, or the first one.
 - Objects and arrays can be edited while they are literals. A union of objects can too, if a member with a constant in each, such as `kind`, tells them apart. Choosing another one keeps what both need and writes the rest anew. A function is shown as **Handled in code**, with a way to its line.
-- Of the style sheets, Studio reads CSS Modules (`*.module.css`), plain CSS that the screen or the setup imports, and the theme of Tailwind. Rules for a state, a media query, a `@layer` or several classes are only shown. A class of plain CSS has to be a text in `className`. Sass and Less are not read, and their classes are text.
+- Of the style sheets, Studio reads CSS Modules (`*.module.css`), plain CSS that the screen or the setup imports, and the theme of Tailwind if you switched that on. Rules for a state, a media query, a `@layer` or several classes are only shown. A class of plain CSS has to be a text in `className`. Sass and Less are not read, and their classes are text.
 - New code follows the Prettier configuration of the project, or `.editorconfig`. `overrides` and configurations that are not JSON, such as `prettier.config.js`, need Prettier installed in the project. Without it, Studio says so in the terminal and in Issues, and names the file.
 - Studio knows what a component of the app renders if its source always returns the same element of HTML, such as a `tr`. Then the rules of that element hold for it. Any other component can be put anywhere in a table or a list.
 - A value that code decides is locked and names its line.

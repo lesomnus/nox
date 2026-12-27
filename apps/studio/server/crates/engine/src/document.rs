@@ -422,12 +422,14 @@ impl<'a> Document<'a> {
     }
 
     /// What a component of this file gives a property that is not there.
-    fn default_in(&self, origin: &Origin, name: &str) -> Option<&Value> {
+    fn default_in(&self, origin: &Origin, name: &str) -> Option<Option<&Value>> {
         let Origin::Local(index) = origin else {
             return None;
         };
         let mut given = self.parsed.declarations[*index].defaults.iter().rev();
-        given.find(|(n, _)| n == name).map(|(_, value)| value)
+        given
+            .find(|(n, _)| n == name)
+            .map(|(_, value)| value.as_ref())
     }
 
     fn specs<'d>(&'d self, element: &'d Element, origin: &Origin) -> Specs<'d> {
@@ -585,9 +587,9 @@ impl<'a> Document<'a> {
                     field.signed = spec.signed;
                     field.required = spec.required;
                     field.slot = spec.slot;
-                    field.default = (self.default_in(origin, name))
-                        .or(spec.default.as_ref())
-                        .cloned();
+                    let given = self.default_in(origin, name);
+                    field.default = given.flatten().or(spec.default.as_ref()).cloned();
+                    field.coded = field.default.is_none() && (given.is_some() || spec.coded);
                 }
                 fields.push(lock(field, true));
             }
@@ -1846,6 +1848,21 @@ impl<'a> Document<'a> {
         imports::create(&self.source, &self.parsed.head, module, clause, &self.style)
     }
 
+    /// How this file names one in its directory, and that one this file.
+    fn neighbor(&self, path: &str) -> String {
+        let project = &self.catalog.project;
+        let used: Vec<&str> = self.parsed.modules.iter().map(String::as_str).collect();
+        project.specifier_of(&self.model.file, &project.from_of(path, &used), &used)
+    }
+
+    /// How this file imports a new one next to it, such as `./card`.
+    pub(crate) fn beside(&self, module: &str) -> String {
+        let file = &self.model.file;
+        let directory = &file[..file.rfind('/').map_or(0, |at| at + 1)];
+        let near = module.strip_prefix("./").unwrap_or(module);
+        self.neighbor(&format!("{directory}{near}.tsx"))
+    }
+
     /// The name of a component of the app at `at`, and the import it may need.
     fn reference_own(&self, own: usize, at: usize) -> (String, Option<Change>) {
         let project = &self.catalog.project;
@@ -2297,8 +2314,14 @@ impl<'a> Document<'a> {
         let code = extract::function_named(&after.source, name).unwrap_or_default();
         let types: Vec<&str> = needs.types.iter().map(String::as_str).collect();
         let types = (!types.is_empty()).then(|| {
-            let (source, file) = (&*self.source, &*self.model.file);
-            imports::types(source, &self.parsed.head, file, &types, &self.style)
+            let module = self.neighbor(&self.model.file);
+            imports::types(
+                &self.source,
+                &self.parsed.head,
+                &module,
+                &types,
+                &self.style,
+            )
         });
         let top = extract::carried(&self.source, &needs.imports, types, &self.style);
         Ok(format!("{top}{code}{}", newline(&self.source)))
@@ -2345,7 +2368,8 @@ impl<'a> Document<'a> {
         touched.extend(self.direct(layer).map(|parent| parent.range.start));
         touched.extend(self.starts_in(range));
         if let Some(module) = module {
-            let mut changes = vec![self.new_import(Clause::Names(&[name]), module)];
+            let module = self.beside(module);
+            let mut changes = vec![self.new_import(Clause::Names(&[name]), &module)];
             let types = &needs.types;
             changes.extend(extract::export_types(
                 &self.source,

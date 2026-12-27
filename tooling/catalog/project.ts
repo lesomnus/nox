@@ -40,6 +40,13 @@ export type Project = {
   locals?: ProjectComponent[];
   /** How a file can name a directory of the app: `["@/", "/src/"]`. */
   aliases: [string, string][];
+  /** How most files of the app import others, for one that has no such import yet. */
+  imports?: {
+    /** What they write at the end of a module. `.tsx` stands for the extension that it has. */
+    ending: "" | ".js" | ".tsx";
+    /** Whether they use an alias for another directory. */
+    alias: boolean;
+  };
 };
 export const noProject: Project = { components: [], aliases: [] };
 
@@ -75,18 +82,38 @@ export const componentOfLayer = <C extends ProjectComponent>(
 export const moduleOfFile = (file: string) =>
   `/${file}`.replace(/\.[jt]sx?$/, "").replace(/(?<=.)\/index$/, "");
 
+/** The imports of other code of the app. */
+const ownOf = (aliases: Project["aliases"], used: readonly string[]) =>
+  used.filter(
+    (u) =>
+      (/^\.\.?\//.test(u) || aliases.some(([name]) => u.startsWith(name))) &&
+      // A style sheet or a picture always has one.
+      (isCode.test(u) || !/\.\w+$/.test(u)),
+  );
+/** What a new import of a file names, as `from` of a component does. `path` is relative to the root. */
+export function fromOf(
+  { aliases, imports }: Project,
+  path: string,
+  used: readonly string[],
+) {
+  const own = ownOf(aliases, used);
+  const ending = !own.length
+    ? (imports?.ending ?? "")
+    : own.some((u) => !isCode.test(u))
+      ? ""
+      : own.some((u) => /\.tsx?$/.test(u))
+        ? ".tsx"
+        : ".js";
+  if (!ending) return moduleOfFile(path);
+  return `/${ending === ".js" ? path.replace(isCode, ".js") : path}`;
+}
 /** With an extension if the file writes those, whatever the rest of the app does. */
 function ending(
   module: string,
   aliases: Project["aliases"],
   used: readonly string[],
 ) {
-  const own = used.filter(
-    (u) =>
-      (/^\.\.?\//.test(u) || aliases.some(([name]) => u.startsWith(name))) &&
-      // A style sheet or a picture always has one.
-      (isCode.test(u) || !/\.\w+$/.test(u)),
-  );
+  const own = ownOf(aliases, used);
   if (!own.length) return module;
   if (own.some((u) => !isCode.test(u))) return module.replace(isCode, "");
   return isCode.test(module) || own.some((u) => /\.tsx?$/.test(u))
@@ -102,11 +129,18 @@ export function specifierOf(
 ) {
   if (!module.startsWith("/")) return module;
   module = ending(module, project.aliases, used);
-  for (const [name, target] of project.aliases)
-    if (module.startsWith(target) && used.some((u) => u.startsWith(name)))
-      return name + module.slice(target.length);
   const from = file.split("/").slice(0, -1);
   const to = module.slice(1).split("/");
+  const isNear = from.join("/") === to.slice(0, -1).join("/");
+  const isFirst = !ownOf(project.aliases, used).length;
+  if (!isNear || !used.some((u) => u.startsWith("./")))
+    for (const [name, target] of project.aliases)
+      if (
+        module.startsWith(target) &&
+        (used.some((u) => u.startsWith(name)) ||
+          (isFirst && !isNear && project.imports?.alias))
+      )
+        return name + module.slice(target.length);
   while (from.length && to.length > 1 && from[0] === to[0]) {
     from.shift();
     to.shift();

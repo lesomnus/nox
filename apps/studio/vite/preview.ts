@@ -11,7 +11,8 @@ import { isActive, working } from "../src/client/state";
 import { isSheet } from "../src/source/sheet-names";
 import { VERSION_EVENT, type SentVersion } from "../src/client/version";
 import { compile } from "./compile";
-import { newWords, type DraftClasses } from "./draft-classes";
+import { newWords } from "./class-words";
+import type { DraftClasses } from "./draft-classes";
 import { filesOf, MARKED } from "./screen-module";
 
 type Version = {
@@ -50,7 +51,7 @@ export class WorkingFiles {
     private vite: ViteDevServer,
     private client: StudioClient,
     root: string,
-    /** For an app with Tailwind. */
+    /** Only if Studio writes classes of Tailwind. */
     private classes?: DraftClasses,
   ) {
     this.root = root;

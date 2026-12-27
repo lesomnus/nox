@@ -3,6 +3,7 @@ import { StudioError } from "../src/client/protocol";
 import { isLoopback, isOwnPage } from "../vite/proxy";
 import type { Mention } from "../src/client/chat";
 import { readAttachments } from "./pictures";
+import { readTidy } from "./tidy";
 import type { AgentRunner, Message } from "./runner";
 
 export const AGENT_PREFIX = "/__nox/agent";
@@ -41,7 +42,7 @@ async function body(req: IncomingMessage) {
 
 /** What a page sent as a message. Its pictures are checked when they are stored. */
 function messageOf(given: Record<string, unknown>): Message {
-  const { prompt, approver, mentions, images, replaces, again } = given;
+  const { prompt, approver, mentions, images, replaces, again, tidy } = given;
   if (typeof prompt !== "string" || typeof approver !== "string")
     throw new StudioError(
       "invalid_request",
@@ -56,6 +57,7 @@ function messageOf(given: Record<string, unknown>): Message {
     images: readAttachments(images),
     replaces: replaces as number | undefined,
     again: again === true,
+    tidy: readTidy(tidy),
   };
 }
 function readMentions(given: unknown): Mention[] {

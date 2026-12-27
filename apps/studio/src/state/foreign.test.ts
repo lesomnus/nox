@@ -1,4 +1,5 @@
 import { expect, it } from "vitest";
+import type { Project } from "../../../../tooling/catalog";
 import { inspect } from "../source/tsx";
 import { readModel } from "./html";
 import { bring, importsOf, needsOf } from "./foreign";
@@ -72,6 +73,23 @@ it("imports what a copy needs the way its new file does", () => {
   });
   expect(shared.commands).toMatchObject([
     { module: "@/screens/shop", name: "Shared" },
+  ]);
+});
+
+it("writes the ending of a module as the file and the app do", () => {
+  const { uses } = needs("Cost");
+  const modulesFor = (source: string, imports?: Project["imports"]) =>
+    bring(uses, ["<Cost />"], {
+      ...{ file: "src/parts/row.tsx", source },
+      project: { ...project, imports },
+    }).commands.map((c) => c.type === "add_import" && c.module);
+  const own = 'import { X } from "./x.js";';
+  expect(modulesFor(own)).toEqual(["./banner.js", "./banner.js"]);
+  const app = { ending: ".js" as const, alias: false };
+  expect(modulesFor("", app)).toEqual(["./banner.js", "./banner.js"]);
+  expect(modulesFor('import { X } from "./x";', app)).toEqual([
+    "./banner",
+    "./banner",
   ]);
 });
 

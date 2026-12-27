@@ -14,13 +14,14 @@ import {
 import type { StudioConfig } from "../package/index.mjs";
 import type { ExecutionPolicy } from "../src/client/protocol";
 import { checkNox } from "./app";
-import { searchingIn } from "./tailwind";
+import { searchingIn } from "./app-plugins";
 import { base, packageRoot, studioRoot } from "./config";
 import { noxStudio } from "./index";
 import { LiveApp } from "./live-app";
 import { networkFrom } from "./network";
 import { linkedPackages } from "./reading";
 import { findScreens } from "./screens";
+import { wantsTailwind } from "./tailwind-setting";
 
 export type ProjectOptions = {
   /** Where the command runs. */
@@ -215,6 +216,7 @@ export async function projectConfig(
     },
     directory: stateDir ?? join(root, STATE_DIR),
     nox,
+    tailwind: wantsTailwind(config.tailwind),
   });
   for (const notice of about.info.notices) console.warn(notice);
   const network = networkFrom(config.frameNetwork, config.frameHosts);

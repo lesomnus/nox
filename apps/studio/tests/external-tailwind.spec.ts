@@ -60,6 +60,11 @@ test("a value becomes a class, and Tailwind takes over from Studio", async ({
     "background-color",
     "rgb(255, 255, 255)",
   );
+  // Components of Nox go with the page, not with Studio.
+  await expect(studio.screen().locator("html")).toHaveAttribute(
+    "data-ui-theme",
+    "light",
+  );
   await layer(studio, "main").click();
   await expect(studio.field("padding")).toHaveValue("16");
   await studio.field("padding").fill("44");

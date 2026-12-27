@@ -1,0 +1,75 @@
+.tidy {
+  gap: 10px;
+  padding-block: 8px;
+}
+.tidy-toggle {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: none;
+  color: inherit;
+  font: 600 11px/16px var(--ui-font-sans);
+  cursor: pointer;
+}
+.tidy-toggle .glyph:first-child {
+  color: var(--studio-accent-text);
+}
+.tidy-toggle .glyph:last-child {
+  margin-left: auto;
+  color: var(--ui-muted);
+}
+.tidy-toggle[aria-expanded="true"] .glyph:last-child {
+  rotate: 90deg;
+}
+.tidy h4 {
+  margin: 0 0 2px;
+  color: var(--ui-muted);
+  font: 11px/16px var(--ui-font-sans);
+}
+.tidy ul {
+  max-height: 260px;
+  margin: 0 -6px;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+.tidy li button {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 6px;
+  width: 100%;
+  padding: 4px 6px;
+  border: 0;
+  border-radius: 4px;
+  background: none;
+  color: inherit;
+  font: 11px/16px var(--ui-font-sans);
+  text-align: start;
+  cursor: pointer;
+}
+.tidy li button:hover {
+  background: var(--ui-selected);
+}
+.tidy li b {
+  font-weight: 600;
+}
+.tidy li span,
+.tidy li small {
+  color: var(--ui-muted);
+}
+.tidy li small {
+  width: 100%;
+  font-size: 11px;
+}
+.tidy li code {
+  overflow-wrap: anywhere;
+  font: 11px/16px var(--ui-font-mono);
+}
+.tidy-actions {
+  display: grid;
+  gap: 6px;
+}

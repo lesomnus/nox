@@ -11,6 +11,7 @@
 use std::fs::{self, File, TryLockError};
 use std::io::{self, Write};
 use std::path::{Path, PathBuf};
+use std::time::{Duration, Instant};
 
 use serde::{Deserialize, Serialize};
 
@@ -118,20 +119,30 @@ pub struct Journal {
 }
 
 impl Journal {
-    pub fn open(directory: &Path) -> io::Result<Self> {
+    /// Waits up to `patience` for a server that is about to end.
+    pub fn open(directory: &Path, patience: Duration) -> io::Result<Self> {
         fs::create_dir_all(directory)?;
         let ignore = directory.join(".gitignore");
         if !ignore.exists() {
             fs::write(ignore, "*\n")?;
         }
         let lock = File::create(directory.join("server.lock"))?;
-        lock.try_lock().map_err(|e| match e {
-            TryLockError::WouldBlock => io::Error::new(
-                io::ErrorKind::ResourceBusy,
-                "another edit server is running for this workspace",
-            ),
-            TryLockError::Error(e) => e,
-        })?;
+        let started = Instant::now();
+        loop {
+            match lock.try_lock() {
+                Ok(()) => break,
+                Err(TryLockError::WouldBlock) if started.elapsed() < patience => {
+                    std::thread::sleep(Duration::from_millis(20));
+                }
+                Err(TryLockError::WouldBlock) => {
+                    return Err(io::Error::new(
+                        io::ErrorKind::ResourceBusy,
+                        "another edit server is running for this workspace",
+                    ));
+                }
+                Err(TryLockError::Error(e)) => return Err(e),
+            }
+        }
         fs::create_dir_all(directory.join("staged"))?;
         Ok(Self {
             directory: directory.to_owned(),

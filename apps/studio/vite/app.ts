@@ -17,13 +17,16 @@ export type AppInfo = {
   catalog?: CatalogData;
   /** What the screens take, by path. */
   screenProps?: Record<string, ScreenProp[]>;
+  /** Whether it has Tailwind. Its classes are then a list. */
   tailwind: boolean;
-  /** What its utilities stand for, if that is known. */
+  /** What its utilities stand for, if Studio writes classes and that is known. */
   utilities?: TailwindTheme;
   /** How the app formats its files. */
   format?: Formats;
   /** What does not fit together, for the person at the screen. */
   notices: string[];
+  /** Something to know once. The person can put it away for good. */
+  hint?: string;
   /** Where the code of the screens may go. */
   network?: FrameNetwork;
   /** The types are being read. The components are missing, or those of an earlier start. */
@@ -117,22 +120,9 @@ export async function checkNox(root: string, uiNames: ReadonlySet<string>) {
   return { notices, catalog };
 }
 
-export async function usesTailwind(root: string) {
-  const { dependencies, devDependencies } = await json(
-    join(root, "package.json"),
-  ).catch(() => ({}));
-  const names = Object.keys({ ...dependencies, ...devDependencies });
-  return (
-    names.some((name) => /^(tailwindcss|@tailwindcss\/.+)$/.test(name)) ||
-    ["js", "cjs", "mjs", "ts"].some((e) =>
-      existsSync(join(root, `tailwind.config.${e}`)),
-    )
-  );
-}
-
 /** Writes what the edit server reads, and returns the path. */
 export async function writeCatalog(app: AppInfo, directory: string) {
-  const { components, locals, aliases } = app.project;
+  const { components, locals, aliases, imports } = app.project;
   const catalog = app.catalog ?? (await json(catalogFile));
   const path = join(directory, "catalog.json");
   await mkdir(directory, { recursive: true });
@@ -141,7 +131,7 @@ export async function writeCatalog(app: AppInfo, directory: string) {
     path + ".new",
     JSON.stringify({
       ...catalog,
-      project: { components, locals, aliases },
+      project: { components, locals, aliases, imports },
       format: app.format,
     }),
   );
