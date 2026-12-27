@@ -50,7 +50,11 @@ export function StatusBar() {
   const { open, tab } = useStudio((s) => s.panels.bottom);
   useEffect(() => {
     if (notice?.tone !== "info") return;
-    const timer = setTimeout(() => setState({ notice: undefined }), 6000);
+    const timer = setTimeout(
+      () => setState({ notice: undefined }),
+      // Somebody has to read it and then get to the button.
+      notice.way ? 12_000 : 6000,
+    );
     return () => clearTimeout(timer);
   }, [notice]);
   useEffect(shareSelection, []);
@@ -79,6 +83,17 @@ export function StatusBar() {
             ? "Reading the project’s components…"
             : ""}
       </p>
+      {notice?.way && !problems.length && (
+        <Button
+          type="button"
+          onClick={() => {
+            setState({ notice: undefined });
+            notice.way!.run();
+          }}
+        >
+          {notice.way.label}
+        </Button>
+      )}
       <People />
       <p
         className="save-state"

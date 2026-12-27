@@ -79,6 +79,8 @@ export type RichField = Details &
         /** An object that the file holds as a literal. */
         kind: "object";
         fields: Readonly<Record<string, PropField>>;
+        /** What a member can be whose name the catalog does not know, such as another emoji. */
+        rest?: PropField;
         /** Something it needs can only come from code. */
         partial?: boolean;
         /**
@@ -108,6 +110,27 @@ export type Variant = {
   fields: Readonly<Record<string, PropField>>;
   partial?: boolean;
 };
+
+/**
+ * Whether a member that `rest` is about can have this name. Digits would be the place in a list, and
+ * a slash ends a name in a path.
+ */
+export const isRestName = (name: string) =>
+  name.length > 0 &&
+  name.length <= 32 &&
+  !/[\0- /]|^\d+$|^__proto__$/.test(name);
+/** What a member of an object is, by its name. */
+export const memberOf = (
+  field: PropField,
+  name: string,
+): PropField | undefined =>
+  field.kind !== "object"
+    ? undefined
+    : Object.hasOwn(field.fields, name)
+      ? field.fields[name]
+      : isRestName(name)
+        ? field.rest
+        : undefined;
 
 /** Props of every member of a union, not only the shared ones. */
 export type KeysOf<T> = T extends unknown ? keyof T : never;

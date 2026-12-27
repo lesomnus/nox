@@ -33,6 +33,7 @@ import {
 import { goTo, pathsOf, retryTask, takeOver, useAssistant } from "./state";
 import { DiffDialog } from "./diff-view";
 import { Changes, useTexts } from "./changes";
+import { Markdown } from "./markdown";
 import { isLost, LostActions } from "./lost";
 import { agreedTo, asksFor, Reach, TICK_FIRST, useUnanswered } from "./reach";
 import { endOf, kindsOf, placesOf } from "./words";
@@ -113,9 +114,9 @@ export function TaskCard({
   if (phase === "saved") return <Saved task={task} />;
   if (task.reason === "answered")
     return note ? (
-      <p className="card-line" role="status">
-        {task.note}
-      </p>
+      <div role="status">
+        <Markdown text={task.note ?? ""} />
+      </div>
     ) : null;
   if (phase === "discarded" || phase === "cancelled") {
     return answered || leftNothing(task) ? null : <Ended task={task} />;
@@ -140,7 +141,7 @@ export function TaskCard({
       }
       title={review ? "Changes in this draft" : "Changes so far"}
     >
-      {note && task.note && <p>{task.note}</p>}
+      {note && task.note && <Markdown text={task.note} />}
       <Changes
         files={files}
         version={task.step}

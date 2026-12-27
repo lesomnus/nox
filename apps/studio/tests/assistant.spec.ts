@@ -407,13 +407,13 @@ test.describe("without an assistant", () => {
       const { revision } = await use("studio_read", { path });
       const command = { type: "set", id: "n1", name: "gap", value: 24 };
       await use("studio_edit", { path, revision, commands: [command] });
-      await use("studio_commit", { note: "The row has 24px now." });
+      await use("studio_commit", { note: "The row has `24px` **now**." });
       const review = page.getByRole("region", {
         name: "Ready for you to review",
       });
-      await expect(
-        page.getByRole("region", { name: "Changes in this draft" }),
-      ).toContainText("The row has 24px now.");
+      const draft = page.getByRole("region", { name: "Changes in this draft" });
+      await expect(draft).toContainText("The row has 24px now.");
+      await expect(draft.locator("strong")).toHaveText("now");
 
       // More on the same draft goes to the same agent.
       const again = use("studio_task", { wait_seconds: 30 });
@@ -438,8 +438,10 @@ test.describe("without an assistant", () => {
       await input.fill("Link it to our office");
       await input.press("Enter");
       await expect(badge).toHaveText("AI agent is editing");
-      await use("studio_commit", { note: "What is the address?" });
-      await expect(page.getByText("What is the address?")).toBeVisible();
+      await use("studio_commit", { note: "What is the **address**?" });
+      const answer = page.getByRole("status").filter({ hasText: "What is" });
+      await expect(answer).toHaveText("What is the address?");
+      await expect(answer.locator("strong")).toHaveText("address");
     } finally {
       await client.close();
     }

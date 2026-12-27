@@ -71,8 +71,9 @@ const scrollBindings = {
 const scrollEvents = {
   onScroll: { signature: "(event: UIEvent) => void" },
 } as const;
-/** Of any other emoji, the app knows how many there are. */
+/** The usual ones. Any other emoji can be typed. */
 const reactionCounts = {
+  rest: count,
   kind: "object",
   fields: Object.fromEntries(
     ["👍", "❤️", "🎉", "😄", "👀", "🚀"].map((emoji) => [emoji, count]),
@@ -466,7 +467,11 @@ export const components = {
   PageToolbar: define<P<"PageToolbar">>()({
     id: "nox.page-toolbar",
     category: "Navigation",
-    slots: { children: anything, center: anything, actions: anything },
+    slots: {
+      children: anything,
+      center: { ...anything, suits: ["PageSearch"] },
+      actions: { ...anything, suits: ["Button"] },
+    },
     example: "layout-pagetoolbar--with-actions",
   }),
   PageSearch: define<P<"PageSearch">>()({
@@ -545,7 +550,10 @@ export const components = {
       titleAs: headingLevel,
       titleId: text,
     },
-    slots: { title: { ...label, required: true }, actions: anything },
+    slots: {
+      title: { ...label, required: true },
+      actions: { ...anything, suits: ["Button"] },
+    },
     parents: ["Section", "TableSection"],
     example: "layout-sectionlayout--headings",
   }),
@@ -770,8 +778,8 @@ export const components = {
       replyTo: person,
       avatar: anything,
       metadata: anything,
-      actions: anything,
-      reactions: anything,
+      actions: { ...anything, suits: ["CommentActions"] },
+      reactions: { ...anything, suits: ["CommentReactions"] },
     },
     example: "components-comment--discussion",
   }),
@@ -832,7 +840,9 @@ export const components = {
       count: required({ ...count, min: 0 }),
       expanded: required({ kind: "boolean" }),
     },
-    slots: any,
+    slots: {
+      children: { ...anything, suits: ["Comment", "CommentDateDivider"] },
+    },
     bindings: {
       count: { type: "number", required: true },
       expanded: { type: "boolean", required: true },
@@ -876,7 +886,7 @@ export const components = {
       value: current,
     },
     slots: {
-      toolbar: anything,
+      toolbar: { ...anything, suits: ["CommentFormatToolbar"] },
       status: anything,
       submitIcon: label,
       suggestions: anything,

@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useId, useState } from "react";
 import { ActionMenu, Button, ValueMenu } from "@lesomnus/nox";
 import { AddIcon, CloseIcon } from "@lesomnus/nox/icons/semantic";
 import type {
@@ -11,6 +11,7 @@ import type {
   Value,
   Variant,
 } from "../../../../tooling/catalog";
+import { isRestName } from "../../../../tooling/catalog/fields";
 import { showCode } from "../code/reveal";
 import { Glyph } from "../icons";
 import { valid } from "../source/value";
@@ -124,6 +125,7 @@ function Members({ layer, field }: FieldProps) {
     (name) =>
       name !== by && !own.includes(name) && starter(fields[name]) !== undefined,
   );
+  const { rest } = field;
   const others = parts.filter(
     (p) => p.name === undefined || (p.name !== by && !known.includes(p.name)),
   );
@@ -166,7 +168,74 @@ function Members({ layer, field }: FieldProps) {
           }))}
         />
       )}
+      {rest && (
+        <OwnName
+          label={`Another name in ${spokenWithin(field.name, layer)}`}
+          taken={parts.map((p) => p.name)}
+          add={(name) =>
+            void setProps(layer.id, {
+              [partName(field.name, name)]: starter(rest),
+            })
+          }
+        />
+      )}
     </>
+  );
+}
+
+/** Where any name can be, such as that of another emoji, one can be typed. */
+function OwnName({
+  label,
+  taken,
+  add,
+}: {
+  label: string;
+  taken: readonly (string | undefined)[];
+  add: (name: string) => void;
+}) {
+  const [name, setName] = useState("");
+  const [problem, setProblem] = useState("");
+  const id = useId();
+  return (
+    <form
+      className="structure-own"
+      onSubmit={(e) => {
+        e.preventDefault();
+        const own = name.trim();
+        if (!own) return;
+        if (taken.includes(own)) return setProblem(`${own} is there already.`);
+        if (!isRestName(own))
+          return setProblem("Type an emoji, or a short name without spaces.");
+        setName("");
+        add(own);
+      }}
+    >
+      <input
+        aria-label={label}
+        aria-invalid={!!problem || undefined}
+        aria-describedby={problem ? id : undefined}
+        placeholder="Another emoji or name"
+        value={name}
+        onChange={(e) => {
+          setName(e.target.value);
+          setProblem("");
+        }}
+        onKeyDown={(e) => {
+          if (e.key !== "Escape" || !name) return;
+          e.stopPropagation();
+          setName("");
+          setProblem("");
+        }}
+      />
+      <Button type="submit" disabled={!name.trim()}>
+        Add
+      </Button>
+      {problem && (
+        <p className="field-note" id={id} role="alert">
+          {problem}
+        </p>
+      )}
+    </form>
   );
 }
 

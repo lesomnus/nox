@@ -1,5 +1,5 @@
 import { ActionMenu } from "@lesomnus/nox";
-import { selectionActions } from "../state/actions";
+import { menuActions } from "../state/actions";
 import { setState, useStudio } from "../state/store";
 
 /** The menu of a right click, on the canvas and in Layers. */
@@ -19,7 +19,7 @@ export function ContextMenu() {
         }}
         position={() => ({ left: at.x, top: at.y })}
         motion={false}
-        groups={selectionActions()}
+        groups={menuActions()}
       />
     </div>
   );

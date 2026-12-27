@@ -104,6 +104,23 @@ export const infoOf = (name: string): ComponentInfo | undefined =>
     ? components[name as ComponentName]
     : undefined;
 
+/**
+ * What a place in a component is made for, the usual one first: what its slot names, and what can
+ * only be there.
+ */
+export function suitsOf(name: string, slot = "children"): readonly string[] {
+  const slots = infoOf(name)?.slots;
+  const { suits = [] } = slots?.[slot] ?? {};
+  if (!slots || slot !== "children") return suits;
+  const elsewhere = Object.values(slots).flatMap((s) => s.suits ?? []);
+  return [
+    ...suits,
+    ...componentNames.filter(
+      (n) => components[n].parents?.includes(name) && !elsewhere.includes(n),
+    ),
+  ];
+}
+
 /** Whether a literal between the tags is allowed. It is edited as `content`. */
 export function holdsText(name: string) {
   const accepts = infoOf(name)?.slots.children?.accepts;

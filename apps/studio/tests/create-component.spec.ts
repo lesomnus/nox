@@ -351,7 +351,17 @@ function Amount({ count }: { count: number }) {
     );
     await page.keyboard.press("Escape");
 
-    // A right click on one of several is about all of them.
+    // A right click on one of several is about all of them, and says the same.
+    await studio.layers().nth(5).click({ button: "right" });
+    await expect(
+      page.getByRole("menuitem", { name: "Create component…" }),
+    ).toBeDisabled();
+    await expect(
+      page.getByRole("menuitem", {
+        name: "Select elements that are next to each other.",
+      }),
+    ).toBeVisible();
+    await page.keyboard.press("Escape");
     await studio.selectLayer(1);
     await create(studio, page, "More", "more");
     await submit(page);

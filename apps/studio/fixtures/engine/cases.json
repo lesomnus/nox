@@ -4771,7 +4771,7 @@
               "name": "reactions",
               "parts": [
                 { "name": "👍", "value": 2 },
-                { "name": "🔥", "locked": "1", "line": 10 }
+                { "name": "🔥", "value": 1 }
               ],
               "source": "{ \"👍\": 2, \"🔥\": 1 }"
             },
@@ -4907,8 +4907,86 @@
       "value": 1
     },
     "expect": {
-      "output": "import { Comment, CommentReactions, Form, ReactionPicker, Text } from \"@lesomnus/nox\";\n\nexport default function Talk() {\n  return (\n    <Form>\n      <Comment\n        author=\"Mina\"\n        reactions={\n          <CommentReactions\n            reactions={{ \"👍\": 2, \"🎉\": 1, \"🔥\": 1 }}\n            myReactions={[\"👍\"]}\n            onToggle={() => {}}\n          />\n        }\n      >\n        Can you review the chart?\n      </Comment>\n      <ReactionPicker choices={[\"👍\", \"🎉\"]} onToggle={() => {}} />\n    </Form>\n  );\n}\n"
+      "output": "import { Comment, CommentReactions, Form, ReactionPicker, Text } from \"@lesomnus/nox\";\n\nexport default function Talk() {\n  return (\n    <Form>\n      <Comment\n        author=\"Mina\"\n        reactions={\n          <CommentReactions\n            reactions={{ \"👍\": 2, \"🔥\": 1, \"🎉\": 1 }}\n            myReactions={[\"👍\"]}\n            onToggle={() => {}}\n          />\n        }\n      >\n        Can you review the chart?\n      </Comment>\n      <ReactionPicker choices={[\"👍\", \"🎉\"]} onToggle={() => {}} />\n    </Form>\n  );\n}\n"
     }
+  },
+  {
+    "name": "comment: adds a count of another emoji",
+    "source": "import { Comment, CommentReactions, Form, ReactionPicker, Text } from \"@lesomnus/nox\";\n\nexport default function Talk() {\n  return (\n    <Form>\n      <Comment\n        author=\"Mina\"\n        reactions={\n          <CommentReactions\n            reactions={{ \"👍\": 2, \"🔥\": 1 }}\n            myReactions={[\"👍\"]}\n            onToggle={() => {}}\n          />\n        }\n      >\n        Can you review the chart?\n      </Comment>\n      <ReactionPicker choices={[\"👍\", \"🎉\"]} onToggle={() => {}} />\n    </Form>\n  );\n}\n",
+    "command": {
+      "type": "set",
+      "id": "n2",
+      "name": "reactions",
+      "path": ["🥳"],
+      "value": 1
+    },
+    "expect": {
+      "output": "import { Comment, CommentReactions, Form, ReactionPicker, Text } from \"@lesomnus/nox\";\n\nexport default function Talk() {\n  return (\n    <Form>\n      <Comment\n        author=\"Mina\"\n        reactions={\n          <CommentReactions\n            reactions={{ \"👍\": 2, \"🔥\": 1, \"🥳\": 1 }}\n            myReactions={[\"👍\"]}\n            onToggle={() => {}}\n          />\n        }\n      >\n        Can you review the chart?\n      </Comment>\n      <ReactionPicker choices={[\"👍\", \"🎉\"]} onToggle={() => {}} />\n    </Form>\n  );\n}\n"
+    }
+  },
+  {
+    "name": "comment: adds a known count at the end",
+    "source": "import { Comment, CommentReactions, Form, ReactionPicker, Text } from \"@lesomnus/nox\";\n\nexport default function Talk() {\n  return (\n    <Form>\n      <Comment\n        author=\"Mina\"\n        reactions={\n          <CommentReactions\n            reactions={{ \"👍\": 2, \"🔥\": 1 }}\n            myReactions={[\"👍\"]}\n            onToggle={() => {}}\n          />\n        }\n      >\n        Can you review the chart?\n      </Comment>\n      <ReactionPicker choices={[\"👍\", \"🎉\"]} onToggle={() => {}} />\n    </Form>\n  );\n}\n",
+    "command": {
+      "type": "set",
+      "id": "n2",
+      "name": "reactions",
+      "path": ["❤️"],
+      "value": 1
+    },
+    "expect": {
+      "output": "import { Comment, CommentReactions, Form, ReactionPicker, Text } from \"@lesomnus/nox\";\n\nexport default function Talk() {\n  return (\n    <Form>\n      <Comment\n        author=\"Mina\"\n        reactions={\n          <CommentReactions\n            reactions={{ \"👍\": 2, \"🔥\": 1, \"❤️\": 1 }}\n            myReactions={[\"👍\"]}\n            onToggle={() => {}}\n          />\n        }\n      >\n        Can you review the chart?\n      </Comment>\n      <ReactionPicker choices={[\"👍\", \"🎉\"]} onToggle={() => {}} />\n    </Form>\n  );\n}\n"
+    }
+  },
+  {
+    "name": "comment: changes a count of another emoji",
+    "source": "import { Comment, CommentReactions, Form, ReactionPicker, Text } from \"@lesomnus/nox\";\n\nexport default function Talk() {\n  return (\n    <Form>\n      <Comment\n        author=\"Mina\"\n        reactions={\n          <CommentReactions\n            reactions={{ \"👍\": 2, \"🔥\": 1 }}\n            myReactions={[\"👍\"]}\n            onToggle={() => {}}\n          />\n        }\n      >\n        Can you review the chart?\n      </Comment>\n      <ReactionPicker choices={[\"👍\", \"🎉\"]} onToggle={() => {}} />\n    </Form>\n  );\n}\n",
+    "command": {
+      "type": "set",
+      "id": "n2",
+      "name": "reactions",
+      "path": ["🔥"],
+      "value": 4
+    },
+    "expect": {
+      "output": "import { Comment, CommentReactions, Form, ReactionPicker, Text } from \"@lesomnus/nox\";\n\nexport default function Talk() {\n  return (\n    <Form>\n      <Comment\n        author=\"Mina\"\n        reactions={\n          <CommentReactions\n            reactions={{ \"👍\": 2, \"🔥\": 4 }}\n            myReactions={[\"👍\"]}\n            onToggle={() => {}}\n          />\n        }\n      >\n        Can you review the chart?\n      </Comment>\n      <ReactionPicker choices={[\"👍\", \"🎉\"]} onToggle={() => {}} />\n    </Form>\n  );\n}\n"
+    }
+  },
+  {
+    "name": "comment: a count needs a short name",
+    "source": "import { Comment, CommentReactions, Form, ReactionPicker, Text } from \"@lesomnus/nox\";\n\nexport default function Talk() {\n  return (\n    <Form>\n      <Comment\n        author=\"Mina\"\n        reactions={\n          <CommentReactions\n            reactions={{ \"👍\": 2, \"🔥\": 1 }}\n            myReactions={[\"👍\"]}\n            onToggle={() => {}}\n          />\n        }\n      >\n        Can you review the chart?\n      </Comment>\n      <ReactionPicker choices={[\"👍\", \"🎉\"]} onToggle={() => {}} />\n    </Form>\n  );\n}\n",
+    "command": {
+      "type": "set",
+      "id": "n2",
+      "name": "reactions",
+      "path": ["a b"],
+      "value": 1
+    },
+    "expect": { "error": true, "code": "invalid_path" }
+  },
+  {
+    "name": "comment: a count cannot be called like a place in a list",
+    "source": "import { Comment, CommentReactions, Form, ReactionPicker, Text } from \"@lesomnus/nox\";\n\nexport default function Talk() {\n  return (\n    <Form>\n      <Comment\n        author=\"Mina\"\n        reactions={\n          <CommentReactions\n            reactions={{ \"👍\": 2, \"🔥\": 1 }}\n            myReactions={[\"👍\"]}\n            onToggle={() => {}}\n          />\n        }\n      >\n        Can you review the chart?\n      </Comment>\n      <ReactionPicker choices={[\"👍\", \"🎉\"]} onToggle={() => {}} />\n    </Form>\n  );\n}\n",
+    "command": {
+      "type": "set",
+      "id": "n2",
+      "name": "reactions",
+      "path": ["12"],
+      "value": 1
+    },
+    "expect": { "error": true, "code": "invalid_path" }
+  },
+  {
+    "name": "comment: another count is a number, too",
+    "source": "import { Comment, CommentReactions, Form, ReactionPicker, Text } from \"@lesomnus/nox\";\n\nexport default function Talk() {\n  return (\n    <Form>\n      <Comment\n        author=\"Mina\"\n        reactions={\n          <CommentReactions\n            reactions={{ \"👍\": 2, \"🔥\": 1 }}\n            myReactions={[\"👍\"]}\n            onToggle={() => {}}\n          />\n        }\n      >\n        Can you review the chart?\n      </Comment>\n      <ReactionPicker choices={[\"👍\", \"🎉\"]} onToggle={() => {}} />\n    </Form>\n  );\n}\n",
+    "command": {
+      "type": "set",
+      "id": "n2",
+      "name": "reactions",
+      "path": ["🥳"],
+      "value": "x"
+    },
+    "expect": { "error": true, "code": "invalid_value" }
   },
   {
     "name": "comment: removes a count",
@@ -35055,7 +35133,31 @@
     "expect": {
       "error": true,
       "code": "invalid_name",
-      "message": "class is a word of the language. Choose another name, such as className."
+      "message": "class is a word of the language. Choose another name, such as look."
+    }
+  },
+  {
+    "name": "expose with the name \"style\"",
+    "source": "import { Button, Stack, Text } from \"@lesomnus/nox\";\nexport function Card() {\n  return (\n    <main>\n      <Text weight=\"bold\">Hello</Text>\n    </main>\n  );\n}\n",
+    "commands": [
+      { "type": "expose", "id": "n0", "name": "content", "as": "style" }
+    ],
+    "expect": {
+      "error": true,
+      "code": "invalid_name",
+      "message": "The name style is for how an element looks, which React and Studio count on. Choose another name, such as look."
+    }
+  },
+  {
+    "name": "expose with the name \"className\"",
+    "source": "import { Button, Stack, Text } from \"@lesomnus/nox\";\nexport function Card() {\n  return (\n    <main>\n      <Text weight=\"bold\">Hello</Text>\n    </main>\n  );\n}\n",
+    "commands": [
+      { "type": "expose", "id": "n0", "name": "content", "as": "className" }
+    ],
+    "expect": {
+      "error": true,
+      "code": "invalid_name",
+      "message": "The name className is for how an element looks, which React and Studio count on. Choose another name, such as look."
     }
   },
   {

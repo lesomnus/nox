@@ -250,6 +250,9 @@ pub struct Spec {
     /// The properties a breakpoint can change, or those of a style.
     #[serde(default, deserialize_with = "members")]
     pub fields: Vec<(String, Spec)>,
+    /// What a member can be whose name the catalog does not know, such as another emoji.
+    #[serde(default)]
+    pub rest: Option<Box<Spec>>,
     /// Something it needs can only come from code.
     #[serde(default)]
     pub partial: bool,
@@ -340,6 +343,7 @@ impl Spec {
             min: None,
             unit: None,
             fields: Vec::new(),
+            rest: None,
             partial: false,
             variants: None,
             item: None,

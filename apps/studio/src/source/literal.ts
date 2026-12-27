@@ -1,4 +1,5 @@
 import ts from "typescript";
+import { memberOf as restOf } from "../../../../tooling/catalog/fields";
 import type {
   Field,
   Part,
@@ -48,6 +49,11 @@ const membersOf = (field: PropField): Record<string, PropField> =>
     : field.kind === "style" || field.kind === "object"
       ? field.fields
       : {};
+/** The property with a name in a `below` rule, a style or an object. */
+const memberOf = (field: PropField, name: string): PropField | undefined => {
+  const fields = membersOf(field);
+  return Object.hasOwn(fields, name) ? fields[name] : restOf(field, name);
+};
 /** One of several objects, once the member that tells them apart has one of its values. */
 function resolved(field: PropField, now: AnyValue | undefined): PropField {
   if (field.kind !== "object" || !field.variants) return field;
@@ -74,10 +80,7 @@ const track: PropField = { kind: "number", unit: "px", tracks: true };
 
 /** What a step leads to. A rule has the properties of its list. */
 const within = (field: PropField, step: string | number) => {
-  if (typeof step === "string") {
-    const fields = membersOf(field);
-    return Object.hasOwn(fields, step) ? fields[step] : undefined;
-  }
+  if (typeof step === "string") return memberOf(field, step);
   return field.kind === "list"
     ? field.item
     : field.kind === "breakpoints"
@@ -118,15 +121,12 @@ const nameOf = (member: ts.ObjectLiteralElementLike) =>
     : undefined;
 
 function memberPart(
-  fields: Record<string, PropField>,
+  of: PropField,
   member: ts.ObjectLiteralElementLike,
   siblings: readonly ts.ObjectLiteralElementLike[],
 ): Part {
   const name = nameOf(member);
-  const field =
-    name !== undefined && Object.hasOwn(fields, name)
-      ? fields[name]
-      : undefined;
+  const field = name === undefined ? undefined : memberOf(of, name);
   const lock = { ...(name !== undefined && { name }), ...locked(member) };
   if (name === undefined) return lock;
   const twice = siblings.filter((m) => nameOf(m) === name).length > 1;
@@ -148,16 +148,14 @@ export function partsOf(
   const members = (object: ts.ObjectLiteralExpression) => {
     const all = [...object.properties];
     const read = (field: PropField) =>
-      all.map((member) => memberPart(membersOf(field), member, all));
+      all.map((member) => memberPart(field, member, all));
     const parts = read(field);
     const own = resolvedAt(field, parts);
     // A member of another variant is still a value that can go away.
     return own === field
       ? parts
       : read(own).map((part, i) =>
-          part.name !== undefined && Object.hasOwn(membersOf(own), part.name)
-            ? part
-            : parts[i],
+          part.name !== undefined && memberOf(own, part.name) ? part : parts[i],
         );
   };
   if (isNamed(field)) return members(node as ts.ObjectLiteralExpression);
@@ -204,19 +202,17 @@ export function normal(field: PropField, value: AnyValue): AnyValue {
   if (field.kind !== "breakpoints" && !isNamed(field)) return value;
   if (Array.isArray(value))
     return value.map((rule) => normal(field, rule)) as AnyValue;
-  const fields = membersOf(resolvedFor(field, value));
+  const own = resolvedFor(field, value);
   // JSON does not promise an order, so a new rule has the one of the catalog.
-  const order = Object.keys(fields);
+  const order = Object.keys(membersOf(own));
   const place = (name: string) =>
     order.includes(name) ? order.indexOf(name) : order.length;
   const members = Object.entries(value).sort(([a], [b]) => place(a) - place(b));
   return Object.fromEntries(
-    members.map(([name, member]) => [
-      name,
-      Object.hasOwn(fields, name)
-        ? normal(fields[name], member as AnyValue)
-        : member,
-    ]),
+    members.map(([name, member]) => {
+      const spec = memberOf(own, name);
+      return [name, spec ? normal(spec, member as AnyValue) : member];
+    }),
   ) as AnyValue;
 }
 
@@ -280,14 +276,14 @@ function checkItem(field: PropField, value: AnyValue) {
   checkMembers(field, value);
 }
 function checkMembers(field: PropField, value: object) {
-  const fields = membersOf(field);
   for (const [name, member] of Object.entries(value)) {
-    if (!Object.hasOwn(fields, name))
+    const spec = memberOf(field, name);
+    if (!spec)
       throw new EditError(
         "invalid_value",
         "This value is not allowed for the property.",
       );
-    check(fields[name], member as AnyValue);
+    check(spec, member as AnyValue);
   }
 }
 
@@ -427,8 +423,7 @@ function child({ whole, field, ...place }: Place, step: string | number) {
   const { list, parts, rule } = place;
   if (rule !== (typeof step === "string")) throw noPart();
   if (typeof step === "string") {
-    if (![field, whole].some((f) => Object.hasOwn(membersOf(f), step)))
-      throw noPart();
+    if (![field, whole].some((f) => memberOf(f, step))) throw noPart();
     const index = parts.findIndex((p) => p.name === step);
     const member = (list as ts.ObjectLiteralExpression).properties[index];
     return {
@@ -485,21 +480,19 @@ export function setPart(
   const { whole } = place;
   const turns =
     whole.kind === "object" && whole.variants && whole.variants.by === step;
-  const fields = membersOf(turns ? whole : place.field);
+  const target = turns ? whole : place.field;
+  const spec = typeof step === "string" ? memberOf(target, step) : undefined;
   // It is a member of another variant.
-  if (typeof step === "string" && !Object.hasOwn(fields, step)) throw noPart();
-  value =
-    typeof step === "string"
-      ? normal(fields[step], value)
-      : normalItem(place.field, value);
-  if (typeof step === "string") check(fields[step], value);
+  if (typeof step === "string" && !spec) throw noPart();
+  value = spec ? normal(spec, value) : normalItem(place.field, value);
+  if (spec) check(spec, value);
   else checkItem(place.field, value);
   if (turns && value !== place.parts[index]?.value)
     checkTurn(place, String(step), value);
   const part = place.parts[index];
   if (!part) {
     const object = place.list as ts.ObjectLiteralExpression;
-    const order = Object.keys(fields);
+    const order = Object.keys(membersOf(target));
     // After the last member that comes before it in the catalog.
     const before = lastIndexOf(
       place.parts,
@@ -508,7 +501,9 @@ export function setPart(
         order.includes(name) &&
         order.indexOf(name) < order.indexOf(String(step)),
     );
-    const at = before < 0 ? place.parts.length : before + 1;
+    // Where any name can be, the order is up to whoever writes them.
+    const isFree = target.kind === "object" && target.rest;
+    const at = before < 0 || isFree ? place.parts.length : before + 1;
     return insertItem(
       source,
       object,
