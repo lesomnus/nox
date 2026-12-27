@@ -43,6 +43,7 @@ import {
 } from "./prompt";
 import type { Provider } from "./provider";
 import { Scripted } from "./scripted";
+import { askedFor } from "./steps";
 
 const PROMPT_LIMIT = 20_000;
 const RUNNING_LIMIT = 4;
@@ -233,7 +234,10 @@ export class AgentRunner {
   }
   private pictures = (id: string) => join(this.folder, id);
 
-  /** Stops the turn and discards its task. */
+  /**
+   * Stops the turn and discards its task. If the agent only waited for a permission, what it did
+   * before stays for review.
+   */
   async cancel(id: string) {
     const chat = this.get(id);
     chat.running?.abort();
@@ -524,7 +528,14 @@ export class AgentRunner {
     const thought = new Words((delta) => emit({ type: "thought", delta }));
     const tools = new Map<
       string,
-      { name: string; title: string; steps?: string[]; input: unknown }
+      {
+        name: string;
+        title: string;
+        steps?: string[];
+        asks?: string;
+        at?: number;
+        input: unknown;
+      }
     >();
     let names = new Map<string, string>();
     let failure: string | undefined;
@@ -562,9 +573,21 @@ export class AgentRunner {
           tool: (call, name, input) => {
             thought.flush();
             said.flush();
-            const steps = toolSteps(name, input, names);
-            const title = toolTitle(name, input);
-            const tool = { name, title, ...(steps.length && { steps }) };
+            const asks =
+              name === "studio_request_scope" && input !== undefined
+                ? askedFor(input)
+                : undefined;
+            const { reason } = (input ?? {}) as { reason?: unknown };
+            const steps = asks
+              ? [String(reason)]
+              : toolSteps(name, input, names);
+            const title = asks ? `Asked for ${asks}` : toolTitle(name, input);
+            const tool = {
+              name,
+              title,
+              ...(steps.length && { steps }),
+              ...(asks && { asks, at: Date.now() }),
+            };
             tools.set(call, { ...tool, input });
             const places = toolTargets(name, input);
             emit({
@@ -715,6 +738,9 @@ export class AgentRunner {
     const { task } = await client.call("task.read", { task: id });
     if (task.state === "committed") return "saved";
     if (!isActive(task)) return "cancelled";
+    // Nobody said no to what is there. The person only did not want to answer the question.
+    const unanswered = discard && !!task.expansion && !!task.changes.length;
+    if (unanswered) discard = false;
     if (discard || !task.changes.length) {
       const { seq } = await client.call("task.rollback", { task: id });
       await client.reached(seq);
@@ -728,7 +754,7 @@ export class AgentRunner {
       });
       await client.reached(seq);
     }
-    return "review";
+    return unanswered ? "stopped" : "review";
   }
 
   private emit(chat: Chat, turn: number, data: NewChatEvent) {

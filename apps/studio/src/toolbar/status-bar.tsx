@@ -38,6 +38,7 @@ export function StatusBar() {
   const holder = useStudio((s) => {
     const holder = holderOf(s);
     if (holder?.task?.state === "submitted") return "submitted";
+    if (holder?.mine && holder.task?.expansion) return "asks";
     return holder?.label;
   });
   const reviewing = useStudio(isReviewing);
@@ -106,13 +107,15 @@ export function StatusBar() {
                     ? "Release to change the draft, Esc to cancel"
                     : holder === "submitted"
                       ? "Shows changes that are not saved yet"
-                      : holder
-                        ? `${holder} is changing ${file}`
-                        : dragging
-                          ? "Release to save, Esc to cancel"
-                          : busy
-                            ? "Saving…"
-                            : `Saved to ${file}`}
+                      : holder === "asks"
+                        ? "The agent waits for your permission"
+                        : holder
+                          ? `${holder} is changing ${file}`
+                          : dragging
+                            ? "Release to save, Esc to cancel"
+                            : busy
+                              ? "Saving…"
+                              : `Saved to ${file}`}
       </p>
     </footer>
   );

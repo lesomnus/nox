@@ -167,7 +167,7 @@ test("a refused permission keeps the agent inside its scope", async ({
     "Add interactive behavior",
   ]);
   await request.getByRole("button", { name: "Refuse" }).click();
-  await expect(chat).toContainText("You refused.");
+  await expect(chat).toContainText("You refused interactive behavior");
 
   // A plain button is a design edit, which the scope allows and which may show at once.
   await expect(art.getByRole("button")).toBeVisible();
@@ -185,7 +185,7 @@ test("a granted permission lets the agent go on", async ({ studio, page }) => {
   await page.getByRole("button", { name: /^Add interactive behavior/ }).click();
   await ask(page, "Add a follow button");
   await button("Allow").click();
-  await expect(chat).toContainText("You allowed it.");
+  await expect(chat).toContainText("You allowed interactive behavior");
   await code(page).getByRole("button", { name: "Run code" }).click();
   await button("Save").first().click();
   await studio.saved(withFollow);

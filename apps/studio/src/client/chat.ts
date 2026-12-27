@@ -20,9 +20,13 @@ export type AgentStatus = {
   /** How to connect an agent the person already runs. Contains no secret. */
   external: { config: string; command: string };
 };
-/** How a turn ended. After `review` the task waits for `commitTask` or `discardTask`. */
+/**
+ * How a turn ended. After `review` the task waits for `commitTask` or `discardTask`, and after
+ * `stopped` as well: the person stopped the agent while it waited for a permission.
+ */
 export type Outcome =
   | "review"
+  | "stopped"
   | "saved"
   | "answered"
   | "cancelled"
@@ -96,6 +100,10 @@ type EventData =
       state: ToolState;
       /** What an edit does, one line per command. */
       steps?: string[];
+      /** What a request for permission is about, which is open while the call runs. */
+      asks?: string;
+      /** When the agent asked. */
+      at?: number;
       /** While it runs, in the version that the agent changes. */
       places?: Places;
       detail?: string;
@@ -142,6 +150,8 @@ export type ChatPart =
       title: string;
       state: ToolState;
       steps?: string[];
+      asks?: string;
+      at?: number;
       places?: Places;
       detail?: string;
       image?: string;
@@ -384,7 +394,10 @@ export class Chat {
     });
   }
 
-  /** Stops the running turn and discards what it changed. */
+  /**
+   * Stops the running turn and discards what it changed. An agent that waits for a permission
+   * leaves it for review.
+   */
   async cancel() {
     await request(this.options, `/chats/${this.id}/cancel`, {});
   }

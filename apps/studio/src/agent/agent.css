@@ -358,6 +358,9 @@ button.tool-head:hover {
   padding: 0;
   list-style: none;
 }
+.tool-reason {
+  margin: 0;
+}
 .tool-problem {
   margin: 0 0 4px;
   color: var(--ui-muted);
@@ -1529,6 +1532,9 @@ p.card-hint.card-hint {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+.ask-status > [data-asks] {
+  white-space: normal;
 }
 .ask-status button {
   flex: none;

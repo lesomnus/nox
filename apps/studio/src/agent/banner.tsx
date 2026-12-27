@@ -1,8 +1,7 @@
 import { ActivityDots, Button } from "@lesomnus/nox";
-import { discardTask, taskPhase, type TaskWithDrafts } from "../client";
+import { taskPhase, type TaskWithDrafts } from "../client";
 import { Glyph } from "../icons";
 import {
-  getSession,
   holderOf,
   lockedBy as whyLocked,
   notify,
@@ -10,11 +9,12 @@ import {
   type Holder,
 } from "../state/store";
 import { toggleMarks, useMarks, useMarksShown } from "../state/marks";
-import { showAssistant, useAskShows } from "./state";
+import { showAssistant, stopWork, useAskShows } from "./state";
 import {
   countOf,
   Decide,
   ForeignActions,
+  stopTitle,
   useServer,
   yoursOf,
 } from "./task-card";
@@ -49,7 +49,7 @@ export function HolderBanner() {
           ? "New code waits for you"
           : `New code by ${who(holder)} waits for the window that asked. View only.`
         : phase === "asks_scope" && mine
-          ? `${who(holder)} asks for permission`
+          ? `${who(holder)} waits for your permission`
           : mine
             ? `${who(holder)} is working. You can edit when it is done.`
             : `${who(holder)} is editing. View only.`;
@@ -112,7 +112,11 @@ export function HolderBanner() {
       )}
       {!mine && task && holder.kind === "ai" && <ForeignActions task={task} />}
       {mine && task && phase !== "review" && (
-        <Button type="button" onClick={() => stop(task)}>
+        <Button
+          type="button"
+          title={stopTitle(!!task.expansion)}
+          onClick={() => stop(task)}
+        >
           <Glyph name="stop" size={12} />
           Stop
         </Button>
@@ -137,9 +141,7 @@ export function MarksToggle() {
   );
 }
 const stop = (task: TaskWithDrafts) =>
-  discardTask(getSession().client, task).catch((e: Error) =>
-    notify(e.message, "error"),
-  );
+  stopWork(task).catch((e: Error) => notify(e.message, "error"));
 
 /** The mark of the assistant, with a dot while something there waits for this person. */
 export function AssistantIcon() {

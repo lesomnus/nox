@@ -28,7 +28,7 @@ import {
   selectAll,
   useStudio,
 } from "../state/store";
-import { timeText } from "./progress";
+import { Elapsed, timeText } from "./progress";
 import { editTurn, refreshChats, retryTurn, useAssistant } from "./state";
 import { isMine, TaskCard, useServer } from "./task-card";
 
@@ -233,6 +233,7 @@ function Picture({ url, label }: { url: string; label: string }) {
 
 const endings: Partial<Record<NonNullable<ChatTurn["outcome"]>, string>> = {
   cancelled: "Stopped. Nothing was changed.",
+  stopped: "Stopped before you answered. What was done so far is in the draft.",
   interrupted: "Studio restarted during this request. Its draft was discarded.",
 };
 function Turn({
@@ -332,8 +333,10 @@ function Turn({
           )}
         </p>
       )}
+      {(!children || outcome === "stopped") && ending && (
+        <p className="card-line">{ending}</p>
+      )}
       {children}
-      {!children && ending && <p className="card-line">{ending}</p>}
       {usage && status === "done" && (
         <p className="usage" title={usageTitle(usage)}>
           {count(usage.input + usage.output)} tokens
@@ -356,7 +359,21 @@ const alone = new Set(["studio_edit", "studio_request_scope"]);
 /** Edits stand on their own. Reading and checking between them is one line. */
 function groups(parts: ChatPart[]) {
   const result: (ChatPart | ToolPart[])[] = [];
+  const asked = new Map(
+    parts.flatMap((p) =>
+      p.type === "tool" && p.name === "studio_request_scope"
+        ? [[p.title, p]]
+        : [],
+    ),
+  );
   for (const part of parts) {
+    // An agent elsewhere asks again until there is an answer. That is one question.
+    if (
+      part.type === "tool" &&
+      part.name === "studio_request_scope" &&
+      asked.get(part.title) !== part
+    )
+      continue;
     const last = result.at(-1);
     if (part.type !== "tool" || alone.has(part.name)) result.push(part);
     else if (Array.isArray(last)) last.push(part);
@@ -388,6 +405,7 @@ function Row({
   glyph = "check",
   title,
   open: initial,
+  aside,
   children,
 }: {
   state: ToolPart["state"];
@@ -395,6 +413,8 @@ function Row({
   glyph?: string;
   title: React.ReactNode;
   open?: boolean;
+  /** Stays in sight next to a long title. */
+  aside?: React.ReactNode;
   children?: React.ReactNode;
 }) {
   const [chosen, setChosen] = useState<boolean>();
@@ -426,6 +446,7 @@ function Row({
           />
         )}
         <span>{title}</span>
+        {aside}
         {children && <Glyph name="chevron" size={12} />}
       </Head>
       {open && <div className="tool-detail">{children}</div>}
@@ -477,12 +498,33 @@ function StepLink({
   );
 }
 
+/** A request for more permissions, with what became of it. The reason is one click away. */
+function Question({ part }: { part: ToolPart }) {
+  const { state, title, asks, at, detail, steps = [] } = part;
+  const waits = state === "running" && !!asks;
+  const text = waits
+    ? `Waiting for you to allow ${asks}`
+    : asks && detail && state === "done"
+      ? // “You allowed it”, or not.
+        detail.replace(/ it$/, "") + ` ${asks}`
+      : [title.replace(/\.$/, ""), detail].filter(Boolean).join(". ");
+  return (
+    <Row
+      state={state}
+      glyph="lock"
+      title={text}
+      aside={waits && <Elapsed since={at} />}
+    >
+      {steps.length > 0 && <p className="tool-reason">{steps.join(" ")}</p>}
+    </Row>
+  );
+}
+
 function Edit({ part, open }: { part: ToolPart; open: boolean }) {
   const { places } = part;
   const { state, title, steps = [], detail } = part;
   const several = steps.length > 1;
-  if (part.name === "studio_request_scope")
-    return <Row state={state} title={detail ? `${title} ${detail}.` : title} />;
+  if (part.name === "studio_request_scope") return <Question part={part} />;
   return (
     <Row
       state={state}

@@ -266,6 +266,27 @@ const scripts: Script[] = [
     },
   },
   {
+    // Has something to show already when it asks.
+    request: /and ask/i,
+    async run(use) {
+      const { path } = await target(use);
+      const { revision, layers } = await use("studio_read", { path });
+      const { id } = layers.find((l: Layer) => l.name === "Stack");
+      await edit(use, path, revision, [
+        { type: "set", id, name: "gap", value: 20 },
+      ]);
+      const { answer } = await use("studio_request_scope", {
+        reason: "The chart comes from another module.",
+        imports: ["charts"],
+        // Nobody answers that fast. In the chat this waits anyway.
+        wait_seconds: 1,
+      });
+      return answer === "approved"
+        ? "The gap is 20px, and I may use the chart now."
+        : "The gap is 20px. The chart needs your permission.";
+    },
+  },
+  {
     request: /wait/i,
     async run(use) {
       await use("studio_request_scope", { reason: "Waiting.", imports: ["x"] });
@@ -337,7 +358,11 @@ export class Scripted implements Provider {
       const call = `call-${++calls}`;
       turn.tool(call, name, input);
       const params = { name, arguments: input };
-      const result = await client.callTool(params, { signal: turn.signal });
+      const result = await client.callTool(params, {
+        signal: turn.signal,
+        // The client gives up after a minute, and a person can take longer to answer.
+        timeout: 2 ** 31 - 1,
+      });
       const parts = result.content as {
         text?: string;
         data?: string;

@@ -27,7 +27,7 @@ import { useDisconnected } from "../toolbar/connection";
 import { MarksToggle } from "./banner";
 import { ChangeInBox } from "./change-card";
 import { Markdown } from "./markdown";
-import { Elapsed, idsNow, statusOf, useRecall } from "./progress";
+import { Elapsed, idsNow, openRequest, statusOf, useRecall } from "./progress";
 import {
   askId,
   closeAsk,
@@ -53,6 +53,7 @@ import {
   RunCard,
   saveDraft,
   ScopeRequest,
+  stopTitle,
   useServer,
   yoursOf,
 } from "./task-card";
@@ -277,24 +278,25 @@ function Working({
   task: TaskWithDrafts | undefined;
 }) {
   const last = turn?.parts.at(-1);
+  const asking = turn && openRequest(turn);
   const streams = !!turn?.thought.trim() || last?.type === "text";
   return (
     <>
       <p className="ask-status">
         <ActivityDots className="working-dots" />
         {/* Text that is being written would be read out word by word. */}
-        <span role="status" aria-live={streams ? "off" : "polite"}>
-          {task?.expansion
-            ? "Waiting for your answer"
-            : turn
-              ? statusOf(turn)
-              : "Starting…"}
+        <span
+          role="status"
+          aria-live={streams ? "off" : "polite"}
+          data-asks={asking ? "" : undefined}
+        >
+          {turn ? statusOf(turn) : "Starting…"}
         </span>
-        {turn && <Elapsed turn={turn} />}
+        {turn && <Elapsed since={asking ? asking.at : turn.startedAt} />}
         {turn && chat && (
           <Button
             type="button"
-            title="Stop and discard this draft"
+            title={stopTitle(!!task?.expansion)}
             onClick={() => {
               // This button goes away, and the next request is written there.
               document.getElementById(askId)?.focus();
@@ -336,6 +338,11 @@ function Review({
           <div className="ask-text">
             <Markdown text={textOf(turn)} />
           </div>
+        )}
+        {turn?.outcome === "stopped" && (
+          <p className="card-hint">
+            Stopped before you answered. This is what was done so far.
+          </p>
         )}
         <RunCard task={task} />
       </div>

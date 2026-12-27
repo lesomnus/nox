@@ -39,7 +39,7 @@ import {
   useComponent,
   workElsewhere,
 } from "./state";
-import { useServer } from "./task-card";
+import { stopTitle, useServer } from "./task-card";
 
 /** The request with what it is about and what the agent may change. */
 export function Composer({
@@ -47,6 +47,7 @@ export function Composer({
   goesOn = false,
   byHand = 0,
   onStop,
+  asks = false,
   turn,
   disabled,
   label,
@@ -58,6 +59,8 @@ export function Composer({
   /** How many edits of this person the open draft has. */
   byHand?: number;
   onStop?: () => Promise<unknown>;
+  /** The agent waits for a permission. */
+  asks?: boolean;
   /** The message that the agent works on. */
   turn?: ChatTurn;
   /** Why nothing can be sent. */
@@ -237,8 +240,11 @@ export function Composer({
         <footer>
           {running && !away ? (
             <small>
-              {turn && <Elapsed turn={turn} />} · Your next message waits its
-              turn. Stopping discards the changes.
+              {turn && <Elapsed since={turn.startedAt} />} · Your next message
+              waits its turn.{" "}
+              {asks
+                ? "Stopping keeps the draft so far."
+                : "Stopping discards the changes."}
             </small>
           ) : goesOn ? (
             <small>Goes on with the open request and its permissions.</small>
@@ -271,7 +277,7 @@ export function Composer({
               type="button"
               variant="solid"
               className="composer-stop"
-              title="Stop and discard this draft"
+              title={stopTitle(asks)}
               onClick={onStop}
             >
               <Glyph name="stop" size={12} />
@@ -317,6 +323,7 @@ export function ChatComposer({ chat }: { chat: Chat }) {
       away={away?.paths.map(nameOf).join(", ")}
       byHand={task?.byHand.done.length}
       onStop={() => cancelChat(chat)}
+      asks={!!task?.expansion}
       turn={running ? state.turns.at(-1) : undefined}
     />
   );
