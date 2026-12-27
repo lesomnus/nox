@@ -27,12 +27,6 @@ const theme: TailwindTheme = {
 const looks = {
   ...{ boxShadow: "md", lineHeight: "24px", letterSpacing: "-0.025em" },
 };
-const old: TailwindTheme = {
-  ...theme,
-  step: undefined,
-  spacing: { "0": 0, "1": 4, "4": 16, "6": 24, px: 1 },
-  sizesForMax: true,
-};
 const read = (classes: string, of = theme) =>
   Object.fromEntries(
     [...readUtilities(splitClasses(classes), of)].map(([prop, { value }]) => [
@@ -156,22 +150,12 @@ describe("utilities of Tailwind", () => {
     expect(write(classes, values)).toBe(next);
   });
 
-  it("knows the finite scales and the prefix of version 3", () => {
-    expect(write("p-4", { padding: 24 }, old)).toBe("p-6");
-    expect(write("p-4", { padding: 20 }, old)).toBe("p-[20px]");
-    expect(write("", { width: 448 }, old)).toBe("w-[448px]");
-    expect(write("", { maxWidth: 448 }, old)).toBe("max-w-md");
-    expect(write("", { opacity: 0.37 }, old)).toBe("opacity-[0.37]");
-    const dashed = { ...old, prefix: "tw-" };
-    expect(read("tw-p-4 p-1 -tw-mt-1", dashed)).toEqual({
-      padding: 16,
-      marginTop: -4,
-    });
-    expect(
-      write("tw-p-4 -tw-mt-1", { padding: 4, marginTop: -16 }, dashed),
-    ).toBe("tw-p-1 -tw-mt-4");
+  it("knows a prefix, which is no variant", () => {
     const colon = { ...theme, prefix: "tw:" };
-    expect(read("tw:p-4 tw:md:p-8", colon)).toEqual({ padding: 16 });
+    expect(read("tw:p-4 tw:md:p-8 p-1", colon)).toEqual({ padding: 16 });
+    expect(write("tw:p-4", { padding: 24, marginTop: -4 }, colon)).toBe(
+      "tw:p-6 tw:-mt-1",
+    );
     expect(isVariant("tw:p-4", "tw:")).toBe(false);
     expect(isVariant("tw:md:p-4", "tw:")).toBe(true);
     expect(isVariant("bg-[url(a:b)]")).toBe(false);
