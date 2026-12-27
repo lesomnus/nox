@@ -3,7 +3,7 @@ import type { Layer } from "../../../../tooling/catalog";
 import { shiftSelection } from "../canvas/edits";
 import { stackAround } from "../canvas/around";
 import { reveal, revealWhenShown } from "../canvas/view";
-import { openable } from "../frame/protocol";
+import { isExpanded, openable } from "../frame/protocol";
 import { openAsk } from "../agent/state";
 import { showCode } from "../code/reveal";
 import { areSiblings, runOf, shiftCommands } from "./arrange";
@@ -364,7 +364,7 @@ export function selectionActions(): { label: string; items: Action[] }[] {
           disabled: !layer,
           run: () => reveal(state.selected),
         },
-        ...(single && openable.includes(layer.name)
+        ...(single && openable.includes(layer.name) && !isExpanded(layer)
           ? [
               {
                 label: state.opened.ids.includes(layer.id)

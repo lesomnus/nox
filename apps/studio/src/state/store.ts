@@ -59,7 +59,7 @@ import { load, save } from "./persist";
 import { textTaken } from "./guard";
 import { tellOpen } from "./circle";
 import { componentNamed, viewOf, type Focus } from "./component";
-import type { Alone } from "../frame/protocol";
+import { closable, isExpanded, type Alone } from "../frame/protocol";
 import {
   allow,
   forgetConsent,
@@ -1979,7 +1979,7 @@ export function lendOpened(container?: string, at = state.model.revision) {
   const { layers } = session.modelOf(at) ?? state.model;
   const own = ids.filter((id) => !lent.includes(id));
   const next = (container ? pathTo(layers, container) : [])
-    .filter((l) => l.name === "Dialog" || l.name === "Drawer")
+    .filter((l) => closable.includes(l.name) && !isExpanded(l))
     .flatMap((l) => nameIn(l.id, at, state.model.revision) || [])
     .filter((id) => !own.includes(id));
   if (next.join() !== lent.join())

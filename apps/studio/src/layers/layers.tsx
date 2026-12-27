@@ -20,7 +20,7 @@ import { shift } from "../state/shift";
 import { dom } from "../canvas/dom";
 import { enterSelection } from "../canvas/pick";
 import { reveal } from "../canvas/view";
-import { openable } from "../frame/protocol";
+import { isExpanded, openable } from "../frame/protocol";
 import {
   dragEdit,
   getState,
@@ -645,7 +645,7 @@ export function Layers() {
                   }
                   renaming={renaming === l.id}
                   exposed={
-                    design && openable.includes(l.name)
+                    design && openable.includes(l.name) && !isExpanded(l)
                       ? opened.includes(l.id)
                       : undefined
                   }

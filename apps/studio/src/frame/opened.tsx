@@ -1,8 +1,17 @@
-import { useSyncExternalStore, type ComponentType } from "react";
-import { Dialog, Drawer } from "@lesomnus/nox";
+import {
+  useSyncExternalStore,
+  type ComponentType,
+  type CSSProperties,
+} from "react";
+import * as Nox from "@lesomnus/nox";
 import { evaluated } from "../client/screen";
 
-type Props = { open?: boolean; "data-nox-node"?: string };
+type Props = {
+  open?: boolean;
+  expanded?: boolean;
+  style?: CSSProperties;
+  "data-nox-node"?: string;
+};
 
 let opened: readonly string[] = [];
 const listeners = new Set<() => void>();
@@ -20,20 +29,34 @@ export function keepOpen(ids: readonly string[]) {
   holdMenus();
 }
 
-function designed(Overlay: ComponentType<never>) {
+/** A component with other properties while it is kept open. */
+function designed(
+  Overlay: ComponentType<never>,
+  open: (props: Props) => Partial<Props>,
+) {
   const Component = Overlay as ComponentType<Props>;
   function Designed(props: Props) {
     const id = props["data-nox-node"] ?? "";
     const kept = useSyncExternalStore(subscribe, () => opened.includes(id));
-    return <Component {...props} open={kept || props.open} />;
+    return <Component {...props} {...(kept && open(props))} />;
   }
   Designed.displayName = Component.displayName ?? Component.name;
   return Designed;
 }
-const overlays = new Map<unknown, unknown>([
-  [Dialog, designed(Dialog as ComponentType<never>)],
-  [Drawer, designed(Drawer as ComponentType<never>)],
-]);
+const openings = {
+  Dialog: () => ({ open: true }),
+  Drawer: () => ({ open: true }),
+  CommentThread: () => ({ expanded: true }),
+  // They wait for the pointer, which the canvas keeps to itself.
+  CommentActions: ({ style }: Props) => ({ style: { ...style, opacity: 1 } }),
+};
+const overlays = new Map<unknown, unknown>(
+  Object.entries(openings).flatMap(([name, open]) => {
+    // An app can have a version of Nox without it.
+    const type = (Nox as Record<string, unknown>)[name];
+    return type ? [[type, designed(type as ComponentType<never>, open)]] : [];
+  }),
+);
 /** What an element of the screen renders. `jsx-dev-runtime` asks for each of them. */
 export function overlayOf<T>(type: T, props: unknown): T {
   const found = overlays.get(type);
@@ -53,7 +76,7 @@ function ownerOf(node: Element) {
     fiber = fiber.return ?? undefined;
   }
 }
-const menus = new Set(["ValueMenu", "DatePicker"]);
+const menus = new Set(["ValueMenu", "DatePicker", "ReactionPicker"]);
 const triggers = () => {
   const layers = evaluated()?.model.layers ?? [];
   const held = opened.filter((id) =>
