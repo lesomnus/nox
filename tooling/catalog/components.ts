@@ -71,8 +71,9 @@ const scrollBindings = {
 const scrollEvents = {
   onScroll: { signature: "(event: UIEvent) => void" },
 } as const;
-/** Of any other emoji, the app knows how many there are. */
+/** The usual ones. Any other emoji can be typed. */
 const reactionCounts = {
+  rest: count,
   kind: "object",
   fields: Object.fromEntries(
     ["👍", "❤️", "🎉", "😄", "👀", "🚀"].map((emoji) => [emoji, count]),

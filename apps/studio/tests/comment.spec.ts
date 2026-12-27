@@ -203,6 +203,7 @@ export default function Talk() {
     await show.click();
     await expect(notice).toBeVisible();
     await layer(studio, "CommentThread").click();
+    await expect(notice).toHaveCount(0);
     await add(studio, page, "comment");
     await expect(replies).toHaveCount(2);
     expect(studio.read()).toContain("expanded={false}");
@@ -267,5 +268,94 @@ export default function Talk() {
     await expect(pill).toHaveAttribute("aria-pressed", "true");
     await pill.click();
     await expect(pill).toHaveCount(0);
+  });
+});
+
+test.describe("a comment with everything in it", () => {
+  test.use({
+    source: `import { Comment, CommentReactions, Stack } from "@lesomnus/nox";
+
+export default function Talk() {
+  return (
+    <Stack padding={24}>
+      <Comment
+        author="Mina"
+        reactions={
+          <CommentReactions
+            reactions={{ "👍": 2, "🎉": 1 }}
+            onToggle={() => {}}
+          />
+        }
+      >
+        Hello
+      </Comment>
+    </Stack>
+  );
+}
+`,
+  });
+  test("counts any emoji that somebody types, after the others", async ({
+    studio,
+    page,
+  }) => {
+    const source = studio.read();
+    await studio
+      .layers()
+      .filter({ hasText: "CommentReactions" })
+      .last()
+      .click();
+    const own = page.getByRole("textbox", {
+      name: "Another name in Reactions",
+    });
+    await own.fill("🔥");
+    await own.press("Enter");
+    const more = source.replace('"🎉": 1 }', '"🎉": 1, "🔥": 1 }');
+    await studio.saved(more);
+    await expect(
+      studio.screen().getByRole("button", { name: "React with 🔥" }),
+    ).toHaveText("🔥 1");
+    await expect(own).toHaveValue("");
+    // One of the list goes to the end as well, although the list has it in front.
+    await page.getByRole("button", { name: "Add to Reactions" }).click();
+    await page.getByRole("menuitem", { name: "❤️" }).click();
+    const all = more.replace('"🔥": 1 }', '"🔥": 1, "❤️": 1 }');
+    await studio.saved(all);
+    const count = page.getByRole("spinbutton", { name: "Reactions 🔥" });
+    await count.fill("4");
+    await count.press("Enter");
+    await studio.saved(all.replace('"🔥": 1', '"🔥": 4'));
+
+    for (const [name, problem] of [
+      ["🔥", "🔥 is there already."],
+      ["a b", "Type an emoji, or a short name without spaces."],
+    ]) {
+      await own.fill(name);
+      await own.press("Enter");
+      await expect(page.getByRole("alert")).toHaveText(problem);
+    }
+    await own.press("Escape");
+    await expect(own).toHaveValue("");
+    await expect(page.getByRole("alert")).toHaveCount(0);
+  });
+
+  test("offers first what a place is for", async ({ studio, page }) => {
+    await layer(studio, "Hello").click();
+    const insert = (slot: string) =>
+      region(page, "Slots").getByRole("button", {
+        name: `Insert into ${slot}`,
+        exact: true,
+      });
+    await insert("actions").click();
+    await expect(first(page)).toHaveAttribute("aria-label", "Comment actions");
+    await page.keyboard.press("Enter");
+    await expect.poll(studio.read).toContain("actions={");
+    await studio.saved(studio.read());
+    // Whatever somebody types still counts for more.
+    await layer(studio, "Hello").click();
+    await insert("avatar").click();
+    await page
+      .getByRole("combobox", { name: "Find a component" })
+      .fill("stack");
+    await expect(first(page)).toHaveAttribute("aria-label", "Stack");
   });
 });

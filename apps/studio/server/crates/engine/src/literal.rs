@@ -66,10 +66,20 @@ fn member_of<'s>(spec: &'s Spec, name: &str) -> Option<&'s Spec> {
     if name == "width" && spec.kind == Kind::Breakpoints {
         return Some(&WIDTH);
     }
-    spec.fields
-        .iter()
-        .find(|(n, _)| n == name)
-        .map(|(_, spec)| spec)
+    let known = spec.fields.iter().find(|(n, _)| n == name);
+    known.map(|(_, spec)| spec).or_else(|| {
+        let rest = spec.rest.as_deref();
+        rest.filter(|_| is_rest_name(name))
+    })
+}
+
+/// Whether a member that `rest` is about can have this name. Digits would be the place in a list,
+/// and a slash ends a name in a path.
+fn is_rest_name(name: &str) -> bool {
+    (1..=32).contains(&name.encode_utf16().count())
+        && !name.contains(|c: char| c <= ' ' || c == '/')
+        && !name.bytes().all(|b| b.is_ascii_digit())
+        && name != "__proto__"
 }
 
 /// One of several objects, once the member that tells them apart has one of its values.
@@ -514,6 +524,8 @@ impl<'d> Structure<'d> {
                 let place = p.name.as_deref().and_then(order);
                 place.is_some() && place < own
             });
+            // Where any name can be, the order is up to whoever writes them.
+            let before = before.filter(|_| spec.rest.is_none());
             let at = before.map_or(holder.parts.len(), |i| i + 1);
             let text = format!("{}: {}", print::name(name), print::nested(value));
             return Ok(Some(holder.inner.insert_item(at, &text)));

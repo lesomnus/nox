@@ -953,6 +953,18 @@
   color: inherit;
   background: var(--ui-hover);
 }
+.structure-own {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.structure-own input {
+  flex: 1;
+  min-width: 0;
+}
+.structure-own .field-note {
+  flex-basis: 100%;
+}
 .locked[data-unset] {
   opacity: 0.7;
 }

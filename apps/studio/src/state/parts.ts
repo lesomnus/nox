@@ -8,6 +8,8 @@ import type {
   Variant,
 } from "../../../../tooling/catalog";
 
+import { memberOf } from "../../../../tooling/catalog/fields";
+
 /**
  * A part of a property is edited like a property of its own, by a name with its path:
  * `below/0/columns` are the columns of the first rule.
@@ -41,13 +43,21 @@ export function variantOf(
   return cases.find((c) => c.value === value);
 }
 /** The members that an object with these parts can have. */
-export const membersOf = (
+export function membersOf(
   spec: PropField | undefined,
   parts: readonly Part[] | undefined,
-): Readonly<Record<string, PropField>> =>
-  spec?.kind !== "object"
-    ? {}
-    : (variantOf(spec, parts)?.fields ?? spec.fields);
+): Readonly<Record<string, PropField>> {
+  if (spec?.kind !== "object") return {};
+  const own = variantOf(spec, parts)?.fields;
+  if (own) return own;
+  if (!spec.rest) return spec.fields;
+  const added = (parts ?? []).flatMap(({ name }) => {
+    const field = name === undefined ? undefined : memberOf(spec, name);
+    return field ? [[name, field] as const] : [];
+  });
+  // As they are in the file.
+  return { ...Object.fromEntries(added), ...spec.fields };
+}
 
 const at = (parts: readonly Part[] | undefined, step: string | number) =>
   typeof step === "number"
@@ -74,7 +84,7 @@ export function partOf(
         spec?.kind === "object"
           ? Object.hasOwn(members, step)
             ? members[step]
-            : undefined
+            : memberOf(spec, step)
           : step === "width"
             ? width
             : responsiveFields(spec as Property)[step];
