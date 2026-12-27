@@ -112,17 +112,14 @@
         const light = matchMedia("(prefers-color-scheme: light)").matches;
         if (theme === "light" || (theme === "system" && light))
           boot.dataset.theme = "light";
-        window.bootFailed = () => {
-          boot.dataset.failed = "";
-          document.getElementById("boot-title").textContent =
-            "Studio could not load";
-          const text = document.getElementById("boot-text");
-          text.className = "";
-          text.textContent =
-            "Look at the terminal that runs Studio, then reload this page.";
-        };
       }
     </script>
-    <script type="module" src="/src/main.tsx" onerror="bootFailed()"></script>
+    <!-- What keeps the document alive. -->
+    <!-- The connection to the dev server. -->
+    <script
+      type="module"
+      src="/src/main.tsx"
+      onerror="__noxBoot.failed()"
+    ></script>
   </body>
 </html>

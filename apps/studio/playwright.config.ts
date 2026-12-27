@@ -10,6 +10,9 @@ export default defineConfig({
   timeout: 120_000,
   expect: { timeout: 10_000 },
   use: {
+    // Studio has one for the time that no server answers, and `page.route` does not see what goes
+    // through it. `blank.spec.ts` is about that time.
+    serviceWorkers: "block",
     launchOptions: { executablePath: process.env.NOX_CHROMIUM },
   },
 });

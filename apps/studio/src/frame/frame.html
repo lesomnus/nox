@@ -13,6 +13,12 @@
   </head>
   <body>
     <div id="root"></div>
-    <script type="module" src="/src/frame/main.tsx"></script>
+    <!-- What keeps the document alive. -->
+    <!-- The connection to the dev server. -->
+    <script
+      type="module"
+      src="/src/frame/main.tsx"
+      onerror="__noxBoot.failed()"
+    ></script>
   </body>
 </html>
