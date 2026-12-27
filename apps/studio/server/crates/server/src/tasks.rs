@@ -315,6 +315,9 @@ pub struct Task {
     /// All that was asked for, if the summary is only the start of it.
     #[serde(default)]
     request: Option<String>,
+    /// What the page knows about the last request and the person did not write.
+    #[serde(default)]
+    context: Option<String>,
     actor: Actor,
     approver: String,
     /// Digests of the keys of that session and of those before it in the same window, by which the
@@ -542,6 +545,7 @@ impl Task {
             "id": self.id,
             "summary": self.summary,
             "request": self.request,
+            "context": self.context,
             "actor": self.actor.id,
             // The session itself may be gone by now.
             "by": { "kind": self.actor.kind, "label": self.actor.label },
@@ -657,6 +661,13 @@ fn asks(edits: &[Edit]) -> (Vec<CodeKind>, Vec<String>) {
     (code, imports.into_iter().collect())
 }
 
+fn check_context(context: Option<&str>) -> Outcome<()> {
+    if context.is_some_and(|c| c.is_empty() || c.len() > REQUEST_LIMIT) {
+        return Err(invalid("The context must have 1 to 64000 bytes."));
+    }
+    Ok(())
+}
+
 /// What the engine may change in a document for a request that edits and saves at once.
 pub(crate) fn scope_of_run(all: &[Edit], own: &[&Edit], document: &str) -> Option<Scope> {
     let operations: BTreeSet<_> = all.iter().flat_map(Edit::operations).collect();
@@ -734,6 +745,7 @@ impl Core {
         if (request.as_ref()).is_some_and(|r| r.is_empty() || r.len() > REQUEST_LIMIT) {
             return Err(invalid("The request must have 1 to 64000 bytes."));
         }
+        check_context(params.context.as_deref())?;
         let allowed = Permissions::new(
             params.targets,
             params.operations,
@@ -793,6 +805,7 @@ impl Core {
             id,
             summary: params.summary,
             request,
+            context: params.context,
             review: params.review && actor.id != caller.id,
             actor,
             approver: caller.id.clone(),
@@ -1557,6 +1570,7 @@ impl Core {
                 actor: None,
                 targets: leases.iter().map(|l| Target::whole(&l.document)).collect(),
                 request: None,
+                context: None,
                 operations: operations.into_iter().collect(),
                 code,
                 imports,

@@ -469,6 +469,8 @@ pub struct TaskBegin {
     pub summary: String,
     /// All that is asked of an AI session, if the summary is only the start of it.
     pub request: Option<String>,
+    /// What the page knows about the request and the person did not write.
+    pub context: Option<String>,
     /// The session that will work on the task. Omitted: the caller.
     pub actor: Option<String>,
     pub targets: Vec<Target>,
@@ -728,6 +730,8 @@ pub struct TaskContinue {
     pub actor: String,
     /// What the person asks for next.
     pub request: Option<String>,
+    /// As for `task.begin`. It takes the place of what was there.
+    pub context: Option<String>,
 }
 
 /// Brings back what still fits of a cancelled task, as a draft for the file as it is now.

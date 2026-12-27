@@ -95,7 +95,7 @@ pub fn list() -> Vec<Value> {
         tool(
             "studio_task",
             "Show my task",
-            "Shows the task a person delegated to you: the request, the files and parts you may change, the kinds of change and imports you may use, whether your code may run in the preview yet, and any open question to the person. Call it first. Reading a task accepts it.",
+            "Shows the task a person delegated to you: the request, the files and parts you may change, the kinds of change and imports you may use, whether your code may run in the preview yet, and any open question to the person. `context` is what Studio found for the request and how to use it, such as the values that a request to tidy up is about. Call it first. Reading a task accepts it.",
             json!({ "task": task, "wait_seconds": wait("a person to delegate a task, or to ask for more on the one they review") }),
             json!({ "readOnly": true }),
         ),
@@ -502,6 +502,7 @@ fn task_view(state: &Value, task: &Value) -> Value {
         "task": task["id"],
         "request": request_of(task),
         "asked_since": task["followUps"],
+        "context": task["context"],
         "state": match task["asked"].as_bool() {
             Some(true) => "the person asks for more: see the last of asked_since",
             _ => task["state"].as_str().unwrap_or_default(),

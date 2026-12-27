@@ -784,12 +784,14 @@ export function ProfileCard({ wide }: { wide: boolean }) {
       expect(current(human, task.id).state).toBe("submitted"),
     );
     const waiting = use("studio_task", { wait_seconds: 20 });
-    await askForMore(human, current(human, task.id), "Even more room");
+    const now = current(human, task.id);
+    await askForMore(human, now, "Even more room", "What was found");
     const view = await waiting;
     expect(view).toMatchObject({
       task: task.id,
       request: "More room",
       asked_since: ["Even more room"],
+      context: "What was found",
     });
     expect(view.state).toContain("asks for more");
     await set(32);
@@ -805,6 +807,7 @@ export function ProfileCard({ wide }: { wide: boolean }) {
     );
     // An answer needs no other edit.
     await askForMore(human, current(human, task.id), "Is that all?");
+    expect(await use("studio_task")).not.toHaveProperty("context");
     await use("studio_commit", { note: "Yes." });
     await vi.waitFor(() =>
       expect(current(human, task.id)).toMatchObject({
