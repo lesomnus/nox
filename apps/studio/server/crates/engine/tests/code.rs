@@ -193,6 +193,8 @@ fn a_replacement_changes_nothing_outside_its_range() {
     let sources = sources();
     let mut random = Random(0x9e37_79b9_7f4a_7c15);
     let mut done = HashMap::new();
+    // The layout of JSX can put parentheses around it.
+    let bare = |text: &str| text.replace([' ', '\r', '\n', '(', ')'], "");
     for _ in 0..400 {
         let source = random.pick(&sources);
         let handles = ranges(source, &everything()).unwrap();
@@ -220,7 +222,12 @@ fn a_replacement_changes_nothing_outside_its_range() {
             Ok(edited) => {
                 let before = &source[..handle.range.start];
                 let after = &source[handle.range.end..];
-                assert_eq!(edited.source, format!("{before}{text}{after}"));
+                let wanted = format!("{before}{text}{after}");
+                if matches!(handle.kind, RangeKind::Jsx | RangeKind::Element) {
+                    assert_eq!(bare(&edited.source), bare(&wanted));
+                } else {
+                    assert_eq!(edited.source, wanted);
+                }
                 assert!(
                     edited
                         .summary
@@ -530,7 +537,7 @@ fn deep_nesting_is_refused_without_overflowing() {
         .rev()
         .find_map(|depth| set("[".repeat(depth) + &"]".repeat(depth)).ok());
     let deep = deep.unwrap();
-    assert!(deep.source.contains(&"[".repeat(100)));
+    assert!(deep.source.matches('[').count() > 100);
     assert_eq!(inspect(&deep.source, FILE).layers.len(), 4);
     assert_eq!(outline(&deep.source, FILE).symbols.len(), 6);
 }
@@ -727,5 +734,50 @@ fn code_next_to_parentheses_is_logic() {
         "open && ((<p>a</p>), g)",
     ] {
         assert_eq!(replace(&code(logic)), Err("operation_denied"), "{logic}");
+    }
+}
+
+/// What code gets as its layout. Prettier checks the outputs in `code-layout.test.ts`, which also
+/// says how to make new ones.
+#[test]
+fn matches_the_layouts() {
+    let own = concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../../../fixtures/engine/code/layout.json"
+    );
+    let file = std::env::var("CODE_LAYOUT").unwrap_or_else(|_| own.into());
+    let mut cases: Vec<Json> =
+        serde_json::from_str(&std::fs::read_to_string(&file).unwrap()).unwrap();
+    let update = std::env::var("UPDATE_CODE_LAYOUT").is_ok();
+    for case in &mut cases {
+        let source = case["source"].as_str().unwrap();
+        let mut catalog = Catalog::default();
+        catalog.format = serde_json::from_value(json!({ "default": case["format"] })).unwrap();
+        let mut command = case["command"].clone();
+        if command["type"] == "replace_range" {
+            // A fragment has none, which is refused.
+            let handles = ranges(source, &everything()).unwrap();
+            let is_wanted = |handle: &&RangeHandle| {
+                handle.kind == RangeKind::Element
+                    && handle.node.as_deref() == command["range"].as_str()
+            };
+            if let Some(found) = handles.iter().find(is_wanted) {
+                command["range"] = found.id.clone().into();
+            }
+        }
+        let command: EditCommand = serde_json::from_value(command).unwrap();
+        let edited = Engine::new(catalog).edit_batch(source, FILE, &everything(), &[command]);
+        let output = edited.ok().map(|edited| edited.source);
+        let case = case.as_object_mut().unwrap();
+        if update {
+            case.shift_remove("output");
+            case.extend(output.map(|output| ("output".into(), output.into())));
+        } else {
+            assert_eq!(case.get("output").and_then(Json::as_str), output.as_deref());
+        }
+    }
+    if update {
+        let text = serde_json::to_string_pretty(&cases).unwrap();
+        std::fs::write(file, text + "\n").unwrap();
     }
 }
