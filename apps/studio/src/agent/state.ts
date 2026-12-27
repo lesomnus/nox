@@ -1,6 +1,8 @@
 import { keepPicture } from "./before";
 import { useSyncExternalStore } from "react";
 import {
+  askForMore,
+  type StudioClient,
   adoptTask,
   agentStatus,
   Chat,
@@ -259,8 +261,8 @@ function publish() {
   if (lent) return publishing;
   const { client, document } = getSession();
   const { model } = getState();
-  const node = meant().at(-1);
-  const key = JSON.stringify([document, model.revision, node]);
+  const nodes = meant();
+  const key = JSON.stringify([document, model.revision, nodes]);
   if (key === published) return publishing;
   published = key;
   publishing = publishing.then(async () => {
@@ -270,7 +272,9 @@ function publish() {
       const selection = await publishSelection(client, {
         document,
         revision,
-        node,
+        node: nodes.at(-1),
+        // The server takes so many. Nobody means each of more.
+        others: nodes.slice(0, -1).slice(-99),
       });
       if (key === published) set({ selection });
     } catch {
@@ -683,6 +687,15 @@ async function widen(scope: Permissions, mentions: Mention[]) {
   return { ...scope, targets };
 }
 
+/** The draft of another agent that this page reviews. The next request is about it. */
+export const reviewed = (client: StudioClient, actor: string) =>
+  client.state?.tasks.find(
+    (t) =>
+      t.actor === actor &&
+      t.state === "submitted" &&
+      t.approver === client.session,
+  );
+
 /** Sends a request with the scope on the screen, to the chat or to an agent elsewhere. */
 export async function send(
   text: string,
@@ -749,7 +762,12 @@ export async function send(
         m.kind === "file" ? m.path : `${m.label ?? m.name} (${m.node})`,
       );
       const summary = [prompt, points.join(", ")].filter(Boolean).join(" — ");
-      await delegateTask(client, { summary, actor: external, scope: wide });
+      const waits = reviewed(client, external);
+      if (waits) {
+        await settleEdits();
+        await askForMore(client, waits, summary);
+      } else
+        await delegateTask(client, { summary, actor: external, scope: wide });
     } else if (chat) await chat.send(prompt, wide, extras);
     else {
       const typing = document.activeElement?.id === composer;

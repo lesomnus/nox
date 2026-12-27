@@ -74,7 +74,10 @@ export async function outsideAgent(
     },
     /** Changes a file in its latest version. */
     async edit(path: string, commands: (ids: Ids) => object[]) {
-      const { revision, layers } = await use("studio_read", { path });
+      const { revision, layers } = await use("studio_read", {
+        path,
+        include: ["layers"],
+      });
       const id = (name: string, index = 0) =>
         (layers as { id: string; name: string }[]).filter(
           (l) => l.name === name,

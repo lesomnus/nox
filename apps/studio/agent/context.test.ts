@@ -19,6 +19,9 @@ it("tells every component with its properties in a small text", () => {
     /- Dialog .*\bopen\b.*in code .*onClose: `\(\) => void`/,
   );
   expect(text).toContain("space (xs, sm, md, lg, xl)");
+  // What a preset adds, without the texts in it.
+  expect(text).toContain('- column: `<Stack gap="sm" />`');
+  expect(text).toMatch(/- card: `<Box .*\/>` with Stack, Text/);
   expect(text.length).toBeLessThan(13_000);
 });
 
@@ -70,6 +73,21 @@ export default function Screen() {
   expect(about("Screen")[2]).toBe(about()[2]);
   expect(about("Card")[2]).toBe("n0 Text :2");
   expect(about("Card")[1]).toBe("");
+});
+
+it("tells which layers a command has to name a scope for", () => {
+  const source = `import { Stack, Text } from "@lesomnus/nox";
+export default function Screen({ rest }) {
+  return <Stack>{[1].map((i) => <Text key={i}>A</Text>)}<Text {...rest} /></Stack>;
+}`;
+  const { wire: model } = inspect(source, "a.tsx");
+  const text = screenText(
+    { path: "a.tsx", revision: "r1", source, model },
+    { operations: ["set"], code: [], imports: [] },
+    ["a.tsx"],
+  );
+  expect(text).toContain("  n1 Text :3 [scope: template]\n");
+  expect(text).toContain("  n2 Text :3 [locked: Spread props]\n");
 });
 
 it("leaves a long file to the tool that reads parts of it", () => {

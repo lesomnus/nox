@@ -10,9 +10,10 @@ import { Claude, DEFAULT_MODEL } from "./claude";
 import { AgentRunner } from "./runner";
 import { PIXEL, pretendCanvas, PROFILE, Workspace } from "./testing";
 
+type Schema = { properties?: Record<string, unknown> };
 type Body = {
   model: string;
-  tools?: { name: string; description?: string }[];
+  tools?: { name: string; description?: string; input_schema: Schema }[];
   system?: string | { text: string }[];
   thinking?: unknown;
   output_config?: unknown;
@@ -47,7 +48,16 @@ function readable(body: Body) {
         "$1[and the other components]\n",
       ),
     "# Tools",
-    ...tools!.map((t) => `${t.name}: ${t.description?.split("\n")[0]}`),
+    // With what they take, because that is a good part of the request.
+    ...tools!.map(({ name, description, input_schema }) => {
+      const { properties = {}, ...rest } = input_schema;
+      const lines = Object.entries(properties).map(
+        ([key, value]) => `${key}: ${JSON.stringify(value)}`,
+      );
+      return [`${name}: ${description}`, ...lines, JSON.stringify(rest)].join(
+        "\n",
+      );
+    }),
     ...messages.flatMap(({ role, content }) => [
       `# ${role}`,
       // What Claude Code tells about the machine and the day.
@@ -223,7 +233,7 @@ describe("Claude provider", options, () => {
       const names = tools!.map((t) => t.name);
       // Claude Code adds this one for itself. It does nothing.
       const own = names.filter((n) => n !== "DeferredToolPlaceholder");
-      expect(own).toHaveLength(13);
+      expect(own).toHaveLength(12);
       expect(own.every((n) => n.startsWith("mcp__nox-studio__"))).toBe(true);
     }
     // What the model gets to know before it does anything. Read a change of it like a change of code.

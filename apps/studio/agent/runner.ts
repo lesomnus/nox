@@ -24,7 +24,7 @@ import type {
 } from "../src/client/chat";
 import { StudioClient } from "../src/client/client";
 import { shorten as summaryOf } from "../src/client/review";
-import { StudioError } from "../src/client/protocol";
+import { StudioError, type Task } from "../src/client/protocol";
 import { isActive, type TaskWithDrafts } from "../src/client/state";
 import { mcpAdapter, type EditServer } from "../vite/edit-server";
 import { Claude } from "./claude";
@@ -32,6 +32,7 @@ import { readCatalog, screenText } from "./context";
 import { keepPicture, readPicture, type Picture } from "./pictures";
 import {
   buildPrompt,
+  edits,
   standing,
   systemFor,
   toolAnswer,
@@ -42,7 +43,7 @@ import {
 } from "./prompt";
 import type { Provider } from "./provider";
 import { Scripted } from "./scripted";
-import { askedFor, describeEdit, Layers, pasted } from "./steps";
+import { askedFor, describeEdit, Layers } from "./steps";
 
 const PROMPT_LIMIT = 20_000;
 const RUNNING_LIMIT = 4;
@@ -553,7 +554,8 @@ export class AgentRunner {
       if (text !== shown) emit({ type: "task", ...event });
       shown = text;
       // The person took the files back or discarded the task.
-      if (state === "cancelled" || state === "rolled_back") stop();
+      if (state === "cancelled" || (state === "rolled_back" && !answered(now)))
+        stop();
     };
     const said = new Words((delta) => emit({ type: "text", delta }));
     const thought = new Words((delta) => emit({ type: "thought", delta }));
@@ -571,6 +573,8 @@ export class AgentRunner {
     >();
     const layers = new Layers();
     let failure: string | undefined;
+    /** What the agent said by ending its task, if it says nothing after. */
+    let answer = "";
     let unwatch = () => {};
     let renewal: ReturnType<typeof setInterval> | undefined;
     try {
@@ -601,6 +605,7 @@ export class AgentRunner {
           },
           signal: abort.signal,
           text: (delta) => {
+            if (delta) answer = "";
             thought.flush();
             said.add(delta);
           },
@@ -617,10 +622,9 @@ export class AgentRunner {
                 : undefined;
             const { reason } = (input ?? {}) as { reason?: unknown };
             const { revision } = (input ?? {}) as { revision?: unknown };
-            const { steps, groups } =
-              name === "studio_edit"
-                ? describeEdit(input, layers.of(revision))
-                : { steps: asks ? [String(reason)] : [], groups: [] };
+            const { steps, groups } = edits(name, input)
+              ? describeEdit(input, layers.of(revision))
+              : { steps: asks ? [String(reason)] : [], groups: [] };
             const title = asks ? `Asked for ${asks}` : toolTitle(name, input);
             const tool = {
               name,
@@ -647,18 +651,20 @@ export class AgentRunner {
             const given = tools.get(call);
             if (!given) return;
             const { input, ...tool } = given;
-            if (!failed) layers.hear(result);
-            const found = failed
+            const { revision } = (input ?? {}) as { revision?: unknown };
+            if (!failed) layers.hear(result, revision);
+            const places = failed
               ? undefined
               : toolPlaces(tool.name, input, result);
-            const places = pasted(input, found, layers.of(found?.revision));
             let image: string | undefined;
             try {
               if (picture) image = keepPicture(this.pictures(chat.id), picture);
             } catch {
               // The agent has seen it. Only the chat goes without.
             }
-            if (!failed && /_(?:edit|undo)$/.test(tool.name) && task)
+            if (!failed && tool.name === "studio_commit")
+              answer = String((input as { note?: string })?.note ?? "");
+            if (!failed && /_(?:read|edit|undo)$/.test(tool.name) && task)
               void this.learn(client, task.id, layers);
             const detail = failed
               ? toolProblem(result)
@@ -700,6 +706,8 @@ export class AgentRunner {
     unwatch();
     turn.signal.removeEventListener("abort", stop);
     if (task) watch();
+    if (outcome === "answered" && answer && said.last.trim() !== answer.trim())
+      emit({ type: "text", delta: answer });
     if (failure) {
       this.options.log?.error(`The chat agent failed: ${failure}`);
       emit({ type: "error", message: failure });
@@ -800,6 +808,7 @@ export class AgentRunner {
   ): Promise<Outcome> {
     const { task } = await client.call("task.read", { task: id });
     if (task.state === "committed") return "saved";
+    if (answered(task)) return "answered";
     if (!isActive(task)) return "cancelled";
     // Nobody said no to what is there. The person only did not want to answer the question.
     const unanswered = discard && !!task.expansion && !!task.changes.length;
@@ -877,6 +886,10 @@ export class AgentRunner {
     }
   }
 }
+
+/** The agent ended the task with an answer in place of a change. */
+const answered = ({ state, reason }: Task) =>
+  state === "rolled_back" && reason === "answered";
 
 const lastTask = (events: ChatEvent[]) =>
   [...events].reverse().find((e) => e.type === "task")?.task ?? null;

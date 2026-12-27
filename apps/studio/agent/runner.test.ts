@@ -118,6 +118,17 @@ describe("chats", options, () => {
     });
   const read = () => workspace.read("profile.tsx");
 
+  it("shows the answer of an agent that changed nothing", async () => {
+    await start();
+    const talk = await chat("Link it to our office");
+    expect(await ended(talk)).toBe("answered");
+    const said = last(talk).parts.filter((p) => p.type === "text");
+    expect(said).toEqual([
+      expect.objectContaining({ text: "What is the address of your office?" }),
+    ]);
+    expect(read()).toBe(PROFILE);
+  });
+
   it("edits, waits for review, goes on with the same task, and saves once", async () => {
     await start();
     expect(await agentStatus(agent())).toMatchObject({

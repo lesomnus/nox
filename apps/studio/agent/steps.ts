@@ -1,7 +1,8 @@
 // What the agent does, in the words of somebody who does not read code.
 
-import type { Places, StepGroup } from "../src/client/chat";
+import type { StepGroup } from "../src/client/chat";
 import type { WireModel } from "../../../tooling/catalog";
+import { listed, moves, type Answer } from "./prompt";
 
 const list = (items: string[]) =>
   items.length > 1
@@ -39,6 +40,8 @@ export function askedFor(input: unknown) {
 type Known = { id: string; name: string; label?: string; depth: number };
 type Read = { revision: string; model: WireModel };
 
+const order = ({ id }: Known) => Number(id.slice(1));
+
 /** The layers of every version that the agent can name, so that a step can say which one it means. */
 export class Layers {
   private versions = new Map<string, Known[]>();
@@ -49,28 +52,48 @@ export class Layers {
       this.versions.set(revision, model.layers as Known[]);
   }
 
-  /** What a tool returned. It has less, but it is there at once. */
-  hear(result: string) {
+  /** What a tool returned. It has less, but it is there at once. `from` is what an edit began with. */
+  hear(result: string, from?: unknown) {
     try {
-      const { revision, layers } = JSON.parse(result);
-      if (typeof revision !== "string" || !Array.isArray(layers)) return;
-      if (this.versions.has(revision)) return;
-      this.versions.set(
-        revision,
-        layers.map(({ id, name, depth, properties = {} }) => {
-          const { content, label, title, "aria-label": aria } = properties;
-          const said = content ?? label ?? title ?? aria;
-          return {
-            id,
-            name,
-            depth,
-            ...(typeof said === "string" && { label: said }),
-          };
-        }),
-      );
+      const answer: Answer = JSON.parse(result);
+      for (const file of answer.files ?? [answer]) this.take(file, from);
     } catch {
       // Not every tool returns JSON with layers.
     }
+  }
+
+  private take(answer: Answer, from: unknown) {
+    const { revision, layers } = answer;
+    if (typeof revision !== "string" || !Array.isArray(layers)) return;
+    if (this.versions.has(revision)) return;
+    const told = layers
+      .flatMap(listed)
+      .map(({ id, name, depth = 0, properties = {} }): Known => {
+        const { content, label, title, "aria-label": aria } = properties;
+        const said = content ?? label ?? title ?? aria;
+        return {
+          id,
+          name,
+          depth,
+          ...(typeof said === "string" && { label: said }),
+        };
+      });
+    if (from === undefined) return void this.versions.set(revision, told);
+    // An edit tells only what it changed.
+    const moved = moves(answer);
+    const now = this.of(from).flatMap((layer) => {
+      const id = moved(layer.id);
+      return id ? [{ ...layer, id }] : [];
+    });
+    for (const layer of told) {
+      const at = now.findIndex((l) => l.id === layer.id);
+      const next = now.findIndex(
+        (l) => l.id[0] === layer.id[0] && order(l) > order(layer),
+      );
+      if (at >= 0) now[at] = layer;
+      else now.splice(next < 0 ? now.length : next, 0, layer);
+    }
+    this.versions.set(revision, now);
   }
 
   of(revision: unknown): readonly Known[] {
@@ -406,31 +429,6 @@ const flat = (all: unknown): Command[] =>
       ? flat(c.commands)
       : [(isObject(c) ? c : {}) as Command],
   );
-
-/** Puts what `paste` made in place of the container that it went into. */
-export function pasted(
-  input: unknown,
-  places: Places | undefined,
-  layers: readonly Known[],
-): Places | undefined {
-  const commands = flat(
-    (input as { commands?: unknown } | undefined)?.commands,
-  );
-  if (!places || commands.length !== places.nodes.length) return places;
-  const nodes = places.nodes.map((node, i) => {
-    const { type, source, index } = commands[i];
-    const parent = layers.find((l) => l.id === node);
-    if (type !== "paste" || !parent) return node;
-    const inside = childrenOf(layers, parent);
-    const name = elementIn(source);
-    const made =
-      typeof index === "number"
-        ? inside[index]
-        : inside.filter((l) => l.name === name).at(-1);
-    return made?.name === name ? made.id : node;
-  });
-  return { ...places, nodes };
-}
 
 /** What an edit does, one line per command, and the same with everything alike told at once. */
 export function describeEdit(input: unknown, layers: readonly Known[]) {

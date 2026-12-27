@@ -104,20 +104,19 @@ pub fn catalog(names: &[&str], own: Option<&str>) -> Result<Value, String> {
     let of_app = list(&catalog["project"]["components"]);
     components.extend(of_app.iter().cloned());
     if names.is_empty() {
-        let brief = |c: &Value| {
-            let fields = c["fields"].as_array().cloned().unwrap_or_default();
-            let properties: Vec<_> = fields.iter().map(|f| f["name"].clone()).collect();
-            json!({ "name": c["name"], "container": c["container"], "properties": properties })
-        };
-        let preset = |p: &Value| json!({ "name": p["name"], "component": p["component"] });
-        let presets = catalog["presets"].as_array().cloned().unwrap_or_default();
-        let presets: Vec<_> = presets.iter().map(preset).collect();
+        let names =
+            |of: &[Value], name: &str| -> Value { of.iter().map(|c| c[name].clone()).collect() };
+        // The others are components under their own names.
+        let presets = list(&catalog["presets"]);
+        let presets = presets.iter().map(|p| p["name"].clone());
+        let presets = presets.filter(|n| n.as_str().is_some_and(|n| n.contains('.')));
+        let nox = list(&catalog["components"]);
         return Ok(json!({
             "module": catalog["module"],
             "tokens": catalog["tokens"].take(),
-            "components": components.iter().map(brief).collect::<Vec<_>>(),
-            "presets": presets,
-            "project": of_app.iter().map(|c| json!({ "id": c["id"], "name": c["name"] })).collect::<Vec<_>>(),
+            "components": names(&nox, "name"),
+            "presets": presets.collect::<Vec<_>>(),
+            "project": names(&of_app, "id"),
         }));
     }
     let presets = list(&catalog["presets"]);
@@ -143,7 +142,7 @@ pub fn catalog(names: &[&str], own: Option<&str>) -> Result<Value, String> {
         }
         found.push(component);
     }
-    let mut view = json!({ "tokens": catalog["tokens"].take(), "components": found });
+    let mut view = json!({ "components": found });
     if !sources.is_empty() {
         view["presets"] = json!(sources);
     }
