@@ -116,8 +116,10 @@ import {
   heldBy,
   move,
   reference,
+  exchange,
   reorderableChildren,
   slotsOf,
+  spotsOf,
   type Held,
   type NoxImports,
   type Slot,
@@ -564,9 +566,9 @@ export function inspect(
       verbatim.push({ start: node.getStart(ast), end: node.end });
     if (isElement(node)) {
       if (isPair(node))
-        slotsOf(node).forEach((slot, index) =>
-          slots.set(slot.element, { ...slot, parent: node, index }),
-        );
+        spotsOf(node).forEach(({ slot }, index) => {
+          if (slot) slots.set(slot.element, { ...slot, parent: node, index });
+        });
       if (!ts.isJsxFragment(node))
         for (const attr of tagOf(node).attributes.properties) {
           const held = heldBy(attr);
@@ -583,10 +585,11 @@ export function inspect(
   // Only expose direct siblings the source rewriter can move safely.
   for (const { layer, node, container } of infos) {
     if (!container) continue;
-    const group = reorderableChildren(node).flatMap(
-      ({ element }) => byElement.get(element) ?? [],
+    const spots = reorderableChildren(node);
+    const group = spots.flatMap(
+      ({ slot }) => (slot && byElement.get(slot.element)) ?? [],
     );
-    if (group.length > 1)
+    if (group.length > 1 || spots.some(({ slot }) => !slot))
       for (const item of group) {
         // The list as a whole changes places, whatever repeats what is in it.
         const target = item.fixed ? item.layer : item.layer.scoped;
@@ -958,7 +961,7 @@ export function inspect(
   ) {
     const inside = (node: Element, info: Info | undefined) => {
       allow(nodes, (node) => problemIn(info, node));
-      const target = place(source, node, slotsOf(node), index, style);
+      const target = place(source, node, spotsOf(node), index, style);
       return {
         target,
         parent: node as Element | undefined,
@@ -1351,7 +1354,7 @@ export function inspect(
           "own_descendant",
           "A layer cannot be moved into itself.",
         );
-      const siblings = slotsOf(parent.node);
+      const siblings = spotsOf(parent.node);
       const target =
         opened?.target ?? place(source, parent.node, siblings, index, style);
       if (opened) {
@@ -1368,6 +1371,15 @@ export function inspect(
         const to = index ?? siblings.length;
         if (to === slot.index || to === slot.index + 1)
           return unchanged(source);
+        // The spaces next to a text stay where they are.
+        const group = reorderableChildren(slot.parent);
+        if (group.some(({ slot }) => !slot))
+          return exchange(
+            source,
+            group,
+            slot.index,
+            to > slot.index ? to - 1 : to,
+          );
       } else allow([placed(layer)], (node) => problemIn(parent, node));
       if (!isSameScope(range.start, at))
         throw new EditError(

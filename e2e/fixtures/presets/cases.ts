@@ -206,6 +206,7 @@ export const cases: Record<string, string> = {
     ) + use("Section", long),
   ),
   avatars: use("row", use("Avatar") + use("Avatar", undefined, "size={64}")),
+  "avatar and name": use("person", use("Avatar") + use("Text", "Mina")),
   "page transition": use("PageTransition", use("Text", long)),
   table: table(use("TableBody", use("TableRow", use("TableCell")))),
   "resource table": use(

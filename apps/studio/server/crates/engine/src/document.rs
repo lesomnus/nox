@@ -24,8 +24,8 @@ use crate::model::{
 };
 use crate::nesting::Placed;
 use crate::parse::{
-    Around, Attribute, Child, Context, Element, Held, Initializer, Parsed, Place, Props, Range,
-    Slot, Tag, is_reserved, parse,
+    Around, Attribute, Child, Context, Element, Held, Initializer, Literal, Parsed, Place, Props,
+    Range, Slot, Tag, is_reserved, parse,
 };
 use crate::print;
 use crate::project::{ProjectComponent, module_of_file};
@@ -116,6 +116,8 @@ pub struct Document<'a> {
     layers: Vec<Option<usize>>,
     /// The element each element is a child of, and the place among its children.
     parents: Vec<Option<(usize, usize)>>,
+    /// The place of each element among the children of its parent, which texts have as well.
+    places: Vec<Option<usize>>,
     /// The element each element is the value of a property of, and the place among those.
     holders: Vec<Option<(usize, usize)>>,
     ids: Vec<Use>,
@@ -157,10 +159,14 @@ impl<'a> Document<'a> {
         let source = source.into();
         let parsed = parse(&source);
         let mut parents = vec![None; parsed.elements.len()];
+        let mut places = vec![None; parsed.elements.len()];
         for (parent, element) in parsed.elements.iter().enumerate() {
+            let mut around = spots(&source, element).into_iter().enumerate();
             for (index, slot) in element.slots.iter().enumerate() {
+                let place = around.find(|(_, range)| *range == slot.range);
                 if let Some(child) = parsed.element_at(slot.element) {
                     parents[child] = Some((parent, index));
+                    places[child] = place.map(|(place, _)| place);
                 }
             }
         }
@@ -185,6 +191,7 @@ impl<'a> Document<'a> {
             origins: Vec::new(),
             layers: vec![None; parsed.elements.len()],
             parents,
+            places,
             holders,
             ids: ids_in(&source, &parsed.elements),
             source,
@@ -251,12 +258,15 @@ impl<'a> Document<'a> {
             if !access[layer].container {
                 continue;
             }
-            let group: Vec<usize> = self
-                .siblings(&self.parsed.elements[elements[layer]])
+            let element = &self.parsed.elements[elements[layer]];
+            let spots = self.siblings(element);
+            let group: Vec<usize> = element
+                .slots
                 .iter()
+                .filter(|_| !spots.is_empty())
                 .filter_map(|slot| by_element[self.parsed.element_at(slot.element)?])
                 .collect();
-            if group.len() > 1 {
+            if group.len() > 1 || spots.len() > element.slots.len() {
                 let id = layers[layer].id.clone();
                 for item in group {
                     // The list as a whole changes places, whatever repeats what is in it.
@@ -606,7 +616,7 @@ impl<'a> Document<'a> {
             .flatten()
             .find(|text| !print::is_blank(text))
             .map(|text| excerpt(text, 40));
-        let place = self.parents[index].map(|(_, place)| place);
+        let place = self.places[index];
         let is_direct = element.context == Context::Element;
         let held = self.held(index);
         let prop = held.and_then(|(parent, held)| parent.attributes[held.attribute].name());
@@ -853,11 +863,12 @@ impl<'a> Document<'a> {
     }
 
     /// Never move a child through an expression or a comment whose ownership is unclear.
-    fn siblings<'e>(&self, parent: &'e Element) -> &'e [Slot] {
-        if self.visible(parent).len() == parent.slots.len() {
-            &parent.slots
+    fn siblings(&self, parent: &Element) -> Vec<Range> {
+        let spots = spots(&self.source, parent);
+        if self.visible(parent).len() == spots.len() {
+            spots
         } else {
-            &[]
+            Vec::new()
         }
     }
 
@@ -1705,14 +1716,14 @@ impl<'a> Document<'a> {
     }
 
     fn placement(&self, parent: &Element, index: Option<usize>) -> Result<Placement, EditError> {
-        if index.is_some_and(|index| index > parent.slots.len()) {
+        let spots = spots(&self.source, parent);
+        if index.is_some_and(|index| index > spots.len()) {
             return Err(EditError::InvalidIndex);
         }
-        let slots: Vec<Range> = parent.slots.iter().map(|slot| slot.range).collect();
         Ok(Placement::new(
             &self.source,
             parent,
-            &slots,
+            &spots,
             index,
             &self.style,
         ))
@@ -2167,11 +2178,17 @@ impl<'a> Document<'a> {
             let (parent, child) = (self.placed(to), self.placed(layer));
             self.catalog.accepts_in(Some(parent), prop, &child)?;
         } else if moving.child && parent.range == container.range {
-            let siblings = &container.slots;
-            let from = siblings.iter().position(|s| s.range == range);
-            let to = index.unwrap_or(siblings.len());
+            let spots = spots(&self.source, container);
+            let from = spots.iter().position(|spot| *spot == range);
+            let to = index.unwrap_or(spots.len());
             if from.is_some_and(|from| to == from || to == from + 1) {
                 return Ok(self.edited(None));
+            }
+            // The spaces next to a text stay where they are.
+            let group = self.siblings(container);
+            if let Some(from) = from.filter(|_| group.len() > container.slots.len()) {
+                let to = if to > from { to - 1 } else { to };
+                return Ok(Edited::reorder(&self.source, &group, from, to));
             }
         } else {
             self.can_hold(Some(self.elements[to]), &self.placed(layer))?;
@@ -2225,12 +2242,7 @@ impl<'a> Document<'a> {
 
     /// The children that are not blank text, and where they are.
     fn visible<'e>(&self, element: &'e Element) -> Vec<(&'e Child, Range)> {
-        let children = element.children.iter().zip(element.places.iter().copied());
-        children
-            .filter(|(child, range)| {
-                !matches!(child, Child::Text(_)) || !print::is_blank(range.of(&self.source))
-            })
-            .collect()
+        visible(&self.source, element).collect()
     }
 
     /// The element that a layer is a child of, without code in between.
@@ -3028,12 +3040,13 @@ impl<'a> Document<'a> {
             .filter(|parent| parent.container && parent.is_open(scope))
             .ok_or(APART)?;
         let group = self.siblings(&self.parsed.elements[parent]);
-        let position = |e: &Element| group.iter().position(|s| s.element == e.range.start);
+        let slots = &self.parsed.elements[parent].slots;
+        let position = |e: &Element| {
+            let slot = slots.iter().find(|s| s.element == e.range.start)?;
+            group.iter().position(|range| *range == slot.range)
+        };
         match (position(self.element(layer)), position(destination)) {
-            (Some(from), Some(to)) => {
-                let group: Vec<Range> = group.iter().map(|slot| slot.range).collect();
-                Ok(Edited::reorder(&self.source, &group, from, to))
-            }
+            (Some(from), Some(to)) => Ok(Edited::reorder(&self.source, &group, from, to)),
             _ => Err(APART),
         }
     }
@@ -3079,6 +3092,36 @@ struct Moving<'d> {
     code: bool,
     /// Between tags, and not the value of a property.
     child: bool,
+}
+
+/// The children that are not blank text.
+fn visible<'e>(source: &str, element: &'e Element) -> impl Iterator<Item = (&'e Child, Range)> {
+    let children = element.children.iter().zip(element.places.iter().copied());
+    children.filter(|(child, range)| {
+        !matches!(child, Child::Text(_)) || !print::is_blank(range.of(source))
+    })
+}
+
+/// The children that something can come before or after, in order. `Layer::index` counts them. Text
+/// and `{"text"}` have a place next to the slots.
+fn spots(source: &str, parent: &Element) -> Vec<Range> {
+    let mut slots = parent.slots.iter().map(|slot| slot.range).peekable();
+    let spot = |(child, range): (&Child, Range)| match child {
+        Child::Text(_) => Some(trimmed(source, range)),
+        Child::Expression(_, _, Literal::Text(_)) => Some(range),
+        _ => slots.next_if_eq(&range),
+    };
+    visible(source, parent).filter_map(spot).collect()
+}
+
+/// A text without the space around it.
+fn trimmed(source: &str, range: Range) -> Range {
+    let text = range.of(source);
+    let start = range.start + text.len() - text.trim_start_matches(print::is_space).len();
+    Range {
+        start,
+        end: start + text.trim_matches(print::is_space).len(),
+    }
 }
 
 /// The elements that the children of an element show.
