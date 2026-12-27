@@ -438,9 +438,22 @@ test("a draft can be saved at the moment it is finished", async ({
   const input = page.getByRole("textbox", { name: "Request" });
   const review = page.getByRole("region", { name: "Ready for you to review" });
   await page.keyboard.press("Control+j");
+  await expect(input).toBeVisible();
+  // The first draft is there until Studio knows that it was saved.
+  await expect(review).toHaveCount(0);
   await input.fill("Change the title to Mina");
   await input.press("Enter");
+  // As long as the agent can be stopped, its draft is not the last one.
+  const early = await page.evaluateHandle(() => {
+    const seen = { count: 0 };
+    new MutationObserver(() => {
+      if (document.querySelector(".review-bar"))
+        seen.count += document.querySelectorAll(".composer-stop").length;
+    }).observe(document.body, { subtree: true, childList: true });
+    return seen;
+  });
   await expect(review).toBeVisible({ timeout: 20_000 });
+  expect(await early.evaluate((seen) => seen.count)).toBe(0);
   await input.fill("Make the gap larger");
   await input.press("Enter");
   await expect(review).toHaveCount(0);

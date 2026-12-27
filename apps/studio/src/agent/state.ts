@@ -327,12 +327,19 @@ function show(chat: Chat | undefined) {
 const followed = new Map<Chat, () => void>();
 function follow(chat: Chat) {
   if (followed.has(chat)) return;
-  const stop = chat.subscribe(() => {
+  const tell = () => {
     if (chat === state.chat) tellWork(chat);
-    advance(chat);
-    release(chat);
-  });
-  followed.set(chat, stop);
+  };
+  const stops = [
+    chat.subscribe(() => {
+      tell();
+      advance(chat);
+      release(chat);
+    }),
+    // The edit server can tell of the task after the last word of the agent.
+    getSession().client.listen(tell),
+  ];
+  followed.set(chat, () => stops.forEach((stop) => stop()));
 }
 /** One that is not on the screen matters only as long as something waits for it. */
 function release(chat: Chat) {
