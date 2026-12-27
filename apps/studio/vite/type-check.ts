@@ -55,8 +55,10 @@ export function followChecks(
       clearTimeout(timer);
     }
   };
+  // One at a time. What was replaced meanwhile has no files any more when its turn comes.
+  let last = Promise.resolve();
   return client.listen((message) => {
     if (message.type === "event" && message.event === "check.requested")
-      void answer(message.data.check);
+      last = last.then(() => answer(message.data.check));
   });
 }

@@ -17,6 +17,9 @@ type Tell = {
   say(text: string): Promise<void>;
   think(text: string): Promise<void>;
 };
+/** With their properties, which a read with the source leaves to that. */
+const LAYERS = ["layers"];
+
 type Script = {
   request: RegExp;
   run(
@@ -49,7 +52,10 @@ async function edit(
 /** What a follow button can be inside a scope without code. */
 async function plainButton(use: Use, path: string) {
   const { may_change } = await use("studio_task");
-  const { revision, layers } = await use("studio_read", { path });
+  const { revision, layers } = await use("studio_read", {
+    path,
+    include: LAYERS,
+  });
   const stack = layers.find((l: Layer) => l.name === "Stack");
   if (!may_change.operations.includes("insert") || !stack)
     return "I could not add the button without that permission.";
@@ -93,11 +99,11 @@ const scripts: Script[] = [
     request: /compact|tighter/i,
     async run(use, _, pause) {
       const { path } = await target(use);
-      const read = await use("studio_read", { path });
+      const read = await use("studio_read", { path, include: LAYERS });
       const stack = await meantStack(use, path, read.layers);
       if (!stack) return "There is no Stack here that I could make smaller.";
       let { revision } = read;
-      let { id } = stack;
+      const { id } = stack;
       const changed: string[] = [];
       for (const name of ["gap", "padding"]) {
         const value = stack.properties[name];
@@ -106,9 +112,7 @@ const scripts: Script[] = [
         const command = { type: "set", id, name, value: next };
         const done = await edit(use, path, revision, [command]);
         revision = done.revision;
-        id =
-          done.renamed_nodes?.find((n: { from: string }) => n.from === id)
-            ?.to ?? id;
+        // A property moves nothing, so the ID stays.
         changed.push(`**${name}** is ${next} instead of ${value}`);
         await pause();
       }
@@ -129,7 +133,10 @@ const scripts: Script[] = [
         if (answer !== "approved")
           return "I could not add the rule without that permission.";
       }
-      const { revision, layers } = await use("studio_read", { path });
+      const { revision, layers } = await use("studio_read", {
+        path,
+        include: LAYERS,
+      });
       const rows = layers.filter(
         (l: Layer) => l.name === "Stack" && l.properties.direction === "row",
       );
@@ -232,7 +239,10 @@ const scripts: Script[] = [
     request: /gap (?:larger|bigger)|(?:larger|bigger) gap/i,
     async run(use) {
       const { path } = await target(use);
-      const { revision, layers } = await use("studio_read", { path });
+      const { revision, layers } = await use("studio_read", {
+        path,
+        include: LAYERS,
+      });
       const stack = layers.find((l: Layer) => l.name === "Stack");
       if (!stack) return "There is no Stack here that has a gap.";
       const { gap } = stack.properties;
@@ -246,7 +256,10 @@ const scripts: Script[] = [
     request: /change the title(?: text)? to ["“]?(.+?)["”]?\.?$/i,
     async run(use, [, value]) {
       const { path } = await target(use);
-      const { revision, layers } = await use("studio_read", { path });
+      const { revision, layers } = await use("studio_read", {
+        path,
+        include: LAYERS,
+      });
       const title = layers.find(
         (l: Layer) => l.name === "Text" && "content" in l.properties,
       );
@@ -260,7 +273,10 @@ const scripts: Script[] = [
     request: /loading state/i,
     async run(use, _, pause) {
       const { path } = await target(use);
-      const { revision, layers } = await use("studio_read", { path });
+      const { revision, layers } = await use("studio_read", {
+        path,
+        include: LAYERS,
+      });
       const stack = await meantStack(use, path, layers);
       if (!stack) return "There is no Stack here that could show it.";
       await edit(use, path, revision, [
@@ -277,11 +293,17 @@ const scripts: Script[] = [
       await think("The space between the parts is uneven.");
       await pause();
       const { path } = await target(use);
-      let { revision, layers } = await use("studio_read", { path });
+      let { revision, layers } = await use("studio_read", {
+        path,
+        include: LAYERS,
+      });
       const stack = async () => (await meantStack(use, path, layers))!;
       const step = async (command: Record<string, unknown>) => {
         await edit(use, path, revision, [command]);
-        ({ revision, layers } = await use("studio_read", { path }));
+        ({ revision, layers } = await use("studio_read", {
+          path,
+          include: LAYERS,
+        }));
         await pause();
       };
       if (!(await stack())) return "There is no Stack here to work on.";
@@ -297,6 +319,16 @@ const scripts: Script[] = [
     },
   },
   {
+    // Something that only the person knows.
+    request: /link (?:it|this) to our (\w+)/i,
+    async run(use, [, place]) {
+      await use("studio_commit", {
+        note: `What is the address of your ${place}?`,
+      });
+      return "";
+    },
+  },
+  {
     request: /fail/i,
     async run() {
       throw new Error("The scripted agent failed, as asked.");
@@ -307,7 +339,10 @@ const scripts: Script[] = [
     request: /explain every section/i,
     async run(use) {
       const { path } = await target(use);
-      const { revision, layers } = await use("studio_read", { path });
+      const { revision, layers } = await use("studio_read", {
+        path,
+        include: LAYERS,
+      });
       const sections = layers.filter((l: Layer) => l.name === "Section");
       const [{ id }] = layers;
       await edit(use, path, revision, [
@@ -335,7 +370,10 @@ const scripts: Script[] = [
         "I'm weighing whether the space belongs to the Stack or to the texts inside it, since the scope only covers this component and the IDs may change. A larger gap is the smaller change.\n\nI'm settling on the gap of n0. Then I check whether that is enough.",
       );
       const { path } = await target(use);
-      const { revision, layers } = await use("studio_read", { path });
+      const { revision, layers } = await use("studio_read", {
+        path,
+        include: LAYERS,
+      });
       const { id } = layers.find((l: Layer) => l.name === "Stack");
       await think("The Stack is the first layer.");
       await edit(use, path, revision, [
@@ -362,7 +400,10 @@ const scripts: Script[] = [
     request: /and ask/i,
     async run(use) {
       const { path } = await target(use);
-      const { revision, layers } = await use("studio_read", { path });
+      const { revision, layers } = await use("studio_read", {
+        path,
+        include: LAYERS,
+      });
       const { id } = layers.find((l: Layer) => l.name === "Stack");
       await edit(use, path, revision, [
         { type: "set", id, name: "gap", value: 20 },
@@ -410,7 +451,10 @@ const everywhere: Script = {
     const { may_change } = await use("studio_task");
     const files: string[] = [];
     for (const { path } of may_change.targets) {
-      const { revision, layers } = await use("studio_read", { path });
+      const { revision, layers } = await use("studio_read", {
+        path,
+        include: LAYERS,
+      });
       const stack = layers.find((l: Layer) => l.name === "Stack");
       if (!stack) continue;
       const command = { type: "set", id: stack.id, name: "gap", value: 28 };

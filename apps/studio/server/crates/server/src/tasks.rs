@@ -39,6 +39,7 @@ use reach::Reached;
 use rebase::Lost;
 use undo::{Made, Turned};
 
+const NOTE_LIMIT: usize = 8_000;
 /// How many finished tasks can still be looked up.
 const CLOSED_LIMIT: usize = 100;
 const BATCH_LIMIT: usize = 200;
@@ -332,6 +333,15 @@ pub struct Task {
     #[serde(skip)]
     expansion: Option<Expansion>,
     decisions: BTreeMap<String, bool>,
+    /// What the approver answered, so that nobody is asked the same twice.
+    #[serde(skip)]
+    answered: Vec<Expansion>,
+    /// What the approver asked for after the request.
+    #[serde(default)]
+    follow_ups: Vec<String>,
+    /// The last of them has no result yet.
+    #[serde(default)]
+    asked: bool,
     /// The approver refused to run the code of the current drafts.
     denied: bool,
     /// The history entry that this change completes.
@@ -537,6 +547,8 @@ impl Task {
                 view
             }),
             "decisions": self.decisions,
+            "followUps": self.follow_ups,
+            "asked": self.asked,
             "byHand": self.amended.view(),
             "rebased": self.rebased,
             "lost": self.lost.iter().map(|(document, lost)| json!({
@@ -774,6 +786,9 @@ impl Core {
             commands: Vec::new(),
             expansion: None,
             decisions: BTreeMap::new(),
+            answered: Vec::new(),
+            follow_ups: Vec::new(),
+            asked: false,
             denied: false,
             extend: None,
             amended: Amendments::default(),
@@ -1110,7 +1125,8 @@ impl Core {
         }
         let check = if params.check {
             let files = self.tasks.checked(&params.task, &made);
-            self.ask_types(&caller.id, &files)?
+            // The edit is done, whatever becomes of the question.
+            self.ask_types(&caller.id, &files).unwrap_or_default()
         } else {
             Value::Null
         };
@@ -1261,7 +1277,7 @@ impl Core {
     /// goes away meanwhile.
     pub(crate) fn submit(&mut self, caller: &Actor, params: TaskSubmit) -> Outcome<Value> {
         self.guard(caller, &params.task)?;
-        if params.note.len() > 8_000 {
+        if params.note.len() > NOTE_LIMIT {
             return Err(invalid("The note must have at most 8000 bytes."));
         }
         let task = self.tasks.get(&params.task)?;
@@ -1280,6 +1296,7 @@ impl Core {
         if let Some(task) = self.tasks.get_mut(&params.task) {
             task.state = State::Submitted;
             task.note = params.note;
+            task.asked = false;
             // Nobody waits for the answer any more.
             if let Some(open) = task.expansion.take() {
                 task.decisions.insert(open.id, false);
@@ -1577,11 +1594,20 @@ impl Core {
             // Nobody wants it back.
             return self.forget_lost(&params.task);
         }
-        self.close(
-            &params.task,
-            State::RolledBack,
-            (!own).then_some("discarded_elsewhere"),
-        );
+        let answers = caller.id == task.actor.id && task.delegated() && !params.note.is_empty();
+        if params.note.len() > NOTE_LIMIT {
+            return Err(invalid("The note must have at most 8000 bytes."));
+        }
+        let reason = if answers {
+            Some("answered")
+        } else {
+            (!own).then_some("discarded_elsewhere")
+        };
+        self.close(&params.task, State::RolledBack, reason);
+        if let Some(task) = self.tasks.get_mut(&params.task).filter(|_| answers) {
+            task.note = params.note;
+            self.announce_task(&params.task)?;
+        }
         Ok(json!({ "task": self.tasks.get(&params.task)?.view() }))
     }
 
@@ -1637,6 +1663,14 @@ impl Core {
         if params.reason.is_empty() || params.reason.len() > 2_000 {
             return Err(invalid("The reason must have 1 to 2000 bytes."));
         }
+        // An answer holds until the approver asks for something else.
+        let same = |e: &&Expansion| e.reason == params.reason && e.wanted.view() == wanted.view();
+        let task = self.tasks.get(&params.task)?;
+        let mut known = task.answered.iter().chain(&task.expansion);
+        if let Some(known) = known.find(same) {
+            return Ok(json!({ "task": task.view(), "expansion": known.id }));
+        }
+        let mut id = String::new();
         if let Some(task) = self.tasks.get_mut(&params.task) {
             if task.expansion.is_some() {
                 return Err(Failure::new(
@@ -1644,13 +1678,16 @@ impl Core {
                     "An earlier request has not been answered yet.",
                 ));
             }
+            id = format!("{}-e{}", task.id, task.decisions.len() + 1);
             task.expansion = Some(Expansion {
-                id: format!("{}-e{}", task.id, task.decisions.len() + 1),
+                id: id.clone(),
                 wanted,
                 reason: params.reason,
             });
         }
-        self.announce_task(&params.task)
+        let mut done = self.announce_task(&params.task)?;
+        done["expansion"] = json!(id);
+        Ok(done)
     }
 
     pub(crate) fn resolve(&mut self, caller: &Actor, params: TaskResolve) -> Outcome<Value> {
@@ -1694,7 +1731,7 @@ impl Core {
             }
         }
         if let Some(task) = self.tasks.get_mut(&params.task) {
-            task.expansion = None;
+            task.answered.extend(task.expansion.take());
             task.decisions.insert(params.expansion, params.approve);
             if params.approve {
                 task.allowed.merge(wanted);

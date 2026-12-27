@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { askedFor, describeEdit, Layers, pasted, said } from "./steps";
+import { askedFor, describeEdit, Layers, said } from "./steps";
 
 const layer = (id: string, depth: number, name: string, label?: string) => ({
   id,
@@ -165,28 +165,6 @@ it("tells steps that are alike at once", () => {
   ]);
 });
 
-it("finds what was pasted", () => {
-  const places = { path: "a.tsx", revision: "r", nodes: ["n5", "n1", null] };
-  const paste = (index?: number) => ({
-    type: "paste",
-    source: "<Text>Hi</Text>",
-    index,
-  });
-  const commands = [
-    paste(1),
-    { type: "batch", commands: [paste()] },
-    { type: "replace_range" },
-  ];
-  // The second is not among the layers, so its container has to do.
-  expect(pasted({ commands }, places, layers)!.nodes).toEqual([
-    "n7",
-    "n1",
-    null,
-  ]);
-  expect(pasted({}, places, layers)).toBe(places);
-  expect(pasted(undefined, undefined, layers)).toBeUndefined();
-});
-
 it("survives what a model may send", () => {
   const nothing = { steps: [], groups: [] };
   expect(describeEdit(undefined, layers)).toEqual(nothing);
@@ -212,6 +190,33 @@ it("knows layers from the answers of the tools until the file is read", () => {
     }),
   );
   expect(known.of("r1")).toEqual([layer("n0", 0, "Text", "Hi")]);
+});
+
+it("follows the layers of an edit that tells only what changed", () => {
+  const known = new Layers();
+  known.hear(
+    JSON.stringify({
+      revision: "r1",
+      layers: ["n0 Stack :3", "  n1 Text :4 [scope: template]", "  n2 Box :5"],
+    }),
+  );
+  expect(known.of("r1")).toEqual([
+    layer("n0", 0, "Stack"),
+    layer("n1", 1, "Text"),
+    layer("n2", 1, "Box"),
+  ]);
+  const edited = {
+    revision: "r2",
+    layers: [{ id: "n1", name: "Button", depth: 1, new: true }],
+    renumbered: ["n2 -> n3"],
+    removed: ["n1"],
+  };
+  known.hear(JSON.stringify(edited), "r1");
+  expect(known.of("r2")).toEqual([
+    layer("n0", 0, "Stack"),
+    layer("n1", 1, "Button"),
+    layer("n3", 1, "Box"),
+  ]);
 });
 
 it("says what a request for permission is about", () => {

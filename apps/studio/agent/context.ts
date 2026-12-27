@@ -27,7 +27,12 @@ export type CatalogFile = {
   module: string;
   tokens: Record<string, string[]>;
   components: Component[];
-  presets?: { name: string }[];
+  presets?: {
+    name: string;
+    component?: string;
+    template?: string;
+    starter?: string;
+  }[];
   project?: { components: (Component & { id: string })[] };
 };
 
@@ -41,6 +46,16 @@ const SIZING =
   );
 const quoted = (value: string | number) =>
   /\s/.test(String(value)) ? `"${value}"` : value;
+
+const PRESET = "nox.preset.";
+type Preset = NonNullable<CatalogFile["presets"]>[number];
+/** What a preset adds, with only the names of the elements that it begins with inside. */
+function presetText({ name, component = "", template = "", starter }: Preset) {
+  const code = template.replaceAll("{tag}", component);
+  const inside = [...(starter ?? "").matchAll(/<([A-Z]\w*)/g)].map((m) => m[1]);
+  const what = inside.length ? ` with ${[...new Set(inside)].join(", ")}` : "";
+  return `- ${name.replace(PRESET, "")}: \`${code}\`${what}`;
+}
 
 /** Every component with its properties and what they take, in about three thousand tokens. */
 export function catalogText(catalog: CatalogFile) {
@@ -90,7 +105,7 @@ ${components.map(line).join("\n")}
 Design tokens, for the properties that take them: ${Object.entries(tokens)
     .map(([kind, names]) => `${kind} (${names.join(", ")})`)
     .join("; ")}.
-${presets.length ? `\n\`insert\` also takes presets, which \`studio_catalog\` lists: ${presets.map((p) => p.name).join(", ")}.\n` : ""}${
+${presets.length ? `\n\`insert\` also takes presets, with \`${PRESET}\` in front of the name. What each adds:\n\n${presets.map(presetText).join("\n")}\n` : ""}${
     project?.components.length
       ? `\nThe app's own components, which \`insert\` takes by their ID:\n\n${project.components.map((c) => `${line(c)} — \`${c.id}\``).join("\n")}\n`
       : ""
@@ -111,7 +126,7 @@ export function conventionsOf(source: string) {
         ),
       ].map((m) => m[1]),
     );
-    return `Styles come from the CSS Module ${module} as \`${names}\`${used.size ? `, with the classes ${[...used].join(", ")}` : ""}. You cannot see or change that file. Use classes that are here already, and properties of components for anything new.`;
+    return `Styles come from the CSS Module ${module} as \`${names}\`${used.size ? `, with the classes ${[...used].join(", ")}` : ""}. Read it with \`studio_read\` if a request is about them. To change it, ask with \`studio_request_scope\` unless it is named above. Only rules with a single class can be edited, not \`:hover\` or rules in \`@media\`, and none can be added. For something new, use properties of components.`;
   });
   const classes = [...source.matchAll(/className="([^"]*)"/g)]
     .flatMap((m) => m[1].split(/\s+/))
@@ -164,10 +179,22 @@ export function screenText(
   const inside = (model.components ?? []).filter(
     (c) => usesIn(all.layers, c) > 0 && c !== opened,
   );
-  const layers = shown.layers.map(
-    ({ id, name, line, depth }) =>
-      `${"  ".repeat(depth)}${id} ${name} :${line}`,
-  );
+  const opens = component !== undefined && !isScreen;
+  // As `tree` of the tools does it.
+  const layers = shown.layers.map((layer) => {
+    const { id, name, line, depth, scoped, fields } = layer;
+    const has = layer.scope ?? scoped?.scope;
+    const scope = has ?? fields.find((f) => f.unlock)?.unlock;
+    const notes = {
+      scope: scope === "definition" && opens ? undefined : scope,
+      locked: has ? undefined : layer.locked,
+      prop: layer.prop ?? scoped?.prop,
+    };
+    const told = Object.entries(notes)
+      .filter(([, note]) => note)
+      .map(([kind, note]) => ` [${kind}: ${note}]`);
+    return `${"  ".repeat(depth)}${id} ${name} :${line}${told.join("")}`;
+  });
   return `<screen path="${path}" revision="${revision}">
 ${parts.join("\n")}
 

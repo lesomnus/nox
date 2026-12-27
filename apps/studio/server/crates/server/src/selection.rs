@@ -12,6 +12,8 @@ use crate::studio::{Actor, Core};
 /// The attribute with the name that a person gave a layer.
 const NAME: &str = "data-nox-name";
 
+const NODE_LIMIT: usize = 100;
+
 /// By session. A selection belongs to the revision it names, which may be over.
 #[derive(Default)]
 pub struct Selections(BTreeMap<String, Value>);
@@ -89,11 +91,22 @@ impl Core {
                     "revision": wanted.revision,
                     "node": wanted.node,
                 });
-                if let Some(node) = &wanted.node {
-                    let place = self.place(working.source, path, node)?;
-                    for (name, value) in place {
-                        view[name] = value;
-                    }
+                let nodes: Vec<_> = wanted.node.iter().chain(&wanted.others).collect();
+                if nodes.len() > NODE_LIMIT || (wanted.node.is_none() && !nodes.is_empty()) {
+                    return Err(Failure::new(
+                        Code::InvalidRequest,
+                        "A selection has 1 to 100 nodes, or none for the whole screen.",
+                    ));
+                }
+                let mut places = self.places(working.source, path, &nodes)?.into_iter();
+                if let (Some(Value::Object(place)), Some(view)) =
+                    (places.next(), view.as_object_mut())
+                {
+                    view.extend(place);
+                }
+                let others: Vec<_> = places.collect();
+                if !others.is_empty() {
+                    view["others"] = json!(others);
                 }
                 view
             }
@@ -117,15 +130,12 @@ impl Core {
         Ok(json!({ "selection": selection }))
     }
 
-    /// The component, name, line and byte range of a node.
-    fn place(&self, source: &str, path: &str, node: &str) -> Outcome<Vec<(&'static str, Value)>> {
+    /// The component, name, line, opening tag and byte range of each node.
+    fn places(&self, source: &str, path: &str, nodes: &[&String]) -> Outcome<Vec<Value>> {
+        if nodes.is_empty() {
+            return Ok(Vec::new());
+        }
         let model = self.inspect(source, path)?;
-        let Some(layer) = model.layers.iter().find(|l| l.id == node) else {
-            return Err(Failure::new(
-                Code::InvalidRequest,
-                "This revision has no such node.",
-            ));
-        };
         let everything = Scope {
             targets: vec![ScopeTarget::File],
             allow: Allow {
@@ -135,33 +145,42 @@ impl Core {
             imports: Vec::new(),
         };
         let ranges = guarded(|| self.engine.ranges(source, &everything))?.unwrap_or_default();
-        let handle = ranges
-            .into_iter()
-            .find(|r| r.kind == RangeKind::Element && r.node.as_deref() == Some(node));
-        let named = layer.fields.iter().find(|f| f.name == NAME);
-        let label = named.and_then(|f| f.value.as_ref()).map(|v| json!(v));
-        let label = label.filter(|v| v.as_str().is_some_and(|s| !s.is_empty()));
-        // The model counts in UTF-16 units.
-        let mut units = 0;
-        let start = source.char_indices().find(|(_, c)| {
-            let is_there = units >= layer.start;
-            units += c.len_utf16();
-            is_there
-        });
-        let start = start.map_or(source.len(), |(at, _)| at);
-        let mut place = vec![
-            ("name", json!(layer.name)),
-            ("line", json!(layer.line)),
-            (
-                "tag",
-                json!(opening(source.get(start..).unwrap_or_default())),
-            ),
-            ("component", json!(handle.as_ref().map(|h| &h.symbol))),
-            ("range", json!(handle.as_ref().map(|h| h.range))),
-        ];
-        // What the person calls it.
-        place.extend(label.map(|label| ("label", label)));
-        Ok(place)
+        let place = |node: &&String| {
+            let Some(layer) = model.layers.iter().find(|l| l.id == **node) else {
+                return Err(Failure::new(
+                    Code::InvalidRequest,
+                    "This revision has no such node.",
+                ));
+            };
+            let is_it = |id: Option<&str>| id == Some(node.as_str());
+            let handle = ranges
+                .iter()
+                .find(|r| r.kind == RangeKind::Element && is_it(r.node.as_deref()));
+            let start = source.char_indices().scan(0, |units, (at, c)| {
+                // The model counts in UTF-16 units.
+                let before = *units;
+                *units += c.len_utf16();
+                Some((before, at))
+            });
+            let start = { start }.find(|(units, _)| *units >= layer.start);
+            let start = start.map_or(source.len(), |(_, at)| at);
+            let mut place = json!({
+                "node": node,
+                "name": layer.name,
+                "line": layer.line,
+                "tag": opening(source.get(start..).unwrap_or_default()),
+                "component": handle.map(|h| &h.symbol),
+                "range": handle.map(|h| h.range),
+            });
+            // What the person calls it.
+            let named = layer.fields.iter().find(|f| f.name == NAME);
+            let label = named.and_then(|f| f.value.as_ref()).map(|v| json!(v));
+            if let Some(label) = label.filter(|v| v.as_str().is_some_and(|s| !s.is_empty())) {
+                place["label"] = label;
+            }
+            Ok(place)
+        };
+        nodes.iter().map(place).collect()
     }
 }
 
