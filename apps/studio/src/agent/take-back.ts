@@ -1,5 +1,6 @@
 import { StudioError, type AnyCommand } from "../client";
 import type { EditCommand, Layer } from "../../../../tooling/catalog";
+import { splitClassList } from "../source/classes";
 import { moveCommands } from "../state/arrange";
 import type { LayerChange } from "../state/marks";
 import {
@@ -39,6 +40,32 @@ const contentOf = (layer: Layer) =>
 export const isWhole = ({ before, after }: LayerChange) =>
   !after!.container ||
   (contentOf(before!) !== undefined && contentOf(after!) !== undefined);
+
+/** What came to the classes of an element and what went, in words. */
+export function classWords({ before, after }: LayerChange) {
+  const [old, now] = [before, after].map((layer) => {
+    const field = layer?.fields.find((f) => f.name === "className");
+    // Classes that code chooses have no names here.
+    return field && field.value === undefined && field.locked
+      ? undefined
+      : splitClassList(String(field?.value ?? ""));
+  });
+  if (!before || !after || !old || !now) return [];
+  const said = (word: string, names: string[]) =>
+    names.length
+      ? [`${word} class${names.length > 1 ? "es" : ""} ${names.join(" ")}`]
+      : [];
+  return [
+    ...said(
+      "Added",
+      now.filter((name) => !old.includes(name)),
+    ),
+    ...said(
+      "Removed",
+      old.filter((name) => !now.includes(name)),
+    ),
+  ];
+}
 
 /** An element with the opening tag it had before and with the children it has now. */
 export function withOldTag(change: LayerChange, old: string, now: string) {

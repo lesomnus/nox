@@ -2,7 +2,13 @@ import { expect, it } from "vitest";
 import { layerChanges } from "../state/marks";
 import { inspect } from "../source/tsx";
 import { codeOf } from "./change-card";
-import { importsOf, oldProperties, whatItTakes, withOldTag } from "./take-back";
+import {
+  classWords,
+  importsOf,
+  oldProperties,
+  whatItTakes,
+  withOldTag,
+} from "./take-back";
 
 const screen = (body: string) => `import { Stack, Text } from "@lesomnus/nox";
 export default () => (
@@ -55,6 +61,18 @@ it("can do it with properties, for an agent that may not write JSX", () => {
       { type: "unset", id: "n0", name: "radius" },
     ]),
   );
+});
+
+it("names the classes that came and went", () => {
+  const words = (before: string, after: string) =>
+    classWords(only(`<h1${before}>A</h1>`, `<h1${after}>A</h1>`)[0]);
+  expect(words(' className="a b"', ' className="a c d"')).toEqual([
+    "Added classes c d",
+    "Removed class b",
+  ]);
+  expect(words("", ' className="a"')).toEqual(["Added class a"]);
+  expect(words(' className="a"', ' className="a" title="T"')).toEqual([]);
+  expect(words(' className="a"', " className={clsx(x)}")).toEqual([]);
 });
 
 it("shows a removed element as if it began at the start of a line", () => {

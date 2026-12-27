@@ -23,7 +23,13 @@ import {
 import { useTexts } from "./changes";
 import { DiffTable } from "./diff-view";
 import { inspect, useAskShows, useAssistant } from "./state";
-import { canTakeBack, isWhole, takeBack, whatItTakes } from "./take-back";
+import {
+  canTakeBack,
+  classWords,
+  isWhole,
+  takeBack,
+  whatItTakes,
+} from "./take-back";
 import { Actions, isMine, useServer } from "./task-card";
 
 const words = {
@@ -214,6 +220,11 @@ function Details({
           <CloseIcon size={12} />
         </Button>
       </header>
+      {classWords(change).map((words) => (
+        <p key={words} className="card-hint">
+          {words}
+        </p>
+      ))}
       {problem && (
         <p className="card-problem" role="alert">
           {problem}
