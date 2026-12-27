@@ -26,7 +26,6 @@ import {
   tellingParts,
 } from "./prose";
 import {
-  current,
   getState,
   hover,
   layerById,
@@ -34,7 +33,7 @@ import {
   selectAll,
   useStudio,
 } from "../state/store";
-import { Elapsed, timeText } from "./progress";
+import { Elapsed, idsNow, timeText } from "./progress";
 import { editTurn, refreshChats, retryTurn, useAssistant } from "./state";
 import { isMine, TaskCard, useServer } from "./task-card";
 
@@ -460,26 +459,28 @@ function Row({
   );
 }
 
-/** Selects the layer a step was about, if it still is on the canvas. */
+/** Selects the layers that steps were about, if they still are on the canvas. */
 function StepLink({
   places,
-  index,
+  steps,
   children,
 }: {
   places: Places | undefined;
-  index: number;
+  /** By their places in the edit. */
+  steps: number[];
   children: React.ReactNode;
 }) {
-  const node = places?.nodes[index];
+  const nodes = steps.flatMap((index) => places?.nodes[index] ?? []);
   const file = useStudio((s) => s.model.file);
   // One that goes away under the pointer says no goodbye.
   const pointed = useRef(false);
   useEffect(() => () => void (pointed.current && hover("")), []);
-  if (!node || places!.path !== file) return children;
+  if (!nodes.length || places!.path !== file) return children;
+  const found = () =>
+    idsNow(nodes, places!.revision).filter((id) => layerById(getState(), id));
   const point = (on: boolean) => {
     pointed.current = on;
-    const id = on ? current(node, places!.revision) : "";
-    hover(layerById(getState(), id) ? id : "");
+    hover((on && found()[0]) || "");
   };
   return (
     <button
@@ -492,11 +493,10 @@ function StepLink({
       onFocus={() => point(true)}
       onBlur={() => point(false)}
       onClick={() => {
-        const id = current(node, places!.revision);
-        if (!layerById(getState(), id))
-          return notify("This element is not there any more.");
-        selectAll([id]);
-        reveal(id);
+        const ids = found();
+        if (!ids.length) return notify("This element is not there any more.");
+        selectAll(ids);
+        reveal(ids.at(-1)!);
       }}
     >
       {children}
@@ -529,7 +529,9 @@ function Question({ part }: { part: ToolPart }) {
 function Edit({ part, open }: { part: ToolPart; open: boolean }) {
   const { places } = part;
   const { state, title, steps = [], detail } = part;
-  const several = steps.length > 1;
+  const lines =
+    part.groups ?? steps.map((text, index) => ({ text, steps: [index] }));
+  const several = lines.length > 1;
   if (part.name === "studio_request_scope") return <Question part={part} />;
   return (
     <Row
@@ -539,8 +541,11 @@ function Edit({ part, open }: { part: ToolPart; open: boolean }) {
         several ? (
           title
         ) : (
-          <StepLink places={detail ? undefined : places} index={0}>
-            <Inline text={steps[0] ?? title} />
+          <StepLink
+            places={detail ? undefined : places}
+            steps={lines[0]?.steps ?? []}
+          >
+            <Inline text={lines[0]?.text ?? title} />
           </StepLink>
         )
       }
@@ -550,10 +555,10 @@ function Edit({ part, open }: { part: ToolPart; open: boolean }) {
           {detail && <p className="tool-problem">{detail}</p>}
           {several && (
             <ul>
-              {steps.map((step, index) => (
+              {lines.map(({ text, steps }, index) => (
                 <li key={index}>
-                  <StepLink places={places} index={index}>
-                    <Inline text={step} />
+                  <StepLink places={places} steps={steps}>
+                    <Inline text={text} />
                   </StepLink>
                 </li>
               ))}

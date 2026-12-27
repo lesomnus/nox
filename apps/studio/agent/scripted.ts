@@ -266,6 +266,31 @@ const scripts: Script[] = [
     },
   },
   {
+    // Does the same in many places, with one edit.
+    request: /explain every section/i,
+    async run(use) {
+      const { path } = await target(use);
+      const { revision, layers } = await use("studio_read", { path });
+      const sections = layers.filter((l: Layer) => l.name === "Section");
+      const [{ id }] = layers;
+      await edit(use, path, revision, [
+        ...sections.map((l: Layer) => ({
+          type: "paste",
+          id: l.id,
+          index: 1,
+          source: '<Text variant="muted">What this is for</Text>',
+        })),
+        {
+          type: "set",
+          id,
+          name: "below",
+          value: [{ width: 600, direction: "column", gap: 8 }],
+        },
+      ]);
+      return "Every section says what it is for.";
+    },
+  },
+  {
     // Thinks a lot, hands the draft in by itself and then takes a while to sum it up.
     request: /think it over/i,
     async run(use, _, pause, { think }) {

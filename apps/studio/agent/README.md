@@ -90,7 +90,7 @@ A message can also have
 If `task` is null, the page has 30 seconds to begin one with `session` as the actor. The events are `turn`, `status`, `task`, `thought`, `text`, `tool`, `usage`, `error` and `done`; `ChatEvent` has their types.
 
 - `text` and `thought` have a `delta`, at most one every 40 ms. A thought is a summary of what the model considers. The page shows it while it is new, and as a step of its own once a text or a tool follows.
-- `tool` comes when a call begins, once more when its input is complete, and when it is done, always with the same `call`. `steps` says each command in words, and `places` which layer it is about, in the version named by `revision`.
+- `tool` comes when a call begins, once more when its input is complete, and when it is done, always with the same `call`. `steps` says each command in words, `groups` the same with everything alike in one line (each names its `steps` by index), and `places` which layer it is about, in the version named by `revision`.
 - `turn` and `done` have the time as `at`. `after` of `done` is the last event of the edit server that the turn led to. The page has to know that one before it offers to save the draft.
 
 ## What this does not control

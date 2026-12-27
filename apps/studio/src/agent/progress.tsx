@@ -25,7 +25,7 @@ export function statusOf(turn: ChatTurn) {
   if (last?.type === "text" && !thought.trim()) return lastLine(last.text);
   if (isHandedIn(turn)) return "The draft is ready";
   if (last?.type === "tool" && last.state === "running")
-    return last.steps?.at(-1) ?? last.title;
+    return last.groups?.at(-1)?.text ?? last.steps?.at(-1) ?? last.title;
   if (thought.trim()) return latestThought(thought);
   return status === "waiting" ? "Starting…" : "Thinking…";
 }

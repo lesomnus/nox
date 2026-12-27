@@ -128,7 +128,7 @@ test("a request is delegated, reviewed, saved, and undone and redone as one step
   await expect(history).toContainText("Add a follow button");
   await expect(history).toContainText("Scripted agent");
   await history.getByRole("button", { name: /follow button/ }).click();
-  await expect(history).toContainText("Imported useState from react");
+  await expect(history).toContainText("useState from react");
 
   await page.locator(".studio-status").click();
   await page.keyboard.press("Control+z");

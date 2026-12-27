@@ -63,6 +63,8 @@ export type Usage = {
   /** In US dollars, as the provider estimates it. */
   cost?: number;
 };
+/** Steps of an edit that are told in one line, by their places in `steps`. */
+export type StepGroup = { text: string; steps: number[] };
 /** The layers each step of an edit was about, in the version it made. */
 export type Places = {
   path: string;
@@ -100,6 +102,8 @@ type EventData =
       state: ToolState;
       /** What an edit does, one line per command. */
       steps?: string[];
+      /** The same with everything alike in one line. */
+      groups?: StepGroup[];
       /** What a request for permission is about, which is open while the call runs. */
       asks?: string;
       /** When the agent asked. */
@@ -150,6 +154,7 @@ export type ChatPart =
       title: string;
       state: ToolState;
       steps?: string[];
+      groups?: StepGroup[];
       asks?: string;
       at?: number;
       places?: Places;
