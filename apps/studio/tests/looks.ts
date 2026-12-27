@@ -1,5 +1,6 @@
 import type { Page } from "@playwright/test";
-import { expect, type Studio } from "./studio";
+import { writeFileSync } from "node:fs";
+import { expect, test, type Studio } from "./studio";
 
 /** Every element of the screen with all its computed styles, and those before and after it. */
 export const looksOf = (studio: Studio) =>
@@ -63,7 +64,19 @@ export async function expectFreshLooks(studio: Studio) {
   await studio.loaded();
   await expect.poll(() => looksOf(studio)).toEqual(switched[0]);
   // The browser rounds the edges of a page that is not at its own size, but nobody sees that.
-  await expect
-    .poll(async () => difference(page, [switched[1], await picture(page)]))
-    .toBeLessThan(8);
+  const [, before] = switched;
+  let after = before;
+  try {
+    await expect
+      .poll(async () => {
+        after = await picture(page);
+        return difference(page, [before, after]);
+      })
+      .toBeLessThan(8);
+  } catch (error) {
+    // The number does not tell what is different.
+    writeFileSync(test.info().outputPath("switched.png"), before);
+    writeFileSync(test.info().outputPath("fresh.png"), after);
+    throw error;
+  }
 }
