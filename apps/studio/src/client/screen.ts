@@ -107,6 +107,11 @@ export function followScreen(
     };
   };
   let component = of(first);
+  /**
+   * What `component` is from the next refresh on. React does not know it as the same one before, so
+   * showing it earlier, at the end of the refresh before, would start its state again.
+   */
+  let coming: ComponentType | undefined;
   // How often the module should have run. Several updates can be on their way at once.
   let runs = evaluated()?.count ?? 0;
   // The latest run React has rendered.
@@ -129,6 +134,7 @@ export function followScreen(
     paused = false;
     first = module;
     component = of(module);
+    coming = undefined;
     drawn = runs = evaluated()?.count ?? 0;
     present();
     if (!module) threw(reason);
@@ -139,6 +145,8 @@ export function followScreen(
     if (paused) return;
     const now = evaluated();
     drawn = now?.count ?? drawn;
+    component = coming ?? component;
+    coming = undefined;
     leave();
     // React renders synchronously after this returns. A hidden page gets no animation frames.
     let done = false;
@@ -170,11 +178,12 @@ export function followScreen(
     const module: ScreenModule = await runtime.__hmr_import(now.url);
     if (paused || evaluated()?.model.file !== now.model.file) return;
     // React matches components by name, so one with another name has to be shown in its place.
-    const before = component;
-    if (now === evaluated()) component = of(module);
+    if (now === evaluated()) coming = of(module);
+    const next = coming ?? component;
     // Rendering a large screen twice would be noticeable.
-    if (drawn >= now.count && component === before) return;
-    const same = { default: component };
+    if (drawn >= now.count && next === component)
+      return void (coming = undefined);
+    const same = { default: next };
     runtime.validateRefreshBoundaryAndEnqueueUpdate("screen", same, same);
   };
   // Vite drops an update that comes before the module has subscribed, such as a save right after
@@ -217,6 +226,7 @@ export function followScreen(
         if (paused || own !== replacing) return;
         leave();
         component = of(module as ScreenModule);
+        coming = undefined;
         present();
       };
       // As React does with a version that nobody wants to see.
