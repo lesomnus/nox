@@ -256,6 +256,17 @@ type AuroraGlowProps
   ...HTMLAttributes
   ...RefAttributes
 type AuroraPalette = readonly [ string, string, string ]
+component Avatar(AvatarProps)
+  default size = 32
+type AvatarProps
+  name: string
+  size?: number
+  src?: string
+  ...AriaAttributes
+  ...Attributes
+  ...DOMAttributes without children
+  ...HTMLAttributes
+  ...RefAttributes
 const BRAND_COLOR: "#d9ff30"
 component BadgedIcon(BadgedIconProps)
   default badgeClassName = ""
@@ -1893,6 +1904,18 @@ component PageToolbar
   ...DOMAttributes
   ...HTMLAttributes
   ...RefAttributes
+component PageTransition(PageTransitionProps)
+  default as = "div"
+  default name = "content"
+type PageTransitionDirection = "forward" | "back"
+type PageTransitionProps
+  as?: ElementType
+  name?: string
+  ...AriaAttributes
+  ...Attributes
+  ...DOMAttributes
+  ...HTMLAttributes
+  ...RefAttributes
 component PanelItem
   decoration?: ReactNode
   effect?: "sparkle" | "none"
@@ -2297,13 +2320,23 @@ type SectionButtonProps
   ...ButtonHTMLAttributes
   ...DOMAttributes
   ...HTMLAttributes
-component SectionGroup
+component SectionColumn
   ...AriaAttributes
   ...Attributes
   ...DOMAttributes
   ...HTMLAttributes
   ...RefAttributes
+type SectionColumnProps
+  ...AriaAttributes
+  ...Attributes
+  ...DOMAttributes
+  ...HTMLAttributes
+  ...RefAttributes
+component SectionGroup(SectionGroupProps)
 type SectionGroupProps
+  collapseAt?: number
+  columns?: number | string
+  reverseOnCollapse?: boolean
   ...AriaAttributes
   ...Attributes
   ...DOMAttributes
@@ -3205,6 +3238,7 @@ function menuPixelSize(node: HTMLElement): number
 function monospaceFont(element?: Element): string
 function moveGridSelection(index: number, count: number, columns: number, key: string): number
 function moveRankedGridSelection(rank: number, order: readonly number[], columns: number, key: string): number
+function pageTransitionTypes(direction: PageTransitionDirection): string[] | false
 function radialGridOrder(count: number, centers: readonly number[], rowHeight: number, rowGap: number, padding: number, anchor: SuggestionAnchor): number[]
 function resolveThemePreference(value: unknown, fallback: ThemePreference = "dark"): ThemePreference
 function setSplitRatio(node: SplitNode, id: string, ratio: number): SplitNode
@@ -3215,6 +3249,8 @@ const spacing.sm: 2
 const spacing.md: 3
 const spacing.lg: 4
 const spacing.xl: 6
+function startPageTransition(direction: PageTransitionDirection, update: () => void): Promise<void>
+function supportsPageTransition(): boolean
 function tagInputValues(items: readonly TagInputItem[]): string[]
 const themeTokens.space.xs: "calc(var(--ui-space, 4px) * 1)"
 const themeTokens.space.sm: "calc(var(--ui-space, 4px) * 2)"
@@ -3632,6 +3668,7 @@ type Timestamp = Date | string | number
 --ui-file-chip-text-padding-block
 --ui-font-mono
 --ui-font-sans
+--ui-form-actions-gap
 --ui-form-control-background
 --ui-form-control-border
 --ui-form-control-padding-block

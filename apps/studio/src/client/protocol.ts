@@ -223,12 +223,24 @@ export type Task = Permissions & {
   followUps: string[];
   /** The last of them has no result yet. */
   asked: boolean;
+  /** What the compiler says about the drafts of an AI session. */
+  types: TypeCheck;
   /** What the approver changed in the submitted draft, as summaries of steps to undo and redo. */
   byHand: ByHand;
   /** How often the draft was put on top of what something else saved. */
   rebased: number;
   /** The files whose drafts were discarded with the task. `task.read` has them, and `task.restore`. */
   lost: { document: string; path: string }[];
+};
+export type TypeCheck = {
+  /**
+   * `checking` still has the errors of the version before. It is `unknown` if nothing could tell,
+   * such as an app without TypeScript.
+   */
+  state: "unknown" | "checking" | "done";
+  /** How many there are. `errors` has the first 20. */
+  count: number;
+  errors: { document: string; line: number; message: string }[];
 };
 export type ByHand = { done: string[]; undone: string[] };
 export type Draft = {
@@ -402,6 +414,7 @@ export type Events = {
     changes: DocumentChange[];
     capabilities: Capability[];
     acknowledged: string[];
+    types: TypeCheck;
     byHand: ByHand;
     rebased: number;
     drafts: Draft[];
@@ -409,7 +422,11 @@ export type Events = {
   "selection.changed": { session: string; selection: Selection | null };
   "capture.requested": CaptureRequested;
   /** For the development server, which has the compiler. */
-  "check.requested": { check: string };
+  "check.requested": {
+    check: string;
+    /** Only this task waits for it, whose drafts may change again soon. */
+    task: string | null;
+  };
   "history.changed": { history: History };
   "preview.reported": Report;
   /** What can be edited is described anew. The model of the same revision can be another one. */

@@ -141,6 +141,8 @@
   animation-fill-mode: both;
 }
 .scroll {
+  /* The enclosing panel clips its children. */
+  --ui-scroll-area-rail-offset: calc(-1 * var(--ui-space));
   --ui-scroll-area-background: transparent;
   max-height: inherit;
 }

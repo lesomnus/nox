@@ -3,8 +3,9 @@
 use std::collections::{HashMap, HashSet};
 
 use nox_studio_engine::{
-    Allow, Catalog, ChangeKind, CodeAction, CodeError, EditCommand, Engine, RangeHandle, RangeKind,
-    Scope, Symbol, Target, edit_batch, edit_code, inspect, outline, ranges, replace,
+    Allow, Catalog, ChangeKind, CodeAction, CodeCommand, CodeError, EditCommand, Engine,
+    RangeHandle, RangeKind, Scope, Symbol, Target, edit_batch, edit_code, inspect, outline, ranges,
+    replace,
 };
 use serde::Deserialize;
 use serde_json::{Value as Json, json};
@@ -207,7 +208,7 @@ fn a_replacement_changes_nothing_outside_its_range() {
             }
             RangeKind::Body => random.pick(&["1", "[`}`, 가]", "{ }"]).to_string(),
             RangeKind::Jsx | RangeKind::Element => {
-                let elements = ["<b />", "<Text onClick={() => { '}' }}>} 👍</Text>"];
+                let elements = ["<b />", "<p onClick={() => { '}' }}>} 👍</p>"];
                 random.pick(&elements).replace("} 👍", "👍")
             }
             // The same declaration with other white space around it.
@@ -780,4 +781,127 @@ fn matches_the_layouts() {
         let text = serde_json::to_string_pretty(&cases).unwrap();
         std::fs::write(file, text + "\n").unwrap();
     }
+}
+
+fn command(action: CodeAction) -> EditCommand {
+    CodeCommand::from(action).into()
+}
+
+fn insert_jsx(code: &str) -> EditCommand {
+    let id = "n0".into();
+    command(CodeAction::InsertJsx {
+        id,
+        index: None,
+        code: code.into(),
+    })
+}
+
+const PAGE: &str = r#"import { Stack } from "@lesomnus/nox";
+
+export function Page() {
+  return <Stack />;
+}
+"#;
+
+fn may_write_jsx() -> Scope {
+    Scope {
+        imports: Vec::new(),
+        ..everything()
+    }
+}
+
+#[test]
+fn code_gets_the_import_of_a_component_of_nox() {
+    // No permission for imports is needed, like for the design command.
+    let edited = edit_batch(
+        PAGE,
+        FILE,
+        &may_write_jsx(),
+        &[insert_jsx("<Box><Text>One</Text></Box>")],
+    );
+    let edited = edited.unwrap();
+    assert!(
+        edited
+            .source
+            .starts_with(r#"import { Stack, Box, Text } from "@lesomnus/nox";"#),
+        "{}",
+        edited.source
+    );
+    assert_eq!(edited.summary.imports_added.len(), 2);
+
+    // What the import makes known is held to the catalog as well.
+    let error = edit_batch(
+        PAGE,
+        FILE,
+        &may_write_jsx(),
+        &[insert_jsx("<Box onOpenChange={3} />")],
+    );
+    assert_eq!(error.unwrap_err().error.code(), "unknown_attribute");
+}
+
+#[test]
+fn code_cannot_name_a_component_that_is_nowhere() {
+    let refused =
+        |commands: &[EditCommand]| edit_batch(PAGE, FILE, &everything(), commands).unwrap_err();
+    let error = refused(&[insert_jsx("<Text />"), insert_jsx("<Buton />")]);
+    assert_eq!((error.index, error.error.code()), (1, "unknown_component"));
+    let message = error.error.to_string();
+    assert!(message.contains("called Buton"), "{message}");
+    assert!(message.contains("Did you mean Button"), "{message}");
+    assert!(
+        message.contains("The file has Stack, Text, Page."),
+        "{message}"
+    );
+    let error = refused(&[insert_jsx("<Card />")]).error.to_string();
+    assert!(error.contains("`insert` with nox.preset.card"), "{error}");
+    let error = refused(&[insert_jsx("<menu.Item />")]);
+    assert_eq!(error.error.code(), "unknown_component");
+    let body = CodeAction::ReplaceBody {
+        symbol: "Page".into(),
+        code: "{ return <Rows />; }".into(),
+    };
+    assert_eq!(refused(&[command(body)]).error.code(), "unknown_component");
+}
+
+#[test]
+fn a_later_command_can_declare_what_code_names() {
+    let rows = CodeAction::AddFunction {
+        component: None,
+        code: "function Rows() { return <Stack />; }".into(),
+        after: None,
+    };
+    let import = CodeAction::AddImport {
+        module: "./card".into(),
+        name: "Card".into(),
+        alias: None,
+        type_only: false,
+    };
+    let commands = [
+        insert_jsx("<Rows />"),
+        insert_jsx("<Card />"),
+        command(rows),
+        command(import),
+    ];
+    let edited = edit_batch(PAGE, FILE, &everything(), &commands).unwrap();
+    assert!(!edited.source.contains("Stack, Card"), "{}", edited.source);
+
+    // A parameter is a declaration too, and what was wrong before is not about this edit.
+    let broken = PAGE.replace("<Stack />", "<Stack><Lost /></Stack>");
+    let code = "{([Text] as const).map((Item) => <Item key=\"a\" />)}<b />";
+    let code = format!("<Stack>{code}</Stack>");
+    let edited = edit_batch(&broken, FILE, &everything(), &[insert_jsx(&code)]);
+    assert!(edited.is_ok(), "{edited:?}");
+}
+
+#[test]
+fn a_design_command_tells_an_unknown_component_from_one_without_a_place() {
+    let insert = |name: &str| {
+        let command = json!({ "type": "insert", "id": "n0", "name": name });
+        let command: EditCommand = serde_json::from_value(command).unwrap();
+        let error = edit_batch(PAGE, FILE, &everything(), &[command]);
+        error.unwrap_err().error.to_string()
+    };
+    let message = insert("Buton");
+    assert!(message.contains("no component called Buton"), "{message}");
+    assert!(message.contains("Button"), "{message}");
 }

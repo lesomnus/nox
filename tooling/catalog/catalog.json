@@ -1,5 +1,5 @@
 {
-  "version": "1.5.0",
+  "version": "1.6.0",
   "module": "@lesomnus/nox",
   "spacing": { "xs": 1, "sm": 2, "md": 3, "lg": 4, "xl": 6 },
   "tokens": {
@@ -2949,7 +2949,18 @@
       "container": true,
       "open": false,
       "text": false,
-      "fields": [{ "name": "data-nox-name", "kind": "text" }],
+      "fields": [
+        {
+          "name": "columns",
+          "kind": "number",
+          "unit": "count",
+          "min": 1,
+          "fractions": true
+        },
+        { "name": "collapseAt", "kind": "number", "unit": "px" },
+        { "name": "reverseOnCollapse", "kind": "boolean", "default": false },
+        { "name": "data-nox-name", "kind": "text" }
+      ],
       "slots": ["children"],
       "bindings": {},
       "events": {},

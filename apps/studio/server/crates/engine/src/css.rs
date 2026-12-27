@@ -13,6 +13,8 @@ pub enum Syntax {
     Border,
     Ratio,
     Tracks,
+    /// Tracks in `fr` and nothing else.
+    Fractions,
 }
 
 impl Syntax {
@@ -25,6 +27,7 @@ impl Syntax {
             Self::Border => "Use a border such as 1px solid #1a73e8.",
             Self::Ratio => "Use a ratio such as 16 / 9.",
             Self::Tracks => "Use tracks such as 1fr 2fr, 240px or minmax(0, 1fr).",
+            Self::Fractions => "Use shares of the width such as 2fr 3fr.",
         }
     }
 }
@@ -453,6 +456,19 @@ fn is_tracks(nodes: &[Node]) -> bool {
         })
 }
 
+/// `2fr` or `1.5fr`, without a sign or an exponent.
+fn is_fraction(part: &str) -> bool {
+    let Some(number) = part.strip_suffix("fr") else {
+        return false;
+    };
+    let is_digits = |text: &str| !text.is_empty() && text.bytes().all(|b| b.is_ascii_digit());
+    let is_plain = match number.split_once('.') {
+        Some((whole, fraction)) => is_digits(whole) && is_digits(fraction),
+        None => is_digits(number),
+    };
+    is_plain && number.parse::<f64>().is_ok_and(|n| n > 0.0)
+}
+
 /// The largest number an edit writes, far beyond any screen.
 pub const LARGEST: f64 = 100_000.0;
 
@@ -476,6 +492,11 @@ pub fn is_css(
     signed: bool,
     colors: &[String],
 ) -> bool {
+    // `SectionGroup` reads these itself, so not even `inherit` is one.
+    if syntax == Syntax::Fractions {
+        let mut parts = text.split(' ').filter(|part| !part.is_empty());
+        return parts.all(is_fraction);
+    }
     let Some(nodes) = Reader { rest: text }.nodes(None) else {
         return false;
     };
@@ -514,5 +535,6 @@ pub fn is_css(
                     is_tracks(&nodes)
                 }
         }
+        Syntax::Fractions => false,
     }
 }

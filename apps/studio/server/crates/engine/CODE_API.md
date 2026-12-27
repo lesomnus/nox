@@ -197,11 +197,12 @@ Every command makes one change to the text. The engine then parses the whole res
 6. No block declares a name twice (`name_conflict`).
 7. No component is declared inside another one, where React would make it anew on every render (`nested_component`). One that is there already can stay.
 8. No component of the catalog gets an attribute that it does not take (`unknown_attribute`). It takes its `fields`, `slots`, `bindings`, `events` and `omitted`, the `attributes` of the catalog, and names with a hyphen. One that is there already can stay, and a catalog without `attributes` allows all.
-9. The code does not nest so deeply that reading it could exhaust the stack (`too_complex`). `code` is limited to 64 KiB.
+9. JSX names no component that the file neither declares nor imports (`unknown_component`). This is about the file after the whole batch, so a later command can still add it. A component of the catalog is imported by the engine, which needs no permission for imports, like a design command.
+10. The code does not nest so deeply that reading it could exhaust the stack (`too_complex`). `code` is limited to 64 KiB.
 
 Design commands skip check 2, because the engine writes their text itself.
 
-The engine checks neither types nor whether a name exists. Those need the project, so run `tsc` for them.
+The engine checks no types, and of the names only those of components. The rest needs the project, so run `tsc` for it.
 
 ## Result
 
@@ -238,31 +239,32 @@ IDs in `nodes` are those of all layers: `n…` of Nox, `h…` of HTML and `x…`
 
 ## Error codes
 
-| Code                 | Meaning                                                                                |
-| -------------------- | -------------------------------------------------------------------------------------- |
-| `syntax`             | The source has a syntax error already                                                  |
-| `stale_revision`     | The `revision` of a command is not the one of the source                               |
-| `unknown_node`       | No node has this ID                                                                    |
-| `stale_node`         | An earlier command of the batch replaced this node                                     |
-| `invalid_snippet`    | `code` is not exactly one node of the expected kind                                    |
-| `invalid_result`     | The file would have a syntax error                                                     |
-| `boundary_escape`    | The edit would change how the code around it is read                                   |
-| `out_of_scope`       | No target of the scope covers the change                                               |
-| `operation_denied`   | The scope does not allow JSX or logic to change                                        |
-| `import_denied`      | The scope does not allow this module                                                   |
-| `unknown_symbol`     | No symbol has this name                                                                |
-| `ambiguous_symbol`   | More than one symbol or attribute has this name                                        |
-| `unsupported_target` | The symbol cannot be edited this way; the message says why                             |
-| `still_referenced`   | The name to remove is still used                                                       |
-| `name_conflict`      | The name means something else already                                                  |
-| `invalid_name`       | Not a valid identifier, attribute name or module specifier                             |
-| `invalid_index`      | There are fewer children                                                               |
-| `missing_import`     | `useState` is not imported                                                             |
-| `nested_component`   | A component would be declared inside another one                                       |
-| `unknown_attribute`  | A component of the catalog does not take an attribute. The message tells what it takes |
-| `stale_range`        | The handle is from another revision, or an earlier command changed the range           |
-| `unknown_range`      | The handle is from this revision, but not issued for this scope                        |
-| `too_complex`        | `code` is too long or nested too deeply                                                |
+| Code                 | Meaning                                                                                          |
+| -------------------- | ------------------------------------------------------------------------------------------------ |
+| `syntax`             | The source has a syntax error already                                                            |
+| `stale_revision`     | The `revision` of a command is not the one of the source                                         |
+| `unknown_node`       | No node has this ID                                                                              |
+| `stale_node`         | An earlier command of the batch replaced this node                                               |
+| `invalid_snippet`    | `code` is not exactly one node of the expected kind                                              |
+| `invalid_result`     | The file would have a syntax error                                                               |
+| `boundary_escape`    | The edit would change how the code around it is read                                             |
+| `out_of_scope`       | No target of the scope covers the change                                                         |
+| `operation_denied`   | The scope does not allow JSX or logic to change                                                  |
+| `import_denied`      | The scope does not allow this module                                                             |
+| `unknown_symbol`     | No symbol has this name                                                                          |
+| `ambiguous_symbol`   | More than one symbol or attribute has this name                                                  |
+| `unsupported_target` | The symbol cannot be edited this way; the message says why                                       |
+| `still_referenced`   | The name to remove is still used                                                                 |
+| `name_conflict`      | The name means something else already                                                            |
+| `invalid_name`       | Not a valid identifier, attribute name or module specifier                                       |
+| `invalid_index`      | There are fewer children                                                                         |
+| `missing_import`     | `useState` is not imported                                                                       |
+| `nested_component`   | A component would be declared inside another one                                                 |
+| `unknown_component`  | JSX names something that nothing in the file declares or imports. The message tells what is near |
+| `unknown_attribute`  | A component of the catalog does not take an attribute. The message tells what it takes           |
+| `stale_range`        | The handle is from another revision, or an earlier command changed the range                     |
+| `unknown_range`      | The handle is from this revision, but not issued for this scope                                  |
+| `too_complex`        | `code` is too long or nested too deeply                                                          |
 
 Design commands in a batch keep the codes of `EditError`.
 

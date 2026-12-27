@@ -139,14 +139,13 @@ Code commands write TSX. `code` is one complete piece of syntax; elements and im
 
 Symbols are named like `ProfileCard` and `ProfileCard.toggleFollow`; `include: ["outline"]` lists them. `include: ["ranges"]` lists more that `replace_range` takes, such as the JSX of a component. Import first what later commands in the list use. Without `component`, `add_function` and `add_const` go to the top level of the file, for a constant or a helper that needs no state; the task needs the whole file for it. For a component, prefer `extract`.
 
-Code on a component of Nox can use the properties, values and handlers that the catalog lists for it, and the attributes and events of HTML. Anything else is refused with `unknown_attribute`, and the message names what comes near. The types of the app are checked as well: `type_errors` of an edit lists what is wrong since your task began, with lines of the new source. Fix them before you commit; `more_type_errors` counts those that are not shown. `"types": "not checked"` means that nobody could tell.
+Code on a component of Nox can use the properties, values and handlers that the catalog lists for it, and the attributes and events of HTML. Anything else is refused with `unknown_attribute`, and the message names what comes near. A component of the catalog that code names gets its import by itself. Any other name that the file neither declares nor imports after your commands is refused with `unknown_component`. The types of the app are checked as well: `type_errors` of an edit lists what is wrong since your task began, with lines of the new source. Fix them before you commit; `more_type_errors` counts those that are not shown. `"types": "not checked"` means that nobody could tell.
 
 A follow button is one list:
 
 ```json
 [
   { "type": "add_import", "module": "react", "name": "useState" },
-  { "type": "add_import", "module": "@lesomnus/nox", "name": "Button" },
   {
     "type": "add_state",
     "component": "ProfileCard",

@@ -127,3 +127,24 @@ weight, line height, minimum header height, edge inset and action gap.
 Storybook **Layout/SectionLayout** includes grouped records, independent surfaces,
 matching headings, bounded sections, start alignment, full width, conditional sections and
 whole-surface actions.
+
+## Responsive columns
+
+```tsx
+<SectionGroup columns="2fr 3fr" collapseAt={720}>
+  <SectionColumn>
+    <Section>Profile</Section>
+    <Section>Directory</Section>
+  </SectionColumn>
+  <Section>Members</Section>
+</SectionGroup>
+```
+
+Use a positive integer for equal columns or fractional tracks for different widths.
+The group stacks at or below its own `collapseAt` width in CSS pixels. Set
+`reverseOnCollapse` to reverse the visual order when stacked. Keyboard and reading
+order still follow the DOM. Use direct sections for a single row, or put a vertical
+stack in a `SectionColumn`. A column can also sit inside a scroll viewport.
+Nested groups inherit only the outside corners of their cell. A new group inside
+a section starts its own outline. Grid items fill rows in source order. Use
+conditional rendering to remove an item and let the remaining items reflow.

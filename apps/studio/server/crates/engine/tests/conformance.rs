@@ -63,6 +63,12 @@ fn cases() -> Vec<Case> {
 
 fn error(e: EditError) -> Json {
     match &e {
+        // The other engine does not say that nothing has the name.
+        EditError::UnavailableComponent(Some(reason))
+            if reason.starts_with("There is no component") =>
+        {
+            json!({ "error": true, "code": e.code() })
+        }
         // Only the reasons of HTML are the same in both engines.
         EditError::UnavailableComponent(Some(_))
         | EditError::NeedsScope(_)
