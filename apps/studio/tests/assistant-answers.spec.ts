@@ -56,3 +56,41 @@ test("the draft is there while the agent still sums it up", async ({
     delete process.env.NOX_STUDIO_SCRIPTED_PACE;
   }
 });
+
+test("the box says the first sentence, and the rest on request", async ({
+  studio,
+  page,
+}) => {
+  await studio.selectLayer(0);
+  await page.keyboard.press("Control+k");
+  const box = page.getByRole("region", { name: "Ask the assistant" });
+  const field = page.getByRole("textbox", { name: "Ask about the selection" });
+  await field.fill("Think it over");
+  await field.press("Enter");
+  await expect(box).toContainText("ready for you to review.");
+  await expect(box.getByRole("button", { name: "Save" })).toBeVisible();
+  await expect(box).not.toContainText("The rest is as it was");
+  await shoot(page, "first-sentence");
+  await box.getByRole("button", { name: "more", exact: true }).click();
+  await expect(box.getByRole("columnheader")).toHaveText([
+    "Property",
+    "Before",
+    "Now",
+  ]);
+  await expect(box.locator("ol > li > ul > li")).toHaveCount(2);
+  await shoot(page, "whole-answer");
+  await box.getByRole("button", { name: "less", exact: true }).click();
+  await expect(box.getByRole("table")).toHaveCount(0);
+});
+
+test("a table in an answer is a table", async ({ studio, page }) => {
+  const log = await replay(studio, "table");
+  const table = log.getByRole("table");
+  await expect(table.getByRole("row")).toHaveCount(4);
+  await expect(table.getByRole("row").nth(1)).toHaveText(
+    "Typography reviewTuesday",
+  );
+  await expect(log).not.toContainText("---");
+  await table.scrollIntoViewIfNeeded();
+  await shoot(page, "table");
+});

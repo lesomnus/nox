@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ActivityDots, Button } from "@lesomnus/nox";
 import { CloseIcon } from "@lesomnus/nox/icons/semantic";
 import {
@@ -26,7 +26,8 @@ import {
 import { useDisconnected } from "../toolbar/connection";
 import { MarksToggle } from "./banner";
 import { ChangeInBox } from "./change-card";
-import { Markdown } from "./markdown";
+import { Inline, Markdown } from "./markdown";
+import { firstSentence } from "./prose";
 import { Elapsed, idsNow, openRequest, statusOf, useRecall } from "./progress";
 import {
   askId,
@@ -321,6 +322,36 @@ const textOf = ({ parts }: ChatTurn) => {
   const last = parts.filter((p) => p.type === "text").at(-1);
   return last?.type === "text" ? last.text : "";
 };
+/** The first sentence of an answer, which has to leave room for the canvas. */
+function Summary({ text }: { text: string }) {
+  const [all, setAll] = useState(false);
+  const { first, more } = firstSentence(text);
+  const button = more && (
+    <button
+      type="button"
+      className="ask-more"
+      data-nox-focus-ring=""
+      aria-expanded={all}
+      onClick={() => setAll(!all)}
+    >
+      {all ? "less" : "more"}
+    </button>
+  );
+  return (
+    <div className="ask-text" data-all={all ? "" : undefined}>
+      {all ? (
+        <>
+          <Markdown text={text} />
+          {button}
+        </>
+      ) : (
+        <p>
+          <Inline text={first} /> {button}
+        </p>
+      )}
+    </div>
+  );
+}
 function Review({
   turn,
   task,
@@ -335,9 +366,7 @@ function Review({
     <>
       <div className="ask-body">
         {turn && !inspected && textOf(turn) && (
-          <div className="ask-text">
-            <Markdown text={textOf(turn)} />
-          </div>
+          <Summary key={turn.turn} text={textOf(turn)} />
         )}
         {turn?.outcome === "stopped" && (
           <p className="card-hint">
@@ -412,11 +441,7 @@ function Answer({ turn }: { turn: ChatTurn }) {
         {error.message}
       </p>
     );
-  return text ? (
-    <div className="ask-text">
-      <Markdown text={text} />
-    </div>
-  ) : null;
+  return text ? <Summary key={turn.turn} text={text} /> : null;
 }
 
 function Waiting() {

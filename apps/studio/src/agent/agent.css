@@ -273,8 +273,48 @@
   gap: 6px;
   overflow-wrap: anywhere;
 }
-.markdown :is(p, ul, ol, pre) {
+.markdown {
+  grid-template-columns: minmax(0, 1fr);
+}
+.markdown :is(p, ul, ol, pre, blockquote, hr) {
   margin: 0;
+}
+.markdown li > :is(p, ul, ol, pre, .table-area) {
+  margin-top: 4px;
+}
+.markdown blockquote {
+  display: grid;
+  gap: 6px;
+  padding-left: 10px;
+  border-left: 2px solid var(--studio-line-strong);
+  color: var(--ui-muted);
+}
+.markdown hr {
+  border: 0;
+  border-top: 1px solid var(--studio-line-strong);
+}
+.markdown .table-area {
+  overflow-x: auto;
+  border: 1px solid var(--studio-line-strong);
+  border-radius: 6px;
+}
+.markdown table {
+  width: 100%;
+  border-collapse: collapse;
+  /* A word stays whole, and a wide table scrolls. */
+  overflow-wrap: normal;
+}
+.markdown :is(th, td) {
+  padding: 4px 8px;
+  text-align: start;
+  vertical-align: top;
+}
+.markdown th {
+  font-weight: 600;
+  background: var(--ui-shade-36);
+}
+.markdown tbody tr {
+  border-top: 1px solid var(--studio-line-strong);
 }
 .markdown p {
   white-space: pre-line;
@@ -1592,6 +1632,26 @@ p.card-hint.card-hint {
   overflow: auto;
   padding: 0 4px;
   overscroll-behavior: contain;
+}
+.ask-text[data-all] {
+  max-height: min(300px, 45vh);
+}
+.ask-text > p {
+  margin: 0;
+}
+.ask-more {
+  padding: 0;
+  border: 0;
+  border-radius: 3px;
+  background: none;
+  color: var(--ui-muted);
+  font: inherit;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+.ask-more:hover {
+  color: inherit;
 }
 .ask .queue {
   margin: 0;
