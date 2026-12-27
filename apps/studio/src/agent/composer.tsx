@@ -20,7 +20,7 @@ import {
 } from "../state/store";
 import { useDisconnected } from "../toolbar/connection";
 import { MentionMenu, mentionAt, useMentions, wordOf } from "./mentions";
-import { Elapsed, useRecall } from "./progress";
+import { TurnClock, useRecall } from "./progress";
 import { readPictures } from "./pictures";
 import {
   addMention,
@@ -244,8 +244,8 @@ export function Composer({
         <footer>
           {running && !away ? (
             <small>
-              {turn && <Elapsed since={turn.startedAt} />} · Your next message
-              waits its turn.{" "}
+              {turn && <TurnClock turn={turn} />} · Your next message waits its
+              turn.{" "}
               {asks
                 ? "Stopping keeps the draft so far."
                 : "Stopping discards the changes."}
