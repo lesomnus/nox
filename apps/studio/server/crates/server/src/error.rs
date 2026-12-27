@@ -36,6 +36,7 @@ pub enum Code {
     ExecutionPending,
     ExecutionDenied,
     ExecutionNotPending,
+    AcknowledgementRequired,
     ReviewRequired,
     ExpansionPending,
     ExpansionNotFound,
@@ -61,6 +62,7 @@ impl Code {
             | Code::OperationDenied
             | Code::ImportDenied
             | Code::ExecutionDenied
+            | Code::AcknowledgementRequired
             | Code::PathOutsideWorkspace => StatusCode::FORBIDDEN,
             Code::InvalidRequest | Code::UnsupportedFile | Code::HardLinked => {
                 StatusCode::BAD_REQUEST

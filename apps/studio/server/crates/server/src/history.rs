@@ -43,6 +43,9 @@ pub struct Entry {
     at: u64,
     commands: Vec<Value>,
     files: Vec<FileChange>,
+    /// What an AI session wrote into it that a person agreed to by name.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    acknowledged: Vec<Value>,
     /// The file that came with it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub(crate) created: Option<NewFile>,
@@ -74,9 +77,17 @@ impl Entry {
             at,
             commands,
             files,
+            acknowledged: Vec::new(),
             created: None,
             undone: None,
             version: 0,
+        }
+    }
+
+    pub fn with_agreed(self, acknowledged: Vec<Value>) -> Self {
+        Self {
+            acknowledged,
+            ..self
         }
     }
 
@@ -111,6 +122,7 @@ impl Entry {
             "by": { "kind": self.actor.kind, "label": self.actor.label },
             "at": self.at,
             "undone": self.undone.is_some(),
+            "acknowledged": self.acknowledged,
             "documents": self.files.iter().map(|f| json!({
                 "document": f.document,
                 "path": f.path,
@@ -299,6 +311,7 @@ impl Core {
             entry.summary = first.summary;
             entry.created = entry.created.or(first.created);
             entry.commands.splice(0..0, first.commands);
+            entry.acknowledged.splice(0..0, first.acknowledged);
             for (file, old) in entry.files.iter_mut().zip(first.files) {
                 file.before = old.before;
             }
