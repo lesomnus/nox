@@ -6,7 +6,8 @@ import { startAssistant } from "./agent/state";
 import { Studio } from "./app";
 import { answerCaptures } from "./canvas/capture";
 import { connectStudio } from "./client";
-import { fetchVersion } from "./client/version";
+import { forgetModels } from "./client/models";
+import { fetchVersion, forgetVersions } from "./client/version";
 import "./panels/builtin";
 import { followApp } from "./state/follow-app";
 import { loadApp } from "./state/app";
@@ -22,6 +23,9 @@ loaded();
 const root = createRoot(document.getElementById("root")!);
 try {
   await loadApp();
+  // The dev server may have sent the screen before that, which was read without the app's types.
+  forgetModels();
+  forgetVersions();
   const { client, edit } = await connectStudio();
   connect(edit);
   followSheets(edit);

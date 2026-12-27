@@ -70,8 +70,9 @@ const alike = (a: WireLayer, b: WireLayer | undefined) =>
 export function modelOf(wire: WireModel, source: string): Model {
   const key = `${wire.file} ${wire.revision}`;
   const found = known.get(key);
-  // A version that cannot be shown yet has no layers.
-  if (found?.wire.layers.length === wire.layers.length)
+  // A version that cannot be shown yet has no layers. An answer from before the types of the app
+  // were known has others.
+  if (found && equal(found.wire.layers, wire.layers))
     return (latest = found).model;
   const plain = make(wire, source, latest);
   const layers = fillSlots(plain.layers).map((layer, i) =>

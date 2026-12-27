@@ -50,6 +50,10 @@ it("reads a file again when the types of the app arrive after it", () => {
           from: "/src/bars",
           container: false,
           text: false,
+          label: "Bars",
+          group: "This project",
+          hiddenProps: [],
+          presetLabels: [],
           template: "<{tag} />",
           fields: [
             {
@@ -66,4 +70,11 @@ it("reads a file again when the types of the app arrive after it", () => {
   forgetModels();
   expect(field()).toMatchObject({ kind: "object", rest: { kind: "number" } });
   expect(field().locked).toBeUndefined();
+});
+
+it("takes the layers of an answer that knows more", () => {
+  const before = { ...wire, revision: "late" };
+  const layers = [{ ...wire.layers[0], fields: [], locked: "code" }];
+  modelOf({ ...before, layers }, source);
+  expect(modelOf(before, source).layers[0].locked).toBeUndefined();
 });
