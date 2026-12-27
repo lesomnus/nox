@@ -7,7 +7,7 @@ use super::error::CodeError;
 use super::model::{ImportRef, SymbolKind};
 use super::outline::{component, find};
 use super::snippet::{self, Nature, Snippet, nature};
-use super::syntax::{Element, Function, Import, Item, Syntax, encloses};
+use super::syntax::{Element, Function, Import, Item, Syntax, encloses, read};
 use super::verify::is_top;
 use crate::edit::{Change, Placement, is_block};
 use crate::imports;
@@ -628,6 +628,66 @@ impl<'a> File<'a> {
         Ok(Some(
             self.new_import(last.map(|(item, _)| item.range), code),
         ))
+    }
+
+    /// A change inside of an import, which gets the layout of the file if it had that before.
+    pub fn laid_import(&self, change: Change) -> Change {
+        let mut items = self.syntax.items.iter().filter(|i| i.import.is_some());
+        let inside = |item: &&Item| {
+            item.range.start < change.range.start && change.range.end <= item.range.end
+        };
+        let Some(range) = items.find(inside).map(|item| item.range) else {
+            return change;
+        };
+        let old = self.text(range);
+        let (head, tail) = (
+            old.get(..change.range.start - range.start),
+            old.get(change.range.end - range.start..),
+        );
+        let new = [head, Some(&change.text), tail].map(Option::unwrap_or_default);
+        match (self.import_line(old), self.import_line(&new.concat())) {
+            (Some(laid), Some(text)) if laid == old => {
+                let mut change = super::difference(old, &text);
+                change.range.start += range.start;
+                change.range.end += range.start;
+                change
+            }
+            _ => change,
+        }
+    }
+
+    /// An import the way Prettier prints it, or nothing if it has more than names.
+    fn import_line(&self, code: &str) -> Option<String> {
+        let syntax = read(code)?;
+        let [item] = syntax.items.as_slice() else {
+            return None;
+        };
+        let import = item.import.as_ref()?;
+        let end = code.get(import.source.end..)?;
+        if !import.plain || !syntax.comments.is_empty() || !matches!(end, "" | ";") {
+            return None;
+        }
+        let names: Vec<&str> = import.names.iter().map(|n| n.range.of(code)).collect();
+        let default = import.default.as_ref().map(|(_, local)| local.clone());
+        let namespace = (import.namespace.as_ref()).map(|(_, local)| format!("* as {local}"));
+        let line = |list: String| {
+            let list = (!names.is_empty()).then_some(list);
+            let parts = [default.clone(), namespace.clone(), list];
+            let parts: Vec<String> = parts.into_iter().flatten().collect();
+            let keyword = if import.type_only {
+                "import type"
+            } else {
+                "import"
+            };
+            let source = import.source.of(code);
+            format!("{keyword} {} from {source}{end}", parts.join(", "))
+        };
+        let flat = line(imports::joined(&names, &self.style));
+        let is_single = names.len() == 1 && default.is_none();
+        if names.is_empty() || is_single || self.style.columns(&flat) <= self.style.width {
+            return Some(flat);
+        }
+        Some(line(imports::spread(self.source, &names, &self.style)))
     }
 
     fn extend(&self, import: &Import, name: &str) -> Option<Change> {

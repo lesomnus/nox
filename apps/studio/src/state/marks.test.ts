@@ -1,6 +1,7 @@
 import { expect, it } from "vitest";
 import { inspect } from "../source/tsx";
-import { changedLayers, layerChanges } from "./marks";
+import { layerChanges } from "./compare";
+import { changedLayers } from "./marks";
 
 const screen = (body: string) =>
   `import { Button, Stack, Text } from "@lesomnus/nox";
@@ -31,8 +32,7 @@ it("marks what differs and nothing around it", () => {
   ).toEqual(["added <Button>"]);
   expect(marks(card, card.replace("<Text>A</Text>", ""))).toEqual([]);
   expect(marks(card, `<Stack direction="row">${card}</Stack>`)).toEqual([
-    'changed <Stack direction="row">',
-    "added <Stack gap={8}>",
+    'wrapped <Stack direction="row">',
   ]);
 });
 

@@ -18,7 +18,8 @@
     "tabs": "import * as React from 'react'\nimport { Switch } from '@lesomnus/nox'\n\nexport function A() {\n\tconst id = React.useId()\n\treturn <Switch label='A' checked={false} onChange={(_) => {}} />\n}\n",
     "wide": "import {\n  Button,\n  Dialog,\n  Stack,\n  Switch,\n  Text,\n  useSomethingElse,\n} from \"@lesomnus/nox\";\nimport { useCallback, useEffect, useReducer, useRef } from \"react\";\n\nexport default function Settings() {\n  return (\n    <Stack gap=\"md\">\n      <Switch label=\"Weekly digest of all orders\" />\n      <LinkButton variant=\"outline\">Details</LinkButton>\n      <Dialog open={false} onClose={() => {}}>\n        <Text>Hi</Text>\n      </Dialog>\n    </Stack>\n  );\n}\n",
     "elements": "import { useState } from \"react\";\n\nimport { Card } from \"./card\";\n\nexport default function Page() {\n  const [open, setOpen] = useState(false);\n  return (\n    <main>\n      <button type=\"button\">One</button>\n      <a href=\"/a\" onClick={() => setOpen(value => !value)}>\n        Two\n      </a>\n      <Card onRetryPress={() => {}} />\n    </main>\n  );\n}\n",
-    "shared": "import { useState } from \"react\";\nimport { Button, Dialog, Stack, Switch } from \"@lesomnus/nox\";\n\nconst track = (value: object) => console.log(value);\n\nexport function Page() {\n  const [setting, setSetting] = useState(false);\n  const [open, setOpen] = useState(false);\n  track({ open });\n  return (\n    <Stack>\n      <Switch label=\"Mail\" checked={setting} onChange={setSetting} />\n      <Switch label=\"Mail\" checked={setting} onChange={setSetting} />\n      <Button onClick={() => setOpen(true)}>Open</Button>\n      <Dialog open={open} onClose={() => setOpen(false)} />\n      <Switch label=\"Other\" checked={[1].some((value) => !!value)} />\n    </Stack>\n  );\n}\n"
+    "shared": "import { useState } from \"react\";\nimport { Button, Dialog, Stack, Switch } from \"@lesomnus/nox\";\n\nconst track = (value: object) => console.log(value);\n\nexport function Page() {\n  const [setting, setSetting] = useState(false);\n  const [open, setOpen] = useState(false);\n  track({ open });\n  return (\n    <Stack>\n      <Switch label=\"Mail\" checked={setting} onChange={setSetting} />\n      <Switch label=\"Mail\" checked={setting} onChange={setSetting} />\n      <Button onClick={() => setOpen(true)}>Open</Button>\n      <Dialog open={open} onClose={() => setOpen(false)} />\n      <Switch label=\"Other\" checked={[1].some((value) => !!value)} />\n    </Stack>\n  );\n}\n",
+    "article": "import { CommentThread, Comment, Stack, Text } from \"@lesomnus/nox\";\nimport { PlanCard } from \"./plan-card\";\n\nexport default function Article({ teamName }: { teamName: string }) {\n  return (\n    <Stack>\n      <CommentThread count={1} defaultExpanded onExpandedChange={setExpanded}>\n        <Comment author=\"Alex\">Yes</Comment>\n      </CommentThread>\n      <PlanCard name=\"Studio\" price=\"12 euros\" period=\"month\" features={3} />\n      <Text variant=\"title\">Harbour redesign</Text>\n    </Stack>\n  );\n}\n"
   },
   "scopes": {
     "file": {
@@ -4266,7 +4267,7 @@
         }
       ],
       "expect": {
-        "output": "import { Stack, Text } from \"@lesomnus/nox\";\nimport type { Holder } from \"./holder\";\nimport { useState } from \"react\";\n\nconst LIMIT = 3;\n\nexport function ProfileCard({ holder }: { holder: Holder }) {\n  const [open, setOpen] = useState(false);\n  const label = holder.name; // shown first\n  const rename = () => { setOpen(true); };\n\n  return (\n    <Stack gap={8}>\n      <Text>new</Text>\n      <Text hidden={open}>{label}</Text>\n      <Text onClick={rename} title={label}>Rename</Text>\n    </Stack>\n  );\n}\n\n// The other card must not change.\nexport function OtherCard() {\n  const rename = () => {};\n  return <Stack onClick={rename}>Other</Stack>;\n}\n\nfunction save(name: string) {\n  if (name.length > LIMIT) console.log(name);\n}\n",
+        "output": "import { Stack, Text } from \"@lesomnus/nox\";\nimport type { Holder } from \"./holder\";\nimport { useState } from \"react\";\n\nconst LIMIT = 3;\n\nexport function ProfileCard({ holder }: { holder: Holder }) {\n  const [open, setOpen] = useState(false);\n  const label = holder.name; // shown first\n  const rename = () => { setOpen(true); };\n\n  return (\n    <Stack gap={8}>\n      <Text>new</Text>\n      <Text hidden={open}>{label}</Text>\n      <Text onClick={rename} title={label}>\n        Rename\n      </Text>\n    </Stack>\n  );\n}\n\n// The other card must not change.\nexport function OtherCard() {\n  const rename = () => {};\n  return <Stack onClick={rename}>Other</Stack>;\n}\n\nfunction save(name: string) {\n  if (name.length > LIMIT) console.log(name);\n}\n",
         "summary": {
           "symbolsChanged": [
             {
@@ -6450,6 +6451,175 @@
             }
           ],
           "bytesChanged": 14
+        }
+      }
+    },
+    {
+      "name": "layout: an attribute that a line has no room for",
+      "source": "article",
+      "scope": "file",
+      "commands": [
+        {
+          "type": "set_attribute",
+          "id": "n1",
+          "name": "expanded",
+          "code": "expanded"
+        }
+      ],
+      "expect": {
+        "output": "import { CommentThread, Comment, Stack, Text } from \"@lesomnus/nox\";\nimport { PlanCard } from \"./plan-card\";\n\nexport default function Article({ teamName }: { teamName: string }) {\n  return (\n    <Stack>\n      <CommentThread\n        count={1}\n        defaultExpanded\n        onExpandedChange={setExpanded}\n        expanded={expanded}\n      >\n        <Comment author=\"Alex\">Yes</Comment>\n      </CommentThread>\n      <PlanCard name=\"Studio\" price=\"12 euros\" period=\"month\" features={3} />\n      <Text variant=\"title\">Harbour redesign</Text>\n    </Stack>\n  );\n}\n",
+        "summary": {
+          "symbolsChanged": [
+            {
+              "name": "Article.jsx",
+              "change": "modified"
+            }
+          ],
+          "jsxNodesChanged": 1,
+          "bytesChanged": 20
+        }
+      }
+    },
+    {
+      "name": "layout: an attribute of a component of the app",
+      "source": "article",
+      "scope": "file",
+      "commands": [
+        {
+          "type": "set_attribute",
+          "id": "x0",
+          "name": "boldPrice",
+          "code": "true"
+        }
+      ],
+      "expect": {
+        "output": "import { CommentThread, Comment, Stack, Text } from \"@lesomnus/nox\";\nimport { PlanCard } from \"./plan-card\";\n\nexport default function Article({ teamName }: { teamName: string }) {\n  return (\n    <Stack>\n      <CommentThread count={1} defaultExpanded onExpandedChange={setExpanded}>\n        <Comment author=\"Alex\">Yes</Comment>\n      </CommentThread>\n      <PlanCard\n        name=\"Studio\"\n        price=\"12 euros\"\n        period=\"month\"\n        features={3}\n        boldPrice={true}\n      />\n      <Text variant=\"title\">Harbour redesign</Text>\n    </Stack>\n  );\n}\n",
+        "summary": {
+          "symbolsChanged": [
+            {
+              "name": "Article.jsx",
+              "change": "modified"
+            }
+          ],
+          "jsxNodesChanged": 1,
+          "bytesChanged": 17
+        }
+      }
+    },
+    {
+      "name": "layout: a tag that has room again",
+      "source": "article",
+      "scope": "file",
+      "commands": [
+        {
+          "type": "set_attribute",
+          "id": "n1",
+          "name": "expanded",
+          "code": "expanded"
+        },
+        {
+          "type": "remove_attribute",
+          "id": "n1",
+          "name": "onExpandedChange"
+        }
+      ],
+      "expect": {
+        "output": "import { CommentThread, Comment, Stack, Text } from \"@lesomnus/nox\";\nimport { PlanCard } from \"./plan-card\";\n\nexport default function Article({ teamName }: { teamName: string }) {\n  return (\n    <Stack>\n      <CommentThread count={1} defaultExpanded expanded={expanded}>\n        <Comment author=\"Alex\">Yes</Comment>\n      </CommentThread>\n      <PlanCard name=\"Studio\" price=\"12 euros\" period=\"month\" features={3} />\n      <Text variant=\"title\">Harbour redesign</Text>\n    </Stack>\n  );\n}\n",
+        "summary": {
+          "symbolsChanged": [
+            {
+              "name": "Article.jsx",
+              "change": "modified"
+            }
+          ],
+          "jsxNodesChanged": 1,
+          "bytesChanged": 59
+        }
+      }
+    },
+    {
+      "name": "layout: an element in place of another one",
+      "source": "article",
+      "scope": "file",
+      "commands": [
+        {
+          "type": "replace_range",
+          "range": "element n3",
+          "code": "<Text variant=\"title\" as=\"h1\">\n{teamName}\n</Text>"
+        }
+      ],
+      "expect": {
+        "output": "import { CommentThread, Comment, Stack, Text } from \"@lesomnus/nox\";\nimport { PlanCard } from \"./plan-card\";\n\nexport default function Article({ teamName }: { teamName: string }) {\n  return (\n    <Stack>\n      <CommentThread count={1} defaultExpanded onExpandedChange={setExpanded}>\n        <Comment author=\"Alex\">Yes</Comment>\n      </CommentThread>\n      <PlanCard name=\"Studio\" price=\"12 euros\" period=\"month\" features={3} />\n      <Text variant=\"title\" as=\"h1\">\n        {teamName}\n      </Text>\n    </Stack>\n  );\n}\n",
+        "summary": {
+          "symbolsChanged": [
+            {
+              "name": "Article.jsx",
+              "change": "modified"
+            }
+          ],
+          "jsxNodesChanged": 1,
+          "bytesChanged": 50
+        }
+      }
+    },
+    {
+      "name": "layout: an element with another component around it",
+      "source": "article",
+      "scope": "file",
+      "commands": [
+        {
+          "type": "replace_range",
+          "range": "element n3",
+          "code": "<Stack direction=\"row\" align=\"center\">\n<Text variant=\"title\">Harbour redesign</Text>\n<Text>{teamName}</Text></Stack>"
+        }
+      ],
+      "expect": {
+        "output": "import { CommentThread, Comment, Stack, Text } from \"@lesomnus/nox\";\nimport { PlanCard } from \"./plan-card\";\n\nexport default function Article({ teamName }: { teamName: string }) {\n  return (\n    <Stack>\n      <CommentThread count={1} defaultExpanded onExpandedChange={setExpanded}>\n        <Comment author=\"Alex\">Yes</Comment>\n      </CommentThread>\n      <PlanCard name=\"Studio\" price=\"12 euros\" period=\"month\" features={3} />\n      <Stack direction=\"row\" align=\"center\">\n        <Text variant=\"title\">Harbour redesign</Text>\n        <Text>{teamName}</Text>\n      </Stack>\n    </Stack>\n  );\n}\n",
+        "summary": {
+          "symbolsChanged": [
+            {
+              "name": "Article.jsx",
+              "change": "modified"
+            }
+          ],
+          "jsxNodesChanged": 2,
+          "bytesChanged": 169
+        }
+      }
+    },
+    {
+      "name": "layout: names that go on lines of their own next to a default",
+      "source": "article",
+      "scope": "file",
+      "commands": [
+        {
+          "type": "add_import",
+          "module": "./plan-card",
+          "name": "default",
+          "alias": "TheCardOfAllPlansThatThereAre"
+        },
+        {
+          "type": "add_import",
+          "module": "./plan-card",
+          "name": "PlanCardProperties"
+        }
+      ],
+      "expect": {
+        "output": "import { CommentThread, Comment, Stack, Text } from \"@lesomnus/nox\";\nimport TheCardOfAllPlansThatThereAre, {\n  PlanCard,\n  PlanCardProperties,\n} from \"./plan-card\";\n\nexport default function Article({ teamName }: { teamName: string }) {\n  return (\n    <Stack>\n      <CommentThread count={1} defaultExpanded onExpandedChange={setExpanded}>\n        <Comment author=\"Alex\">Yes</Comment>\n      </CommentThread>\n      <PlanCard name=\"Studio\" price=\"12 euros\" period=\"month\" features={3} />\n      <Text variant=\"title\">Harbour redesign</Text>\n    </Stack>\n  );\n}\n",
+        "summary": {
+          "importsAdded": [
+            {
+              "module": "./plan-card",
+              "name": "default",
+              "local": "TheCardOfAllPlansThatThereAre"
+            },
+            {
+              "module": "./plan-card",
+              "name": "PlanCardProperties",
+              "local": "PlanCardProperties"
+            }
+          ],
+          "bytesChanged": 76
         }
       }
     }

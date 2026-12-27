@@ -1,8 +1,8 @@
 import { createRequire } from "node:module";
 import { join } from "node:path";
-import { built, layer, test } from "./external";
+import { built, layer, test, type App } from "./external";
 import { outsideAgent } from "./pictures";
-import { expect } from "./studio";
+import { expect, type Studio } from "./studio";
 
 // The CSS on the page is what Tailwind writes, which `tailwind.spec.ts` only has a stub for.
 test.use({
@@ -23,6 +23,16 @@ test.beforeEach(({ app }) => {
     `Tailwind does not run on ${process.platform}-${process.arch}: ${problem}`,
   );
 });
+/** An agent outside of Studio that works on the app. */
+const agentOf = (app: App, { page }: Studio) =>
+  outsideAgent(page, {
+    command: process.execPath,
+    args: [app.cli, "mcp", "--root", app.root],
+    env: {
+      NOX_STUDIO_STATE_DIR: "",
+      NOX_STUDIO_MCP: process.env.NOX_STUDIO_MCP ?? built("nox-studio-mcp"),
+    },
+  });
 /** The rules that Studio put on the page to draw something. */
 const drawn = (studio: { screen(): import("@playwright/test").FrameLocator }) =>
   studio
@@ -161,14 +171,7 @@ test("a draft has the CSS of its classes before it is saved", async ({
 }) => {
   const { page } = studio;
   await layer(studio, "main").click();
-  const outside = await outsideAgent(page, {
-    command: process.execPath,
-    args: [app.cli, "mcp", "--root", app.root],
-    env: {
-      NOX_STUDIO_STATE_DIR: "",
-      NOX_STUDIO_MCP: process.env.NOX_STUDIO_MCP ?? built("nox-studio-mcp"),
-    },
-  });
+  const outside = await agentOf(app, studio);
   try {
     await page
       .getByRole("radiogroup", { name: "Frame width" })
@@ -204,6 +207,55 @@ test("a draft has the CSS of its classes before it is saved", async ({
     await expect(card).toHaveCSS("padding-left", "56px");
     expect(app.diff()).toEqual([]);
     await outside.use("studio_cancel");
+  } finally {
+    await outside.close();
+  }
+});
+
+test("edits that follow each other at once all have their CSS", async ({
+  app,
+  studio,
+}) => {
+  const { page } = studio;
+  await layer(studio, "main").click();
+  const outside = await agentOf(app, studio);
+  try {
+    for (const [round, count] of [2, 2, 5, 5].entries()) {
+      const path = await outside.ask(`Color it, please, ${round}`);
+      const read = { path, include: ["layers"] };
+      let { revision, layers } = await outside.use("studio_read", read);
+      const id = (name: string): string =>
+        layers.find((l: { name: string }) => l.name === name).id;
+      // Nobody else has these classes, and Studio draws no variant by itself.
+      const size = (step: number) => 21 + round * 10 + step;
+      for (let step = 0; step < count; step++) {
+        const [name, own] = step % 2 ? ["div", "card"] : ["h1", "text-lg"];
+        const value = `${own} min-[1px]:p-[${size(step)}px]`;
+        const commands = [
+          { type: "set", id: id(name), name: "className", value },
+        ];
+        const edit = { path, revision, commands };
+        ({ revision } = await outside.use("studio_edit", edit));
+      }
+      const seen = await outside.look();
+      expect(seen.classes_without_css).toBeUndefined();
+      const last = (odd: number) =>
+        `${size((count - 1) % 2 === odd ? count - 1 : count - 2)}px`;
+      const screen = studio.screen();
+      const isStyled = async () => {
+        await expect(screen.locator("h1")).toHaveCSS("padding-top", last(0));
+        await expect(screen.locator(".card")).toHaveCSS("padding-top", last(1));
+      };
+      await isStyled();
+      await expect(page.locator(".holder-banner")).toBeVisible();
+      await page.getByRole("radio", { name: "Preview" }).check();
+      await isStyled();
+      await page.keyboard.press("Control+e");
+      await outside.use("studio_cancel");
+      // The page takes the next request once it knows that this one is over.
+      await expect(page.locator(".holder-banner")).toHaveCount(0);
+    }
+    expect(app.diff()).toEqual([]);
   } finally {
     await outside.close();
   }

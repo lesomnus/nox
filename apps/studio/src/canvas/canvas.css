@@ -358,7 +358,7 @@
   cursor: pointer;
   pointer-events: auto;
 }
-.mark-open.mark-open[data-kind="added"] {
+.mark-open.mark-open:is([data-kind="added"], [data-kind="wrapped"]) {
   border-radius: 4px;
   background: var(--studio-added);
 }
