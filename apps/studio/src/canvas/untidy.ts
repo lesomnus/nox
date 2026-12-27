@@ -72,6 +72,16 @@ function tokenKey() {
   return last.key;
 }
 const none: readonly Finding[] = [];
+// Properties and the box for a request ask the same at the same time.
+let known: { model?: Model; key: string; found: readonly Finding[] } = {
+  key: "",
+  found: none,
+};
+function allOf(model: Model, source: string, key: string) {
+  if (known.model !== model || known.key !== key)
+    known = { model, key, found: untidyIn(model, source) };
+  return known.found;
+}
 /** The same for the screen as it is now, following every edit. */
 export function useUntidy(selection: readonly string[]): readonly Finding[] {
   // Counting can wait while something is dragged.
@@ -94,7 +104,8 @@ export function useUntidy(selection: readonly string[]): readonly Finding[] {
   const files = useSheetFiles(paths.map((p) => opened[p]?.document ?? ""));
   const sheets = files.map((f) => f?.revision).join(" ");
   const all = useMemo(
-    () => (tokens ? untidyIn(model, source) : none),
+    () =>
+      tokens ? allOf(model, source, `${tokens} ${sheets}\n${source}`) : none,
     [model, source, tokens, sheets],
   );
   return useMemo(

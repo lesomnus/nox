@@ -16,7 +16,7 @@ import {
   type Finding,
 } from "./tidy";
 
-/** The dark theme of Nox, as a frame measures it. `tidy.spec.ts` compares it with one. */
+/** The dark theme of Nox, as a frame measures it. */
 export const px: Record<string, Record<string, number>> = {
   space: { xs: 4, sm: 8, md: 12, lg: 16, xl: 24 },
   radius: { xs: 2, sm: 4, md: 6, lg: 10, xl: 12, full: 9999 },

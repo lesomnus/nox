@@ -125,9 +125,10 @@ function Row({ finding }: { finding: Finding }) {
   if (!layer) return null;
   const by = lookText(finding);
   const many = layers.length > 1 ? ` and ${layers.length - 1} more` : "";
+  // A wrapper has none.
   const called = property
     .split(", ")
-    .map((name) => labelOf(name, layer))
+    .map((name) => name && labelOf(name, layer))
     .join(", ");
   return (
     <li>

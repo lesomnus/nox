@@ -78,6 +78,8 @@ More to give the agent:
 
 **When the file is saved outside** — A finished draft moves on to the new version, with your edits by hand, as long as nobody changed the same layers. If somebody did, the canvas says so. **Apply what still fits** opens the draft again with everything whose place is still the same, **Show changes** and **Copy changes** give you all of it as code, and **Try again on the new version** sends the same request once more. If the agent was still at work, its draft is stopped in the same way. A finished draft also survives a restart of Studio.
 
+**Tidy** — The assistant also cleans up after quick edits. Studio finds the rough values by itself, without a model: raw values that equal a token or come near one, `style` that the component has a property for, defaults, containers that do nothing, and values that several layers repeat. **Tidy** in Properties lists them for the selection or the screen. What leaves the screen as it is, you apply in one step, also without an assistant. The rest goes to the assistant with the list, and comes back as a draft that says what changed by how much. See the [guide](docs/guide.md#tidy).
+
 The pencil below your last message lets you change it, and what the message did is taken back. Earlier conversations are behind the button at the top of the panel. The number of tokens stands below an answer, with the cost if the provider tells it. With a Claude Code login, that is what it would cost with a key.
 
 ### Set it up

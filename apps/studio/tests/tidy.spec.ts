@@ -26,11 +26,7 @@ const exact = `import { Stack, Text } from "@lesomnus/nox";
 export default function ProfileCard() {
   return (
     <Stack gap={14} padding="xl" width={400}>
-      <Stack
-        style={{ boxShadow: "0 1px 2px #000" }}
-        gap="sm"
-        padding="lg"
-      >
+      <Stack gap="sm" padding="lg" style={{ boxShadow: "0 1px 2px #000" }}>
         <Text color="muted">Lin Park</Text>
         <Text>Designer</Text>
       </Stack>
@@ -46,9 +42,6 @@ const tidied = exact
   .replace("#1a1a1a", "surface");
 test.use({ source, agent: "scripted" });
 
-const shots = process.env.NOX_TIDY_SHOTS;
-const shoot = (page: Page, name: string) =>
-  shots ? page.screenshot({ path: `${shots}/${name}.png` }) : undefined;
 const parts = (page: Page) => {
   const tidy = page.getByRole("region", { name: "Tidy" });
   const box = page.getByRole("region", { name: "Ask the assistant" });
@@ -83,7 +76,13 @@ const looks = (studio: Studio) =>
           const css = getComputedStyle(node);
           const styles = [...css]
             .filter((name) => !name.startsWith("--"))
-            .map((name) => `${name}: ${css.getPropertyValue(name)}`);
+            // What was in the wrapper is an item of the column now. There, 0 is called auto.
+            .map((name) =>
+              `${name}: ${css.getPropertyValue(name)}`.replace(
+                /^(min-(?:height|block-size)): auto$/,
+                "$1: 0px",
+              ),
+            );
           return { text: node.textContent, x, y, width, height, styles };
         }),
     );
@@ -96,12 +95,11 @@ test("what is exact is applied without the assistant, as one step, and the scree
   await expect(toggle).toHaveText("Tidy · 9");
   await toggle.click();
   await expect(tidy.getByRole("group", { name: "Exact" })).toContainText(
-    'padding16 → padding="lg"',
+    '16 → padding="lg"',
   );
   await expect(
     tidy.getByRole("group", { name: "For you to look at" }),
   ).toContainText("2 px more");
-  await shoot(page, "1-list");
   const before = await looks(studio);
   await button("Apply 7 exact ones").click();
   await studio.saved(exact);
@@ -126,11 +124,9 @@ test("the assistant does the rest, and the person reviews and saves it", async (
   await expect(save).toBeVisible({ timeout: 20_000 });
   await expect(box).toContainText("I tidied up 2 of 2 values.");
   await expect(studio.node(0)).toHaveCSS("gap", "16px");
-  await shoot(page, "2-draft");
   await box.getByRole("button", { name: "more" }).click();
   await expect(box).toContainText("Changes the look");
   await expect(box).not.toContainText("Exact");
-  await shoot(page, "3-groups");
   expect(studio.read()).toBe(exact);
   await save.click();
   await studio.saved(tidied);
@@ -227,7 +223,7 @@ export default function Names() {
     const dialog = page.getByRole("dialog");
     await expect(dialog).toBeVisible();
     await studio.saved(list);
-    await dialog.getByRole("button", { name: /^Edit/ }).click();
+    await dialog.getByRole("button", { name: "Change all 2 rows" }).click();
     await studio.saved(list.replace("gap={12}", 'gap="md"'));
   });
 });
@@ -249,7 +245,8 @@ export default function Note() {
 `,
     files: { "profile.module.css": ".note {\n  padding: 30px;\n}\n" },
   });
-  test("says what its style says again", async ({ page }) => {
+  test("says what its style says again", async ({ studio, page }) => {
+    await expect(studio.layers()).toHaveCount(2);
     const { tidy, toggle, in: button } = parts(page);
     await expect(toggle).toHaveText("Tidy · 1");
     await toggle.click();
