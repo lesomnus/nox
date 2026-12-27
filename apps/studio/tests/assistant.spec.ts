@@ -438,8 +438,10 @@ test.describe("without an assistant", () => {
       await input.fill("Link it to our office");
       await input.press("Enter");
       await expect(badge).toHaveText("AI agent is editing");
-      await use("studio_commit", { note: "What is the address?" });
-      await expect(page.getByText("What is the address?")).toBeVisible();
+      await use("studio_commit", { note: "What is the **address**?" });
+      const answer = page.getByRole("status").filter({ hasText: "What is" });
+      await expect(answer).toHaveText("What is the address?");
+      await expect(answer.locator("strong")).toHaveText("address");
     } finally {
       await client.close();
     }

@@ -110,9 +110,9 @@ export function TaskCard({
   if (phase === "saved") return <Saved task={task} />;
   if (task.reason === "answered")
     return note ? (
-      <p className="card-line" role="status">
-        {task.note}
-      </p>
+      <div role="status">
+        <Markdown text={task.note ?? ""} />
+      </div>
     ) : null;
   if (phase === "discarded" || phase === "cancelled") {
     const nothing = phase === "discarded" && !task.changes.length;
