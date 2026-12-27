@@ -92,6 +92,8 @@ A target says where, `allow` says what:
 
 A design `insert` may import its component from the catalog's module without `imports`, since the engine writes that import itself. All design commands need `allow.jsx`.
 
+To change some classes of an element, use the design command `class` with `add` and `remove`, not `set_attribute` with the whole list. It keeps the classes that somebody else changed since. `set_attribute` is for a `className` that is an expression, which `class` refuses.
+
 ## Commands
 
 Every command may have a `revision`, which has to be the one of the source before the batch. Node IDs come from `inspect` and refer to that source as well, even after an earlier command moved the node. Symbols are looked up by name after the commands so far, so a later command can use what an earlier one added.

@@ -232,6 +232,17 @@ export type NodeCommand =
       scope?: LayerScope;
     }
   /**
+   * Add and remove some classes of an element, whatever else is in its `className` by then. The
+   * added ones take the place of the first removed one that is there, or go to the end.
+   */
+  | {
+      type: "class";
+      id: string;
+      add?: readonly string[];
+      remove?: readonly string[];
+      scope?: LayerScope;
+    }
+  /**
    * Add or remove a `below` rule, a grid track or an item of a list. `path` leads to a list inside
    * the property, such as the columns of a rule.
    */

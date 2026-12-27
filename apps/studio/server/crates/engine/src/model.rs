@@ -380,6 +380,17 @@ pub enum Action {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         scope: Option<LayerScope>,
     },
+    /// Adds and removes some classes of an element, whatever else is in its `className` by then. The
+    /// added ones take the place of the first removed one that is there, or go to the end.
+    Class {
+        id: String,
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        add: Vec<String>,
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        remove: Vec<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        scope: Option<LayerScope>,
+    },
     /// Adds or removes a `below` rule or a grid track. `path` leads to a list inside the property,
     /// such as the columns of a rule. Only `insert` has a `value`, and it means the end when it has
     /// no `index`.

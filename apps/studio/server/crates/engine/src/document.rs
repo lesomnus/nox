@@ -6,6 +6,7 @@ use sha2::{Digest, Sha256};
 
 use crate::attribute::{self, named};
 use crate::catalog::{Catalog, Component, Field, Kind, Preset, Spec};
+use crate::classes;
 use crate::content::Content;
 use crate::edit::{
     Change, Edited, Placement, after_on_line, apply, before_on_line, copy, indent_of, newline,
@@ -1041,6 +1042,12 @@ impl<'a> Document<'a> {
                 path,
                 scope,
             } => self.unset(id, name, path, *scope),
+            Action::Class {
+                id,
+                add,
+                remove,
+                scope,
+            } => self.change_classes(id, add, remove, *scope),
             Action::List {
                 id,
                 name,
@@ -1547,6 +1554,35 @@ impl<'a> Document<'a> {
             return Err(EditError::LockedProperty);
         }
         Ok(self.without(target.element, attribute.range()))
+    }
+
+    /// Changes some classes and leaves the others. Code that chooses between classes is not touched.
+    fn change_classes(
+        &self,
+        id: &str,
+        add: &[String],
+        remove: &[String],
+        scope: Option<LayerScope>,
+    ) -> Result<Edited, EditError> {
+        const NAME: &str = "className";
+        let target = self.target(id, NAME, scope)?;
+        if !add.iter().chain(remove).all(|name| classes::is_name(name)) {
+            return Err(EditError::InvalidValue);
+        }
+        let text = match target.field.and_then(|f| f.value.as_ref()) {
+            Some(Value::Text(text)) => text,
+            None if target.attribute.is_none() => "",
+            _ => return Err(EditError::LockedProperty),
+        };
+        let now = classes::split(text);
+        let next = classes::change(&now, add, remove);
+        if next == now {
+            Ok(self.edited(None))
+        } else if next.is_empty() {
+            self.unset(id, NAME, &[], scope)
+        } else {
+            self.set(id, NAME, &Value::Text(next.join(" ")), &[], scope)
+        }
     }
 
     /// Adds a rule or a track.
@@ -3191,6 +3227,7 @@ impl Tracker {
             }
             Action::Set { id, .. }
             | Action::Unset { id, .. }
+            | Action::Class { id, .. }
             | Action::List { id, .. }
             | Action::Insert { id, .. }
             | Action::Expose { id, .. }

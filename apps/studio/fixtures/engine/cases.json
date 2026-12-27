@@ -48562,5 +48562,644 @@
     "source": "import { FormField, Stack } from \"@lesomnus/nox\";\nexport default () => <Stack><FormField label=\"Name\" /></Stack>;\n",
     "command": { "type": "insert", "id": "n1", "name": "section" },
     "expect": { "error": true, "code": "unavailable_component" }
+  },
+  {
+    "name": "class: add goes to the end",
+    "source": "export default function Page() {\n  return (\n    <main>\n      <p className=\"a b c\">One</p>\n    </main>\n  );\n}\n",
+    "command": { "type": "class", "id": "h1", "add": ["d"] },
+    "expect": {
+      "output": "export default function Page() {\n  return (\n    <main>\n      <p className=\"a b c d\">One</p>\n    </main>\n  );\n}\n"
+    }
+  },
+  {
+    "name": "class: several at once",
+    "source": "export default function Page() {\n  return (\n    <main>\n      <p className=\"a b c\">One</p>\n    </main>\n  );\n}\n",
+    "command": { "type": "class", "id": "h1", "add": ["d", "e"] },
+    "expect": {
+      "output": "export default function Page() {\n  return (\n    <main>\n      <p className=\"a b c d e\">One</p>\n    </main>\n  );\n}\n"
+    }
+  },
+  {
+    "name": "class: remove from the middle",
+    "source": "export default function Page() {\n  return (\n    <main>\n      <p className=\"a b c\">One</p>\n    </main>\n  );\n}\n",
+    "command": { "type": "class", "id": "h1", "remove": ["b"] },
+    "expect": {
+      "output": "export default function Page() {\n  return (\n    <main>\n      <p className=\"a c\">One</p>\n    </main>\n  );\n}\n"
+    }
+  },
+  {
+    "name": "class: remove the first",
+    "source": "export default function Page() {\n  return (\n    <main>\n      <p className=\"a b c\">One</p>\n    </main>\n  );\n}\n",
+    "command": { "type": "class", "id": "h1", "remove": ["a"] },
+    "expect": {
+      "output": "export default function Page() {\n  return (\n    <main>\n      <p className=\"b c\">One</p>\n    </main>\n  );\n}\n"
+    }
+  },
+  {
+    "name": "class: remove the last",
+    "source": "export default function Page() {\n  return (\n    <main>\n      <p className=\"a b c\">One</p>\n    </main>\n  );\n}\n",
+    "command": { "type": "class", "id": "h1", "remove": ["c"] },
+    "expect": {
+      "output": "export default function Page() {\n  return (\n    <main>\n      <p className=\"a b\">One</p>\n    </main>\n  );\n}\n"
+    }
+  },
+  {
+    "name": "class: replace in place",
+    "source": "export default function Page() {\n  return (\n    <main>\n      <p className=\"a b c\">One</p>\n    </main>\n  );\n}\n",
+    "command": { "type": "class", "id": "h1", "add": ["x"], "remove": ["b"] },
+    "expect": {
+      "output": "export default function Page() {\n  return (\n    <main>\n      <p className=\"a x c\">One</p>\n    </main>\n  );\n}\n"
+    }
+  },
+  {
+    "name": "class: one becomes several in place",
+    "source": "export default function Page() {\n  return (\n    <main>\n      <p className=\"a b c\">One</p>\n    </main>\n  );\n}\n",
+    "command": {
+      "type": "class",
+      "id": "h1",
+      "add": ["x", "y"],
+      "remove": ["b"]
+    },
+    "expect": {
+      "output": "export default function Page() {\n  return (\n    <main>\n      <p className=\"a x y c\">One</p>\n    </main>\n  );\n}\n"
+    }
+  },
+  {
+    "name": "class: several become one at the first of them",
+    "source": "export default function Page() {\n  return (\n    <main>\n      <p className=\"a b c\">One</p>\n    </main>\n  );\n}\n",
+    "command": {
+      "type": "class",
+      "id": "h1",
+      "add": ["x"],
+      "remove": ["c", "a"]
+    },
+    "expect": {
+      "output": "export default function Page() {\n  return (\n    <main>\n      <p className=\"x b\">One</p>\n    </main>\n  );\n}\n"
+    }
+  },
+  {
+    "name": "class: replace one that is not there adds it",
+    "source": "export default function Page() {\n  return (\n    <main>\n      <p className=\"a b c\">One</p>\n    </main>\n  );\n}\n",
+    "command": {
+      "type": "class",
+      "id": "h1",
+      "add": ["x"],
+      "remove": ["nope"]
+    },
+    "expect": {
+      "output": "export default function Page() {\n  return (\n    <main>\n      <p className=\"a b c x\">One</p>\n    </main>\n  );\n}\n"
+    }
+  },
+  {
+    "name": "class: replace by one that is there already",
+    "source": "export default function Page() {\n  return (\n    <main>\n      <p className=\"a b c\">One</p>\n    </main>\n  );\n}\n",
+    "command": { "type": "class", "id": "h1", "add": ["a"], "remove": ["c"] },
+    "expect": {
+      "output": "export default function Page() {\n  return (\n    <main>\n      <p className=\"a b\">One</p>\n    </main>\n  );\n}\n"
+    }
+  },
+  {
+    "name": "class: replace by itself",
+    "source": "export default function Page() {\n  return (\n    <main>\n      <p className=\"a b c\">One</p>\n    </main>\n  );\n}\n",
+    "command": { "type": "class", "id": "h1", "add": ["b"], "remove": ["b"] },
+    "expect": {
+      "output": "export default function Page() {\n  return (\n    <main>\n      <p className=\"a b c\">One</p>\n    </main>\n  );\n}\n"
+    }
+  },
+  {
+    "name": "class: a class goes in front of another one",
+    "source": "export default function Page() {\n  return (\n    <main>\n      <p className=\"a b c\">One</p>\n    </main>\n  );\n}\n",
+    "command": {
+      "type": "class",
+      "id": "h1",
+      "add": ["x", "b"],
+      "remove": ["b"]
+    },
+    "expect": {
+      "output": "export default function Page() {\n  return (\n    <main>\n      <p className=\"a x b c\">One</p>\n    </main>\n  );\n}\n"
+    }
+  },
+  {
+    "name": "class: add one that is there already",
+    "source": "export default function Page() {\n  return (\n    <main>\n      <p className=\"a b c\">One</p>\n    </main>\n  );\n}\n",
+    "command": { "type": "class", "id": "h1", "add": ["b"] },
+    "expect": {
+      "output": "export default function Page() {\n  return (\n    <main>\n      <p className=\"a b c\">One</p>\n    </main>\n  );\n}\n"
+    }
+  },
+  {
+    "name": "class: add one that is there and one that is not",
+    "source": "export default function Page() {\n  return (\n    <main>\n      <p className=\"a b c\">One</p>\n    </main>\n  );\n}\n",
+    "command": { "type": "class", "id": "h1", "add": ["b", "d"] },
+    "expect": {
+      "output": "export default function Page() {\n  return (\n    <main>\n      <p className=\"a b c d\">One</p>\n    </main>\n  );\n}\n"
+    }
+  },
+  {
+    "name": "class: add the same one twice",
+    "source": "export default function Page() {\n  return (\n    <main>\n      <p className=\"a b c\">One</p>\n    </main>\n  );\n}\n",
+    "command": { "type": "class", "id": "h1", "add": ["d", "d"] },
+    "expect": {
+      "output": "export default function Page() {\n  return (\n    <main>\n      <p className=\"a b c d\">One</p>\n    </main>\n  );\n}\n"
+    }
+  },
+  {
+    "name": "class: remove one that is not there",
+    "source": "export default function Page() {\n  return (\n    <main>\n      <p className=\"a b c\">One</p>\n    </main>\n  );\n}\n",
+    "command": { "type": "class", "id": "h1", "remove": ["d"] },
+    "expect": {
+      "output": "export default function Page() {\n  return (\n    <main>\n      <p className=\"a b c\">One</p>\n    </main>\n  );\n}\n"
+    }
+  },
+  {
+    "name": "class: nothing to do",
+    "source": "export default function Page() {\n  return (\n    <main>\n      <p className=\"a b c\">One</p>\n    </main>\n  );\n}\n",
+    "command": { "type": "class", "id": "h1" },
+    "expect": {
+      "output": "export default function Page() {\n  return (\n    <main>\n      <p className=\"a b c\">One</p>\n    </main>\n  );\n}\n"
+    }
+  },
+  {
+    "name": "class: part of a name is another class",
+    "source": "export default function Page() {\n  return (\n    <main>\n      <p className=\"p-4 md:p-4 p-40\">One</p>\n    </main>\n  );\n}\n",
+    "command": { "type": "class", "id": "h1", "remove": ["p-4"] },
+    "expect": {
+      "output": "export default function Page() {\n  return (\n    <main>\n      <p className=\"md:p-4 p-40\">One</p>\n    </main>\n  );\n}\n"
+    }
+  },
+  {
+    "name": "class: duplicates go together",
+    "source": "export default function Page() {\n  return (\n    <main>\n      <p className=\"a b a\">One</p>\n    </main>\n  );\n}\n",
+    "command": { "type": "class", "id": "h1", "remove": ["a"] },
+    "expect": {
+      "output": "export default function Page() {\n  return (\n    <main>\n      <p className=\"b\">One</p>\n    </main>\n  );\n}\n"
+    }
+  },
+  {
+    "name": "class: duplicates stay with another edit",
+    "source": "export default function Page() {\n  return (\n    <main>\n      <p className=\"a b a\">One</p>\n    </main>\n  );\n}\n",
+    "command": { "type": "class", "id": "h1", "add": ["c"] },
+    "expect": {
+      "output": "export default function Page() {\n  return (\n    <main>\n      <p className=\"a b a c\">One</p>\n    </main>\n  );\n}\n"
+    }
+  },
+  {
+    "name": "class: one that is there twice is replaced once",
+    "source": "export default function Page() {\n  return (\n    <main>\n      <p className=\"a b a\">One</p>\n    </main>\n  );\n}\n",
+    "command": { "type": "class", "id": "h1", "add": ["c"], "remove": ["a"] },
+    "expect": {
+      "output": "export default function Page() {\n  return (\n    <main>\n      <p className=\"c b\">One</p>\n    </main>\n  );\n}\n"
+    }
+  },
+  {
+    "name": "class: an absent attribute",
+    "source": "export default function Page() {\n  return (\n    <main>\n      <p>One</p>\n    </main>\n  );\n}\n",
+    "command": { "type": "class", "id": "h1", "add": ["a", "b"] },
+    "expect": {
+      "output": "export default function Page() {\n  return (\n    <main>\n      <p className=\"a b\">One</p>\n    </main>\n  );\n}\n"
+    }
+  },
+  {
+    "name": "class: an absent attribute among others",
+    "source": "export default function Page() {\n  return (\n    <main>\n      <p\n        id=\"one\"\n        title=\"A title that is long enough\"\n        style={{ color: \"red\", margin: 0 }}\n      >\n        One\n      </p>\n    </main>\n  );\n}\n",
+    "command": { "type": "class", "id": "h1", "add": ["a"] },
+    "expect": {
+      "output": "export default function Page() {\n  return (\n    <main>\n      <p\n        className=\"a\"\n        id=\"one\"\n        title=\"A title that is long enough\"\n        style={{ color: \"red\", margin: 0 }}\n      >\n        One\n      </p>\n    </main>\n  );\n}\n"
+    }
+  },
+  {
+    "name": "class: remove without an attribute",
+    "source": "export default function Page() {\n  return (\n    <main>\n      <p>One</p>\n    </main>\n  );\n}\n",
+    "command": { "type": "class", "id": "h1", "remove": ["a"] },
+    "expect": {
+      "output": "export default function Page() {\n  return (\n    <main>\n      <p>One</p>\n    </main>\n  );\n}\n"
+    }
+  },
+  {
+    "name": "class: the last class takes the attribute with it",
+    "source": "export default function Page() {\n  return (\n    <main>\n      <p className=\"a\">One</p>\n    </main>\n  );\n}\n",
+    "command": { "type": "class", "id": "h1", "remove": ["a"] },
+    "expect": {
+      "output": "export default function Page() {\n  return (\n    <main>\n      <p>One</p>\n    </main>\n  );\n}\n"
+    }
+  },
+  {
+    "name": "class: all of them",
+    "source": "export default function Page() {\n  return (\n    <main>\n      <p id=\"one\" className=\"a b\" title=\"T\">One</p>\n    </main>\n  );\n}\n",
+    "command": { "type": "class", "id": "h1", "remove": ["a", "b"] },
+    "expect": {
+      "output": "export default function Page() {\n  return (\n    <main>\n      <p id=\"one\" title=\"T\">One</p>\n    </main>\n  );\n}\n"
+    }
+  },
+  {
+    "name": "class: an empty attribute",
+    "source": "export default function Page() {\n  return (\n    <main>\n      <p className=\"\">One</p>\n    </main>\n  );\n}\n",
+    "command": { "type": "class", "id": "h1", "add": ["a"] },
+    "expect": {
+      "output": "export default function Page() {\n  return (\n    <main>\n      <p className=\"a\">One</p>\n    </main>\n  );\n}\n"
+    }
+  },
+  {
+    "name": "class: remove from an empty attribute",
+    "source": "export default function Page() {\n  return (\n    <main>\n      <p className=\"\">One</p>\n    </main>\n  );\n}\n",
+    "command": { "type": "class", "id": "h1", "remove": ["a"] },
+    "expect": {
+      "output": "export default function Page() {\n  return (\n    <main>\n      <p className=\"\">One</p>\n    </main>\n  );\n}\n"
+    }
+  },
+  {
+    "name": "class: spaces that Prettier would not write",
+    "source": "export default function Page() {\n  return (\n    <main>\n      <p className=\"  a   b \">One</p>\n    </main>\n  );\n}\n",
+    "command": { "type": "class", "id": "h1", "add": ["c"] },
+    "expect": {
+      "output": "export default function Page() {\n  return (\n    <main>\n      <p className=\"a b c\">One</p>\n    </main>\n  );\n}\n"
+    }
+  },
+  {
+    "name": "class: spaces stay without a change",
+    "source": "export default function Page() {\n  return (\n    <main>\n      <p className=\"  a   b \">One</p>\n    </main>\n  );\n}\n",
+    "command": { "type": "class", "id": "h1", "add": ["b"] },
+    "expect": {
+      "output": "export default function Page() {\n  return (\n    <main>\n      <p className=\"  a   b \">One</p>\n    </main>\n  );\n}\n"
+    }
+  },
+  {
+    "name": "class: a list over several lines",
+    "source": "export default function Page() {\n  return (\n    <main>\n      <p\n        className=\"\n          a\n          b\n        \"\n      >\n        One\n      </p>\n    </main>\n  );\n}\n",
+    "command": { "type": "class", "id": "h1", "add": ["c"] },
+    "expect": {
+      "output": "export default function Page() {\n  return (\n    <main>\n      <p className=\"a b c\">One</p>\n    </main>\n  );\n}\n"
+    }
+  },
+  {
+    "name": "class: a list over several lines, remove",
+    "source": "export default function Page() {\n  return (\n    <main>\n      <p\n        className=\"\n          a\n          b\n        \"\n      >\n        One\n      </p>\n    </main>\n  );\n}\n",
+    "command": { "type": "class", "id": "h1", "remove": ["a"] },
+    "expect": {
+      "output": "export default function Page() {\n  return (\n    <main>\n      <p className=\"b\">One</p>\n    </main>\n  );\n}\n"
+    }
+  },
+  {
+    "name": "class: a list over several lines without a change",
+    "source": "export default function Page() {\n  return (\n    <main>\n      <p\n        className=\"\n          a\n          b\n        \"\n      >\n        One\n      </p>\n    </main>\n  );\n}\n",
+    "command": { "type": "class", "id": "h1", "remove": ["c"] },
+    "expect": {
+      "output": "export default function Page() {\n  return (\n    <main>\n      <p\n        className=\"\n          a\n          b\n        \"\n      >\n        One\n      </p>\n    </main>\n  );\n}\n"
+    }
+  },
+  {
+    "name": "class: single quotes",
+    "source": "export default function Page() {\n  return (\n    <main>\n      <p className='a b'>One</p>\n    </main>\n  );\n}\n",
+    "command": { "type": "class", "id": "h1", "add": ["c"] },
+    "expect": {
+      "output": "export default function Page() {\n  return (\n    <main>\n      <p className='a b c'>One</p>\n    </main>\n  );\n}\n"
+    }
+  },
+  {
+    "name": "class: single quotes of the project",
+    "source": "export default function Page() {\n  return (\n    <main>\n      <p className='a b'>One</p>\n    </main>\n  );\n}\n",
+    "options": { "format": { "jsxSingleQuote": true } },
+    "command": { "type": "class", "id": "h1", "add": ["c"] },
+    "expect": {
+      "output": "export default function Page() {\n  return (\n    <main>\n      <p className='a b c'>One</p>\n    </main>\n  );\n}\n"
+    }
+  },
+  {
+    "name": "class: a new attribute with single quotes of the project",
+    "source": "export default function Page() {\n  return (\n    <main>\n      <p>One</p>\n    </main>\n  );\n}\n",
+    "options": { "format": { "jsxSingleQuote": true } },
+    "command": { "type": "class", "id": "h1", "add": ["c"] },
+    "expect": {
+      "output": "export default function Page() {\n  return (\n    <main>\n      <p className='c'>One</p>\n    </main>\n  );\n}\n"
+    }
+  },
+  {
+    "name": "class: a string in braces",
+    "source": "export default function Page() {\n  return (\n    <main>\n      <p className={\"a b\"}>One</p>\n    </main>\n  );\n}\n",
+    "command": { "type": "class", "id": "h1", "add": ["c"], "remove": ["a"] },
+    "expect": {
+      "output": "export default function Page() {\n  return (\n    <main>\n      <p className={\"c b\"}>One</p>\n    </main>\n  );\n}\n"
+    }
+  },
+  {
+    "name": "class: a string in braces with single quotes",
+    "source": "export default function Page() {\n  return (\n    <main>\n      <p className={'a b'}>One</p>\n    </main>\n  );\n}\n",
+    "options": { "format": { "singleQuote": true } },
+    "command": { "type": "class", "id": "h1", "add": ["c"] },
+    "expect": {
+      "output": "export default function Page() {\n  return (\n    <main>\n      <p className={'a b c'}>One</p>\n    </main>\n  );\n}\n"
+    }
+  },
+  {
+    "name": "class: the last class of a string in braces",
+    "source": "export default function Page() {\n  return (\n    <main>\n      <p className={\"a\"}>One</p>\n    </main>\n  );\n}\n",
+    "command": { "type": "class", "id": "h1", "remove": ["a"] },
+    "expect": {
+      "output": "export default function Page() {\n  return (\n    <main>\n      <p>One</p>\n    </main>\n  );\n}\n"
+    }
+  },
+  {
+    "name": "class: quotes in a class",
+    "source": "export default function Page() {\n  return (\n    <main>\n      <p className=\"a\">One</p>\n    </main>\n  );\n}\n",
+    "command": { "type": "class", "id": "h1", "add": ["before:content-['x']"] },
+    "expect": {
+      "output": "export default function Page() {\n  return (\n    <main>\n      <p className=\"a before:content-['x']\">One</p>\n    </main>\n  );\n}\n"
+    }
+  },
+  {
+    "name": "class: double quotes in a class",
+    "source": "export default function Page() {\n  return (\n    <main>\n      <p className=\"a\">One</p>\n    </main>\n  );\n}\n",
+    "command": {
+      "type": "class",
+      "id": "h1",
+      "add": ["before:content-[\"x\"]"]
+    },
+    "expect": {
+      "output": "export default function Page() {\n  return (\n    <main>\n      <p className='a before:content-[\"x\"]'>One</p>\n    </main>\n  );\n}\n"
+    }
+  },
+  {
+    "name": "class: an entity in the list",
+    "source": "export default function Page() {\n  return (\n    <main>\n      <p className=\"[&amp;>p]:mt-2 a\">One</p>\n    </main>\n  );\n}\n",
+    "command": { "type": "class", "id": "h1", "add": ["b"], "remove": ["a"] },
+    "expect": {
+      "output": "export default function Page() {\n  return (\n    <main>\n      <p className=\"[&amp;>p]:mt-2 b\">One</p>\n    </main>\n  );\n}\n"
+    }
+  },
+  {
+    "name": "class: an ampersand in a class",
+    "source": "export default function Page() {\n  return (\n    <main>\n      <p className=\"a\">One</p>\n    </main>\n  );\n}\n",
+    "command": { "type": "class", "id": "h1", "add": ["[&>p]:mt-2"] },
+    "expect": {
+      "output": "export default function Page() {\n  return (\n    <main>\n      <p className=\"a [&>p]:mt-2\">One</p>\n    </main>\n  );\n}\n"
+    }
+  },
+  {
+    "name": "class: the line gets too long",
+    "source": "export default function Page() {\n  return (\n    <main>\n      <p className=\"flex flex-col gap-4 rounded-md border\">One line of text</p>\n    </main>\n  );\n}\n",
+    "command": {
+      "type": "class",
+      "id": "h1",
+      "add": ["shadow-md", "opacity-50"]
+    },
+    "expect": {
+      "output": "export default function Page() {\n  return (\n    <main>\n      <p className=\"flex flex-col gap-4 rounded-md border shadow-md opacity-50\">\n        One line of text\n      </p>\n    </main>\n  );\n}\n"
+    }
+  },
+  {
+    "name": "class: the line gets short again",
+    "source": "export default function Page() {\n  return (\n    <main>\n      <p\n        className=\"flex flex-col gap-4 rounded-md border shadow-md opacity-50\"\n        id=\"one\"\n      >\n        One\n      </p>\n    </main>\n  );\n}\n",
+    "command": {
+      "type": "class",
+      "id": "h1",
+      "remove": ["shadow-md", "opacity-50", "border", "rounded-md"]
+    },
+    "expect": {
+      "output": "export default function Page() {\n  return (\n    <main>\n      <p className=\"flex flex-col gap-4\" id=\"one\">\n        One\n      </p>\n    </main>\n  );\n}\n"
+    }
+  },
+  {
+    "name": "class: a carriage return",
+    "source": "export default function Page() {\r\n  return (\r\n    <main>\r\n      <p className=\"a b\">One</p>\r\n    </main>\r\n  );\r\n}\r\n",
+    "command": { "type": "class", "id": "h1", "add": ["c"] },
+    "expect": {
+      "output": "export default function Page() {\r\n  return (\r\n    <main>\r\n      <p className=\"a b c\">One</p>\r\n    </main>\r\n  );\r\n}\r\n"
+    }
+  },
+  {
+    "name": "class: a comment next to the attribute",
+    "source": "export default function Page() {\n  return (\n    <main>\n      <p\n        // why\n        className=\"a\"\n      >\n        One\n      </p>\n    </main>\n  );\n}\n",
+    "command": { "type": "class", "id": "h1", "remove": ["a"] },
+    "expect": {
+      "output": "export default function Page() {\n  return (\n    <main>\n      <p\n        // why\n      >\n        One\n      </p>\n    </main>\n  );\n}\n"
+    }
+  },
+  {
+    "name": "class: a template is code",
+    "source": "export default function Page() {\n  return (\n    <main>\n      <p className={`a b`}>One</p>\n    </main>\n  );\n}\n",
+    "command": { "type": "class", "id": "h1", "add": ["c"] },
+    "expect": { "error": true, "code": "locked_property" }
+  },
+  {
+    "name": "class: a template with an expression is code",
+    "source": "export default function Page() {\n  return (\n    <main>\n      <p className={`a ${b} c`}>One</p>\n    </main>\n  );\n}\n",
+    "command": { "type": "class", "id": "h1", "add": ["c"] },
+    "expect": { "error": true, "code": "locked_property" }
+  },
+  {
+    "name": "class: clsx is code",
+    "source": "export default function Page() {\n  return (\n    <main>\n      <p className={clsx(\"a\", on && \"b\")}>One</p>\n    </main>\n  );\n}\n",
+    "command": { "type": "class", "id": "h1", "add": ["c"] },
+    "expect": { "error": true, "code": "locked_property" }
+  },
+  {
+    "name": "class: cn is code",
+    "source": "export default function Page() {\n  return (\n    <main>\n      <p className={cn(\"a\", \"b\")}>One</p>\n    </main>\n  );\n}\n",
+    "command": { "type": "class", "id": "h1", "add": ["c"] },
+    "expect": { "error": true, "code": "locked_property" }
+  },
+  {
+    "name": "class: an array that is joined is code",
+    "source": "export default function Page() {\n  return (\n    <main>\n      <p className={[\"a\", \"b\"].join(\" \")}>One</p>\n    </main>\n  );\n}\n",
+    "command": { "type": "class", "id": "h1", "add": ["c"] },
+    "expect": { "error": true, "code": "locked_property" }
+  },
+  {
+    "name": "class: a CSS Module is code",
+    "source": "export default function Page() {\n  return (\n    <main>\n      <p className={styles.card}>One</p>\n    </main>\n  );\n}\n",
+    "command": { "type": "class", "id": "h1", "add": ["c"] },
+    "expect": { "error": true, "code": "locked_property" }
+  },
+  {
+    "name": "class: a CSS Module and a class is code",
+    "source": "export default function Page() {\n  return (\n    <main>\n      <p className={`${styles.card} a`}>One</p>\n    </main>\n  );\n}\n",
+    "command": { "type": "class", "id": "h1", "add": ["c"] },
+    "expect": { "error": true, "code": "locked_property" }
+  },
+  {
+    "name": "class: a choice is code",
+    "source": "export default function Page() {\n  return (\n    <main>\n      <p className={on ? \"a\" : \"b\"}>One</p>\n    </main>\n  );\n}\n",
+    "command": { "type": "class", "id": "h1", "add": ["c"] },
+    "expect": { "error": true, "code": "locked_property" }
+  },
+  {
+    "name": "class: remove from code",
+    "source": "export default function Page() {\n  return (\n    <main>\n      <p className={clsx(\"a\", \"b\")}>One</p>\n    </main>\n  );\n}\n",
+    "command": { "type": "class", "id": "h1", "remove": ["a"] },
+    "expect": { "error": true, "code": "locked_property" }
+  },
+  {
+    "name": "class: an attribute without a value",
+    "source": "export default function Page() {\n  return (\n    <main>\n      <p className>One</p>\n    </main>\n  );\n}\n",
+    "command": { "type": "class", "id": "h1", "add": ["a"] },
+    "expect": { "error": true, "code": "locked_property" }
+  },
+  {
+    "name": "class: two attributes",
+    "source": "export default function Page() {\n  return (\n    <main>\n      <p className=\"a\" className=\"b\">One</p>\n    </main>\n  );\n}\n",
+    "command": { "type": "class", "id": "h1", "add": ["c"] },
+    "expect": { "error": true, "code": "locked_property" }
+  },
+  {
+    "name": "class: spread props",
+    "source": "export default function Page() {\n  return (\n    <main>\n      <p {...rest} className=\"a\">One</p>\n    </main>\n  );\n}\n",
+    "command": { "type": "class", "id": "h1", "add": ["c"] },
+    "expect": { "error": true, "code": "locked_property" }
+  },
+  {
+    "name": "class: a name with a space",
+    "source": "export default function Page() {\n  return (\n    <main>\n      <p className=\"a b c\">One</p>\n    </main>\n  );\n}\n",
+    "command": { "type": "class", "id": "h1", "add": ["d e"] },
+    "expect": { "error": true, "code": "invalid_value" }
+  },
+  {
+    "name": "class: an empty name",
+    "source": "export default function Page() {\n  return (\n    <main>\n      <p className=\"a b c\">One</p>\n    </main>\n  );\n}\n",
+    "command": { "type": "class", "id": "h1", "add": [""] },
+    "expect": { "error": true, "code": "invalid_value" }
+  },
+  {
+    "name": "class: a name with a space to remove",
+    "source": "export default function Page() {\n  return (\n    <main>\n      <p className=\"a b c\">One</p>\n    </main>\n  );\n}\n",
+    "command": { "type": "class", "id": "h1", "remove": ["a b"] },
+    "expect": { "error": true, "code": "invalid_value" }
+  },
+  {
+    "name": "class: an unknown layer",
+    "source": "export default function Page() {\n  return (\n    <main>\n      <p className=\"a b c\">One</p>\n    </main>\n  );\n}\n",
+    "command": { "type": "class", "id": "h9", "add": ["d"] },
+    "expect": { "error": true, "code": "unknown_node" }
+  },
+  {
+    "name": "class: a primitive of Nox",
+    "source": "import { Box, Text } from \"@lesomnus/nox\";\nexport default function Page() {\n  return (\n    <main>\n      <Box padding={8} />\n    </main>\n  );\n}\n",
+    "command": { "type": "class", "id": "n0", "add": ["shadow-md"] },
+    "expect": {
+      "output": "import { Box, Text } from \"@lesomnus/nox\";\nexport default function Page() {\n  return (\n    <main>\n      <Box padding={8} className=\"shadow-md\" />\n    </main>\n  );\n}\n"
+    }
+  },
+  {
+    "name": "class: a primitive of Nox with classes",
+    "source": "import { Box, Text } from \"@lesomnus/nox\";\nexport default function Page() {\n  return (\n    <main>\n      <Box className=\"shadow-md\" padding={8} />\n    </main>\n  );\n}\n",
+    "command": { "type": "class", "id": "n0", "add": ["opacity-50"] },
+    "expect": {
+      "output": "import { Box, Text } from \"@lesomnus/nox\";\nexport default function Page() {\n  return (\n    <main>\n      <Box className=\"shadow-md opacity-50\" padding={8} />\n    </main>\n  );\n}\n"
+    }
+  },
+  {
+    "name": "class: a component without the property",
+    "source": "import { Button } from \"@lesomnus/nox\";\nexport default function Page() {\n  return (\n    <main>\n      <Button>Go</Button>\n    </main>\n  );\n}\n",
+    "command": { "type": "class", "id": "n0", "add": ["a"] },
+    "expect": { "error": true, "code": "unknown_property" }
+  },
+  {
+    "name": "class: an element of a list",
+    "source": "export default function Page() {\n  return (\n    <main>\n      {items.map((i) => (\n        <p key={i} className=\"a\">\n          {i}\n        </p>\n      ))}\n    </main>\n  );\n}\n",
+    "command": { "type": "class", "id": "h1", "add": ["b"] },
+    "expect": { "error": true, "code": "locked_property" }
+  },
+  {
+    "name": "class: an element of a list in all copies",
+    "source": "export default function Page() {\n  return (\n    <main>\n      {items.map((i) => (\n        <p key={i} className=\"a\">\n          {i}\n        </p>\n      ))}\n    </main>\n  );\n}\n",
+    "command": {
+      "type": "class",
+      "id": "h1",
+      "add": ["b"],
+      "scope": "template"
+    },
+    "expect": {
+      "output": "export default function Page() {\n  return (\n    <main>\n      {items.map((i) => (\n        <p key={i} className=\"a b\">\n          {i}\n        </p>\n      ))}\n    </main>\n  );\n}\n"
+    }
+  },
+  {
+    "name": "class: a component of the app with classes",
+    "source": "import { Card } from \"./card\";\nexport default function Page() {\n  return (\n    <main>\n      <Card className=\"a\" />\n    </main>\n  );\n}\n",
+    "command": { "type": "class", "id": "x0", "add": ["b"], "remove": ["a"] },
+    "expect": {
+      "output": "import { Card } from \"./card\";\nexport default function Page() {\n  return (\n    <main>\n      <Card className=\"b\" />\n    </main>\n  );\n}\n"
+    }
+  },
+  {
+    "name": "class: a rule of a style sheet",
+    "source": ".card { color: red; }\n",
+    "options": { "file": "card.module.css" },
+    "command": { "type": "class", "id": "r0", "add": ["a"] },
+    "expect": { "error": true, "code": "unsupported_command" }
+  },
+  {
+    "name": "class: one after the other",
+    "source": "export default function Page() {\n  return (\n    <main>\n      <p className=\"a b c\">One</p>\n    </main>\n  );\n}\n",
+    "commands": [
+      { "type": "class", "id": "h1", "add": ["d"] },
+      { "type": "class", "id": "h1", "add": ["e"], "remove": ["a"] },
+      { "type": "class", "id": "h1", "remove": ["d"] }
+    ],
+    "expect": {
+      "output": "export default function Page() {\n  return (\n    <main>\n      <p className=\"e b c\">One</p>\n    </main>\n  );\n}\n",
+      "nodes": [
+        { "from": "h0", "to": "h0" },
+        { "from": "h1", "to": "h1" }
+      ]
+    }
+  },
+  {
+    "name": "class: away and back",
+    "source": "export default function Page() {\n  return (\n    <main>\n      <p className=\"a\">One</p>\n    </main>\n  );\n}\n",
+    "commands": [
+      { "type": "class", "id": "h1", "remove": ["a"] },
+      { "type": "class", "id": "h1", "add": ["a"] }
+    ],
+    "expect": {
+      "output": "export default function Page() {\n  return (\n    <main>\n      <p className=\"a\">One</p>\n    </main>\n  );\n}\n",
+      "nodes": [
+        { "from": "h0", "to": "h0" },
+        { "from": "h1", "to": "h1" }
+      ]
+    }
+  },
+  {
+    "name": "class: after the whole list was set",
+    "source": "export default function Page() {\n  return (\n    <main>\n      <p className=\"a b c\">One</p>\n    </main>\n  );\n}\n",
+    "commands": [
+      { "type": "set", "id": "h1", "name": "className", "value": "x y" },
+      { "type": "class", "id": "h1", "add": ["z"], "remove": ["x"] }
+    ],
+    "expect": {
+      "output": "export default function Page() {\n  return (\n    <main>\n      <p className=\"z y\">One</p>\n    </main>\n  );\n}\n",
+      "nodes": [
+        { "from": "h0", "to": "h0" },
+        { "from": "h1", "to": "h1" }
+      ]
+    }
+  },
+  {
+    "name": "class: in a batch with other edits",
+    "source": "export default function Page() {\n  return (\n    <main>\n      <p className=\"a b c\">One</p>\n    </main>\n  );\n}\n",
+    "commands": [
+      {
+        "type": "batch",
+        "commands": [
+          { "type": "class", "id": "h1", "add": ["d"] },
+          { "type": "set", "id": "h1", "name": "title", "value": "T" },
+          { "type": "duplicate", "id": "h1" }
+        ]
+      }
+    ],
+    "expect": {
+      "output": "export default function Page() {\n  return (\n    <main>\n      <p className=\"a b c d\" title=\"T\">\n        One\n      </p>\n      <p className=\"a b c d\" title=\"T\">\n        One\n      </p>\n    </main>\n  );\n}\n",
+      "nodes": [
+        { "from": "h0", "to": "h0" },
+        { "from": "h1", "to": "h1" }
+      ]
+    }
+  },
+  {
+    "name": "class: all or nothing",
+    "source": "export default function Page() {\n  return (\n    <main>\n      <p className=\"a b c\">One</p>\n    </main>\n  );\n}\n",
+    "commands": [
+      { "type": "class", "id": "h1", "add": ["d"] },
+      { "type": "class", "id": "h1", "add": ["no no"] }
+    ],
+    "expect": { "error": true, "code": "invalid_value" }
   }
 ]
