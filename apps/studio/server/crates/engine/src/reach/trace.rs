@@ -111,12 +111,12 @@ enum Role {
 }
 
 impl<'a> Reader<'_, 'a> {
-    fn symbol(&self, it: &IdentifierReference<'a>) -> Option<SymbolId> {
+    pub(super) fn symbol(&self, it: &IdentifierReference<'a>) -> Option<SymbolId> {
         let scoping = self.semantic.scoping();
         scoping.get_reference(it.reference_id.get()?).symbol_id()
     }
 
-    fn is_import(&self, symbol: SymbolId) -> bool {
+    pub(super) fn is_import(&self, symbol: SymbolId) -> bool {
         matches!(
             self.semantic.symbol_declaration(symbol).kind(),
             AstKind::ImportSpecifier(_)
@@ -283,7 +283,7 @@ impl<'a> Reader<'_, 'a> {
     }
 
     /// What a name gets after its declaration, or something in it. Nothing if that cannot be told.
-    fn put_into(&self, symbol: SymbolId) -> Option<Vec<&'a Expression<'a>>> {
+    pub(super) fn put_into(&self, symbol: SymbolId) -> Option<Vec<&'a Expression<'a>>> {
         let nodes = self.semantic.nodes();
         let mut all = Vec::new();
         for reference in self.semantic.symbol_references(symbol) {
@@ -641,7 +641,12 @@ impl<'a> Reader<'_, 'a> {
             Expression::ConditionalExpression(it) => {
                 self.is_index(&it.consequent, depth + 1) && self.is_index(&it.alternate, depth + 1)
             }
-            Expression::StaticMemberExpression(it) => it.property.name == "length",
+            Expression::StaticMemberExpression(member) => {
+                member.property.name == "length"
+                    || self.is_measure(it, depth)
+                    || matches!(self.typed(it, depth), Some(Typed::Number))
+            }
+            Expression::ChainExpression(_) => self.is_measure(it, depth),
             Expression::CallExpression(it) => match &it.callee {
                 Expression::Identifier(callee) => {
                     self.symbol(callee).is_none()
@@ -657,6 +662,12 @@ impl<'a> Reader<'_, 'a> {
                 let Some(symbol) = self.symbol(name) else {
                     return false;
                 };
+                if self.is_number_state(symbol, depth)
+                    || self.is_measure(it, depth)
+                    || matches!(self.typed(it, depth), Some(Typed::Number))
+                {
+                    return true;
+                }
                 let declared = self.semantic.symbol_declaration(symbol);
                 match declared.kind() {
                     AstKind::VariableDeclarator(it) => {
@@ -740,15 +751,15 @@ impl<'a> Reader<'_, 'a> {
                 _ => false,
             },
             // `document.title` is a text that others can set.
-            Expression::StaticMemberExpression(it) => {
+            Expression::StaticMemberExpression(member) => {
                 const METHODS: [&str; 8] = [
                     "reload", "back", "forward", "log", "print", "close", "focus", "blur",
                 ];
-                matches!(&it.object, Expression::Identifier(object)
+                matches!(&member.object, Expression::Identifier(object)
                 if match self.symbol(object) {
                     Some(symbol) => self.is_import(symbol),
-                    None => METHODS.contains(&it.property.name.as_str()),
-                })
+                    None => METHODS.contains(&member.property.name.as_str()),
+                }) || matches!(self.typed(it, depth), Some(Typed::Function))
             }
             Expression::Identifier(name) => {
                 // Such as `name`, which is a text that another page can set.
@@ -768,6 +779,7 @@ impl<'a> Reader<'_, 'a> {
                     AstKind::FormalParameter(_) => {
                         let list = nodes.parent_id(declared.id());
                         matches!(self.role(nodes.parent_id(list)), Role::Items(None))
+                            || matches!(self.typed(it, depth), Some(Typed::Function))
                     }
                     _ => self.is_import(symbol),
                 }
@@ -776,70 +788,143 @@ impl<'a> Reader<'_, 'a> {
         }
     }
 
-    /// Whether the file tells every text that this can be, at least from its start on.
-    pub(super) fn is_known(&self, it: &Expression<'a>, depth: usize) -> bool {
-        if depth > DEPTH {
+    /// Whether a file that is made here goes nowhere but to a download or a picture. `made` is what
+    /// it is made of.
+    pub(super) fn is_only_shown(&self, id: NodeId, made: Option<&Expression<'a>>) -> bool {
+        let blob = |it: &Expression<'a>| {
+            matches!(it.get_inner_expression(), Expression::NewExpression(it)
+                if matches!(&it.callee, Expression::Identifier(of)
+                    if of.name == "Blob" && self.symbol(of).is_none()))
+        };
+        let is_blob = made.is_some_and(|it| match it.get_inner_expression() {
+            Expression::Identifier(name) => self.constant(name).is_some_and(blob),
+            _ => blob(it),
+        });
+        is_blob && self.is_shown(id, 0)
+    }
+
+    fn is_shown(&self, id: NodeId, depth: usize) -> bool {
+        if depth > DEPTH || !self.step() {
             return false;
         }
-        let Fold { text, complete } = self.fold(it, depth);
-        if complete || !text.is_empty() {
-            return true;
-        }
-        match it.get_inner_expression() {
-            Expression::NullLiteral(_) | Expression::BooleanLiteral(_) => true,
-            Expression::ConditionalExpression(it) => {
-                self.is_known(&it.consequent, depth + 1) && self.is_known(&it.alternate, depth + 1)
+        let nodes = self.semantic.nodes();
+        let all_shown = |symbol: SymbolId| {
+            self.semantic
+                .symbol_references(symbol)
+                .all(|r| self.is_shown(r.node_id(), depth + 1))
+        };
+        let mut inner = id;
+        loop {
+            let at = nodes.kind(inner).span();
+            let outer = nodes.parent_id(inner);
+            match nodes.kind(outer) {
+                kind if is_wrapper(&kind) => {}
+                AstKind::LogicalExpression(it) => {
+                    if it.operator == LogicalOperator::And && it.left.span() == at {
+                        return true;
+                    }
+                }
+                AstKind::ConditionalExpression(it) => {
+                    if it.test.span() == at {
+                        return true;
+                    }
+                }
+                AstKind::IfStatement(it) => return it.test.span() == at,
+                AstKind::VariableDeclarator(_) => {
+                    return self.name_given(id).is_some_and(|symbol| {
+                        !self.semantic.scoping().symbol_is_mutated(symbol) && all_shown(symbol)
+                    });
+                }
+                AstKind::CallExpression(it) => {
+                    if self.slice(it.callee.span()) == "URL.revokeObjectURL" {
+                        return true;
+                    }
+                    // `setUrl(URL.createObjectURL(blob))`
+                    let Expression::Identifier(setter) = &it.callee else {
+                        return false;
+                    };
+                    return self
+                        .symbol(setter)
+                        .and_then(|setter| self.state_of(setter))
+                        .is_some_and(all_shown);
+                }
+                AstKind::AssignmentExpression(it) if it.right.span() == at => {
+                    let AssignmentTarget::StaticMemberExpression(target) = &it.left else {
+                        return false;
+                    };
+                    let Expression::Identifier(element) = &target.object else {
+                        return false;
+                    };
+                    let tag = self.tag_of(element);
+                    return match (tag.as_deref(), target.property.name.as_str()) {
+                        (Some("img" | "video" | "audio"), "src") => true,
+                        (Some("a"), "href") => self.symbol(element).is_some_and(|symbol| {
+                            self.semantic.symbol_references(symbol).any(|r| {
+                                let member = nodes.parent_id(r.node_id());
+                                matches!(nodes.kind(member), AstKind::StaticMemberExpression(it)
+                                    if it.property.name == "download")
+                                    && matches!(nodes.parent_kind(member), AstKind::AssignmentExpression(it)
+                                        if it.left.span() == nodes.kind(member).span())
+                            })
+                        }),
+                        _ => false,
+                    };
+                }
+                AstKind::JSXExpressionContainer(_) => {
+                    let AstKind::JSXAttribute(it) = nodes.parent_kind(outer) else {
+                        return false;
+                    };
+                    let element = nodes.parent_id(nodes.parent_id(outer));
+                    let AstKind::JSXOpeningElement(element) = nodes.kind(element) else {
+                        return false;
+                    };
+                    let name = self.slice(it.name.span());
+                    return match (self.slice(element.name.span()), name) {
+                        ("img" | "video" | "audio", "src") => true,
+                        ("a", "href") => element.attributes.iter().any(|item| {
+                            matches!(item, JSXAttributeItem::Attribute(it)
+                                if self.slice(it.name.span()) == "download")
+                        }),
+                        _ => false,
+                    };
+                }
+                _ => return false,
             }
-            Expression::LogicalExpression(it) => {
-                (it.operator == LogicalOperator::And || self.is_known(&it.left, depth + 1))
-                    && self.is_known(&it.right, depth + 1)
-            }
-            Expression::Identifier(it) if it.name == "undefined" => true,
-            Expression::Identifier(name) => match self.symbol(name) {
-                Some(symbol) if self.is_import(symbol) => true,
-                _ => self
-                    .constant(name)
-                    .is_some_and(|value| self.is_known(value, depth + 1)),
-            },
-            _ => false,
+            inner = outer;
         }
     }
 
-    /// Whether code of this file works out a text, and does not only get it from somewhere.
-    pub(super) fn is_made(&self, it: &Expression<'a>, depth: usize) -> bool {
-        if depth > DEPTH {
-            return true;
+    /// What `document.createElement` or `new Image` made for a name.
+    fn tag_of(&self, it: &IdentifierReference<'a>) -> Option<String> {
+        match self.constant(it)?.get_inner_expression() {
+            Expression::NewExpression(it) if self.slice(it.callee.span()) == "Image" => {
+                Some("img".into())
+            }
+            Expression::CallExpression(it)
+                if self.slice(it.callee.span()) == "document.createElement" =>
+            {
+                let tag = self.fold(it.arguments.first()?.as_expression()?, 0);
+                tag.complete.then_some(tag.text)
+            }
+            _ => None,
         }
-        match it.get_inner_expression() {
-            Expression::CallExpression(call) => match &call.callee {
-                _ if self.is_index(it, depth) => false,
-                Expression::Identifier(callee) => match self.symbol(callee) {
-                    Some(symbol) => !self.is_import(symbol),
-                    None if callee.name == "String" => call
-                        .arguments
-                        .iter()
-                        .any(|a| a.as_expression().is_none_or(|a| self.is_made(a, depth + 1))),
-                    None => true,
-                },
-                _ => true,
-            },
-            Expression::AwaitExpression(_) => true,
-            Expression::ConditionalExpression(it) => {
-                self.is_made(&it.consequent, depth + 1) || self.is_made(&it.alternate, depth + 1)
-            }
-            Expression::LogicalExpression(it) => {
-                self.is_made(&it.left, depth + 1) || self.is_made(&it.right, depth + 1)
-            }
-            Expression::BinaryExpression(it) if it.operator == BinaryOperator::Addition => {
-                self.is_made(&it.left, depth + 1) || self.is_made(&it.right, depth + 1)
-            }
-            Expression::TemplateLiteral(it) => {
-                it.expressions.iter().any(|e| self.is_made(e, depth + 1))
-            }
-            Expression::Identifier(name) => self
-                .constant(name)
-                .is_some_and(|value| self.is_made(value, depth + 1)),
-            _ => false,
-        }
+    }
+
+    /// The state that a setter changes.
+    fn state_of(&self, setter: SymbolId) -> Option<SymbolId> {
+        let AstKind::VariableDeclarator(it) = self.semantic.symbol_declaration(setter).kind()
+        else {
+            return None;
+        };
+        let BindingPattern::ArrayPattern(pattern) = &it.id else {
+            return None;
+        };
+        let bound = |at: usize| match pattern.elements.get(at) {
+            Some(ArrayPatternElement::BindingIdentifier(it)) => it.symbol_id.get(),
+            _ => None,
+        };
+        let known = matches!(&it.init, Some(Expression::CallExpression(call))
+            if matches!(self.slice(call.callee.span()), "useState" | "React.useState"));
+        (known && bound(1) == Some(setter)).then(|| bound(0))?
     }
 }
