@@ -18,7 +18,7 @@ import {
   useAssistant,
 } from "./state";
 import { suggestionsFor } from "./suggestions";
-import { Dock, useServer } from "./task-card";
+import { Dock, isMine, useServer } from "./task-card";
 import "./agent.css";
 import "../code/code.css";
 
@@ -218,13 +218,18 @@ function Empty() {
 function ExternalComposer({ actor }: { actor: string }) {
   const server = useServer();
   const session = server && aiSessions(server).find((s) => s.id === actor);
+  const task = session?.task;
+  // What waits for this person can be asked about again.
+  const goesOn = !!task && task.state === "submitted" && isMine(task);
   return (
     <Composer
       label="Request for the external agent"
+      goesOn={goesOn}
+      byHand={goesOn ? task.byHand.done.length : 0}
       disabled={
         !session
           ? "This agent is not connected any more."
-          : session.task
+          : task && !goesOn
             ? "This agent still has a request."
             : undefined
       }

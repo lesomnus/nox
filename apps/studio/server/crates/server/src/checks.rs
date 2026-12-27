@@ -11,7 +11,7 @@ use crate::studio::{Actor, Core};
 
 const KEEP_MS: u64 = 60_000;
 /// A newer question of the same session takes the place of an older one above this.
-const OPEN_LIMIT: usize = 4;
+const OPEN_LIMIT: usize = 2;
 const PROBLEM_LIMIT: usize = 20;
 const MESSAGE_LIMIT: usize = 600;
 

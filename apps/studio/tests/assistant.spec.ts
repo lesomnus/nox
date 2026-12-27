@@ -414,8 +414,32 @@ test.describe("without an assistant", () => {
       const draft = page.getByRole("region", { name: "Changes in this draft" });
       await expect(draft).toContainText("The row has 24px now.");
       await expect(draft.locator("strong")).toHaveText("now");
+
+      // More on the same draft goes to the same agent.
+      const again = use("studio_task", { wait_seconds: 30 });
+      await input.fill("Even more, please");
+      await input.press("Enter");
+      const status = page.getByText("has not gone on with this yet");
+      await expect(status).toBeVisible();
+      expect(await again).toMatchObject({ asked_since: ["Even more, please"] });
+      const now = await use("studio_read", { path });
+      const more = { type: "set", id: "n1", name: "gap", value: 32 };
+      await use("studio_edit", {
+        path,
+        revision: now.revision,
+        commands: [more],
+      });
+      await use("studio_commit", { note: "Now it has 32px." });
+      await expect(status).toBeHidden();
       await review.getByRole("button", { name: "Save" }).click();
-      await studio.saved(source.replace("gap={12}", "gap={24}"));
+      await studio.saved(source.replace("gap={12}", "gap={32}"));
+
+      // An answer needs no change.
+      await input.fill("Link it to our office");
+      await input.press("Enter");
+      await expect(badge).toHaveText("AI agent is editing");
+      await use("studio_commit", { note: "What is the address?" });
+      await expect(page.getByText("What is the address?")).toBeVisible();
     } finally {
       await client.close();
     }

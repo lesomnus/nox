@@ -206,8 +206,17 @@ async fn widening_the_scope_takes_a_request_an_approval_and_a_lease() {
         "expansion_not_found"
     );
 
+    // The same request has its answer already, and nobody is asked again.
+    let again = ai.ok("task.expand", expand(&b)).await;
+    assert_eq!(again["expansion"], request);
+    assert_eq!(again["task"]["expansion"], json!(null));
+
     // Approved, but someone else is editing the file.
-    let asked = ai.ok("task.expand", expand(&b)).await;
+    let mut reasoned = expand(&b);
+    reasoned["reason"] = json!("It is what was asked for");
+    let asked = ai.ok("task.expand", reasoned.clone()).await;
+    let open = ai.ok("task.expand", reasoned).await;
+    assert_eq!(open["expansion"], asked["expansion"]);
     let request = asked["task"]["expansion"]["id"].as_str().unwrap();
     human.ok("task.resolve", answer(request, true)).await;
     let mine = human.acquire(&b.id).await;

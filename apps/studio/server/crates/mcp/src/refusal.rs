@@ -1,0 +1,197 @@
+//! What to do about a refusal. The engine says what is wrong for a person who has the element in
+//! front of them. An agent has to know what to call next.
+
+use serde_json::Value;
+
+use crate::opened::View;
+use crate::studio::{Failure, list as items};
+
+/// Why a property cannot be set, in words. Anything else in `locked` is its source.
+pub const REASONS: [&str; 4] = [
+    "Duplicate attribute",
+    "Shared component",
+    "Shared expression",
+    "Spread props",
+];
+
+const WHOLE_FILE: &str = "Ask with studio_request_scope and a target that has only the path";
+
+/// One line of code, cut if it is long.
+fn short(code: &str) -> String {
+    let line = code.split_whitespace().collect::<Vec<_>>().join(" ");
+    let bare = line.strip_prefix('{').and_then(|l| l.strip_suffix('}'));
+    let line = bare.map_or(line.as_str(), str::trim).to_owned();
+    if line.chars().count() <= 80 {
+        return line;
+    }
+    line.chars().take(79).collect::<String>() + "…"
+}
+
+fn quoted<'a>(names: impl Iterator<Item = &'a str>) -> String {
+    names
+        .map(|n| format!("`{n}`"))
+        .collect::<Vec<_>>()
+        .join(", ")
+}
+
+/// Better words for a refusal of a command. `document` has the version that it was for.
+pub fn advice(
+    failure: &Failure,
+    command: &Value,
+    document: &Value,
+    shown: Option<&View>,
+) -> Option<String> {
+    let text = |name: &str| command[name].as_str().unwrap_or_default();
+    let reason = failure.details["reason"].as_str().unwrap_or(&failure.code);
+    if let Some(advice) = of_code(reason, failure, command, document) {
+        return Some(advice);
+    }
+    let layers = items(&document["model"]["layers"]);
+    let layer = layers.iter().find(|l| l["id"] == command["id"])?;
+    let scope = shown.and_then(|s| s.scope_of(layer));
+    of_layer(reason, command, layer, scope).or_else(|| {
+        let id = text("id");
+        let name = layer["name"].as_str().unwrap_or_default();
+        match reason {
+            "not_container" => Some(format!(
+                "{id} is {name}, which takes no children{}. Name the container and an `index` instead.",
+                if text("type") == "paste" || text("type") == "insert" { " here" } else { "" },
+            )),
+            _ => None,
+        }
+    })
+}
+
+fn of_code(reason: &str, failure: &Failure, command: &Value, document: &Value) -> Option<String> {
+    let text = |name: &str| command[name].as_str().unwrap_or_default();
+    match (reason, text("type")) {
+        ("unknown_symbol", "add_state" | "add_function" | "add_const") => {
+            let known = items(&document["model"]["components"]).iter();
+            let known: Vec<_> = known.filter_map(|c| c["name"].as_str()).collect();
+            if known.contains(&text("component")) {
+                return None;
+            }
+            Some(format!(
+                "`component` is the component of this file that gets it, and there is none called {}. The file has: {}. To make a new component of elements that are on the screen, use `extract`.",
+                text("component"),
+                known.join(", "),
+            ))
+        }
+        ("invalid_snippet", "replace_declaration" | "replace_range") => Some(format!(
+            "{} It cannot bring another declaration along: add that with `add_function` or `add_const`, or make a component of elements with `extract`.",
+            failure.message,
+        )),
+        ("out_of_scope", "add_function" | "add_const") if command["component"].is_null() => {
+            Some(format!(
+                "{} Something new at the top level needs the whole file. {WHOLE_FILE}, or name the component that gets it.",
+                failure.message,
+            ))
+        }
+        ("out_of_scope", "extract") => Some(format!(
+            "The component {} would be a new part of the file, so the task needs the whole file. {WHOLE_FILE}.",
+            text("name"),
+        )),
+        ("out_of_scope", "expose") => Some(format!(
+            "{} A new property needs the whole component and the type of its props. Ask with studio_request_scope for them, or for the whole file with a target that has only the path.",
+            failure.message,
+        )),
+        ("out_of_scope" | "operation_denied" | "import_denied", _) => Some(format!(
+            "{} If the request needs it, ask with studio_request_scope.",
+            failure.message,
+        )),
+        _ => None,
+    }
+}
+
+fn of_layer(reason: &str, command: &Value, layer: &Value, scope: Option<&str>) -> Option<String> {
+    let text = |name: &str| command[name].as_str().unwrap_or_default();
+    let (id, name) = (text("id"), text("name"));
+    let kind = layer["name"].as_str().unwrap_or_default();
+    let is_rule = id.starts_with('r');
+    let fields = items(&layer["fields"]);
+    let field = fields.iter().find(|f| f["name"] == name);
+    if let ("locked_property" | "shared_node", Some(scope)) = (reason, scope)
+        && command["scope"].is_null()
+    {
+        return Some(format!(
+            "{id} is one element in the code that shows several times. If every copy should change, add \"scope\": \"{scope}\" to the command. If only one should, that needs code."
+        ));
+    }
+    match reason {
+        "unsupported_command" if is_rule => Some(format!(
+            "A rule of a style sheet only takes `set` and `unset` of its declarations. {} of {kind} has to be done by the person.",
+            text("type"),
+        )),
+        "not_child" | "shared_node" => {
+            let why = layer["placement"]["reason"].as_str()?;
+            Some(format!(
+                "{id} is where code puts it: {why}. A design command cannot change that. Use a code command on the code around it, such as `replace_range` with its node ID."
+            ))
+        }
+        "unknown_property" if is_rule => {
+            let css = name.chars().fold(String::new(), |css, c| {
+                if c.is_ascii_uppercase() {
+                    css + "-" + &c.to_ascii_lowercase().to_string()
+                } else {
+                    css + &c.to_string()
+                }
+            });
+            Some(if css == name {
+                format!(
+                    "Studio cannot set `{name}` in a style sheet. Tell the person, or do it with a property of the component."
+                )
+            } else {
+                format!("A style sheet has names of CSS: use `{css}` instead of `{name}`.")
+            })
+        }
+        "unknown_property" => {
+            let known = fields.iter().filter_map(|f| f["name"].as_str());
+            let known: Vec<_> = known.filter(|n| *n != "data-nox-name").collect();
+            let takes = if known.is_empty() {
+                "Nothing of it can be set.".to_owned()
+            } else {
+                format!("It has {}.", quoted(known.into_iter()))
+            };
+            let inside = if name == "content" {
+                " `content` is only there where an element has text and nothing else in it. Otherwise change the element with the text."
+            } else {
+                ""
+            };
+            Some(format!(
+                "{id} is {kind}, which has no property `{name}` to set. {takes}{inside}"
+            ))
+        }
+        "required_property" => Some(format!(
+            "{kind} needs `{name}`, so {id} cannot be without it. Give it another value with `set`."
+        )),
+        "invalid_value" => {
+            let options = items(&field?["options"]);
+            let options: Vec<_> = options.iter().map(Value::to_string).collect();
+            (!options.is_empty())
+                .then(|| format!("`{name}` of {kind} takes one of {}.", options.join(", ")))
+        }
+        "locked_property" => {
+            if let Some(why) = layer["locked"].as_str() {
+                return Some(if is_rule {
+                    format!(
+                        "`{kind}` cannot be changed: {why}. Studio edits only rules with one class as their selector, such as `.card`, outside of @media. Tell the person what to change there, or do it with a property of the component."
+                    )
+                } else {
+                    format!(
+                        "{id} cannot be changed: {why}. Use a code command on it, or tell the person."
+                    )
+                });
+            }
+            let lock = field?["locked"].as_str()?;
+            Some(if is_rule || REASONS.contains(&lock) {
+                format!("`{name}` of {id} cannot be set: {lock}.")
+            } else {
+                format!(
+                    "`{name}` of {id} is set by code: `{}`. Change it with `set_attribute`, or change what the code reads.",
+                    short(lock),
+                )
+            })
+        }
+        _ => None,
+    }
+}

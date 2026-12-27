@@ -5,6 +5,7 @@
 mod content;
 mod opened;
 mod patience;
+mod refusal;
 mod rpc;
 mod studio;
 mod tools;

@@ -12,7 +12,7 @@ use std::path::{Path, PathBuf};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
-use super::{Execution, State, Task, Tasks};
+use super::{Execution, REQUEST_LIMIT, State, Task, Tasks, invalid};
 use crate::error::{Code, Failure, Outcome};
 use crate::protocol::{SessionKind, TaskAdopt, TaskContinue};
 use crate::sessions::hashed;
@@ -351,12 +351,39 @@ impl Core {
                 "Only an open AI session can go on with a draft.",
             ));
         };
-        if task.state != State::Submitted || self.sessions.get(&task.actor.id).is_some() {
+        let request = params.request.as_deref().map(str::trim);
+        let before: usize = task.follow_ups.iter().map(String::len).sum();
+        if request.is_some_and(|r| r.is_empty() || before + r.len() > REQUEST_LIMIT) {
+            return Err(invalid(
+                "What is asked for after the request must have 1 to 64000 bytes together.",
+            ));
+        }
+        let stays = task.actor.id == next.id;
+        let is_there = self.sessions.get(&task.actor.id).is_some();
+        if task.state != State::Submitted || (is_there && !stays) {
             return Err(Failure::new(
                 Code::DelegationInvalid,
                 "The AI session of this draft is still there.",
             ));
         }
+        if stays && request.is_none() {
+            return Err(invalid("Say what the AI session should do next."));
+        }
+        if let (Some(request), Some(task)) = (request, self.tasks.get_mut(&params.task)) {
+            task.follow_ups.push(request.to_owned());
+            task.asked = true;
+            // What was refused can be meant now.
+            let decisions = &task.decisions;
+            task.answered
+                .retain(|e| decisions.get(&e.id) == Some(&true));
+        }
+        if stays {
+            return self.announce_task(&params.task);
+        }
+        let task = self.tasks.get(&params.task)?;
+        let Some(next) = self.sessions.get(&params.actor) else {
+            return Err(task.closed());
+        };
         let actor = Actor {
             id: next.id.clone(),
             kind: next.kind,

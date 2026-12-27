@@ -84,7 +84,7 @@ const { turns, running, connected } = useChat(chat);
 
 ### Selection
 
-Publish it whenever it changes, with the revision its node ID comes from. AI sessions read it as “this”. The result names the component, which the default scope needs. Ignore a `revision_conflict`: another selection follows.
+Publish it whenever it changes, with the revision its node ID comes from. AI sessions read it as “this”. `others` are the nodes selected with it. The result names the component, which the default scope needs. Ignore a `revision_conflict`: another selection follows.
 
 ```ts
 const selection = await publishSelection(client, {
@@ -126,7 +126,7 @@ List `aiTasks(state)`. `task.by.label` is the agent and `task.summary` the reque
 
 ### Agents that run elsewhere
 
-`aiSessions(state)` lists AI sessions with their open `task`. To hand something to one without a task: `delegateTask(client, { summary, actor: session.id, scope })`. Everything after that is the task card.
+`aiSessions(state)` lists AI sessions with their open `task`. To hand something to one without a task: `delegateTask(client, { summary, actor: session.id, scope })`. While its draft waits for this person, `askForMore(client, task, request)` hands it the next request for the same draft. Everything after that is the task card. A task with the `reason` `answered` changed nothing, and its `note` is the answer.
 
 ### History panel
 

@@ -167,6 +167,49 @@ async fn a_step_is_not_taken_back_under_what_the_person_changed_there() {
 }
 
 #[tokio::test]
+async fn an_approver_asks_for_more_on_a_draft() {
+    let server = Server::tsx(&[("pair.tsx", PAIR)]).await;
+    let (human, ai) = (server.client("human").await, server.client("ai").await);
+    let (_, task) = draft(&human, &ai).await;
+    let other = server.client("ai").await;
+    let more =
+        |actor: &str, request: &str| json!({ "task": task, "actor": actor, "request": request });
+    // Its own session is there, so nobody else gets it, and it has to know what for.
+    assert_eq!(
+        human.err("task.continue", more(&other.session, "x")).await,
+        "delegation_invalid"
+    );
+    let empty = more(&ai.session, " ");
+    assert_eq!(human.err("task.continue", empty).await, "invalid_request");
+    let silent = json!({ "task": task, "actor": ai.session });
+    assert_eq!(human.err("task.continue", silent).await, "invalid_request");
+    let forbidden = ai.err("task.continue", more(&ai.session, "x")).await;
+    assert_eq!(forbidden, "forbidden");
+
+    human.ok("task.continue", more(&ai.session, "More")).await;
+    let now = human.task(&task).await;
+    assert_eq!(now["state"], "submitted");
+    assert_eq!(now["followUps"], json!(["More"]));
+    assert_eq!(now["asked"], true);
+    let submit = json!({ "task": task, "step": now["step"], "note": "Done." });
+    let done = ai.ok("task.submit", submit).await;
+    assert_eq!(done["task"]["asked"], false);
+    assert_eq!(done["task"]["note"], "Done.");
+}
+
+#[tokio::test]
+async fn an_answer_ends_a_task_without_a_change() {
+    let server = Server::tsx(&[("pair.tsx", PAIR)]).await;
+    let (human, ai) = (server.client("human").await, server.client("ai").await);
+    let (_, task) = draft(&human, &ai).await;
+    let answer = json!({ "task": task, "note": "Which address?" });
+    let ended = ai.ok("task.rollback", answer).await;
+    assert_eq!(ended["task"]["reason"], "answered");
+    assert_eq!(ended["task"]["note"], "Which address?");
+    assert_eq!(human.task(&task).await["state"], "rolled_back");
+}
+
+#[tokio::test]
 async fn steps_can_be_taken_back_after_the_file_was_saved_and_after_a_restart() {
     let server = Server::tsx(&[("pair.tsx", PAIR)]).await;
     let (human, ai) = (server.client("human").await, server.client("ai").await);

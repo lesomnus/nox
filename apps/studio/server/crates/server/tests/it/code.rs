@@ -773,6 +773,8 @@ async fn a_wider_scope_can_come_with_the_lease_of_the_new_file() {
         "out_of_scope"
     );
 
+    let mut ask = ask;
+    ask["reason"] = json!("Nothing works without it");
     let asked = it.ai.ok("task.expand", ask).await;
     let mut yes = answer(&asked["task"]["expansion"]["id"], true);
     let token = it.human.acquire(&other.id).await;
@@ -818,6 +820,25 @@ async fn a_selection_names_the_component_and_the_place() {
         human.err("selection.publish", select("n99")).await,
         "invalid_request"
     );
+    let mut both = select("n1");
+    both["selection"]["others"] = json!(["n0", "n2"]);
+    let shown = human.ok("selection.publish", both).await;
+    let others = shown["selection"]["others"].as_array().unwrap();
+    let nodes: Vec<_> = others.iter().map(|o| (&o["node"], &o["name"])).collect();
+    assert_eq!(
+        nodes,
+        [
+            (&json!("n0"), &json!("Stack")),
+            (&json!("n2"), &json!("Text"))
+        ]
+    );
+    let mut lost = select("n1");
+    lost["selection"]["others"] = json!(["n99"]);
+    assert_eq!(
+        human.err("selection.publish", lost).await,
+        "invalid_request"
+    );
+    events.wait("selection.changed").await;
     let mut old = select("n1");
     old["selection"]["revision"] = json!("old");
     assert_eq!(

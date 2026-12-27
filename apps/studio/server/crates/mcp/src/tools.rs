@@ -1,15 +1,18 @@
 //! The tools. Each is one step of the workflow in `guide.md`. None writes a file, and none answers
 //! a question that the edit server puts to a person.
 
+use std::collections::HashMap;
 use std::sync::Arc;
+use std::sync::atomic::Ordering;
 use std::time::{Duration, Instant};
 
 use serde_json::{Map, Value, json};
 use sha2::{Digest, Sha256};
-use tokio::time::sleep;
+use tokio::time::{sleep, timeout};
 
 use crate::content;
 use crate::opened::{View, of_task};
+use crate::refusal::{REASONS, advice};
 use crate::studio::{Failure, Outcome, Studio, is_open, list as items, request_id};
 
 /// Many clients give up on a tool call after a minute.
@@ -17,6 +20,11 @@ const MAX_WAIT: u64 = 50;
 const POLL: Duration = Duration::from_millis(300);
 /// The first check of a large app reads all of its types.
 const TYPES_WAIT: Duration = Duration::from_secs(12);
+/// Once it took longer than that. The next check may be done with it.
+const TYPES_WAIT_AGAIN: Duration = Duration::from_secs(3);
+/// More of them say little that the first ones do not.
+const TYPES_SHOWN: usize = 5;
+const TYPE_LENGTH: usize = 300;
 
 fn tool(name: &str, title: &str, description: &str, properties: Value, extra: Value) -> Value {
     let read_only = extra["readOnly"] == true;
@@ -78,20 +86,23 @@ pub fn list() -> Vec<Value> {
             "items": command(),
             "description": "Applied in order, all or none. Node IDs refer to the given revision, also after an earlier command moved the node.",
         },
+        "dry_run": {
+            "type": "boolean",
+            "description": "Only checks the commands and tells what they would change.",
+        },
     });
-    let edited = json!(["path", "revision", "commands"]);
     vec![
         tool(
             "studio_task",
             "Show my task",
             "Shows the task a person delegated to you: the request, the files and parts you may change, the kinds of change and imports you may use, whether your code may run in the preview yet, and any open question to the person. Call it first. Reading a task accepts it.",
-            json!({ "task": task, "wait_seconds": wait("a person to delegate a task") }),
+            json!({ "task": task, "wait_seconds": wait("a person to delegate a task, or to ask for more on the one they review") }),
             json!({ "readOnly": true }),
         ),
         tool(
             "studio_selection",
             "Show what the person selected",
-            "Returns what people have selected in Studio: the file, node ID, component name, the component it is in, and the line. Use it when a request says \"this\", \"here\" or \"the button\".",
+            "Returns what people have selected in Studio: the file, node ID, component name, the component it is in, and the line. `others` are the elements that are selected with it. Use it when a request says \"this\", \"here\" or \"the button\".",
             json!({}),
             json!({ "readOnly": true }),
         ),
@@ -105,7 +116,7 @@ pub fn list() -> Vec<Value> {
         tool(
             "studio_read",
             "Read a screen",
-            "Reads a .tsx file or a style sheet (.css) as your task has changed it so far, with the revision that edits have to name. Any screen of the workspace can be read. Returns JSON, followed by the source as a second text.",
+            "Reads a .tsx file or a style sheet (.css) as your task has changed it so far, with the revision that edits have to name. Any file of the workspace can be read. Returns JSON, followed by the source as a second text.",
             json!({
                 "task": task,
                 "path": path,
@@ -113,7 +124,7 @@ pub fn list() -> Vec<Value> {
                 "include": {
                     "type": "array",
                     "items": { "enum": ["source", "layers", "outline", "ranges"] },
-                    "description": "`layers`: the Nox components with their node IDs and property values. `outline`: the declarations with their symbol names. `ranges`: what replace_range may replace. Default: source and layers.",
+                    "description": "`layers`: the elements with their node IDs. Next to the source each is one line, such as `n1 Text :6` with its line number, and without the source they come with their property values. `outline`: the declarations with their symbol names. `ranges`: what replace_range may replace besides elements. Default: source and layers.",
                 },
             }),
             json!({ "readOnly": true, "required": ["path"] }),
@@ -121,28 +132,21 @@ pub fn list() -> Vec<Value> {
         tool(
             "studio_catalog",
             "Look up Nox components",
-            "Without names: all components with the names of their properties, the design tokens and the presets that `insert` takes. With names: every property of these components with its kind, options and limits, their handlers with signatures, and the source of a preset.",
+            "With names: every property of these components with its kind, options and limits, their handlers with signatures, and the source of a preset. Without: only the names there are, and the design tokens.",
             json!({ "components": names("Names of components and presets, such as Stack, Button and nox.preset.text-field.") }),
             json!({ "readOnly": true }),
         ),
         tool(
             "studio_edit",
             "Edit a screen",
-            "Changes one file of your task with design commands (set, unset, list, insert, move, reparent, wrap, duplicate, remove, extract, expose) and code commands (add_state, add_function, insert_jsx, set_attribute and others). The draft changes, not the file on disk. Returns what changed by symbol, the new revision, the layers with their new node IDs, and `type_errors` if the code does not fit the types of the app. If a command is refused, `details.index` names it and nothing changes. Sending the same call again after a lost answer does not apply it twice.",
-            edit.clone(),
-            json!({ "required": edited }),
-        ),
-        tool(
-            "studio_validate",
-            "Check an edit",
-            "Checks commands exactly like studio_edit and returns what they would change, without changing anything.",
+            "Changes one file of your task with design commands (set, unset, list, insert, move, reparent, wrap, duplicate, remove, extract, expose) and code commands (add_state, add_function, insert_jsx, set_attribute and others). The draft changes, not the file on disk. Returns what changed by symbol, the new revision, the layers that changed or are new, the node IDs that are others now, and `type_errors` if the code does not fit the types of the app. If a command is refused, `details.index` names it and nothing changes. Sending the same call again after a lost answer does not apply it twice.",
             edit,
-            json!({ "readOnly": true, "required": edited }),
+            json!({ "required": ["path", "revision", "commands"] }),
         ),
         tool(
             "studio_undo",
             "Take back my last edits",
-            "Takes back the last edits of your task, and leaves what the person changed by hand. Each studio_edit is one step; studio_task lists them under `steps`, the last one at the end. Returns the files as they are now, with their revision and layers. What is saved already is not part of the task: the person takes it back with Undo in Studio.",
+            "Takes back the last edits of your task, and leaves what the person changed by hand. Each studio_edit is one step; studio_task lists them under `steps`, the last one at the end. Returns the files as they are now, with their revision and node IDs. What is saved already is not part of the task: the person takes it back with Undo in Studio.",
             json!({
                 "task": task,
                 "steps": { "type": "integer", "minimum": 1, "description": "How many of the last edits. Default: 1." },
@@ -152,7 +156,7 @@ pub fn list() -> Vec<Value> {
         tool(
             "studio_request_scope",
             "Ask for a wider scope",
-            "Asks the person for more files, parts, kinds of change or imports, and waits for the answer. Give a reason they can judge without reading code. Only a person can say yes. Call it again with the same arguments to go on waiting.",
+            "Asks the person for more files, parts, kinds of change or imports, and waits for the answer. Give a reason they can judge without reading code. Only a person can say yes. Call it again with the same arguments to go on waiting. The same request is not asked twice: it gets the answer it had.",
             json!({
                 "task": task,
                 "reason": { "type": "string", "description": "Why the request needs this." },
@@ -208,10 +212,10 @@ pub fn list() -> Vec<Value> {
         tool(
             "studio_commit",
             "Finish the task",
-            "Ends your work on the task. The result is saved at once if the person allowed that, and otherwise submitted for their review. The note is what they read next to the changes: say what you did and what you could not do, in a sentence or two.",
+            "Ends your work on the task. The result is saved at once if the person allowed that, and otherwise submitted for their review. The note is what they read next to the changes: say what you did and what you could not do, in a sentence or two. If nothing had to change, or you lack something to begin, the note is your answer or your question, and the task ends with it.",
             json!({
                 "task": task,
-                "note": { "type": "string", "description": "What changed, for the person." },
+                "note": { "type": "string", "description": "What changed, or the answer, for the person." },
             }),
             json!({}),
         ),
@@ -287,7 +291,7 @@ fn command() -> Value {
             "module": text("add_import, remove_import: the module specifier."),
             "alias": text("add_import, remove_import: the local name, if it differs."),
             "typeOnly": { "type": "boolean", "description": "add_import: a type import." },
-            "range": text("replace_range: an ID from studio_read."),
+            "range": text("replace_range: the node ID of an element, or an ID from studio_read with include [\"ranges\"]."),
         },
         "required": ["type"],
         "additionalProperties": false,
@@ -327,8 +331,7 @@ pub async fn call(
                 .map(one)
                 .map_err(|e| Failure::new("invalid_request", e))
         }
-        "studio_edit" => edit(studio, &given, false).await.map(one),
-        "studio_validate" => edit(studio, &given, true).await.map(one),
+        "studio_edit" => edit(studio, &given).await.map(one),
         "studio_undo" => undo(studio, &given).await.map(one),
         "studio_request_scope" => request_scope(studio, &given).await.map(one),
         "studio_preview" => preview(studio, &given).await.map(one),
@@ -358,6 +361,7 @@ fn check(arguments: &Value, schema: &Value) -> Outcome<()> {
             Some("string") => value.is_string(),
             Some("integer") => value.is_u64(),
             Some("array") => value.is_array(),
+            Some("boolean") => value.is_boolean(),
             _ => true,
         };
         if !matches {
@@ -487,7 +491,11 @@ fn task_view(state: &Value, task: &Value) -> Value {
     json!({
         "task": task["id"],
         "request": request_of(task),
-        "state": task["state"],
+        "asked_since": task["followUps"],
+        "state": match task["asked"].as_bool() {
+            Some(true) => "the person asks for more: see the last of asked_since",
+            _ => task["state"].as_str().unwrap_or_default(),
+        },
         "may_change": scope_view(state, task),
         "review_by_person": task["review"],
         "code_may_run": match task["execution"].as_str() {
@@ -517,13 +525,23 @@ fn change_view(change: &Value) -> Value {
     view
 }
 
+/// Whether the person reviews it and has not asked for anything since.
+fn waits(task: &Value) -> bool {
+    task["state"] == "submitted" && task["asked"] != true
+}
+
 async fn task(studio: &Studio, given: &Arguments<'_>) -> Outcome<Value> {
     let deadline = given.deadline(0);
     loop {
         let (state, mine) = studio.state().await?;
         match choose(&mine, given.text("task")) {
+            // It is with the person until they ask for more.
+            Ok(task) if waits(&task) && Instant::now() < deadline => sleep(POLL).await,
             Ok(task) => {
                 let mut view = task_view(&state, &task);
+                if let Some(view) = view.as_object_mut() {
+                    view.retain(|_, v| !v.is_null() && *v != json!([]));
+                }
                 if task["step"] != 0 {
                     let id = json!({ "task": task["id"] });
                     let read = studio.call("task.read", id).await?;
@@ -582,6 +600,17 @@ async fn selection(studio: &Studio) -> Outcome<Value> {
         ] {
             view.insert(name.into(), selection[name].clone());
         }
+        let others = items(&selection["others"]).iter().map(|other| {
+            let mut other = other.clone();
+            if let Some(other) = other.as_object_mut() {
+                other.shift_remove("range");
+            }
+            other
+        });
+        let others: Vec<_> = others.collect();
+        if !others.is_empty() {
+            view.insert("others".into(), json!(others));
+        }
         view.insert("of_my_task".into(), {
             let approver = |t: &Value| t["approver"] == item["session"];
             json!(mine.iter().any(approver))
@@ -590,7 +619,7 @@ async fn selection(studio: &Studio) -> Outcome<Value> {
             view.insert(
                 "note".into(),
                 json!(
-                    "The file has changed since. The node ID and line may be of another element."
+                    "The file has changed since. The node IDs and lines may be of other elements."
                 ),
             );
         }
@@ -627,14 +656,6 @@ async fn documents(studio: &Studio) -> Outcome<Value> {
     });
     Ok(json!({ "documents": documents.collect::<Vec<_>>() }))
 }
-
-/// Why a property cannot be set, in words. Anything else in `locked` is its source.
-const REASONS: [&str; 4] = [
-    "Duplicate attribute",
-    "Shared component",
-    "Shared expression",
-    "Spread props",
-];
 
 /// The value that the parts of an array or an object make up. `path` leads to each of them.
 fn literal(parts: &[Value], is_object: bool) -> Value {
@@ -730,6 +751,135 @@ fn layers(shown: &View) -> Value {
     shown.layers().map(|l| layer(shown, l)).collect()
 }
 
+/// The layers in one line each, for whoever has the source as well. The first message of the chat
+/// in Studio lists them the same way (`screenText` in `agent/context.ts`).
+fn tree(shown: &View) -> Value {
+    let line = |l: &Value| {
+        let view = layer(shown, l);
+        let text = |name: &str| view[name].as_str().unwrap_or_default();
+        let depth = view["depth"].as_u64().unwrap_or_default() as usize;
+        let mut line = format!(
+            "{}{} {} :{}",
+            "  ".repeat(depth),
+            text("id"),
+            text("name"),
+            view["line"]
+        );
+        for note in ["scope", "locked", "prop"] {
+            if !view[note].is_null() {
+                line += &format!(" [{note}: {}]", text(note));
+            }
+        }
+        line
+    };
+    shown.layers().map(line).collect()
+}
+
+/// The letter and the number of a node ID.
+fn split(id: &str) -> Option<(char, u64)> {
+    let letter = id.chars().next()?;
+    Some((letter, id.get(letter.len_utf8()..)?.parse().ok()?))
+}
+
+/// Runs of neighbouring IDs, such as `n5..n40 -> n6..n41`, or `n3..n4` for those that are gone.
+fn runs(nodes: &[Value], gone: bool) -> Vec<String> {
+    let mut moved: Vec<_> = nodes
+        .iter()
+        .filter(|n| n["to"].is_string() != gone && n["from"] != n["to"])
+        .filter_map(|n| {
+            let (letter, from) = split(n["from"].as_str()?)?;
+            let to = n["to"].as_str().and_then(split);
+            Some((letter, from, to))
+        })
+        .collect();
+    moved.sort_unstable();
+    type Entry = (char, u64, Option<(char, u64)>);
+    let mut found: Vec<(Entry, u64)> = Vec::new();
+    for (letter, from, to) in moved {
+        if let Some(((l, first, start), length)) = found.last_mut() {
+            let next = start.map(|(kind, number)| (kind, number + *length));
+            if *l == letter && *first + *length == from && next == to {
+                *length += 1;
+                continue;
+            }
+        }
+        found.push(((letter, from, to), 1));
+    }
+    let run = |(letter, first): (char, u64), length: u64| match length {
+        1 => format!("{letter}{first}"),
+        _ => format!("{letter}{first}..{letter}{}", first + length - 1),
+    };
+    let view = |((letter, from, to), length): &(Entry, u64)| {
+        let old = run((*letter, *from), *length);
+        to.map_or(old.clone(), |to| format!("{old} -> {}", run(to, *length)))
+    };
+    found.iter().map(view).collect()
+}
+
+/// The layers that are not as they were. Where they are is no difference.
+fn differences(before: &View, after: &View, nodes: &[Value]) -> Vec<Value> {
+    let bare = |mut view: Value| {
+        if let Some(view) = view.as_object_mut() {
+            for name in ["id", "line", "depth"] {
+                view.shift_remove(name);
+            }
+            // These can name a line, and mean the same on another.
+            for name in ["placement", "locked", "locked_properties"] {
+                if let Some(reason) = view.get_mut(name) {
+                    let mut text = reason.to_string();
+                    text.retain(|c| !c.is_ascii_digit());
+                    *reason = json!(text);
+                }
+            }
+        }
+        view
+    };
+    let old: HashMap<_, _> = before
+        .layers()
+        .filter_map(|l| Some((l["id"].as_str()?, bare(layer(before, l)))))
+        .collect();
+    let from: HashMap<_, _> = nodes
+        .iter()
+        .filter_map(|n| Some((n["to"].as_str()?, n["from"].as_str()?)))
+        .collect();
+    let changed = after.layers().filter_map(|l| {
+        let mut view = layer(after, l);
+        let was = from.get(l["id"].as_str()?).and_then(|id| old.get(id));
+        if was.is_some_and(|was| *was == bare(view.clone())) {
+            return None;
+        }
+        if was.is_none() {
+            view["new"] = json!(true);
+        }
+        Some(view)
+    });
+    changed.collect()
+}
+
+/// What is told of a file besides its layers, if an edit changed that.
+fn described(before: &View, after: &View) -> Map<String, Value> {
+    let of = |shown: &View| {
+        let mut view = Map::new();
+        shown.describe(&mut view);
+        view
+    };
+    let without_lines = |view: &Value| {
+        let mut view = view.clone();
+        for part in view.as_array_mut().into_iter().flatten() {
+            if let Some(part) = part.as_object_mut() {
+                part.shift_remove("line");
+            }
+        }
+        view
+    };
+    let (old, mut new) = (of(before), of(after));
+    new.retain(|name, value| {
+        let old = old.get(name).map(without_lines);
+        old != Some(without_lines(value))
+    });
+    new
+}
+
 async fn open(studio: &Studio, path: &str) -> Outcome<Value> {
     let mut opened = studio
         .call("document.open", json!({ "path": path }))
@@ -779,7 +929,11 @@ async fn read(studio: &Studio, given: &Arguments<'_>) -> Outcome<Vec<String>> {
         if let Some(view) = view.as_object_mut() {
             shown.describe(view);
         }
-        view["layers"] = layers(&shown);
+        view["layers"] = if include.contains(&"source") {
+            tree(&shown)
+        } else {
+            layers(&shown)
+        };
     }
     let task_id = task.filter(|_| mine).map(|t| t["id"].clone());
     if include.contains(&"outline") {
@@ -799,14 +953,68 @@ async fn read(studio: &Studio, given: &Arguments<'_>) -> Outcome<Vec<String>> {
         };
         let params = json!({ "document": id, "task": task });
         let ranges = studio.call("document.ranges", params).await?;
-        let brief = |r: &Value| json!({ "range": r["id"], "kind": r["kind"], "symbol": r["symbol"], "node": r["node"], "text": r["text"] });
-        view["ranges"] = items(&ranges["ranges"]).iter().map(brief).collect();
+        let source = content["source"].as_str().unwrap_or_default();
+        view["ranges"] = items(&ranges["ranges"])
+            .iter()
+            .filter(|r| r["kind"] != "element")
+            .map(|r| range_line(r, source))
+            .collect();
     }
     let mut texts = vec![view.to_string()];
     if include.contains(&"source") {
         texts.push(content["source"].as_str().unwrap_or_default().to_owned());
     }
     Ok(texts)
+}
+
+/// A range by the second half of its ID, since the first is the revision, which an edit names.
+fn short_range(id: &Value) -> &str {
+    let id = id.as_str().unwrap_or_default();
+    id.split_once('.').map_or(id, |(_, range)| range)
+}
+
+/// Such as `3f0c… body ProfileCard.toggleFollow :12-15`.
+fn range_line(range: &Value, source: &str) -> Value {
+    let line = |at: &Value| {
+        let at = at.as_u64().unwrap_or_default() as usize;
+        let before = source.as_bytes().get(..at).unwrap_or_default();
+        before.iter().filter(|b| **b == b'\n').count() + 1
+    };
+    let text = |name: &str| range[name].as_str().unwrap_or_default();
+    let place = &range["range"];
+    json!(format!(
+        "{} {} {} :{}-{}",
+        short_range(&range["id"]),
+        text("kind"),
+        text("symbol"),
+        line(&place["start"]),
+        line(&place["end"]),
+    ))
+}
+
+/// Puts the whole ID of a range in place of a node ID or the short one.
+fn find_range(command: &mut Map<String, Value>, ranges: &Value) -> Outcome<()> {
+    let Some(given) = command.get("range").and_then(Value::as_str) else {
+        return Ok(());
+    };
+    let of_node = split(given).is_some_and(|(letter, _)| "nhx".contains(letter));
+    let found = items(ranges).iter().find(|r| {
+        r["id"] == *given || short_range(&r["id"]) == given || (of_node && r["node"] == *given)
+    });
+    match found {
+        Some(range) => {
+            let id = range["id"].clone();
+            command.insert("range".into(), id);
+            Ok(())
+        }
+        None if of_node => Err(Failure::new(
+            "out_of_scope",
+            format!(
+                "{given} is no element that your task may replace with code. If the request needs it, ask with studio_request_scope for the component and `code: [\"jsx\"]`."
+            ),
+        )),
+        None => Ok(()),
+    }
 }
 
 fn digest(parts: &[&str]) -> String {
@@ -818,7 +1026,18 @@ fn digest(parts: &[&str]) -> String {
     hex::encode(&hash.finalize()[..16])
 }
 
-async fn edit(studio: &Studio, given: &Arguments<'_>, dry_run: bool) -> Outcome<Value> {
+/// What a call looked like when it came first, in case it comes again.
+#[derive(Clone)]
+pub struct Sent {
+    same: String,
+    /// The model that its node IDs were of.
+    before: Value,
+    edits: Vec<Value>,
+}
+const SENT_KEPT: usize = 8;
+
+async fn edit(studio: &Studio, given: &Arguments<'_>) -> Outcome<Value> {
+    let dry_run = given.0["dry_run"] == true;
     let (state, task) = current(studio, given).await?;
     let path = given.text("path").unwrap_or_default();
     let revision = given.text("revision").unwrap_or_default();
@@ -827,49 +1046,52 @@ async fn edit(studio: &Studio, given: &Arguments<'_>, dry_run: bool) -> Outcome<
     let named = given.text("component");
     let base = draft(studio, &task, &document["id"]).await?;
     let base = base.as_ref().unwrap_or(&document);
-    // The IDs are of this version. The edit server refuses an edit of another one.
-    let shown = if base["revision"] == revision {
-        Some(View::new(&base["model"], named, own)?)
-    } else {
-        None
-    };
-    let has_ranges = items(&given.0["commands"])
-        .iter()
-        .any(|c| c["type"] == "replace_range");
-    let ranges = if has_ranges && shown.is_some() {
-        let params = json!({ "document": document["id"], "task": task["id"] });
-        studio.call("document.ranges", params).await?["ranges"].take()
-    } else {
-        Value::Null
-    };
-    let mut edits = Vec::new();
-    for (index, command) in items(&given.0["commands"]).iter().enumerate() {
-        let Some(command) = command.as_object() else {
-            let mut failure = Failure::new("invalid_request", "A command must be an object.");
-            failure.details = json!({ "index": index });
-            return Err(failure);
-        };
-        if let Some(shown) = &shown {
-            shown.permit(command, &ranges).map_err(|mut failure| {
-                failure.details["index"] = json!(index);
-                failure
-            })?;
-        }
-        let mut edit = command.clone();
-        let is_design = command.get("type").is_some_and(|t| {
-            let scoped = OPERATIONS.iter().chain(&["list"]);
-            scoped.into_iter().any(|name| t == name)
-        });
-        if let (Some(shown), true) = (&shown, is_design) {
-            shown.complete(&mut edit);
-        }
-        edit.insert("document".into(), document["id"].clone());
-        edit.insert("revision".into(), json!(revision));
-        edits.push(Value::Object(edit));
-    }
     let id = task["id"].as_str().unwrap_or_default();
     // Opening a component changes what the commands mean.
     let commands = json!([named, given.0["commands"]]).to_string();
+    let same = digest(&[id, path, revision, &commands]);
+    let current = base["revision"] == revision;
+    let earlier = studio.edits.lock().ok();
+    let earlier = earlier.and_then(|e| e.iter().find(|e| e.same == same).cloned());
+    // The IDs are of this version. The edit server refuses an edit of another one.
+    let model = match &earlier {
+        _ if current => Some(&base["model"]),
+        Some(earlier) => Some(&earlier.before),
+        None => None,
+    };
+    let shown = match model {
+        Some(model) => Some(View::new(model, named, own)?),
+        None => None,
+    };
+    let edits = match (&earlier, &shown) {
+        (Some(earlier), _) if !current => earlier.edits.clone(),
+        (_, shown) => {
+            let has_ranges = items(&given.0["commands"])
+                .iter()
+                .any(|c| c["type"] == "replace_range");
+            let ranges = if has_ranges && shown.is_some() {
+                let params = json!({ "document": document["id"], "task": task["id"] });
+                studio.call("document.ranges", params).await?["ranges"].take()
+            } else {
+                Value::Null
+            };
+            prepare(given, shown.as_ref(), &ranges, &document["id"])?
+        }
+    };
+    if current
+        && !dry_run
+        && let Ok(mut kept) = studio.edits.lock()
+    {
+        kept.retain(|e| e.same != same);
+        kept.truncate(SENT_KEPT - 1);
+        let before = base["model"].clone();
+        let edits = edits.clone();
+        kept.push_front(Sent {
+            same: same.clone(),
+            before,
+            edits,
+        });
+    }
     // Design commands take what the catalog allows.
     let writes = |c: &Value| CODE.iter().any(|name| c["type"] == *name);
     let has_code = items(&given.0["commands"]).iter().any(writes);
@@ -877,7 +1099,6 @@ async fn edit(studio: &Studio, given: &Arguments<'_>, dry_run: bool) -> Outcome<
     let result = if dry_run {
         studio.call("task.batch", params).await
     } else {
-        let same = digest(&[id, path, revision, &commands]);
         let now = items(&task["drafts"])
             .iter()
             .find(|d| d["document"] == document["id"])
@@ -901,70 +1122,171 @@ async fn edit(studio: &Studio, given: &Arguments<'_>, dry_run: bool) -> Outcome<
         }
         let index = failure.details["index"].as_u64().unwrap_or_default() as usize;
         let command = &given.0["commands"][index];
-        if let Some(advice) = advice(&failure, command, base) {
+        if let Some(advice) = advice(&failure, command, base, shown.as_ref()) {
             failure.message = advice;
         }
         failure
     })?;
     let file = result["files"][0].take();
     // Whoever renames the open component goes on with the screen.
-    let shown =
+    let now =
         View::new(&file["model"], named, own).or_else(|_| View::new(&file["model"], None, own))?;
-    let mut view = json!({
-        "path": path_of(&state, &file["document"]),
-        "revision": file["revision"],
-        "changed": change_view(&file["summary"]),
-    });
-    if let Some(view) = view.as_object_mut() {
-        shown.describe(view);
+    let mut changed = change_view(&file["summary"]);
+    if let Some(changed) = changed.as_object_mut() {
+        changed.shift_remove("file");
     }
-    view["layers"] = layers(&shown);
-    if view["path"].is_null() {
-        view["path"] = json!(path);
-    }
-    if dry_run {
-        view["valid"] = json!(true);
+    let mut view = if dry_run {
         // Nobody can edit a revision that does not exist.
+        json!({ "path": path, "valid": true, "changed": changed })
+    } else {
+        json!({ "path": path, "revision": file["revision"], "changed": changed })
+    };
+    if let Some(shown) = &shown {
+        let nodes = items(&file["nodes"]);
         if let Some(view) = view.as_object_mut() {
-            view.shift_remove("revision");
+            view.extend(described(shown, &now));
+        }
+        view["layers"] = json!(differences(shown, &now, nodes));
+        for (name, runs) in [
+            ("renumbered", runs(nodes, false)),
+            ("removed", runs(nodes, true)),
+        ] {
+            if !runs.is_empty() && !dry_run {
+                view[name] = json!(runs);
+            }
         }
     } else {
-        let moved = items(&file["nodes"])
-            .iter()
-            .filter(|n| n["from"] != n["to"]);
-        view["renamed_nodes"] = moved.cloned().collect();
-        if result["task"]["execution"] == "pending" {
-            view["note"] = json!(
-                "This code does not run in the preview until the person allows it. Go on without waiting."
-            );
-        }
+        view["layers"] = tree(&now);
+    }
+    if !dry_run && result["task"]["execution"] == "pending" {
+        view["note"] = json!(
+            "This code does not run in the preview until the person allows it. Go on without waiting."
+        );
     }
     if has_code {
         match types(studio, &state, &result["check"]).await {
-            Some(problems) if !problems.is_empty() => view["type_errors"] = json!(problems),
-            Some(_) => {}
+            Some(types) => types.tell(&mut view),
             None => view["types"] = json!("not checked"),
         }
     }
     Ok(view)
 }
 
-/// What the compiler of the app finds wrong in a draft. Nothing if nobody can tell in time.
-async fn types(studio: &Studio, state: &Value, check: &Value) -> Option<Vec<Value>> {
-    check.as_str()?;
-    let deadline = Instant::now() + TYPES_WAIT;
-    loop {
-        let params = json!({ "check": check });
-        let answer = studio.call("check.read", params).await.ok()?;
-        match answer["state"].as_str() {
-            Some("waiting") if Instant::now() < deadline => sleep(POLL / 3).await,
-            Some("done") => {
-                let view = |e: &Value| json!({ "path": path_of(state, &e["document"]), "line": e["line"], "message": e["message"] });
-                return Some(items(&answer["errors"]).iter().map(view).collect());
+/// The commands as the edit server takes them.
+fn prepare(
+    given: &Arguments<'_>,
+    shown: Option<&View>,
+    ranges: &Value,
+    document: &Value,
+) -> Outcome<Vec<Value>> {
+    let mut edits = Vec::new();
+    for (index, command) in items(&given.0["commands"]).iter().enumerate() {
+        let at = |mut failure: Failure| {
+            if failure.details.is_null() {
+                failure.details = json!({});
             }
-            _ => return None,
+            failure.details["index"] = json!(index);
+            failure
+        };
+        let Some(command) = command.as_object() else {
+            let failure = Failure::new("invalid_request", "A command must be an object.");
+            return Err(at(failure));
+        };
+        let mut edit = command.clone();
+        if let Some(shown) = shown {
+            if edit.get("type").is_some_and(|t| t == "replace_range") {
+                find_range(&mut edit, ranges).map_err(at)?;
+            }
+            shown.permit(&edit, ranges).map_err(at)?;
+        }
+        let is_design = command.get("type").is_some_and(|t| {
+            let scoped = OPERATIONS.iter().chain(&["list"]);
+            scoped.into_iter().any(|name| t == name)
+        });
+        if let (Some(shown), true) = (shown, is_design) {
+            shown.complete(&mut edit);
+        }
+        edit.insert("document".into(), document.clone());
+        edit.insert("revision".into(), given.0["revision"].clone());
+        edits.push(Value::Object(edit));
+    }
+    Ok(edits)
+}
+
+/// What the compiler of the app finds wrong in a draft.
+struct Types {
+    errors: Vec<Value>,
+    /// How many there are, of which the server keeps some.
+    count: u64,
+}
+
+impl Types {
+    fn tell(&self, view: &mut Value) {
+        if self.errors.is_empty() {
+            return;
+        }
+        let brief = |e: &Value| {
+            let mut e = e.clone();
+            let message = e["message"].as_str().unwrap_or_default();
+            if message.chars().count() > TYPE_LENGTH {
+                let start: String = message.chars().take(TYPE_LENGTH - 1).collect();
+                e["message"] = json!(start + "…");
+            }
+            e
+        };
+        let shown: Vec<_> = self.errors.iter().take(TYPES_SHOWN).map(brief).collect();
+        let more = self.count.saturating_sub(shown.len() as u64);
+        view["type_errors"] = json!(shown);
+        if more > 0 {
+            view["more_type_errors"] = json!(more);
         }
     }
+
+    /// Whether to hold back a result: for an error that has not held one back yet, and at most
+    /// twice for a request. What the agent cannot fix would hold it back forever.
+    fn hold(&self, studio: &Studio, key: &str) -> bool {
+        const TIMES: u32 = 2;
+        let Ok(mut held) = studio.held.lock() else {
+            return false;
+        };
+        let (times, told) = held.entry(key.to_owned()).or_default();
+        let mut is_new = false;
+        for error in &self.errors {
+            is_new |= told.insert(format!("{}\n{}", error["path"], error["message"]));
+        }
+        *times += u32::from(is_new);
+        is_new && *times <= TIMES
+    }
+}
+
+/// Nothing if nobody can tell in time. The edit is done by then, so this never fails.
+async fn types(studio: &Studio, state: &Value, check: &Value) -> Option<Types> {
+    check.as_str()?;
+    let limit = if studio.slow.load(Ordering::Relaxed) {
+        TYPES_WAIT_AGAIN
+    } else {
+        TYPES_WAIT
+    };
+    let answer = async {
+        loop {
+            let params = json!({ "check": check });
+            let answer = studio.call("check.read", params).await.ok()?;
+            if answer["state"] != "waiting" {
+                return Some(answer);
+            }
+            sleep(POLL / 3).await;
+        }
+    };
+    let answer = timeout(limit, answer).await;
+    studio.slow.store(answer.is_err(), Ordering::Relaxed);
+    let answer = answer.ok()??;
+    if answer["state"] != "done" {
+        return None;
+    }
+    let view = |e: &Value| json!({ "path": path_of(state, &e["document"]), "line": e["line"], "message": e["message"] });
+    let errors: Vec<_> = items(&answer["errors"]).iter().map(view).collect();
+    let count = answer["count"].as_u64().unwrap_or(errors.len() as u64);
+    Some(Types { errors, count })
 }
 
 async fn undo(studio: &Studio, given: &Arguments<'_>) -> Outcome<Value> {
@@ -978,50 +1300,16 @@ async fn undo(studio: &Studio, given: &Arguments<'_>) -> Outcome<Value> {
         files.push(json!({
             "path": path_of(&state, &file["document"]),
             "revision": file["revision"],
-            "layers": layers(&shown),
+            "layers": tree(&shown),
         }));
     }
     let mut view = json!({ "taken_back": steps, "files": files });
     if items(&result["task"]["changes"]).is_empty() {
-        view["note"] =
-            json!("Nothing of the task is left. If that is all, end it with studio_cancel.");
+        view["note"] = json!(
+            "Nothing of the task is left. If that is all, end it with studio_commit and a note that says so."
+        );
     }
     Ok(view)
-}
-
-/// What to do about a refusal, where the reason of the engine leaves that open.
-fn advice(failure: &Failure, command: &Value, document: &Value) -> Option<String> {
-    let text = |name: &str| command[name].as_str().unwrap_or_default();
-    let reason = failure.details["reason"].as_str();
-    match (reason.unwrap_or(&failure.code), text("type")) {
-        ("unknown_symbol", "add_state" | "add_function" | "add_const") => {
-            let known = items(&document["model"]["components"]).iter();
-            let known: Vec<_> = known.filter_map(|c| c["name"].as_str()).collect();
-            if known.contains(&text("component")) {
-                return None;
-            }
-            Some(format!(
-                "`component` is the component of this file that gets it, and there is none called {}. The file has: {}. To make a new component of elements that are on the screen, use `extract`.",
-                text("component"),
-                known.join(", "),
-            ))
-        }
-        ("out_of_scope", "add_function" | "add_const") if command["component"].is_null() => {
-            Some(format!(
-                "{} Something new at the top level needs the whole file. Ask with studio_request_scope and a target that has only the path, or name the component that gets it.",
-                failure.message,
-            ))
-        }
-        ("out_of_scope", "extract") => Some(format!(
-            "The component {} would be a new part of the file, so the task needs the whole file. Ask with studio_request_scope and a target that has only the path.",
-            text("name"),
-        )),
-        ("out_of_scope", "expose") => Some(format!(
-            "{} A new property needs the whole component and the type of its props. Ask with studio_request_scope for them, or for the whole file with a target that has only the path.",
-            failure.message,
-        )),
-        _ => None,
-    }
 }
 
 /// The request ID of an edit. The same edit of the same draft gets the same ID, so the server
@@ -1069,13 +1357,8 @@ async fn request_scope(studio: &Studio, given: &Arguments<'_>) -> Outcome<Value>
             params[kind] = value.clone();
         }
     }
-    let open_request = &task["expansion"];
-    let expansion = if open_request["reason"] == given.0["reason"] {
-        open_request["id"].clone()
-    } else {
-        let asked = studio.call("task.expand", params).await?;
-        asked["task"]["expansion"]["id"].clone()
-    };
+    let asked = studio.call("task.expand", params).await?;
+    let expansion = asked["expansion"].clone();
     let name = expansion.as_str().unwrap_or_default();
     loop {
         let (state, mine) = studio.state().await?;
@@ -1091,7 +1374,7 @@ async fn request_scope(studio: &Studio, given: &Arguments<'_>) -> Outcome<Value>
             Some(false) => {
                 return Ok(json!({
                     "answer": "denied",
-                    "message": "The person said no. The scope is as before.",
+                    "message": "The person said no. The scope is as before. Do not ask for this again: do what is possible without it, and say what is missing.",
                     "may_change": scope_view(&state, &task),
                 }));
             }
@@ -1137,14 +1420,31 @@ const PICTURE_WAIT: Duration = Duration::from_secs(25);
 async fn screenshot(studio: &Studio, given: &Arguments<'_>) -> Outcome<Vec<Part>> {
     let (state, task) = current(studio, given).await?;
     let document = match given.text("path") {
-        // What the person has open. The files of the task are in no particular order.
-        None => items(&state["selections"])
-            .iter()
-            .find(|s| s["session"] == task["approver"])
-            .map(|s| &s["selection"]["document"])
-            .filter(|open| open.is_string())
-            .unwrap_or(&task["targets"][0]["document"])
-            .clone(),
+        None => {
+            // What the person has open. The files of the task are in no particular order.
+            let open = items(&state["selections"])
+                .iter()
+                .find(|s| s["session"] == task["approver"])
+                .map(|s| &s["selection"]["document"]);
+            let targets = items(&task["targets"]).iter().map(|t| &t["document"]);
+            // A style sheet has no picture of its own.
+            let is_screen = |d: &&Value| {
+                let path = path_of(&state, d);
+                path.as_str().is_some_and(|p| p.ends_with(".tsx"))
+            };
+            let mut screens = open.into_iter().chain(targets).filter(is_screen);
+            screens.next().cloned().ok_or_else(|| {
+                Failure::new("not_shown", "Your task has no screen, only other files. Name the .tsx file that shows the change as `path`.")
+            })?
+        }
+        Some(path) if !path.ends_with(".tsx") => {
+            return Err(Failure::new(
+                "not_shown",
+                format!(
+                    "{path} is no screen, so there is no picture of it. Name the .tsx file that uses it as `path`."
+                ),
+            ));
+        }
         Some(path) => items(&state["documents"])
             .iter()
             .find(|d| d["path"] == path)
@@ -1279,25 +1579,41 @@ async fn commit(studio: &Studio, given: &Arguments<'_>) -> Outcome<Value> {
     };
     const WAITS: &str =
         "The person reviews the result now. Your work is done unless they ask for more.";
-    if task["state"] == "submitted" {
+    if waits(&task) {
         return Ok(submitted(WAITS));
     }
+    let note = given.text("note").unwrap_or_default();
+    if items(&task["changes"]).is_empty() {
+        if note.trim().is_empty() {
+            return Err(Failure::new(
+                "nothing_changed",
+                "Nothing has changed, so there is nothing to hand over. If your answer needs no change, or you have a question, call studio_commit with it as the `note`. To give up, call studio_cancel.",
+            ));
+        }
+        let params = json!({ "task": id, "note": note });
+        studio.call("task.rollback", params).await?;
+        return Ok(json!({
+            "task": id,
+            "result": "answered",
+            "message": "Nothing has changed. The person reads your note as the answer, and the task has ended.",
+        }));
+    }
+    let mut left = None;
     let step = &task["step"];
     if task["execution"] != "not_needed" {
-        let asked = studio.call("check.request", json!({ "task": id })).await?;
-        let problems = types(studio, &state, &asked["check"]).await;
-        let problems = problems.filter(|p| !p.is_empty());
-        if let (Some(problems), Ok(mut warned)) = (problems, studio.warned.lock()) {
-            let key = id.as_str().unwrap_or_default().to_owned();
-            // Said once for a step. The person can still get what cannot be better.
-            if warned.insert(key, step.as_u64().unwrap_or_default()) != step.as_u64() {
-                let mut failure = Failure::new(
-                    "type_errors",
-                    "The code has type errors, so it may fail when it runs. Fix them. If one cannot be fixed, call studio_commit again and say so in the note.",
-                );
-                failure.details = json!({ "type_errors": problems });
-                return Err(failure);
-            }
+        let asked = studio.call("check.request", json!({ "task": id })).await;
+        let check = asked.map(|a| a["check"].clone()).unwrap_or_default();
+        left = types(studio, &state, &check).await;
+        // A new request can bring the same errors.
+        let key = format!("{id} {}", items(&task["followUps"]).len());
+        if let Some(problems) = left.as_ref().filter(|p| p.hold(studio, &key)) {
+            let mut failure = Failure::new(
+                "type_errors",
+                "The code has type errors, so it may fail when it runs. Fix them. If one cannot be fixed, call studio_commit again and say so in the note.",
+            );
+            failure.details = json!({});
+            problems.tell(&mut failure.details);
+            return Err(failure);
         }
     }
     if task["review"] != true {
@@ -1317,10 +1633,13 @@ async fn commit(studio: &Studio, given: &Arguments<'_>) -> Outcome<Value> {
             Err(failure) => return Err(failure),
         }
     }
-    let note = given.text("note").unwrap_or_default();
     let params = json!({ "task": id, "step": step, "note": note });
     studio.call("task.submit", params).await?;
-    Ok(submitted(WAITS))
+    let mut view = submitted(WAITS);
+    if let Some(left) = left {
+        left.tell(&mut view);
+    }
+    Ok(view)
 }
 
 async fn cancel(studio: &Studio, given: &Arguments<'_>) -> Outcome<Value> {
@@ -1404,6 +1723,66 @@ export default function Screen() {
         };
         assert_eq!(with_scope(Some("Card"), "n0"), Some(json!("definition")));
         assert_eq!(with_scope(None, "n2"), None);
+    }
+
+    fn view(model: &Value) -> View<'_> {
+        View::new(model, None, None).ok().unwrap()
+    }
+
+    #[test]
+    fn tells_only_what_an_edit_changed() {
+        let source = |inside: &str| {
+            format!(
+                "import {{ Stack, Text }} from \"@lesomnus/nox\";\nexport default function Screen({{ on }}: any) {{\n  return (\n    <Stack>\n{inside}      <Text>One</Text>\n      {{on ? <Text>Two</Text> : null}}\n    </Stack>\n  );\n}}\n"
+            )
+        };
+        let inspect = |source: &str| json!(nox_studio_engine::inspect(source, "screen.tsx"));
+        let old = inspect(&source(""));
+        let new = inspect(&source("      <Text>New</Text>\n"));
+        let nodes = json!([
+            { "from": "n0", "to": "n0" },
+            { "from": "n1", "to": "n2" },
+            { "from": "n2", "to": "n3" },
+        ]);
+        let changed = differences(&view(&old), &view(&new), items(&nodes));
+        assert_eq!(changed.len(), 1, "{changed:?}");
+        assert_eq!(changed[0]["id"], "n1");
+        assert_eq!(changed[0]["new"], true);
+        assert_eq!(runs(items(&nodes), false), ["n1..n2 -> n2..n3"]);
+
+        let digit = inspect(&source("").replace("One", "line 1"));
+        let other = inspect(&source("").replace("One", "line 2"));
+        let same = json!([{ "from": "n0", "to": "n0" }, { "from": "n1", "to": "n1" }, { "from": "n2", "to": "n2" }]);
+        let changed = differences(&view(&digit), &view(&other), items(&same));
+        assert_eq!(changed.len(), 1);
+        assert_eq!(changed[0]["properties"]["content"], "line 2");
+        assert_eq!(changed[0]["new"], Value::Null);
+    }
+
+    #[test]
+    fn puts_neighbouring_ids_together() {
+        let nodes = json!([
+            { "from": "n0", "to": "n0" },
+            { "from": "n1", "to": "n2" },
+            { "from": "h1", "to": "h2" },
+            { "from": "n2", "to": "n3" },
+            { "from": "n3", "absent": true },
+            { "from": "n4", "absent": true },
+            { "from": "n5", "to": "n4" },
+            { "from": "n10", "to": "n9" },
+            { "from": "n6", "to": "n5" },
+        ]);
+        let nodes = items(&nodes);
+        assert_eq!(
+            runs(nodes, false),
+            [
+                "h1 -> h2",
+                "n1..n2 -> n2..n3",
+                "n5..n6 -> n4..n5",
+                "n10 -> n9"
+            ]
+        );
+        assert_eq!(runs(nodes, true), ["n3..n4"]);
     }
 
     #[test]
