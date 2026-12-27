@@ -316,3 +316,38 @@ test("marks point at changes without coloring the design, and can be hidden", as
   await bar.getByRole("button", { name: "Show marks" }).click();
   await expect(mark).toHaveCount(1);
 });
+
+test("nothing that discarded code left on the page stays there", async ({
+  studio,
+  page,
+}) => {
+  const { art, button, dock } = parts(page);
+  await studio.selectLayer(0);
+  await studio.loaded();
+  /** Leaves something on the page, as the code of a draft can. */
+  const leave = () =>
+    art.locator("body").evaluate((body) => {
+      const frame = document.createElement("iframe");
+      frame.title = "Left behind";
+      body.append(frame);
+    });
+  const left = art.locator("iframe[title='Left behind']");
+  // Without code there is nothing to clean up, and the app keeps what it was doing.
+  await ask(page, "Make this section more compact");
+  await expect(dock).toBeVisible();
+  await leave();
+  await button("Discard").first().click();
+  await expect(dock).toHaveCount(0);
+  await expect(studio.node(0)).toHaveCSS("gap", "16px");
+  await expect(left).toHaveCount(1);
+
+  await ask(page, "Add a follow button");
+  await button("Run code").click();
+  await expect(studio.screen().getByRole("button")).toHaveText("Follow");
+  await button("Discard").first().click();
+  await expect(left).toHaveCount(0);
+  await expect(studio.screen().getByRole("button")).toHaveCount(0);
+  await expect(studio.node(0)).toHaveCSS("gap", "16px");
+  await studio.loaded();
+  expect(studio.read()).toBe(source);
+});

@@ -9,6 +9,7 @@ import {
   showScreen,
   showsExport,
 } from "../state/store";
+import { until } from "./capture";
 import { dom, touchGeometry } from "./dom";
 import { explainLoad } from "./explain";
 import { gestureActive } from "./gesture";
@@ -190,9 +191,24 @@ export const linkEvents: LinkEvents = {
 export const retry = () => {
   for (const link of dom.links) link?.post({ type: "retry" });
 };
-/** Loads the screen anew in every frame, for what the running app keeps or left behind. */
-export const reloadFrames = () => {
+const startOver = () => {
   closeSpare();
-  setState({ blocked: [] });
   for (const link of dom.links) link?.post({ type: "reload" });
 };
+/** Loads the screen anew in every frame, for what the running app keeps or left behind. */
+export const reloadFrames = () => {
+  setState({ blocked: [] });
+  startOver();
+};
+/**
+ * Does that once the frames are back at the version before a draft. What its code put on the page,
+ * or started, does not go with the code.
+ */
+export const leaveCode = () =>
+  until(() => {
+    const { model, edit } = getState();
+    return (
+      model.revision === edit.revision &&
+      dom.links.every((l) => l?.mirror?.snapshot.revision === model.revision)
+    );
+  }, "The screen before the draft did not come.").then(startOver, startOver);

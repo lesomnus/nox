@@ -14,7 +14,7 @@ const SIZE_MAX = 4 * 1024 * 1024;
 const NAMES_MAX = 50;
 
 /** Waits until something is true of the canvas, which changes with every measurement. */
-function until(true_: () => boolean, problem: string) {
+export function until(true_: () => boolean, problem: string) {
   return new Promise<void>((resolve, reject) => {
     const look = () => {
       try {
