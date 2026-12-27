@@ -83,25 +83,33 @@ test("five edits of a class list without a pause are all saved", async ({
   );
 });
 
-test("a drag keeps the class that was added right before it", async ({
-  studio,
-  page,
-}) => {
-  await select(studio, "main");
-  await addClass(studio, "italic");
-  const handle = page.getByRole("button", { name: "Padding top" }).first();
-  await studio.dragBy(handle, 0, 9);
-  const main = studio.screen().locator("main");
-  await expect(main).toHaveCSS("padding-top", "24px");
-  await page.mouse.up();
-  await studio.saved(source.replace('"flex p-4"', '"flex p-6 italic"'));
-  // One step for the drag, and one for the class.
-  await studio.button("Undo").click();
-  await studio.saved(source.replace('"flex p-4"', '"flex p-4 italic"'));
-  await studio.button("Undo").click();
-  await studio.saved(source);
-  await studio.button("Redo").click();
-  await studio.saved(source.replace('"flex p-4"', '"flex p-4 italic"'));
+test.describe("on the canvas", () => {
+  // A handle is where the page has the padding, for which it needs the CSS.
+  const styled = source.replace(
+    "      <h1",
+    "      <style>{`.p-4 { padding: 16px; }`}</style>\n      <h1",
+  );
+  test.use({ source: styled });
+  test("a drag keeps the class that was added right before it", async ({
+    studio,
+    page,
+  }) => {
+    await select(studio, "main");
+    await addClass(studio, "italic");
+    const handle = page.getByRole("button", { name: "Padding top" }).first();
+    await studio.dragBy(handle, 0, 9);
+    const main = studio.screen().locator("main");
+    await expect(main).toHaveCSS("padding-top", "24px");
+    await page.mouse.up();
+    await studio.saved(styled.replace('"flex p-4"', '"flex p-6 italic"'));
+    // One step for the drag, and one for the class.
+    await studio.button("Undo").click();
+    await studio.saved(styled.replace('"flex p-4"', '"flex p-4 italic"'));
+    await studio.button("Undo").click();
+    await studio.saved(styled);
+    await studio.button("Redo").click();
+    await studio.saved(styled.replace('"flex p-4"', '"flex p-4 italic"'));
+  });
 });
 
 test("two windows change the same class list at the same moment", async ({
@@ -158,6 +166,7 @@ test("an agent changes classes next to those that a person adds", async ({
     await expect(change).toContainText("Added classes shadow-md underline");
     await change.getByRole("button", { name: "Close this change" }).click();
     // By hand in the draft, without a pause.
+    await page.getByRole("tab", { name: "Properties" }).click();
     await enter(studio, "opacity", "50");
     await addClass(studio, "italic");
     const list = page.getByRole("list", { name: "Classes" });
@@ -185,6 +194,7 @@ test("an agent changes classes next to those that a person adds", async ({
       { type: "class", id: id("h1"), remove: ["underline"] },
     ]);
     await outside.use("studio_commit", { note: "It is larger as well." });
+    await page.getByRole("tab", { name: "Assistant" }).click();
     await review.getByRole("button", { name: "Save" }).click();
     await studio.saved(
       source.replace('"text-sm"', '"text-lg shadow-md opacity-50 italic"'),
