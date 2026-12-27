@@ -680,7 +680,9 @@ async function widen(scope: Permissions, mentions: Mention[]) {
   const files = mentions.filter((m) => m.kind === "file" && m.write);
   const targets = [...scope.targets];
   for (const { path } of files) {
-    const { document } = await client.call("document.open", { path });
+    const { document, seq } = await client.call("document.open", { path });
+    // What the request says about the file is looked up in the state.
+    await client.reached(seq);
     const at = targets.findIndex((t) => t.document === document.id);
     // The whole file, also where only a component of it was meant before.
     if (at < 0) targets.push({ document: document.id });

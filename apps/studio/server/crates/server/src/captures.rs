@@ -58,6 +58,7 @@ fn is_picture(picture: &Picture) -> bool {
         names.len() <= NAMES_LIMIT && names.iter().all(|n| n.len() <= REASON_LIMIT)
     };
     picture.data.starts_with(PNG)
+        && short(&picture.past)
         && short(&picture.outdated)
         && short(&picture.unstyled)
         && picture.data.len() <= DATA_LIMIT
@@ -109,6 +110,7 @@ impl Core {
                 "document": params.document,
                 "node": params.node,
                 "width": params.width,
+                "show": params.show,
             }),
         );
         Ok(json!({ "capture": id }))

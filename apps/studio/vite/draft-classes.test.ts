@@ -4,11 +4,12 @@ import {
   mkdtempSync,
   readFileSync,
   rmSync,
+  statSync,
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterEach, beforeEach, expect, it } from "vitest";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { DraftClasses, newWords } from "./draft-classes";
 
 let root: string;
@@ -45,6 +46,19 @@ it("gives drafts to the style sheets of Tailwind, once for each new class", asyn
   expect(await classes.take([draft])).toEqual(["/b.css"]);
   expect(readFileSync(classes.file, "utf8")).toBe(draft.now);
   expect(await classes.take([draft])).toEqual([]);
+});
+
+it("gives each version a time of its own, by which Tailwind tells them apart", async () => {
+  install("4.1.0");
+  const classes = (await open())!;
+  const clock = vi.spyOn(Date, "now").mockReturnValue(1_800_000_000_000);
+  const times: number[] = [];
+  for (const now of ["p-1", "p-1 p-2", "p-3"]) {
+    await classes.take([{ before: "", now }]);
+    times.push(statSync(classes.file).mtimeMs - 1_800_000_000_000);
+  }
+  clock.mockRestore();
+  expect(times.map(Math.round)).toEqual([0, 1, 2]);
 });
 
 it("leaves an app without Tailwind 4 alone", async () => {

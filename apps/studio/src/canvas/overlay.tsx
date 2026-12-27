@@ -755,7 +755,11 @@ function Marks() {
         on={node}
         className={gone ? "agent-gone" : "agent-mark"}
         data-mark={
-          gone ? undefined : change.kind === "added" ? "added" : "changed"
+          gone
+            ? undefined
+            : ["added", "wrapped"].includes(change.kind)
+              ? "added"
+              : "changed"
         }
       >
         {index === 0 && (

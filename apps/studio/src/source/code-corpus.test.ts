@@ -17,7 +17,7 @@ const pretty = (source: string, settings?: Format) =>
   format(source, { parser: "typescript", ...settings });
 
 const written = cases.filter(
-  (c) => /^(connect|insert):/.test(c.name) && c.expect.output,
+  (c) => /^(connect|insert|layout):/.test(c.name) && c.expect.output,
 );
 it("has something to compare", () => expect(written.length).toBeGreaterThan(8));
 it.each(written)("Prettier agrees with $name", async (c) => {

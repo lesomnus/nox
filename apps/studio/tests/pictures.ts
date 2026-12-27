@@ -9,6 +9,7 @@ export type Seen = {
   revision: string;
   shows_your_draft: boolean;
   not_your_version_of?: string[];
+  cut_off_right?: string[];
   classes_without_css?: string[];
   note?: string;
   /** The color at a place of the picture. */
@@ -54,9 +55,13 @@ export async function outsideAgent(
       },
       { data, x, y },
     );
+  /** Why it does not work. */
+  const refused = async (name: string, args?: Record<string, unknown>) =>
+    JSON.parse((await call(name, args))[0].text!).error.message as string;
   await use("studio_documents");
   return {
     use,
+    refused,
     close: () => client.close(),
     /** Hands it a request about what is selected. Returns the path of the screen. */
     async ask(prompt: string): Promise<string> {

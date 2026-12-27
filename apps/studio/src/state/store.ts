@@ -10,6 +10,7 @@ import {
   type Model,
 } from "../../../../tooling/catalog";
 import { copyNear, dom, nodeOf } from "../canvas/dom";
+import { leaveCode } from "../canvas/frames";
 import { clearPreview, draw, drawLive } from "../canvas/preview";
 import { cancelGesture, gestureActive } from "../canvas/gesture";
 import { isAmendable } from "../client/state";
@@ -1027,12 +1028,13 @@ export function connect(edit: EditSession) {
       );
     }
     if (message.event === "task.changed") {
-      const { approver, reason, attached, by, changes } = message.data.task;
-      if (
-        reason === "discarded_elsewhere" &&
-        approver === client.session &&
-        [...attached, ...changes.map((c) => c.document)].includes(edit.document)
-      )
+      const { task } = message.data;
+      const { approver, reason, attached, by, changes } = task;
+      const files = [...attached, ...changes.map((c) => c.document)];
+      if (!files.includes(edit.document)) return;
+      if (task.state === "rolled_back" && task.execution === "approved")
+        void leaveCode();
+      if (reason === "discarded_elsewhere" && approver === client.session)
         notify(`Another window discarded the draft of ${speakerOf(by.label)}.`);
       return;
     }

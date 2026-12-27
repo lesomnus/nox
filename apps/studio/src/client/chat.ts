@@ -373,6 +373,11 @@ type Started = {
   task: string | null;
   /** The open task that it goes on with once this page gave it to the session. */
   waits: string | null;
+  /**
+   * The last event of the edit server that the agent knew of. A draft that the message replaces is
+   * gone by then. See `StudioClient.reached`.
+   */
+  after?: { epoch: string; seq: number };
 };
 export type ChatState = {
   turns: ChatTurn[];
@@ -531,12 +536,15 @@ export class Chat {
 async function handOver(
   client: StudioClient,
   options: AgentOptions,
-  { chat, session, task, waits }: Started,
+  { chat, session, task, waits, after }: Started,
   prompt: string,
   scope: Permissions,
 ) {
   if (task) return;
   try {
+    // Or else the draft that the agent took back is still in the way of the next one.
+    if (after && client.state?.epoch === after.epoch)
+      await client.reached(after.seq);
     if (waits) {
       // The draft is older than the session of the agent, which it gets now.
       const { seq } = await client.call("task.continue", {
