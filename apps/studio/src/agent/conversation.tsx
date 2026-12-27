@@ -56,13 +56,17 @@ export function Thread({
   const follow = useRef(true);
   /** Where the pane was, to tell which way it went. */
   const last = useRef(0);
+  /** How high all of it was then. */
+  const height = useRef(0);
   const [behind, setBehind] = useState(false);
   /** When the person last did something here that can scroll. */
   const touched = useRef(-Infinity);
   const touch = () => (touched.current = performance.now());
   const down = () => {
     const pane = viewport.current;
-    if (pane && follow.current) pane.scrollTop = pane.scrollHeight;
+    if (!pane) return;
+    height.current = pane.scrollHeight;
+    if (follow.current) pane.scrollTop = pane.scrollHeight;
   };
   useLayoutEffect(() => {
     const pane = viewport.current;
@@ -100,8 +104,13 @@ export function Thread({
           if (scrollHeight - scrollTop - clientHeight < 40)
             follow.current = true;
           else if (scrollTop < last.current) {
-            // Text that got shorter moves the pane up as well, and more can have come since.
-            if (performance.now() - touched.current < 1000)
+            // Text that got shorter moves the pane up as well, and more can have come since. If
+            // the text is the same, somebody scrolled, also without a key or a pointer, as the
+            // search of the browser does.
+            if (
+              scrollHeight === height.current ||
+              performance.now() - touched.current < 1000
+            )
               follow.current = false;
             down();
           }

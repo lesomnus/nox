@@ -98,4 +98,13 @@ test("the conversation follows its end when it gets shorter, until somebody scro
   await expect.poll(rest).toBeGreaterThan(300);
   await latest.click();
   await expect.poll(rest).toBeLessThan(2);
+
+  // The search of the browser and a screen reader scroll without the pointer or a key.
+  await page.waitForFunction(
+    (since) => performance.now() - since > 1000,
+    await page.evaluate(() => performance.now()),
+  );
+  await log.evaluate((node) => node.firstElementChild!.scrollIntoView());
+  await expect(latest).toBeVisible();
+  await expect.poll(rest).toBeGreaterThan(300);
 });
