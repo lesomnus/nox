@@ -1203,7 +1203,11 @@ fn prepare(
             let failure = Failure::new("invalid_request", "A command must be an object.");
             return Err(at(failure));
         };
-        let mut known = OPERATIONS.iter().chain(&WITH_SET).chain(&CODE).chain(&UNTOLD);
+        let mut known = OPERATIONS
+            .iter()
+            .chain(&WITH_SET)
+            .chain(&CODE)
+            .chain(&UNTOLD);
         let kind = command
             .get("type")
             .and_then(Value::as_str)
