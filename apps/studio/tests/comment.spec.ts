@@ -192,6 +192,16 @@ export default function Talk() {
     await expect(replies).toHaveCount(1);
     await show.click();
     await expect(replies).toHaveCount(0);
+    // A reply that is selected in Layers says where it is.
+    await layer(studio, "Alex").click();
+    const notice = page.getByRole("status", { name: "Not on the canvas" });
+    await expect(notice).toContainText("is inside a collapsed thread.");
+    await notice.getByRole("button", { name: "Show while designing" }).click();
+    await expect(replies).toHaveCount(1);
+    await expect(notice).toHaveCount(0);
+    await expect(studio.selection()).toBeVisible();
+    await show.click();
+    await expect(notice).toBeVisible();
     await layer(studio, "CommentThread").click();
     await add(studio, page, "comment");
     await expect(replies).toHaveCount(2);
