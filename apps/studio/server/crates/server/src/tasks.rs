@@ -11,9 +11,10 @@ use std::collections::{BTreeMap, BTreeSet};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
+use crate::checks::Checked;
 use crate::documents::{Change, SOURCE_LIMIT, check_size, document_id};
 use crate::engine_api::{
-    Allow, ChangeSummary, CodeAction, EditCommand, Scope, ScopeTarget, guarded,
+    Allow, ChangeSummary, CodeAction, EditCommand, Edited, Scope, ScopeTarget, guarded, is_sheet,
 };
 use crate::error::{Code, Failure, Outcome};
 use crate::history::Entry;
@@ -435,6 +436,20 @@ impl Tasks {
                 view
             })
             .collect()
+    }
+
+    /// The files of a task for a check of their types. `made` replaces what is in a draft.
+    pub(crate) fn checked(&self, id: &str, made: &BTreeMap<String, String>) -> Vec<Checked> {
+        let drafts = self.get(id).map(|t| t.drafts.iter());
+        let files = drafts
+            .into_iter()
+            .flatten()
+            .map(|(document, draft)| Checked {
+                document: document.clone(),
+                source: made.get(document).unwrap_or(&draft.source).clone(),
+                base: draft.base.clone(),
+            });
+        files.collect()
     }
 
     /// Whether the session works on a task that allows this document.
@@ -984,6 +999,10 @@ impl Core {
                 .map_err(|f| at(f, first))?;
         }
 
+        let made = |(document, _, edited, ..): &(String, _, Edited, _, _)| {
+            (document.clone(), edited.source.clone())
+        };
+        let made: BTreeMap<_, _> = results.iter().filter(|_| params.check).map(made).collect();
         let trusted = self.settings.execution == ExecutionPolicy::TrustedSession;
         let expires = self.ttl(None)?.saturating_add(self.clock.now());
         let mut files = Vec::new();
@@ -1060,8 +1079,15 @@ impl Core {
         if !changed.is_empty() {
             self.announce_drafts(&params.task, changed.iter());
         }
+        let check = if params.check {
+            let files = self.tasks.checked(&params.task, &made);
+            self.ask_types(&caller.id, &files)?
+        } else {
+            Value::Null
+        };
         let view = self.tasks.get(&params.task)?.view();
-        Ok(json!({ "task": view, "files": files, "applied": !params.dry_run }))
+        let applied = !params.dry_run;
+        Ok(json!({ "task": view, "files": files, "applied": applied, "check": check }))
     }
 
     /// The drafts with what they are based on.
@@ -1456,6 +1482,7 @@ impl Core {
             edits: params.edits,
             from_base: true,
             dry_run: false,
+            check: false,
         };
         let result = self.batch(caller, batch).and_then(|mut done| {
             let step = self.tasks.get(&task)?.step;

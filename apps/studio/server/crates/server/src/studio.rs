@@ -12,6 +12,7 @@ use serde_json::{Value, json};
 use tokio::sync::broadcast;
 
 use crate::captures::Captures;
+use crate::checks::Checks;
 use crate::clock::Clock;
 use crate::disk::{Disk, sync_directory};
 use crate::documents::{Change, Documents, Models};
@@ -134,6 +135,7 @@ pub(crate) struct Core {
     pub reports: Reports,
     pub selections: Selections,
     pub captures: Captures,
+    pub checks: Checks,
     pub models: Models,
     pub journal: Journal,
     pub keeper: Keeper,
@@ -202,6 +204,7 @@ impl Studio {
                 reports: Reports::default(),
                 selections: Selections::default(),
                 captures: Captures::default(),
+                checks: Checks::default(),
                 models: Models::default(),
                 journal,
                 keeper,
@@ -405,6 +408,7 @@ impl Core {
             self.release_all(&id, "disconnected");
         }
         self.captures.expire(now);
+        self.checks.expire(now);
         self.expire_leases();
         self.settle_missing();
         self.look_after_drafts();
@@ -628,6 +632,7 @@ impl Core {
                     edits: vec![p.edit],
                     from_base: false,
                     dry_run: false,
+                    check: false,
                 },
             ),
             Request::TaskBatch(p) => self.batch(actor, p),
@@ -653,6 +658,10 @@ impl Core {
             Request::CaptureRequest(p) => self.request_capture(actor, p),
             Request::CaptureResolve(p) => self.resolve_capture(actor, p),
             Request::CaptureRead(p) => self.read_capture(actor, &p),
+            Request::CheckRequest(p) => self.request_check(actor, &p),
+            Request::CheckFiles(p) => self.check_files(actor, &p),
+            Request::CheckResolve(p) => self.resolve_check(actor, p),
+            Request::CheckRead(p) => self.read_check(actor, &p),
             Request::HistoryRead(p) => self.read_history(&p),
             Request::HistoryUndo(p) => self.travel(actor, p, Direction::Undo),
             Request::HistoryRedo(p) => self.travel(actor, p, Direction::Redo),

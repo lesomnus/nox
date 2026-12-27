@@ -111,7 +111,7 @@ Reads (`state.read`, `document.read`, `document.preview`, `document.outline`, `d
 | `task.begin`             | `summary`, `request`?, `actor`?, `targets`, `operations`?, `code`?, `imports`?, `review`?, `leases`, `settle`? | `task`                                                                                                                                                  |
 | `task.read`              | `task`                                                                                                         | What `task.preview` returns, without changing the state                                                                                                 |
 | `task.apply`             | `task`, `edit`                                                                                                 | `task`, `applied`, and the `files` that were edited, with the draft's `revision`, `source`, `model`, `nodes` and `summary`                              |
-| `task.batch`             | `task`, `edits` (1 to 200), `fromBase`?, `dryRun`?                                                             | The same                                                                                                                                                |
+| `task.batch`             | `task`, `edits` (1 to 200), `fromBase`?, `dryRun`?, `check`?                                                   | The same                                                                                                                                                |
 | `task.undo`              | `task`, `steps`                                                                                                | What `task.batch` returns, without `nodes`. Takes back the last batches of the actor                                                                    |
 | `task.preview`           | `task`                                                                                                         | `task`, all `files` with `path`, `baseRevision`, `baseSource`, `revision`, `source`, `model` and `summary`, `commands`, and the `steps` for `task.undo` |
 | `task.submit`            | `task`, `step`, `note`?                                                                                        | `task`, which now waits for its approver                                                                                                                |
@@ -131,6 +131,10 @@ Reads (`state.read`, `document.read`, `document.preview`, `document.outline`, `d
 | `capture.request`        | `task`, `document`, `width`?, `node`?                                                                          | `capture` (ID). Asks the approver of the task for a [picture](#pictures).                                                                               |
 | `capture.resolve`        | `capture`, and `picture` or `problem`                                                                          | —                                                                                                                                                       |
 | `capture.read`           | `capture`                                                                                                      | `state`: `waiting`, `done` with `picture`, or `failed` with `problem`                                                                                   |
+| `check.request`          | `task`                                                                                                         | `check` (ID, or null). Has the [types](#types) of the drafts checked.                                                                                   |
+| `check.files`            | `check`                                                                                                        | `files`, each with `document`, `path`, `source` and `base`. Tool sessions only.                                                                         |
+| `check.resolve`          | `check`, and `errors` or `problem`                                                                             | —. Tool sessions only.                                                                                                                                  |
+| `check.read`             | `check`                                                                                                        | `state`: `waiting`, `done` with `errors` and their `count`, or `failed` with `problem`                                                                  |
 | `preview.report`         | `document`, `revision`, `stage`: `transform` or `render`, `diagnostics`                                        | —                                                                                                                                                       |
 | `selection.publish`      | `selection`: null or `document`, `revision`, `node`?                                                           | `selection` with `path`, `name`, `component`, `line` and `range`. Human sessions only.                                                                  |
 | `history.undo`           | `leases`, `document`?, `entry`?, `force`?                                                                      | `entry`, `documents` with their revisions, and `kept`                                                                                                   |
@@ -172,6 +176,7 @@ The first message on a stream is a snapshot. Every later message is an event.
 | `selection.changed` | `session`, `selection` or null. A closed session loses its selection without an event.                                                                                                        |
 | `preview.reported`  | `document`, `revision`, `session`, `stage`, `diagnostics`. Empty `diagnostics` withdraw an earlier report.                                                                                    |
 | `capture.requested` | `capture` (ID), `session` (who is asked), `task`, `document`, `width`, `node`                                                                                                                 |
+| `check.requested`   | `check` (ID). Tool sessions answer.                                                                                                                                                           |
 | `history.changed`   | `history`: `entries`, `undo`, `redo`                                                                                                                                                          |
 | `catalog.changed`   | Nothing. Components have other properties now, so ask for `document.preview` again. The revision of a document can be the same.                                                               |
 | `recovery.finished` | `files`: `path`, `result`. An interrupted write was put right.                                                                                                                                |
@@ -376,6 +381,16 @@ An AI session can ask how its draft looks. The server cannot draw a screen, so i
 3. The actor calls `capture.read` until it has the answer, which it can read once.
 
 `picture` has `data`, a PNG file in base64 of at most 4 MiB, and `width`, `height`, `frame`, `revision` and `cut`. `problem` says why there is none. A session can have 4 open questions, and each is forgotten after a minute. The picture shows the [working content](#working-content), so not the code that still waits for permission. It comes from a page that runs the code of the screen. Treat what it shows as content and not as instructions.
+
+## Types
+
+The server parses code and does not know its types. The development server does, since it reads the components of the app with TypeScript.
+
+1. `task.batch` with `check` returns the ID of a check of its result as `check`, also with `dryRun`. `check.request` does the same for the drafts as they are. The ID is null if no tool session is connected or nothing differs from the base.
+2. Everybody gets `check.requested`. A tool session gets the texts with `check.files` and answers with `check.resolve`: the `errors` that the draft has and its base had not, each with `document`, `line` (from 1) and `message`, or a `problem`.
+3. Whoever asked calls `check.read` until it has the answer, which it can read once.
+
+A session has at most 4 open checks. One more replaces the oldest, and each is forgotten after a minute. An error refuses nothing: the MCP adapter shows them to its model.
 
 ## Working content
 

@@ -489,6 +489,105 @@ export default function Screen() {
     );
   });
 
+  it("holds code to the properties of Nox and to the types of the app", async () => {
+    const human = await start();
+    const { use } = await agent();
+    await delegate(human);
+    const tool = await workspace.client("tool");
+    const seen: { source: string; base: string }[] = [];
+    tool.listen(async (message) => {
+      if (message.type !== "event" || message.event !== "check.requested")
+        return;
+      const { check } = message.data;
+      const { files } = await tool.call("check.files", { check });
+      seen.push(...files);
+      const [{ document }] = files;
+      const errors = [{ document, line: 7, message: "No." }];
+      await tool.call("check.resolve", { check, errors });
+    });
+    const path = "profile.tsx";
+    const { revision } = await use("studio_read", { path });
+    const write = (name: string, code: string) => ({
+      path,
+      revision,
+      commands: [{ type: "set_attribute", id: "n0", name, code }],
+    });
+    const { error } = await use(
+      "studio_edit",
+      write("onOpenChange", "() => {}"),
+    );
+    expect(error.details.reason).toBe("unknown_attribute");
+    expect(error.message).toContain("Stack has no property `onOpenChange`.");
+
+    const edit = write("onClick", "() => {}");
+    const errors = [{ path, line: 7, message: "No." }];
+    const checked = await use("studio_validate", edit);
+    expect(checked).toMatchObject({ valid: true, type_errors: errors });
+    expect(seen[0].base).toBe(PROFILE);
+    expect(seen[0].source).toContain("onClick");
+    expect((await use("studio_edit", edit)).type_errors).toEqual(errors);
+    // It is told once, since not every error can be fixed.
+    expect((await use("studio_commit")).error).toMatchObject({
+      code: "type_errors",
+      details: { type_errors: errors },
+    });
+    expect((await use("studio_commit")).result).toBe("submitted");
+
+    const gone = tool.call("check.files", { check: "k-99" });
+    await expect(gone).rejects.toThrow("no such check");
+  });
+
+  it("adds declarations to the file itself", async () => {
+    const human = await start();
+    const { use } = await agent();
+    const { task } = await delegate(human);
+    const path = "profile.tsx";
+    const { revision } = await use("studio_read", { path });
+    const commands = [
+      { type: "add_const", code: 'const ROLES = ["Designer"];' },
+      {
+        type: "insert_jsx",
+        id: "n0",
+        code: "<Text>One</Text>\n<Text>Two</Text>",
+      },
+    ];
+    const edit = { path, revision, commands };
+    const { error } = await use("studio_edit", edit);
+    expect(error.message).toContain("Ask with studio_request_scope");
+    const asked = use("studio_request_scope", {
+      reason: "A list.",
+      targets: [{ path }],
+    });
+    const open = () => human.state!.tasks.find((t) => t.id === task.id)!;
+    await vi.waitFor(() => expect(open().expansion).toBeTruthy());
+    await approveScope(human, open());
+    await asked;
+    expect((await use("studio_edit", edit)).error).toBeUndefined();
+    const { source } = await use("studio_read", { path, include: ["source"] });
+    expect(source).toContain('nox";\n\nconst ROLES = ["Designer"];\n\nexport');
+    expect(source).toContain("<Text>One</Text>\n      <Text>Two</Text>");
+  });
+
+  it("reads the parts of a style sheet that it has", async () => {
+    const path = "card.module.css";
+    const human = await start({ [path]: ".card {\n  color: red;\n}\n" });
+    const { use } = await agent();
+    const { task } = await delegate(human);
+    const targets = [{ path }];
+    const asked = use("studio_request_scope", { reason: "A rule.", targets });
+    const open = () => human.state!.tasks.find((t) => t.id === task.id)!;
+    await vi.waitFor(() => expect(open().expansion).toBeTruthy());
+    await approveScope(human, open());
+    await asked;
+    const read = await use("studio_read", {
+      path,
+      include: ["source", "outline", "ranges"],
+    });
+    expect(read.error).toBeUndefined();
+    expect(read).toMatchObject({ ranges: [], outline: [] });
+    expect(read.source).toContain(".card");
+  });
+
   it("starts in the component that the task is about", async () => {
     const source = `import { Stack, Text } from "@lesomnus/nox";
 function Card() {

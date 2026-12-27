@@ -74,6 +74,8 @@ pub struct Studio {
     /// The request IDs of edits, so that a tool call that is sent again is not applied again.
     pub sent: Shared<HashMap<String, String>>,
     pub failed: Shared<HashMap<String, u32>>,
+    /// The step of each task that was not handed over because of its types.
+    pub warned: Shared<HashMap<String, u64>>,
     http: reqwest::Client,
 }
 
@@ -97,6 +99,7 @@ impl Studio {
             used: Shared::new(Instant::now()),
             sent: Shared::default(),
             failed: Shared::default(),
+            warned: Shared::default(),
             // Loopback never needs a proxy, and one must not see the token.
             http: reqwest::Client::builder()
                 .no_proxy()

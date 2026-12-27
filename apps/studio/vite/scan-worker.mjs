@@ -6,9 +6,14 @@ const loading = load(new URL("./scan.ts", import.meta.url)).then(
   ({ Scanner }) => new Scanner(workerData.root),
 );
 let turn = Promise.resolve();
-parentPort.on("message", ({ id, request, moved }) => {
+parentPort.on("message", ({ id, request, moved, files }) => {
   turn = turn
-    .then(async () => (await loading).scan(request, moved))
+    .then(async () => {
+      const scanner = await loading;
+      return files
+        ? scanner.check(request, files)
+        : scanner.scan(request, moved);
+    })
     .then(
       (scanned) => parentPort.postMessage({ id, scanned }),
       (e) => parentPort.postMessage({ id, error: String(e?.message ?? e) }),

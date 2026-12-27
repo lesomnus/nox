@@ -348,6 +348,8 @@ export type Events = {
   };
   "selection.changed": { session: string; selection: Selection | null };
   "capture.requested": CaptureRequested;
+  /** For the development server, which has the compiler. */
+  "check.requested": { check: string };
   "history.changed": { history: History };
   "preview.reported": Report;
   /** What can be edited is described anew. The model of the same revision can be another one. */
@@ -623,6 +625,22 @@ export type Operations = {
   };
   "capture.resolve": {
     params: { capture: string; picture?: Picture; problem?: string };
+    result: None;
+  };
+  /** Tool sessions only, like `check.resolve`. */
+  "check.files": {
+    params: { check: string };
+    result: {
+      files: { document: string; path: string; source: string; base: string }[];
+    };
+  };
+  "check.resolve": {
+    params: {
+      check: string;
+      /** What the draft has and its base had not. */
+      errors?: { document: string; line: number; message: string }[];
+      problem?: string;
+    };
     result: None;
   };
   "history.undo": Travel;

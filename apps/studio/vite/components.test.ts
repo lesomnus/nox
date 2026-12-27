@@ -438,3 +438,28 @@ it("reads aliases of Vite, and none that leave the root", () => {
     }),
   ).toEqual([["~/", "/lib/"]]);
 });
+
+it("finds the errors of types that a draft adds", () => {
+  const path = join(root, "src/checked.tsx");
+  const base = `import { Card } from "./ui/card";
+const old: number = "a";
+export const save = (text: string) => text.trim();
+export const card = Card;
+`;
+  const scanner = new Scanner(root);
+  const check = (source: string) =>
+    scanner.check({ root, screens: [] }, [{ path, source, base }]);
+  expect(check(base)).toEqual([]);
+  // An import that is not used yet is fine.
+  const more = `import { Row } from "./ui/roots";\n${base}`;
+  expect(check(more)).toEqual([]);
+  expect(check(`${base}save(5);\n`)).toEqual([
+    {
+      path,
+      line: 5,
+      message:
+        "Argument of type 'number' is not assignable to parameter of type 'string'.",
+    },
+  ]);
+  expect(check(base)).toEqual([]);
+});

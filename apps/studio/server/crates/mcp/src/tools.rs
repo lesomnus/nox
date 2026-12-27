@@ -15,6 +15,8 @@ use crate::studio::{Failure, Outcome, Studio, is_open, list as items, request_id
 /// Many clients give up on a tool call after a minute.
 const MAX_WAIT: u64 = 50;
 const POLL: Duration = Duration::from_millis(300);
+/// The first check of a large app reads all of its types.
+const TYPES_WAIT: Duration = Duration::from_secs(12);
 
 fn tool(name: &str, title: &str, description: &str, properties: Value, extra: Value) -> Value {
     let read_only = extra["readOnly"] == true;
@@ -126,7 +128,7 @@ pub fn list() -> Vec<Value> {
         tool(
             "studio_edit",
             "Edit a screen",
-            "Changes one file of your task with design commands (set, unset, list, insert, move, reparent, wrap, duplicate, remove, extract, expose) and code commands (add_state, add_function, insert_jsx, set_attribute and others). The draft changes, not the file on disk. Returns what changed by symbol, the new revision, and the layers with their new node IDs. If a command is refused, `details.index` names it and nothing changes. Sending the same call again after a lost answer does not apply it twice.",
+            "Changes one file of your task with design commands (set, unset, list, insert, move, reparent, wrap, duplicate, remove, extract, expose) and code commands (add_state, add_function, insert_jsx, set_attribute and others). The draft changes, not the file on disk. Returns what changed by symbol, the new revision, the layers with their new node IDs, and `type_errors` if the code does not fit the types of the app. If a command is refused, `details.index` names it and nothing changes. Sending the same call again after a lost answer does not apply it twice.",
             edit.clone(),
             json!({ "required": edited }),
         ),
@@ -860,7 +862,10 @@ async fn edit(studio: &Studio, given: &Arguments<'_>, dry_run: bool) -> Outcome<
     let id = task["id"].as_str().unwrap_or_default();
     // Opening a component changes what the commands mean.
     let commands = json!([named, given.0["commands"]]).to_string();
-    let params = json!({ "task": id, "edits": edits, "dryRun": dry_run });
+    // Design commands take what the catalog allows.
+    let writes = |c: &Value| CODE.iter().any(|name| c["type"] == *name);
+    let has_code = items(&given.0["commands"]).iter().any(writes);
+    let params = json!({ "task": id, "edits": edits, "dryRun": dry_run, "check": has_code });
     let result = if dry_run {
         studio.call("task.batch", params).await
     } else {
@@ -926,7 +931,32 @@ async fn edit(studio: &Studio, given: &Arguments<'_>, dry_run: bool) -> Outcome<
             );
         }
     }
+    if has_code {
+        match types(studio, &state, &result["check"]).await {
+            Some(problems) if !problems.is_empty() => view["type_errors"] = json!(problems),
+            Some(_) => {}
+            None => view["types"] = json!("not checked"),
+        }
+    }
     Ok(view)
+}
+
+/// What the compiler of the app finds wrong in a draft. Nothing if nobody can tell in time.
+async fn types(studio: &Studio, state: &Value, check: &Value) -> Option<Vec<Value>> {
+    check.as_str()?;
+    let deadline = Instant::now() + TYPES_WAIT;
+    loop {
+        let params = json!({ "check": check });
+        let answer = studio.call("check.read", params).await.ok()?;
+        match answer["state"].as_str() {
+            Some("waiting") if Instant::now() < deadline => sleep(POLL / 3).await,
+            Some("done") => {
+                let view = |e: &Value| json!({ "path": path_of(state, &e["document"]), "line": e["line"], "message": e["message"] });
+                return Some(items(&answer["errors"]).iter().map(view).collect());
+            }
+            _ => return None,
+        }
+    }
 }
 
 async fn undo(studio: &Studio, given: &Arguments<'_>) -> Outcome<Value> {
@@ -1233,6 +1263,23 @@ async fn commit(studio: &Studio, given: &Arguments<'_>) -> Outcome<Value> {
         return Ok(submitted(WAITS));
     }
     let step = &task["step"];
+    if task["execution"] != "not_needed" {
+        let asked = studio.call("check.request", json!({ "task": id })).await?;
+        let problems = types(studio, &state, &asked["check"]).await;
+        let problems = problems.filter(|p| !p.is_empty());
+        if let (Some(problems), Ok(mut warned)) = (problems, studio.warned.lock()) {
+            let key = id.as_str().unwrap_or_default().to_owned();
+            // Said once for a step. The person can still get what cannot be better.
+            if warned.insert(key, step.as_u64().unwrap_or_default()) != step.as_u64() {
+                let mut failure = Failure::new(
+                    "type_errors",
+                    "The code has type errors, so it may fail when it runs. Fix them. If one cannot be fixed, call studio_commit again and say so in the note.",
+                );
+                failure.details = json!({ "type_errors": problems });
+                return Err(failure);
+            }
+        }
+    }
     if task["review"] != true {
         studio.call("task.preview", json!({ "task": id })).await?;
         let saved = studio
