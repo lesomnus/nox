@@ -35,7 +35,8 @@ import {
 } from "../state/store";
 import { Elapsed, idsNow, timeText } from "./progress";
 import { editTurn, refreshChats, retryTurn, useAssistant } from "./state";
-import { isMine, TaskCard, useServer } from "./task-card";
+import { costOf } from "./cost";
+import { isMine, leftNothing, TaskCard, useServer } from "./task-card";
 
 type ToolPart = Extract<ChatPart, { type: "tool" }>;
 
@@ -55,28 +56,44 @@ export function Thread({
   const follow = useRef(true);
   /** Where the pane was, to tell which way it went. */
   const last = useRef(0);
+  /** How high all of it was then. */
+  const height = useRef(0);
   const [behind, setBehind] = useState(false);
+  /** When the person last did something here that can scroll. */
+  const touched = useRef(-Infinity);
+  const touch = () => (touched.current = performance.now());
+  const down = () => {
+    const pane = viewport.current;
+    if (!pane) return;
+    height.current = pane.scrollHeight;
+    if (follow.current) pane.scrollTop = pane.scrollHeight;
+  };
   useLayoutEffect(() => {
     const pane = viewport.current;
     if (!pane || !content.current) return;
-    const down = () => {
-      if (follow.current) pane.scrollTop = pane.scrollHeight;
-    };
     const sizes = new ResizeObserver(down);
     sizes.observe(content.current);
     sizes.observe(pane);
-    down();
     return () => sizes.disconnect();
   }, []);
   const toEnd = () => {
     follow.current = true;
     setBehind(false);
-    const pane = viewport.current;
-    if (pane) pane.scrollTop = pane.scrollHeight;
+    down();
   };
   useLayoutEffect(toEnd, [latest]);
   return (
-    <div className="thread-area">
+    <div
+      className="thread-area"
+      onWheel={(e) => {
+        // More text can come before the browser tells that the pane has moved.
+        if (e.deltaY < 0 && viewport.current?.scrollTop) follow.current = false;
+      }}
+      onKeyDownCapture={touch}
+      onTouchMoveCapture={touch}
+      onPointerDownCapture={touch}
+      onPointerMoveCapture={(e) => e.buttons && touch()}
+    >
       <ScrollArea
         viewportRef={viewport}
         scrollbarLabel="Scroll conversation"
@@ -86,7 +103,17 @@ export function Thread({
           // The event can come after the text has grown, which nobody did by scrolling.
           if (scrollHeight - scrollTop - clientHeight < 40)
             follow.current = true;
-          else if (scrollTop < last.current) follow.current = false;
+          else if (scrollTop < last.current) {
+            // Text that got shorter moves the pane up as well, and more can have come since. If
+            // the text is the same, somebody scrolled, also without a key or a pointer, as the
+            // search of the browser does.
+            if (
+              scrollHeight === height.current ||
+              performance.now() - touched.current < 1000
+            )
+              follow.current = false;
+            down();
+          }
           last.current = scrollTop;
           setBehind(!follow.current);
         }}
@@ -131,7 +158,7 @@ export function Conversation({ chat }: { chat: Chat }) {
             latest={index === turns.length - 1}
             canRetry={!state.running}
           >
-            {task && last && (
+            {task && last && !leftNothing(task) && (
               <TaskCard task={task} answered={turn.outcome === "answered"} />
             )}
           </Turn>
@@ -197,7 +224,7 @@ export function Request({
           <small key={JSON.stringify(m)} title={m.path}>
             <Glyph name={m.kind === "layer" ? m.name : "code"} size={12} />
             {m.kind === "layer"
-              ? m.name
+              ? (m.label ?? m.name)
               : `${m.path.split("/").at(-1)} (${m.write ? "may change" : "read only"})`}
           </small>
         ))}
@@ -324,7 +351,13 @@ function Turn({
           </div>
         ),
       )}
-      {running && !busy && !isHandedIn(turn) && (
+      {status === "stopping" && (
+        <p className="card-line" role="status">
+          <ActivityDots className="working-dots" />
+          Stopping…
+        </p>
+      )}
+      {running && status !== "stopping" && !busy && !isHandedIn(turn) && (
         <p className="card-line" role="status">
           <ActivityDots className="working-dots" />
           {thought.trim() ? (
@@ -345,7 +378,7 @@ function Turn({
       {usage && status === "done" && (
         <p className="usage" title={usageTitle(usage)}>
           {count(usage.input + usage.output)} tokens
-          {usage.cost !== undefined && ` · ${money(usage.cost)}`}
+          {costOf(usage) && ` · ${costOf(usage)}`}
           {took && ` · ${took}`}
         </p>
       )}
@@ -355,8 +388,6 @@ function Turn({
 
 const count = (tokens: number) =>
   tokens < 1000 ? String(tokens) : `${(tokens / 1000).toFixed(1)}k`;
-const money = (dollars: number) =>
-  dollars < 0.01 ? "under $0.01" : `about $${dollars.toFixed(2)}`;
 const usageTitle = ({ input, output }: Usage) =>
   `${input.toLocaleString("en")} tokens read and ${output.toLocaleString("en")} written, as the provider counts them`;
 
