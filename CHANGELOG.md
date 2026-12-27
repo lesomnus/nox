@@ -20,5 +20,10 @@ Changes to `@lesomnus/nox`, the component library. The format follows [Keep a Ch
 ### Changed
 
 - `FormField` labels an `input`, `textarea` or `select` that is its only child, without `htmlFor`. It renders a `label` instead of a `span` and gives the control an `id` if it has none. A control with `aria-label` or `aria-labelledby` stays as it was.
+- `ScrollArea` puts its vertical handle 8px outside the edge and gives the content the full width. Before, the handle was inside and took 14px. The area no longer clips what is outside its viewport, and its viewport and fades follow the corners of the area. Leave room beside it, or set a positive `scrollbarOffset` in a container that clips. See [ScrollArea](docs/scroll-area.md#scrollbar-offset). This also shows in:
+  - `CardStack`, `Card` and the resource pages: scrolled content is up to 14px wider. `CardStack` keeps its handle inside.
+  - `Table` and `SectionScrollArea`: the handle is 16px further to the right. Their content keeps its size.
+  - `NavigationPanel`: the handle stays inside, and the viewport of the body has the round corners of the panel at the top.
+- The tokens behind it have other values: `--ui-scroll-area-content-inset` is `0px` instead of `14px`, and `--ui-scroll-area-rail-offset` is `calc(-8px - var(--ui-scroll-area-hit-size) / 2)` instead of `calc(-1 * var(--ui-space))`.
 
-The exports, defaults and styles of existing components are the same as before.
+The layout primitives changed no exports, defaults or styles of existing components.
