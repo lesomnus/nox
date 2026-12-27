@@ -3,8 +3,10 @@
 //! This is advice for the person who lets the code of an agent run, and not a sandbox. It reads the
 //! source and does not run it. Where it cannot tell, it says so and asks: a feature that is looked
 //! up by a computed name, or passed on under another one, counts as one that may reach the network.
-//! It does not look into the modules that a file imports.
+//! The same is true of a value that could be a window or an element once it cannot be followed any
+//! more. It does not look into the modules that a file imports.
 
+use std::cell::Cell;
 use std::collections::{BTreeSet, HashSet};
 
 use oxc::allocator::Allocator;
@@ -18,6 +20,9 @@ use serde::{Deserialize, Serialize};
 use crate::document::revision;
 use crate::sheet::is_sheet;
 use crate::text::decoded;
+
+mod trace;
+use trace::Use;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -51,6 +56,8 @@ pub enum Unclear {
     Computed,
     /// A text becomes code or elements, which can do anything.
     Text,
+    /// Code runs that is not written as code of this file, such as that of a worker.
+    Elsewhere,
     /// The file could not be read.
     Unreadable,
 }
@@ -170,6 +177,7 @@ fn read(source: &str, file: &str) -> Option<Vec<Found>> {
         told: Vec::new(),
         requests: Vec::new(),
         opened: false,
+        steps: Cell::new(STEPS),
     };
     reader.run();
     let mut found = reader.found;
@@ -469,7 +477,7 @@ const WINDOWS: [&str; 7] = [
 ];
 const OTHER_WINDOWS: [&str; 5] = ["parent", "top", "opener", "frames", "contentWindow"];
 /// What sends or loads something, or lets code do so out of sight.
-const SENDERS: [&str; 20] = [
+const SENDERS: [&str; 21] = [
     "fetch",
     "fetchLater",
     "XMLHttpRequest",
@@ -490,7 +498,88 @@ const SENDERS: [&str; 20] = [
     "open",
     "eval",
     "Function",
+    "URL.createObjectURL",
 ];
+/// They run a text as code.
+const TIMERS: [&str; 2] = ["setTimeout", "setInterval"];
+/// What only a window or a navigator has under this name, so that it matters on anything.
+const TELLING: [(&str, &str); 17] = [
+    ("fetch", "fetch"),
+    ("fetchLater", "fetchLater"),
+    ("XMLHttpRequest", "XMLHttpRequest"),
+    ("WebSocket", "WebSocket"),
+    ("WebSocketStream", "WebSocketStream"),
+    ("EventSource", "EventSource"),
+    ("WebTransport", "WebTransport"),
+    ("RTCPeerConnection", "RTCPeerConnection"),
+    ("Worker", "Worker"),
+    ("SharedWorker", "SharedWorker"),
+    ("importScripts", "importScripts"),
+    ("sendBeacon", "navigator.sendBeacon"),
+    ("serviceWorker", "navigator.serviceWorker"),
+    ("eval", "eval"),
+    ("Function", "Function"),
+    ("setTimeout", "setTimeout"),
+    ("setInterval", "setInterval"),
+];
+/// Ways from an event or an element to a window or a document.
+const ROUTES: [&str; 6] = [
+    "view",
+    "defaultView",
+    "contentWindow",
+    "ownerDocument",
+    "contentDocument",
+    "getRootNode",
+];
+/// Methods that give an element an address or a text with elements. Without a call, somebody else
+/// calls them.
+const SETTERS: [&str; 6] = [
+    "setAttribute",
+    "setAttributeNS",
+    "insertAdjacentHTML",
+    "createContextualFragment",
+    "setHTMLUnsafe",
+    "parseHTMLUnsafe",
+];
+/// An attribute as an object of its own, which can be changed out of sight.
+const ATTRIBUTES: [&str; 8] = [
+    "getAttributeNode",
+    "getAttributeNodeNS",
+    "setAttributeNode",
+    "setAttributeNodeNS",
+    "createAttribute",
+    "createAttributeNS",
+    "setNamedItem",
+    "setNamedItemNS",
+];
+/// Keys that are written like this for other reasons too, unless an element or an event has them.
+const LIVE_KEYS: [&str; 8] = [
+    "view",
+    "href",
+    "action",
+    "formAction",
+    "data",
+    "location",
+    "attributes",
+    "open",
+];
+/// Styles that can name a picture.
+const PICTURES: [&str; 12] = [
+    "background",
+    "backgroundImage",
+    "borderImage",
+    "borderImageSource",
+    "listStyle",
+    "listStyleImage",
+    "mask",
+    "maskImage",
+    "maskBorderSource",
+    "WebkitMask",
+    "WebkitMaskImage",
+    "cursor",
+];
+/// Any attribute of any element, for properties that are put on one by hand.
+const ANY: &str = "*";
 const STORES: [&str; 6] = [
     "localStorage",
     "sessionStorage",
@@ -518,7 +607,7 @@ const LOADERS: [&str; 15] = [
     "object", "input", "form", "image", "use",
 ];
 /// Properties of any object that lead to code, elements or addresses.
-const HIDDEN: [&str; 16] = [
+const HIDDEN: [&str; 20] = [
     "constructor",
     "innerHTML",
     "outerHTML",
@@ -532,9 +621,13 @@ const HIDDEN: [&str; 16] = [
     "contentWindow",
     "ownerDocument",
     "contentDocument",
-    "fetch",
-    "eval",
-    "sendBeacon",
+    "getRootNode",
+    "nativeEvent",
+    "createObjectURL",
+    "poster",
+    "getAttributeNode",
+    "setAttributeNode",
+    "cssText",
 ];
 const METHODS: [&str; 7] = ["GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS"];
 
@@ -566,6 +659,13 @@ impl Global {
         let (Self::Window(name) | Self::Named(name)) = self;
         name
     }
+    fn is_timer(&self) -> bool {
+        matches!(self, Self::Named(path) if TIMERS.contains(&path.as_str()))
+    }
+    /// Must not get out of sight.
+    fn matters(&self) -> bool {
+        self.sends() || self.holds() || self.is_timer()
+    }
     fn sends(&self) -> bool {
         matches!(self, Self::Named(path) if SENDERS.contains(&path.as_str()))
     }
@@ -584,6 +684,9 @@ struct Fold {
 
 /// How deep names are followed to what they stand for.
 const DEPTH: usize = 12;
+/// How often names are followed in a file. Names that stand for each other would take forever. Beyond
+/// this, nobody can tell what one stands for.
+const STEPS: u32 = 200_000;
 /// How many names an unknown address is described by.
 const NAMES: usize = 200;
 
@@ -596,6 +699,8 @@ struct Reader<'s, 'a> {
     /// Places that make an `XMLHttpRequest`, whose address comes later.
     requests: Vec<Span>,
     opened: bool,
+    /// How often names are still followed.
+    steps: Cell<u32>,
 }
 
 impl<'a> Reader<'_, 'a> {
@@ -609,14 +714,26 @@ impl<'a> Reader<'_, 'a> {
                     }
                 }
                 AstKind::StaticMemberExpression(it) => self.member(id, it),
-                AstKind::ComputedMemberExpression(it) => {
-                    // Written like this to be overlooked.
-                    let name = self.fold(&it.expression, 0);
-                    if name.complete && HIDDEN.contains(&name.text.as_str()) {
-                        let shown = format!("[\"{}\"]", name.text);
-                        self.unknown(Reach::Network, &shown, Unclear::Computed, it.span, it.span);
+                AstKind::ComputedMemberExpression(it) => self.computed(id, it),
+                AstKind::BindingProperty(it) => self.binding(id, it),
+                AstKind::AssignmentTargetPropertyIdentifier(it) => {
+                    let name = it.binding.name.to_string();
+                    self.taken(id, Some(name), it.span);
+                }
+                AstKind::AssignmentTargetPropertyProperty(it) => {
+                    self.taken(id, self.key(&it.name), it.span);
+                }
+                AstKind::ObjectProperty(it) => {
+                    if self
+                        .key(&it.key)
+                        .is_some_and(|k| PICTURES.contains(&k.as_str()))
+                        && !self.is_known(&it.value, 0)
+                        && self.is_made(&it.value, 0)
+                    {
+                        self.style(&it.value, it.span);
                     }
                 }
+                AstKind::JSXElement(it) => self.sheet(it),
                 AstKind::CallExpression(it) => self.call(it),
                 AstKind::AssignmentExpression(it) => self.assign(it),
                 AstKind::ImportExpression(it) => self.lazy(it),
@@ -697,7 +814,12 @@ impl<'a> Reader<'_, 'a> {
 
     /// `about` is what decides about it.
     fn unknown(&mut self, kind: Reach, name: &str, unclear: Unclear, about: Span, at: Span) {
-        let grant = runtime(&format!("{name} {}", self.described(about)));
+        let spans = self.stands_for(about);
+        let text: Vec<_> = spans.iter().map(|span| self.slice(*span)).collect();
+        let grant = runtime(&format!("{name} {}", text.join("\n")));
+        if matches!(kind, Reach::Code | Reach::Html) {
+            self.written(name, &spans, at);
+        }
         self.found.push(Found {
             capability: Capability {
                 kind,
@@ -714,8 +836,40 @@ impl<'a> Reader<'_, 'a> {
         });
     }
 
+    /// Tells the addresses that are written in a text which becomes code or elements.
+    fn written(&mut self, name: &str, spans: &[Span], at: Span) {
+        let mut all = Vec::new();
+        let nodes = self.semantic.nodes();
+        for node in nodes.iter() {
+            let span = node.kind().span();
+            if !spans.iter().any(|s| s.contains_inclusive(span)) {
+                continue;
+            }
+            // Parts of a longer text are told with the whole.
+            if let AstKind::BinaryExpression(it) = nodes.parent_kind(node.id())
+                && it.operator == BinaryOperator::Addition
+            {
+                continue;
+            }
+            let folded = match node.kind() {
+                AstKind::StringLiteral(it) => Fold {
+                    text: it.value.display().to_string(),
+                    complete: true,
+                },
+                AstKind::TemplateLiteral(_) | AstKind::BinaryExpression(_) => {
+                    self.composition(node.id())
+                }
+                _ => continue,
+            };
+            all.extend(hosts_in(&folded));
+        }
+        for address in all {
+            self.address(name, address, at, at);
+        }
+    }
+
     /// An expression with everything that its names stand for in this file.
-    fn described(&self, about: Span) -> String {
+    fn stands_for(&self, about: Span) -> Vec<Span> {
         let nodes = self.semantic.nodes();
         let scoping = self.semantic.scoping();
         let names = |span: Span| {
@@ -726,7 +880,7 @@ impl<'a> Reader<'_, 'a> {
                 _ => None,
             })
         };
-        let mut text = self.slice(about).to_owned();
+        let mut spans = vec![about];
         let mut waiting: Vec<SymbolId> = names(about).collect();
         let mut seen = BTreeSet::new();
         while let Some(symbol) = waiting.pop() {
@@ -734,13 +888,12 @@ impl<'a> Reader<'_, 'a> {
                 continue;
             }
             for span in self.makers(symbol) {
-                text.push('\n');
-                text.push_str(self.slice(span));
+                spans.push(span);
                 // A component or a handler in it is described by its own text.
                 waiting.extend(names(span));
             }
         }
-        text
+        spans
     }
 
     /// Where a name gets what it stands for: its declaration, and what changes it later.
@@ -818,11 +971,17 @@ impl<'a> Reader<'_, 'a> {
         spans
     }
 
+    fn step(&self) -> bool {
+        let left = self.steps.get();
+        self.steps.set(left.saturating_sub(1));
+        left > 0
+    }
+
     /// What a name stands for if that never changes.
     fn constant(&self, it: &IdentifierReference<'a>) -> Option<&'a Expression<'a>> {
         let scoping = self.semantic.scoping();
         let symbol = scoping.get_reference(it.reference_id.get()?).symbol_id()?;
-        if scoping.symbol_is_mutated(symbol) {
+        if !self.step() || scoping.symbol_is_mutated(symbol) {
             return None;
         }
         let AstKind::VariableDeclarator(declared) = self.semantic.symbol_declaration(symbol).kind()
@@ -849,7 +1008,7 @@ impl<'a> Reader<'_, 'a> {
         }
         // Another name for something that matters. The rest is of no interest.
         let global = self.global(self.constant(it)?, depth + 1)?;
-        (global.holds() || global.sends()).then_some(global)
+        global.matters().then_some(global)
     }
 
     fn global(&self, it: &Expression<'a>, depth: usize) -> Option<Global> {
@@ -861,7 +1020,17 @@ impl<'a> Reader<'_, 'a> {
             Expression::StaticMemberExpression(it) => match it.property.name.as_str() {
                 name @ ("defaultView" | "contentWindow") => Some(Global::Window(name.into())),
                 "ownerDocument" | "contentDocument" => Some(Global::Named("document".into())),
+                "view" if self.may_be_live(&it.object, true) => Some(Global::Window("view".into())),
                 name => Some(self.global(&it.object, depth + 1)?.member(name)),
+            },
+            // `node.getRootNode()` is the document.
+            Expression::CallExpression(it) => match &it.callee {
+                Expression::StaticMemberExpression(callee)
+                    if callee.property.name == "getRootNode" =>
+                {
+                    Some(Global::Named("document".into()))
+                }
+                _ => None,
             },
             Expression::ChainExpression(it) => match &it.expression {
                 ChainElement::StaticMemberExpression(it) => Some(
@@ -889,7 +1058,7 @@ impl<'a> Reader<'_, 'a> {
                 AstKind::StaticMemberExpression(it) if it.object.span() == at => {
                     let name = it.property.name.as_str();
                     let constant = name.chars().all(|c| c.is_ascii_uppercase() || c == '_');
-                    if global.sends() && !constant {
+                    if (global.sends() || global.is_timer()) && !constant {
                         // Such as `fetch.call` and `fetch.bind`.
                         return self.aliased(&global, it.span);
                     }
@@ -898,12 +1067,12 @@ impl<'a> Reader<'_, 'a> {
                     inner = outer;
                 }
                 AstKind::ComputedMemberExpression(it) if it.object.span() == at => {
-                    if global.holds() {
+                    if global.holds() || global.name() == "URL" {
                         let name = format!("{}[…]", global.name());
                         let kind = Reach::Network;
                         return self.unknown(kind, &name, Unclear::Computed, it.span, it.span);
                     }
-                    if global.sends() {
+                    if global.matters() {
                         self.aliased(&global, it.span);
                     }
                     return;
@@ -968,11 +1137,11 @@ impl<'a> Reader<'_, 'a> {
                     && it.init.as_ref().is_some_and(|i| i.span() == at) =>
             {
                 for property in &pattern.properties {
-                    match name_of(&property.key) {
+                    match self.key(&property.key) {
                         Some(key) => {
                             let part = global.member(&key);
                             self.mention(&part, property.span);
-                            if part.sends() || part.holds() {
+                            if part.matters() {
                                 self.aliased(&part, property.span);
                             }
                         }
@@ -984,9 +1153,37 @@ impl<'a> Reader<'_, 'a> {
                     self.aliased(global, it.span);
                 }
             }
-            _ if global.sends() || global.holds() => self.aliased(global, at),
+            // What is called under the other name is read as the timer.
+            AstKind::VariableDeclarator(it) if global.is_timer() && self.keeps(it) => {}
+            AstKind::VariableDeclarator(it) if name == "location" && self.keeps(it) => {}
+            _ if global.matters() || name == "location" => self.aliased(global, at),
             _ => {}
         }
+    }
+
+    /// Whether what is declared stays what it is.
+    fn keeps(&self, it: &VariableDeclarator<'a>) -> bool {
+        let BindingPattern::BindingIdentifier(id) = &it.id else {
+            return false;
+        };
+        id.symbol_id
+            .get()
+            .is_some_and(|symbol| !self.semantic.scoping().symbol_is_mutated(symbol))
+    }
+
+    /// Code that this file does not show as code. What is told of it is where it is loaded from.
+    fn elsewhere(&mut self, name: &str, arguments: &[Argument<'a>], at: Span) {
+        let mut all = Vec::new();
+        for argument in arguments.iter().filter_map(Argument::as_expression) {
+            self.resolve(argument, 0, &mut all);
+        }
+        for address in all {
+            if matches!(address, Address::Host(..) | Address::Own(_)) {
+                self.address(name, address, at, at);
+            }
+        }
+        self.told.push(at);
+        self.unknown(Reach::Code, name, Unclear::Elsewhere, at, at);
     }
 
     fn called(&mut self, name: &str, arguments: &[Argument<'a>], at: Span) {
@@ -997,6 +1194,14 @@ impl<'a> Reader<'_, 'a> {
             }
             "XMLHttpRequest" => self.requests.push(at),
             "Image" => {}
+            "URL.createObjectURL" => {
+                self.unknown(Reach::Code, name, Unclear::Elsewhere, at, at);
+            }
+            "Worker" | "SharedWorker" | "navigator.serviceWorker.register" => {
+                let count = arguments.len().min(1);
+                self.elsewhere(name, &arguments[..count], at);
+            }
+            "importScripts" => self.elsewhere(name, arguments, at),
             "fetch"
             | "fetchLater"
             | "Request"
@@ -1004,13 +1209,9 @@ impl<'a> Reader<'_, 'a> {
             | "WebSocketStream"
             | "EventSource"
             | "WebTransport"
-            | "Worker"
-            | "SharedWorker"
-            | "importScripts"
             | "Audio"
             | "open"
             | "navigator.sendBeacon"
-            | "navigator.serviceWorker.register"
             | "location.assign"
             | "location.replace"
             | "navigation.navigate" => {
@@ -1018,40 +1219,28 @@ impl<'a> Reader<'_, 'a> {
                 if first.is_none() && !arguments.is_empty() {
                     self.unknown(Reach::Network, name, Unclear::Address, at, at);
                 }
-                let count = if name == "importScripts" {
-                    arguments.len()
-                } else {
-                    1
-                };
-                for argument in arguments.iter().take(count) {
-                    if let Some(argument) = argument.as_expression() {
-                        self.addresses(name, argument, at);
-                    }
+                if let Some(first) = first {
+                    self.addresses(name, first, at);
                 }
             }
             "setTimeout" | "setInterval" => {
-                if let Some(first) = first
-                    && (matches!(
-                        first.get_inner_expression(),
-                        Expression::TemplateLiteral(_) | Expression::BinaryExpression(_)
-                    ) || !self.fold(first, 0).text.is_empty())
-                {
+                let given = !arguments.is_empty();
+                if given && first.is_none_or(|first| !self.is_callable(first, 0)) {
                     self.unknown(Reach::Code, name, Unclear::Text, at, at);
                 }
             }
+            "FontFace" => {
+                if let Some(source) = arguments.get(1).and_then(Argument::as_expression)
+                    && !self.is_known(source, 0)
+                {
+                    self.style(source, at);
+                }
+            }
+            "document.evaluate" => self.unknown(Reach::Network, name, Unclear::Alias, at, at),
             "document.write" | "document.writeln" => {
                 self.unknown(Reach::Html, name, Unclear::Text, at, at);
             }
             "postMessage" => self.add(Reach::Window, name, at),
-            // Its text runs once it is in the document.
-            "document.createElement" | "document.createElementNS" => {
-                let given = arguments.iter().take(2).filter_map(Argument::as_expression);
-                let is_script =
-                    |it: &Expression<'a>| self.fold(it, 0).text.eq_ignore_ascii_case("script");
-                if given.into_iter().any(is_script) {
-                    self.unknown(Reach::Code, "<script>", Unclear::Text, at, at);
-                }
-            }
             "require" => {
                 if let Some(first) = first {
                     let Fold { text, complete } = self.fold(first, 0);
@@ -1068,25 +1257,251 @@ impl<'a> Reader<'_, 'a> {
 
     /// Ways to a window, a document or a compiler that start anywhere.
     fn member(&mut self, id: NodeId, it: &StaticMemberExpression<'a>) {
-        match it.property.name.as_str() {
+        let name = it.property.name.as_str();
+        // From a name that is known to be a part of the browser, the way here was followed.
+        let known = self.global(&it.object, 0).is_some_and(|g| g.holds());
+        if let Some((_, full)) = TELLING.iter().find(|(short, _)| *short == name)
+            && !known
+            && self.may_be_live(&it.object, true)
+        {
+            return self.follow(id, it.span, Global::Named((*full).into()));
+        }
+        match name {
+            "view" if !known && self.may_be_live(&it.object, true) => {
+                let route = match self.use_of(id, 0) {
+                    Use::Opened | Use::Written => true,
+                    Use::Passed => self.may_be_live(&it.object, false),
+                    Use::Called | Use::Read => false,
+                };
+                if route {
+                    self.follow(id, it.span, Global::Window(name.into()));
+                }
+            }
+            "attributes" if self.may_be_live(&it.object, false) => {
+                if self.changes(id, 0) {
+                    self.unknown(Reach::Network, name, Unclear::Alias, it.span, it.span);
+                }
+            }
+            "createObjectURL" if self.global(&it.object, 0).is_none_or(|g| g.name() != "URL") => {
+                self.follow(id, it.span, Global::Named("URL.createObjectURL".into()));
+            }
+            name if ATTRIBUTES.contains(&name) => {
+                let at = self.semantic.nodes().parent_kind(id).span();
+                self.unknown(Reach::Network, name, Unclear::Alias, at, it.span);
+            }
+            name if SETTERS.contains(&name) => {
+                if self.use_of(id, 0) != Use::Called {
+                    self.unknown(Reach::Network, name, Unclear::Alias, it.span, it.span);
+                }
+            }
+            // The setters of every element are in there.
+            "prototype" => {
+                if let Expression::Identifier(of) = &it.object
+                    && matches!(self.of_identifier(of, 0), Some(Global::Named(_)))
+                    && (of.name.ends_with("Element")
+                        || matches!(of.name.as_str(), "Node" | "Attr" | "Document" | "Window"))
+                {
+                    let shown = format!("{}.prototype", of.name);
+                    self.unknown(Reach::Network, &shown, Unclear::Alias, it.span, it.span);
+                }
+            }
             name @ ("defaultView" | "contentWindow") => {
                 self.follow(id, it.span, Global::Window(name.into()));
+            }
+            "getRootNode" => {
+                let call = self.semantic.nodes().parent_id(id);
+                if self.use_of(id, 0) == Use::Called {
+                    let at = self.semantic.nodes().kind(call).span();
+                    self.follow(call, at, Global::Named("document".into()));
+                }
             }
             "ownerDocument" | "contentDocument" => {
                 self.follow(id, it.span, Global::Named("document".into()));
             }
             "constructor" => {
-                let nodes = self.semantic.nodes();
-                let callee = match nodes.parent_kind(id) {
-                    AstKind::CallExpression(call) => call.callee.span() == it.span,
-                    AstKind::NewExpression(call) => call.callee.span() == it.span,
-                    _ => false,
-                };
-                if callee {
+                if matches!(self.use_of(id, 0), Use::Called | Use::Passed) {
                     self.unknown(Reach::Code, "constructor", Unclear::Text, it.span, it.span);
                 }
             }
             _ => {}
+        }
+    }
+
+    /// Whether something below is changed, or given to somebody who can do so.
+    fn changes(&self, id: NodeId, depth: usize) -> bool {
+        if depth > DEPTH || !self.step() {
+            return true;
+        }
+        let nodes = self.semantic.nodes();
+        let mut inner = id;
+        loop {
+            if let Some(symbol) = self.name_given(inner) {
+                let references = self.semantic.symbol_references(symbol);
+                return self.semantic.scoping().symbol_is_mutated(symbol)
+                    || references
+                        .into_iter()
+                        .any(|r| self.changes(r.node_id(), depth + 1));
+            }
+            match self.use_of(inner, 0) {
+                Use::Read => return false,
+                Use::Opened => {
+                    let mut outer = nodes.parent_id(inner);
+                    while !matches!(
+                        nodes.kind(outer),
+                        AstKind::StaticMemberExpression(_)
+                            | AstKind::ComputedMemberExpression(_)
+                            | AstKind::VariableDeclarator(_)
+                    ) {
+                        outer = nodes.parent_id(outer);
+                    }
+                    if let AstKind::VariableDeclarator(_) = nodes.kind(outer) {
+                        // Taken apart, where nobody follows the parts.
+                        return true;
+                    }
+                    inner = outer;
+                }
+                _ => return true,
+            }
+        }
+    }
+
+    /// The name that a key makes, also if it is put together.
+    fn key(&self, key: &PropertyKey<'a>) -> Option<String> {
+        name_of(key).or_else(|| {
+            let Fold { text, complete } = self.fold(key.as_expression()?, 0);
+            complete.then_some(text)
+        })
+    }
+
+    /// Something that is looked up by a name in brackets.
+    fn computed(&mut self, id: NodeId, it: &ComputedMemberExpression<'a>) {
+        if self
+            .global(&it.object, 0)
+            .is_some_and(|g| g.matters() || g.name() == "URL")
+        {
+            // Told where the way here was followed.
+            return;
+        }
+        let Fold { text, complete } = self.fold(&it.expression, 0);
+        if complete {
+            let name = text.as_str();
+            // Written like this to be overlooked.
+            let hidden = HIDDEN.contains(&name)
+                || TELLING.iter().any(|(short, _)| *short == name)
+                || SETTERS.contains(&name)
+                || ATTRIBUTES.contains(&name)
+                || LIVE_KEYS.contains(&name) && self.may_be_live(&it.object, false);
+            if hidden {
+                let shown = format!("[\"{name}\"]");
+                self.unknown(Reach::Network, &shown, Unclear::Computed, it.span, it.span);
+            }
+            return;
+        }
+        if self.is_index(&it.expression, 0) {
+            return;
+        }
+        let asks = match self.use_of(id, 0) {
+            Use::Called => !self.is_table(&it.object, 0),
+            Use::Written | Use::Passed => self.may_be_live(&it.object, false),
+            Use::Opened | Use::Read => false,
+        };
+        if asks {
+            let shown = format!("{}[…]", self.short(it.object.span()));
+            self.unknown(Reach::Network, &shown, Unclear::Computed, it.span, it.span);
+        }
+    }
+
+    /// A piece of the source that fits into a line.
+    fn short(&self, span: Span) -> String {
+        let text: String = self.slice(span).split_whitespace().collect();
+        if text.chars().count() <= 24 {
+            return text;
+        }
+        let start: String = text.chars().take(23).collect();
+        format!("{start}…")
+    }
+
+    /// `const { view } = event`, also as a parameter.
+    fn binding(&mut self, id: NodeId, it: &BindingProperty<'a>) {
+        let live = [false, true].map(|carried| self.is_taken_from_live(id, carried));
+        self.takes(self.key(&it.key), it.span, live);
+    }
+
+    /// `({ view: name } = event)`
+    fn taken(&mut self, id: NodeId, key: Option<String>, at: Span) {
+        let live = [false, true].map(|carried| self.is_taken_from_live(id, carried));
+        self.takes(key, at, live);
+    }
+
+    /// Whether what a pattern takes apart could be an event, an element or a window.
+    fn is_taken_from_live(&self, id: NodeId, carried: bool) -> bool {
+        let nodes = self.semantic.nodes();
+        let mut outer = nodes.parent_id(id);
+        loop {
+            match nodes.kind(outer) {
+                AstKind::VariableDeclarator(it) => {
+                    return it.init.as_ref().is_none_or(|init| {
+                        // Told in `used`.
+                        let known = self.global(init, 0).is_some_and(|g| g.matters());
+                        !known && self.may_be_live(init, carried)
+                    });
+                }
+                AstKind::AssignmentExpression(it) => return self.may_be_live(&it.right, carried),
+                AstKind::FormalParameter(_) | AstKind::FormalParameterRest(_) => {
+                    return self.may_be_live_parameter(outer, carried);
+                }
+                AstKind::CatchParameter(_) => return carried,
+                AstKind::Program(_) => return true,
+                _ => outer = nodes.parent_id(outer),
+            }
+        }
+    }
+
+    /// `live` is whether it could be one, without and with what other code of this file puts there.
+    fn takes(&mut self, key: Option<String>, at: Span, [live, carried]: [bool; 2]) {
+        let Some(name) = key else {
+            if live {
+                self.unknown(Reach::Network, "{ […] }", Unclear::Computed, at, at);
+            }
+            return;
+        };
+        let name = name.as_str();
+        let telling = TELLING.iter().any(|(short, _)| *short == name) || SETTERS.contains(&name);
+        let asks = match name {
+            "createObjectURL" => true,
+            "constructor" => carried,
+            "view" | "attributes" => live,
+            _ if telling || ROUTES.contains(&name) => carried,
+            _ => false,
+        };
+        if asks {
+            self.unknown(Reach::Network, name, Unclear::Alias, at, at);
+        }
+    }
+
+    /// A style whose picture nobody can tell.
+    fn style(&mut self, value: &Expression<'a>, at: Span) {
+        self.unknown(
+            Reach::Network,
+            "a style",
+            Unclear::Address,
+            value.span(),
+            at,
+        );
+    }
+
+    /// `<style>{text}</style>`
+    fn sheet(&mut self, it: &JSXElement<'a>) {
+        if self.slice(it.opening_element.name.span()) != "style" {
+            return;
+        }
+        for child in &it.children {
+            if let JSXChild::ExpressionContainer(child) = child
+                && let Some(text) = child.expression.as_expression()
+                && !self.is_known(text, 0)
+            {
+                self.style(text, child.span);
+            }
         }
     }
 
@@ -1104,6 +1519,31 @@ impl<'a> Reader<'_, 'a> {
             method,
             "createElement" | "cloneElement" | "jsx" | "jsxs" | "jsxDEV"
         ) {
+            let own = object.is_some_and(|object| {
+                self.slice(object.span()) != "React" && self.may_be_live(object, true)
+            });
+            let tags = [argument(0), argument(1)].into_iter().flatten();
+            for tag in tags.map(|tag| self.fold(tag, 0)).collect::<Vec<_>>() {
+                match tag.text.to_ascii_lowercase().as_str() {
+                    // Its text runs, or loads, once it is in the document.
+                    "script" => {
+                        self.unknown(Reach::Code, "<script>", Unclear::Text, it.span, it.span)
+                    }
+                    "style" if own => {
+                        self.unknown(
+                            Reach::Network,
+                            "<style>",
+                            Unclear::Address,
+                            it.span,
+                            it.span,
+                        );
+                    }
+                    _ => {}
+                }
+            }
+            if own && argument(0).is_some_and(|tag| !self.is_known(tag, 0)) {
+                self.unknown(Reach::Code, method, Unclear::Text, it.span, it.span);
+            }
             if let (Some(tag), Some(props)) = (argument(0), argument(1)) {
                 let tag = self.fold(tag, 0);
                 let tag = if tag.complete {
@@ -1120,6 +1560,7 @@ impl<'a> Reader<'_, 'a> {
             return;
         }
         let Some(object) = object else { return };
+        self.changed(method, object, &it.arguments, it.span);
         // Vite makes an import of every file that fits.
         if matches!(object, Expression::ImportMeta(_)) && method == "glob" {
             let patterns: Vec<_> = match argument(0).map(Expression::get_inner_expression) {
@@ -1158,7 +1599,11 @@ impl<'a> Reader<'_, 'a> {
                 };
                 let folded = self.fold(name, 0);
                 let name = folded.text.to_ascii_lowercase();
-                if !folded.complete {
+                if name.starts_with("on") {
+                    self.unknown(Reach::Code, &name, Unclear::Text, value.span(), it.span);
+                } else if name == "style" && !self.is_known(value, 0) {
+                    self.style(value, it.span);
+                } else if !folded.complete {
                     self.unknown(Reach::Network, method, Unclear::Computed, it.span, it.span);
                 } else if name == "srcdoc" {
                     self.unknown(Reach::Html, "srcdoc", Unclear::Text, value.span(), it.span);
@@ -1168,7 +1613,11 @@ impl<'a> Reader<'_, 'a> {
                     self.addresses(&name, value, it.span);
                 }
             }
-            "insertAdjacentHTML" | "createContextualFragment" | "setHTMLUnsafe" => {
+            "insertAdjacentHTML"
+            | "createContextualFragment"
+            | "setHTMLUnsafe"
+            | "parseHTMLUnsafe"
+            | "parseFromString" => {
                 self.unknown(Reach::Html, method, Unclear::Text, it.span, it.span);
             }
             "addModule" => {
@@ -1177,6 +1626,120 @@ impl<'a> Reader<'_, 'a> {
                 }
             }
             _ => {}
+        }
+    }
+
+    /// Calls that change an element, or anything that could be one.
+    fn changed(
+        &mut self,
+        method: &str,
+        object: &Expression<'a>,
+        arguments: &[Argument<'a>],
+        at: Span,
+    ) {
+        let argument = |at: usize| arguments.get(at).and_then(Argument::as_expression);
+        let on = self.slice(object.span()).to_owned();
+        let shown = format!("{on}.{method}");
+        let unread = |reader: &Self, it: Option<&Expression<'a>>| {
+            it.is_some_and(|it| !reader.is_known(it, 0))
+        };
+        match (on.as_str(), method) {
+            ("Object", "assign") => {
+                if arguments.is_empty()
+                    || argument(0).is_some_and(|it| !self.may_be_live(it, false))
+                {
+                    return;
+                }
+                for source in arguments.iter().skip(1) {
+                    match source.as_expression().map(|it| self.record(it)) {
+                        Some(Some(source)) => self.properties(ANY, source),
+                        _ => {
+                            self.unknown(Reach::Network, &shown, Unclear::Alias, source.span(), at)
+                        }
+                    }
+                }
+            }
+            ("Object" | "Reflect", "defineProperty" | "defineProperties" | "set" | "get")
+            | ("Object" | "Reflect", "getOwnPropertyDescriptor" | "getOwnPropertyDescriptors") => {
+                // Reading a value by its name is how a window is had from an event.
+                let carried = method != "defineProperty";
+                if argument(0).is_some_and(|it| !self.may_be_live(it, carried)) {
+                    return;
+                }
+                let key = argument(1).map(|key| self.fold(key, 0));
+                let harmless = key.is_some_and(|key| {
+                    let name = key.text.as_str();
+                    key.complete
+                        && !is_loaded(ANY, name)
+                        && !HIDDEN.contains(&name)
+                        && !LIVE_KEYS.contains(&name)
+                        && !TELLING.iter().any(|(short, _)| *short == name)
+                });
+                if !harmless {
+                    self.unknown(Reach::Network, &shown, Unclear::Alias, at, at);
+                }
+            }
+            ("Reflect", "apply" | "construct") => {
+                if argument(0).is_none_or(|it| !self.is_callable(it, 0)) {
+                    self.unknown(Reach::Network, &shown, Unclear::Alias, at, at);
+                }
+            }
+            (_, "setProperty") => {
+                let name = argument(0)
+                    .map(|name| self.fold(name, 0))
+                    .unwrap_or_default();
+                let mut plain = String::new();
+                for (at, part) in name.text.split('-').enumerate() {
+                    let mut chars = part.chars();
+                    let first = chars
+                        .next()
+                        .map(|c| if at > 0 { c.to_ascii_uppercase() } else { c });
+                    plain.extend(first.into_iter().chain(chars));
+                }
+                let Some(value) = argument(1) else { return };
+                let asks = if name.text.starts_with("--") {
+                    self.is_made(value, 0)
+                } else {
+                    !name.complete || PICTURES.contains(&plain.as_str())
+                };
+                if asks && !self.is_known(value, 0) {
+                    self.style(value, at);
+                }
+            }
+            (_, "replaceSync" | "insertRule" | "addRule") if unread(self, argument(0)) => {
+                if let Some(text) = argument(0) {
+                    self.style(text, at);
+                }
+            }
+            // `e.view.location.assign(…)`, where the first part is out of sight.
+            (_, "assign" | "replace") if on.ends_with(".location") => {
+                if let (None, Some(url)) = (self.global(object, 0), argument(0)) {
+                    self.addresses("location", url, at);
+                }
+            }
+            _ => {}
+        }
+    }
+
+    /// An object that is written out here, and that nothing changes later.
+    fn record<'b>(&self, it: &'b Expression<'a>) -> Option<&'b ObjectExpression<'a>>
+    where
+        'a: 'b,
+    {
+        match it.get_inner_expression() {
+            Expression::ObjectExpression(it) => Some(it),
+            Expression::Identifier(name) => {
+                let value = self.constant(name)?.get_inner_expression();
+                let scoping = self.semantic.scoping();
+                let symbol = scoping
+                    .get_reference(name.reference_id.get()?)
+                    .symbol_id()?;
+                match value {
+                    Expression::ObjectExpression(it) if self.writes(symbol).is_empty() => Some(it),
+                    _ => None,
+                }
+            }
+            _ => None,
         }
     }
 
@@ -1189,6 +1752,21 @@ impl<'a> Reader<'_, 'a> {
                 self.unknown(Reach::Html, name, Unclear::Text, it.right.span(), it.span);
             }
             name @ ("src" | "srcset" | "poster") => self.addresses(name, &it.right, it.span),
+            "cssText" if !self.is_known(&it.right, 0) => self.style(&it.right, it.span),
+            name if PICTURES.contains(&name)
+                && (self.may_be_live(&target.object, false)
+                    || self.slice(target.object.span()).ends_with("style"))
+                && !self.is_known(&it.right, 0) =>
+            {
+                self.style(&it.right, it.span);
+            }
+            // The one of a window that is known is read in `used`.
+            "location"
+                if self.may_be_live(&target.object, true)
+                    && self.global(&target.object, 0).is_none_or(|g| !g.holds()) =>
+            {
+                self.addresses("location", &it.right, it.span);
+            }
             name @ ("href" | "action" | "formAction") => {
                 // The one of the page itself is read in `used`.
                 let page = self.global(&target.object, 0);
@@ -1281,9 +1859,13 @@ impl<'a> Reader<'_, 'a> {
     fn properties(&mut self, tag: &str, it: &ObjectExpression<'a>) {
         for property in &it.properties {
             match property {
-                ObjectPropertyKind::ObjectProperty(it) => match name_of(&it.key) {
+                ObjectPropertyKind::ObjectProperty(it) => match self.key(&it.key) {
                     Some(name) => self.property(tag, &name, &it.value, it.span),
-                    None => self.spread(tag, &it.value),
+                    None if is_element(tag) => {
+                        let shown = format!("{}[…]", shown(tag, "key"));
+                        self.unknown(Reach::Network, &shown, Unclear::Computed, it.span, it.span);
+                    }
+                    None => {}
                 },
                 ObjectPropertyKind::SpreadProperty(it) => self.spread(tag, &it.argument),
                 // A method, or a getter that works out the value.
@@ -1300,15 +1882,20 @@ impl<'a> Reader<'_, 'a> {
 
     /// Properties that come from somewhere else.
     fn spread(&mut self, tag: &str, it: &Expression<'a>) {
-        if LOADERS.contains(&tag) {
-            let name = format!("<{tag}>");
+        if let Some(props) = self.record(it) {
+            return self.properties(tag, props);
+        }
+        // An element that loads nothing can still get a text with other ones.
+        if LOADERS.contains(&tag) || is_element(tag) && self.may_be_live(it, false) {
+            let name = shown(tag, "properties");
             let about = it.span();
             self.unknown(Reach::Network, &name, Unclear::Address, about, about);
         }
     }
 
     fn property(&mut self, tag: &str, name: &str, value: &Expression<'a>, at: Span) {
-        if name == "dangerouslySetInnerHTML" || name.eq_ignore_ascii_case("srcdoc") {
+        let text = name == "dangerouslySetInnerHTML" || name.eq_ignore_ascii_case("srcdoc");
+        if text || tag == ANY && matches!(name, "innerHTML" | "outerHTML") {
             return self.unknown(Reach::Html, name, Unclear::Text, value.span(), at);
         }
         if !is_loaded(tag, name) {
@@ -1318,11 +1905,7 @@ impl<'a> Reader<'_, 'a> {
         if name.to_ascii_lowercase().ends_with("action") && self.is_function(value) {
             return;
         }
-        let shown = if tag.is_empty() {
-            name.to_owned()
-        } else {
-            format!("<{tag}>")
-        };
+        let shown = shown(tag, name);
         if name.eq_ignore_ascii_case("srcset") || name.eq_ignore_ascii_case("imagesrcset") {
             let Fold { text, complete } = self.fold(value, 0);
             let all = candidates(name, &text, complete);
@@ -1639,7 +2222,13 @@ impl<'a> Reader<'_, 'a> {
         {
             return;
         }
-        let folded = match nodes.kind(id) {
+        let folded = self.composition(id);
+        self.named(id, span, &folded.text, folded.complete);
+    }
+
+    /// The text that a template or a sum makes.
+    fn composition(&self, id: NodeId) -> Fold {
+        match self.semantic.nodes().kind(id) {
             AstKind::TemplateLiteral(it) => {
                 let mut text = String::new();
                 let mut complete = true;
@@ -1669,9 +2258,8 @@ impl<'a> Reader<'_, 'a> {
                     left
                 }
             }
-            _ => return,
-        };
-        self.named(id, span, &folded.text, folded.complete);
+            _ => Fold::default(),
+        }
     }
 
     /// Tells an address that goes somewhere else than into a request of this file.
@@ -1733,6 +2321,48 @@ impl<'a> Reader<'_, 'a> {
     }
 }
 
+/// How a tag is written, or its property if nobody can tell the tag.
+fn shown(tag: &str, name: &str) -> String {
+    if tag.is_empty() || tag == ANY {
+        name.to_owned()
+    } else {
+        format!("<{tag}>")
+    }
+}
+/// A tag of HTML and not a component.
+fn is_element(tag: &str) -> bool {
+    tag == ANY || !tag.contains('.') && tag.starts_with(|c: char| c.is_ascii_lowercase())
+}
+
+/// The other computers that a text names, wherever they stand in it.
+fn hosts_in(Fold { text, complete }: &Fold) -> Vec<Address> {
+    let mut all = Vec::new();
+    for (at, _) in text.match_indices("//") {
+        let before = &text[..at];
+        let from = ["https:", "http:", "wss:", "ws:"]
+            .iter()
+            .find_map(|scheme| {
+                let from = at.checked_sub(scheme.len())?;
+                let own = before.get(from..)?.eq_ignore_ascii_case(scheme);
+                own.then_some(from)
+            });
+        // Without a scheme, only at the start of a value. Anything else is a comment.
+        let from = from.or_else(|| before.ends_with(['"', '\'', '`', '=', '(']).then_some(at));
+        let Some(from) = from else { continue };
+        let rest = &text[from..];
+        let ends = |c: char| c.is_whitespace() || "\"'`<>();,\\".contains(c);
+        let end = rest.find(ends);
+        let address = address_of(
+            &rest[..end.unwrap_or(rest.len())],
+            *complete || end.is_some(),
+        );
+        if matches!(address, Address::Host(..)) && !all.contains(&address) {
+            all.push(address);
+        }
+    }
+    all
+}
+
 /// The text of a part of a template. What Unicode does not allow in it is replaced and not left out.
 fn cooked(quasi: &TemplateElement) -> String {
     match &quasi.value.cooked {
@@ -1761,6 +2391,13 @@ fn is_wrapper(kind: &AstKind) -> bool {
 /// Whether a browser loads the address in an attribute. The tag is empty if nobody can tell it.
 fn is_loaded(tag: &str, name: &str) -> bool {
     let name = name.to_ascii_lowercase();
+    if tag == ANY {
+        return LOADED.contains(&name.as_str())
+            || matches!(
+                name.as_str(),
+                "data" | "href" | "xlink:href" | "location" | "csstext" | "background"
+            );
+    }
     let is_component = tag.contains('.') || tag.starts_with(|c: char| c.is_ascii_uppercase());
     match name.as_str() {
         "src" | "srcset" | "poster" => true,
