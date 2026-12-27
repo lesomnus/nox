@@ -35133,7 +35133,31 @@
     "expect": {
       "error": true,
       "code": "invalid_name",
-      "message": "class is a word of the language. Choose another name, such as className."
+      "message": "class is a word of the language. Choose another name, such as look."
+    }
+  },
+  {
+    "name": "expose with the name \"style\"",
+    "source": "import { Button, Stack, Text } from \"@lesomnus/nox\";\nexport function Card() {\n  return (\n    <main>\n      <Text weight=\"bold\">Hello</Text>\n    </main>\n  );\n}\n",
+    "commands": [
+      { "type": "expose", "id": "n0", "name": "content", "as": "style" }
+    ],
+    "expect": {
+      "error": true,
+      "code": "invalid_name",
+      "message": "The name style is for how an element looks, which React and Studio count on. Choose another name, such as look."
+    }
+  },
+  {
+    "name": "expose with the name \"className\"",
+    "source": "import { Button, Stack, Text } from \"@lesomnus/nox\";\nexport function Card() {\n  return (\n    <main>\n      <Text weight=\"bold\">Hello</Text>\n    </main>\n  );\n}\n",
+    "commands": [
+      { "type": "expose", "id": "n0", "name": "content", "as": "className" }
+    ],
+    "expect": {
+      "error": true,
+      "code": "invalid_name",
+      "message": "The name className is for how an element looks, which React and Studio count on. Choose another name, such as look."
     }
   },
   {

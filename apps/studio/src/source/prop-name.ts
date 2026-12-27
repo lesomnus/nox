@@ -11,10 +11,12 @@ const words = new Set(
 /** What others call it. */
 const usual: Record<string, string> = {
   children: "content",
-  class: "className",
+  class: "look",
+  className: "look",
   for: "htmlFor",
   key: "itemKey",
   ref: "elementRef",
+  style: "look",
 };
 const isPlain = (name: string) => /^[a-z][A-Za-z0-9]*$/.test(name);
 export const isFree = (name: string) =>
@@ -42,12 +44,14 @@ export function problemWith(name: string) {
     ? `React keeps the name ${name} for itself.`
     : name === "children"
       ? "The name children is for what is inside of the component."
-      : isPlain(name)
-        ? `${name} is a word of the language.`
-        : !/^[A-Za-z0-9]*$/.test(name)
-          ? "A name has only letters from A to Z and digits."
-          : /^[A-Z]/.test(name)
-            ? "A name with a capital letter in front is one of a component."
-            : "A name starts with a letter.";
+      : ["className", "style"].includes(name)
+        ? `The name ${name} is for how an element looks, which React and Studio count on.`
+        : isPlain(name)
+          ? `${name} is a word of the language.`
+          : !/^[A-Za-z0-9]*$/.test(name)
+            ? "A name has only letters from A to Z and digits."
+            : /^[A-Z]/.test(name)
+              ? "A name with a capital letter in front is one of a component."
+              : "A name starts with a letter.";
   return why + suggestion(betterName(name));
 }
