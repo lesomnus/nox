@@ -48150,6 +48150,183 @@
     }
   },
   {
+    "name": "components: what applies because of ?? and ||",
+    "source": "import { memo } from \"react\";\nconst SEATS = 12;\nlet loose = \"changes\";\n\nfunction Nullish(props: { label?: string; seats?: number; open?: boolean; tone?: string; mode?: string; twice?: string; same?: number; nil?: string; busy?: boolean; off?: boolean; used?: string }) {\n  const wait = props.busy || loose === \"x\";\n  return (\n    <section hidden={!(props.open ?? true)}>\n      {props.label ?? \"From nullish\"} {props.seats || SEATS} {props?.tone ?? \"calm\"}\n      {props.mode ?? loose} {props.twice ?? \"a\"} {props.twice ?? \"b\"}\n      {(props.same ?? 1) + (props.same || 1)} {props.nil ?? null} {wait || props.off ? props.used : \"\"}\n    </section>\n  );\n}\nconst Taken = memo(({ first, second: other = \"of the pattern\", third: renamed = undefined, item, ...rest }: { first?: string; second?: string; third?: string; item?: string; fourth?: string; fifth?: string }) => (\n  <p title={first || \"One\"}>\n    {other ?? \"never\"} {renamed ?? \"Three\"} {rest.fourth ?? `${\"Fo\"}ur`} {[1].map((item) => item ?? 2)} {item ?? \"shadowed\"}\n  </p>\n));\nfunction Inside(props: { size?: string; name?: string }) {\n  const { size } = props;\n  const NAME = \"own\";\n  return <b>{size ?? \"md\"} {props.name ?? NAME}</b>;\n}\n\nexport default function Page() {\n  return (\n    <main>\n      <Nullish />\n      <Taken />\n      <Inside />\n    </main>\n  );\n}\n",
+    "expectModel": {
+      "layers": [
+        {
+          "id": "h0",
+          "name": "section",
+          "html": true,
+          "line": 8,
+          "start": 330,
+          "end": 644,
+          "openingEnd": 370,
+          "depth": 0,
+          "placement": {
+            "by": "root",
+            "reason": "The outermost layer of its component (line 8)",
+            "line": 8
+          },
+          "container": true,
+          "label": "{props.label ?? \"From nullish\"} {props.…",
+          "fields": [
+            {
+              "kind": "text",
+              "name": "content",
+              "locked": "{props.label ?? \"From nullish\"} {props.seats || SEATS} {props?.tone ?? \"calm\"} {props.mode ?? loose} {props.twice ?? \"a\"} {props.twice ?? \"b\"} {(props.same ?? 1) + (props.same || 1)} {props.nil ?? nu…",
+              "line": 9
+            },
+            { "name": "hidden", "locked": "{!(props.open ?? true)}", "line": 8 }
+          ]
+        },
+        {
+          "id": "h1",
+          "name": "p",
+          "html": true,
+          "line": 16,
+          "start": 868,
+          "end": 1026,
+          "openingEnd": 894,
+          "depth": 0,
+          "placement": {
+            "by": "call",
+            "reason": "Passed to memo() (line 15)",
+            "line": 15
+          },
+          "container": false,
+          "label": "{other ?? \"never\"} {renamed ?? \"Three\"}…",
+          "locked": "Shared expression",
+          "scope": "template",
+          "repeated": true,
+          "fields": [
+            {
+              "kind": "text",
+              "name": "content",
+              "locked": "{other ?? \"never\"} {renamed ?? \"Three\"} {rest.fourth ?? `${\"Fo\"}ur`} {[1].map((item) => item ?? 2)} {item ?? \"shadowed\"}",
+              "line": 17
+            },
+            { "name": "title", "locked": "{first || \"One\"}", "line": 16 }
+          ]
+        },
+        {
+          "id": "h2",
+          "name": "b",
+          "html": true,
+          "line": 23,
+          "start": 1147,
+          "end": 1189,
+          "openingEnd": 1150,
+          "depth": 0,
+          "placement": {
+            "by": "root",
+            "reason": "The outermost layer of its component (line 23)",
+            "line": 23
+          },
+          "container": false,
+          "label": "{size ?? \"md\"} {props.name ?? NAME}",
+          "fields": [
+            {
+              "kind": "text",
+              "name": "content",
+              "locked": "{size ?? \"md\"} {props.name ?? NAME}",
+              "line": 23
+            }
+          ]
+        },
+        {
+          "id": "h3",
+          "name": "main",
+          "html": true,
+          "line": 28,
+          "start": 1242,
+          "end": 1311,
+          "openingEnd": 1248,
+          "depth": 0,
+          "placement": {
+            "by": "root",
+            "reason": "The outermost layer of its component (line 28)",
+            "line": 28
+          },
+          "container": true,
+          "fields": []
+        },
+        {
+          "id": "x0",
+          "name": "Nullish",
+          "local": true,
+          "definition": { "line": 5, "start": 81 },
+          "line": 29,
+          "start": 1255,
+          "end": 1266,
+          "openingEnd": 1266,
+          "depth": 1,
+          "index": 0,
+          "container": false,
+          "fields": [
+            { "kind": "text", "default": "From nullish", "name": "label" },
+            {
+              "kind": "number",
+              "signed": true,
+              "default": 12,
+              "name": "seats"
+            },
+            { "kind": "boolean", "default": true, "name": "open" },
+            { "kind": "text", "default": "calm", "name": "tone" },
+            { "kind": "text", "coded": true, "name": "mode" },
+            { "kind": "text", "coded": true, "name": "twice" },
+            { "kind": "number", "signed": true, "default": 1, "name": "same" },
+            { "kind": "text", "name": "nil" },
+            { "kind": "boolean", "name": "busy" },
+            { "kind": "boolean", "name": "off" },
+            { "kind": "text", "name": "used" }
+          ],
+          "reorderGroup": "h3"
+        },
+        {
+          "id": "x1",
+          "name": "Taken",
+          "local": true,
+          "definition": { "line": 15, "start": 658 },
+          "line": 30,
+          "start": 1273,
+          "end": 1282,
+          "openingEnd": 1282,
+          "depth": 1,
+          "index": 1,
+          "container": false,
+          "fields": [
+            { "kind": "text", "default": "One", "name": "first" },
+            { "kind": "text", "default": "of the pattern", "name": "second" },
+            { "kind": "text", "default": "Three", "name": "third" },
+            { "kind": "text", "name": "item" },
+            { "kind": "text", "default": "Four", "name": "fourth" },
+            { "kind": "text", "name": "fifth" }
+          ],
+          "reorderGroup": "h3"
+        },
+        {
+          "id": "x2",
+          "name": "Inside",
+          "local": true,
+          "definition": { "line": 20, "start": 1040 },
+          "line": 31,
+          "start": 1289,
+          "end": 1299,
+          "openingEnd": 1299,
+          "depth": 1,
+          "index": 2,
+          "container": false,
+          "fields": [
+            { "kind": "text", "default": "md", "name": "size" },
+            { "kind": "text", "coded": true, "name": "name" }
+          ],
+          "reorderGroup": "h3"
+        }
+      ]
+    }
+  },
+  {
     "name": "extract: an import with the ending that the file writes",
     "source": "import { Card } from \"./card.js\";\nexport type Tone = \"calm\" | \"loud\";\nexport default function Screen({ tone }: { tone: Tone }) {\n  return (\n    <main>\n      <p>{tone}</p>\n    </main>\n  );\n}\n",
     "options": {
