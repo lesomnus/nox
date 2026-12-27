@@ -48576,6 +48576,7 @@
             "name": "Bars",
             "export": "Bars",
             "modules": ["/src/bars"],
+            "from": "/src/bars",
             "container": false,
             "text": false,
             "fields": [
@@ -48616,6 +48617,7 @@
             "name": "Bars",
             "export": "Bars",
             "modules": ["/src/bars"],
+            "from": "/src/bars",
             "container": false,
             "text": false,
             "fields": [
@@ -48656,6 +48658,7 @@
             "name": "Bars",
             "export": "Bars",
             "modules": ["/src/bars"],
+            "from": "/src/bars",
             "container": false,
             "text": false,
             "fields": [
@@ -48694,6 +48697,7 @@
             "name": "Bars",
             "export": "Bars",
             "modules": ["/src/bars"],
+            "from": "/src/bars",
             "container": false,
             "text": false,
             "fields": [
