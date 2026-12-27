@@ -140,6 +140,8 @@ async fn run(options: Options) -> Result<(), String> {
     if let Some(directory) = options.state_dir {
         settings.state_dir = directory.into();
     }
+    // The server before this one waits up to a second for its last requests.
+    settings.patience = Duration::from_secs(3);
     settings.own = options.own;
     settings.execution = options.execution;
     settings.catalog.clone_from(&options.catalog);
