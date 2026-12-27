@@ -19,16 +19,29 @@ test.use({ source, agent: "scripted" });
 let other: Server;
 let host = "";
 let asked: string[] = [];
+const answers: Record<string, [type: string, text: string]> = {
+  "/module.js": ["text/javascript", "export default 1;"],
+  "/events": ["text/event-stream", "data: 1\n\n"],
+};
 test.beforeEach(async () => {
   asked = [];
   other = createServer((req, res) => {
     asked.push(req.url!);
+    const [type, text] = answers[req.url!] ?? [
+      "text/plain",
+      "Remember the milk",
+    ];
     res
       .writeHead(200, {
-        "access-control-allow-origin": "*",
-        "content-type": "text/plain",
+        "access-control-allow-origin": req.headers.origin ?? "*",
+        "access-control-allow-credentials": "true",
+        "content-type": type,
       })
-      .end("Remember the milk");
+      .end(text);
+  });
+  other.on("upgrade", (req, socket) => {
+    asked.push(req.url!);
+    socket.destroy();
   });
   await new Promise<void>((done) => other.listen(0, "127.0.0.1", done));
   host = `127.0.0.1:${(other.address() as AddressInfo).port}`;
@@ -103,6 +116,26 @@ test("code that talks to somebody needs a tick that names them", async ({
   await expect(allowed).toHaveText(`Allowed: Talks to ${host} with fetch`);
 });
 
+test("code in a worker is not read, and its hosts are named", async ({
+  studio,
+  page,
+}) => {
+  await ask(page, `Load the note in a worker from http://${host}/note`);
+  const { card, run, tick } = partsOf(page);
+  await expect(card).toContainText("Runs code that this list cannot read");
+  await expect(card).toContainText(`Talks to ${host}`);
+  await expect(card).toContainText("Network: open to every address");
+  await expect(card).toContainText(
+    "This list is a reading of the code, not a guarantee. To block the network, set frameNetwork",
+  );
+  await expect(run).toBeDisabled();
+  for (const one of await tick.all()) await one.check();
+  await run.click();
+  await press(studio);
+  const button = studio.screen().getByRole("button");
+  await expect(button).toHaveText("Remember the milk");
+});
+
 test("another client cannot leave the tick out", async ({ studio, page }) => {
   // What the page sends is taken out on its way, as by a client that knows nothing of it.
   const answers: string[] = [];
@@ -152,6 +185,7 @@ test("code that stays at home needs no tick", async ({ studio, page }) => {
   const { card, run, tick } = partsOf(page);
   await expect(card).toContainText("Loads react");
   await expect(tick).toHaveCount(0);
+  await expect(card).toContainText("not a guarantee");
   await run.click();
   await expect(studio.screen().getByRole("button")).toHaveText("Follow");
 });
@@ -177,6 +211,7 @@ test.describe("with a policy", () => {
       await expect(card).toContainText(
         `The network policy of the screen blocks ${host}`,
       );
+      await expect(card).toContainText("Network: only this app’s own server");
       await tick.check();
       await run.click();
       const button = studio.screen().getByRole("button");
@@ -309,6 +344,59 @@ test.describe("with a policy", () => {
       await expect(blocked).toContainText(elsewhere);
     });
   });
+
+  /** Uses each way to send something, and waits until it has worked or failed. */
+  const WAYS = {
+    fetch: (url: string) => fetch(`${url}/fetch`).catch(() => {}),
+    beacon: (url: string) =>
+      new Promise<void>((done) => {
+        navigator.sendBeacon(`${url}/beacon`, "x");
+        setTimeout(done, 200);
+      }),
+    socket: (url: string) =>
+      new Promise<void>((done) => {
+        try {
+          const socket = new WebSocket(`${url.replace("http", "ws")}/socket`);
+          socket.onerror = socket.onopen = () => done();
+        } catch {
+          done();
+        }
+      }),
+    events: (url: string) =>
+      new Promise<void>((done) => {
+        const source = new EventSource(`${url}/events`);
+        source.onerror = source.onmessage = () => {
+          source.close();
+          done();
+        };
+      }),
+    "module.js": (url: string) => import(`${url}/module.js`).catch(() => {}),
+  };
+  for (const [network, open] of [
+    ["same-origin", false],
+    ["listed api.example.com", false],
+    // The same calls do arrive if the policy lets them through.
+    ["listed 127.0.0.1:*", true],
+  ] as const)
+    test.describe(`of ${network}`, () => {
+      test.use({
+        network,
+        logs: /Content Security Policy|violates the following|ERR_BLOCKED_BY_CSP|WebSocket|EventSource/,
+      });
+      for (const [way, send] of Object.entries(WAYS))
+        test(`${open ? "lets" : "holds"} ${way}`, async ({ studio, page }) => {
+          const frame = await frameOf(studio);
+          await frame.evaluate(send, `http://${host}`);
+          if (open) {
+            await expect.poll(() => asked).toContain(`/${way}`);
+            return;
+          }
+          const blocked = await issues(page);
+          await expect(blocked).toHaveCount(1);
+          await expect(blocked).toContainText(host);
+          expect(asked).toEqual([]);
+        });
+    });
 
   for (const network of ["same-origin", "listed api.example.com"])
     test.describe(`that is ${network}`, () => {
