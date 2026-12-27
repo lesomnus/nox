@@ -4,6 +4,7 @@
 use serde::Deserialize;
 
 use crate::catalog::{Component, Spec};
+use crate::parse::Inside;
 
 #[derive(Debug, Clone, Default, Deserialize)]
 pub struct Project {
@@ -32,6 +33,7 @@ pub struct Drafted {
     pub module: String,
     pub export: String,
     pub props: Vec<DraftedProp>,
+    pub inside: Option<Inside>,
 }
 
 #[derive(Debug, Clone)]
