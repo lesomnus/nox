@@ -38,6 +38,13 @@ export default function Welcome() {
 	)
 }
 `;
+// Another screen with a style sheet of its own.
+const other = `import styles from './other.module.css'
+
+export default function Other() {
+	return <main className={styles.other}>Other</main>
+}
+`;
 const files = {
   css: "src/screens/welcome.module.css",
   screen: "src/screens/welcome.tsx",
@@ -46,7 +53,11 @@ test.use({
   example: {
     name: "studio-app",
     screen: "src/screens/account.tsx",
-    files: { [files.css]: css, [files.screen]: screen },
+    files: {
+      ...{ [files.css]: css, [files.screen]: screen },
+      "src/screens/other.module.css": ".other {\n\tpadding: 9px;\n}\n",
+      "src/screens/other.tsx": other,
+    },
   },
 });
 const widen = ({ page }: Studio, width: string) =>
@@ -128,6 +139,59 @@ test("the rule of a CSS Module takes a value that is for the rest only", async (
     "32px only from 768px up, by .notice",
   );
   await expectTidy(app);
+});
+
+test("a screen that comes back has no conditions from being turned off", async ({
+  app,
+  studio,
+}) => {
+  const { page } = studio;
+  await open(studio, "welcome");
+  const notice = studio.screen().getByText("Notice");
+  await expect(notice).toHaveCSS("padding-top", /18px|32px/);
+  // The style sheet of the screen before stays in the page and is off here, while the rules are
+  // read again because of the new one.
+  await open(studio, "other");
+  await expect(studio.screen().getByText("Other")).toHaveCSS(
+    "padding-top",
+    "9px",
+  );
+  await expect
+    .poll(() =>
+      studio
+        .screen()
+        .locator('style[data-vite-dev-id$="welcome.module.css"]')
+        .getAttribute("media"),
+    )
+    .toBe("not all");
+  await open(studio, "welcome");
+  await expect(notice).toBeVisible();
+  await layer(studio, "div").click();
+  await widen(studio, "320");
+  await expect(notes(studio)).toHaveText([
+    "Also 32px from 768px up, by .notice",
+  ]);
+  await studio.field("padding").fill("12");
+  await studio.field("padding").press("Enter");
+  await expect(notes(studio).first()).toContainText(
+    "Overrides 32px from 768px up, by .notice",
+  );
+  const tidy = page.getByRole("region", { name: "Tidy" });
+  await tidy.getByRole("button", { name: /^Tidy/ }).click();
+  await expect(tidy).toContainText(
+    "It wins over .notice, which says 32px from 768px up.",
+  );
+  await expect(tidy).not.toContainText("not all");
+  await page
+    .getByRole("combobox", { name: "Where the padding counts" })
+    .click();
+  await expect(page.getByRole("option")).toHaveText([
+    "Only below 768px",
+    "At every width",
+  ]);
+  await page.keyboard.press("Escape");
+  await page.getByRole("button", { name: "Undo", exact: true }).click();
+  await expect.poll(() => app.read(files.screen)).toBe(screen);
 });
 
 test("a Stack takes it in a rule for its own width", async ({

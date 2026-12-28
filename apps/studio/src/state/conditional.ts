@@ -89,7 +89,10 @@ function oneInWords(condition: Condition): string {
     case "print":
       return "when printed";
     case "query":
-      return `with ${condition.text}`;
+      // Its text is code, which nobody has to read here.
+      return condition.of
+        ? "where a container query applies"
+        : "where a media query applies";
   }
 }
 export const inWords = (when: readonly Condition[]) =>
@@ -225,7 +228,8 @@ const isCondition = (value: unknown) =>
       : value.is === "theme"
         ? value.name === "dark" || value.name === "light"
         : value.is === "query"
-          ? isText(value.text)
+          ? isText(value.text) &&
+            (value.of === undefined || value.of === "container")
           : value.is === "print");
 const isConditional = (value: unknown): value is Conditional =>
   isObject(value) &&

@@ -1,5 +1,5 @@
 import type { Page } from "@playwright/test";
-import { expect, test, type Studio } from "./studio";
+import { expect, slowEvents, test, type Studio } from "./studio";
 
 const source = `import { Box, Stack, Switch, Text } from "@lesomnus/nox";
 import styles from "./card.module.css";
@@ -162,6 +162,26 @@ test("Enter leads to the canvas from every kind of field", async ({
       .replace("Alpha", "Beta")
       .replace("City", "Town"),
   );
+});
+
+test("Enter right after an insert is about the new layer", async ({
+  studio,
+  page,
+}) => {
+  // The page hears of the insert long after the key.
+  await slowEvents(page, 700);
+  await page.reload();
+  await studio.loaded();
+  await studio.selectLayer(1);
+  await canvas(page).focus();
+  await page.keyboard.press("/");
+  await page.getByRole("combobox", { name: "Find a component" }).fill("title");
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await page.keyboard.press("Enter");
+  await expect(page.locator(".text-editor")).toBeFocused();
+  await expect(page.locator(".text-editor")).not.toHaveValue("Alpha");
+  await expect(studio.layers()).toHaveCount(7);
 });
 
 test("the button that opened a dialog is not pressed again by the next Enter", async ({
