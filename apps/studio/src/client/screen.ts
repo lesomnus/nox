@@ -76,6 +76,8 @@ let arriving: (() => void) | undefined;
 export const settleScreen = () => arriving?.();
 
 export type Follower = {
+  /** Loads a version again that could not be loaded. Returns whether that worked. */
+  retry(): Promise<boolean>;
   /** For `import.meta.hot.accept("@screen", …)`, when the state cannot be kept. */
   replace(module: unknown): void;
   /** Ignores the files until the next `open`, because another screen is loading. */
@@ -209,12 +211,13 @@ export function followScreen(
       await import(/* @vite-ignore */ `${path}?${version}`);
     } catch (e) {
       if (!paused) threw(e);
-      return;
+      return false;
     }
     const now = evaluated();
-    if (paused || !now || now.count <= runs) return;
+    if (paused || !now || now.count <= runs) return true;
     runs = now.count;
     void refresh();
+    return true;
   };
   hot?.on("vite:afterUpdate", ({ updates }) => {
     if (paused) return;
@@ -230,6 +233,12 @@ export function followScreen(
     } else void catchUp(own ?? updates.at(-1)!);
   });
   return {
+    async retry() {
+      const now = evaluated();
+      if (!first || !now) return false;
+      const acceptedPath = addressOf(now.url);
+      return catchUp({ acceptedPath, timestamp: Date.now() });
+    },
     replace(module) {
       if (!module || paused) return;
       const own = ++replacing;

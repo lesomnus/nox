@@ -426,9 +426,38 @@ export class WorkingFiles {
       if (modules.length > 1 || !result) continue;
       // Internal to Vite, which would transform again as long as it is set.
       Object.assign(module, { invalidationState: undefined });
-      client.moduleGraph.updateModuleTransformResult(module, result);
+      client.moduleGraph.updateModuleTransformResult(
+        module,
+        result && withOwnTime(result, module.url, module.lastHMRTimestamp),
+      );
     }
   }
+}
+
+/**
+ * From Vite 8 on, a module with components imports itself. It was transformed before it got the time
+ * of this update, so it would import the version before it. If that one could not be loaded, neither
+ * could this one and any after it.
+ */
+export function withOwnTime<T extends { code: string; etag?: string }>(
+  result: T,
+  url: string,
+  time: number,
+): T {
+  const [path, query] = url.split("?");
+  const escaped = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const end = query ? `\\?(?:t=\\d+&)?${escaped(query)}` : "(?:\\?t=\\d+)?";
+  const own = new RegExp(
+    `(\\bfrom\\s*|\\bimport\\s*)(["'])${escaped(path)}${end}\\2`,
+    "g",
+  );
+  const now = `${path}?t=${time}${query ? `&${query}` : ""}`;
+  const code = result.code.replace(
+    own,
+    (_, start: string, quote: string) => start + quote + now + quote,
+  );
+  // Vite makes a tag from the code if there is none.
+  return code === result.code ? result : { ...result, code, etag: undefined };
 }
 
 const keyOf = (path: string, revision: string) => `${revision} ${path}`;

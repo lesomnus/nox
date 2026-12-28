@@ -236,7 +236,7 @@ test("the assistant edits the app and looks at its screen", async ({
   const review = page.getByRole("region", { name: "Ready for you to review" });
   await expect(review).toBeVisible({ timeout: 30_000 });
   expect(app.diff()).toEqual([]);
-  await review.getByRole("button", { name: "Save" }).click();
+  await review.getByRole("button", { name: "Save", exact: true }).click();
   await expect
     .poll(app.diff)
     .toEqual([
@@ -778,4 +778,29 @@ test("another agent finds the Studio of the app from any of its directories", as
       await client.close();
     }
   }
+});
+
+test("a screen recovers from a wrong import, also after more changes", async ({
+  studio,
+}) => {
+  const { page } = studio;
+  const notice = page.locator(".problem-notice");
+  const good = studio.read();
+  for (const n of [1, 2, 3]) {
+    studio.write(good.replace("{ InfoRow }", `{ Wrong${n} as InfoRow }`));
+    await expect(notice).toContainText(`has no export “Wrong${n}”`);
+    // Once more, still wrong.
+    await notice.getByRole("button", { name: "Try again" }).click();
+    studio.write(good.replace(">Save<", `>Save ${n}<`));
+    await expect(
+      studio.screen().getByRole("button", { name: `Save ${n}` }),
+    ).toBeVisible();
+    await expect(notice).toHaveCount(0);
+  }
+  // Another problem has its own words.
+  studio.write(good.replace("{ InfoRow }", "{ Other as InfoRow }"));
+  await expect(notice).toContainText("has no export “Other”");
+  await expect(notice.getByRole("listitem")).toHaveCount(1);
+  studio.write(good);
+  await expect(notice).toHaveCount(0);
 });

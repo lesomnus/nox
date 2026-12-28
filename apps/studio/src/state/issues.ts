@@ -40,7 +40,22 @@ function issuesOf({ source, model }: StudioState) {
 }
 export const useIssues = () => useStudio(issuesOf);
 
-const none: EditState["diagnostics"] = [];
+type Problems = EditState["diagnostics"];
+const none: Problems = [];
+const told = new WeakMap<Problems, Problems>();
+/** Every window tells what it ran into, which is mostly the same. */
+export function different(problems: Problems) {
+  let found = told.get(problems);
+  if (!found) {
+    const keyOf = (p: Problems[number]) =>
+      JSON.stringify([p.stage, p.message, p.line]);
+    found = [...new Map(problems.map((p) => [keyOf(p), p])).values()];
+    told.set(problems, found);
+  }
+  return found;
+}
 /** Why the canvas cannot show the file as it is now. */
 export const useProblems = () =>
-  useStudio((s) => (s.edit.diagnostics.length ? s.edit.diagnostics : none));
+  useStudio((s) =>
+    s.edit.diagnostics.length ? different(s.edit.diagnostics) : none,
+  );

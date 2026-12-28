@@ -14,7 +14,7 @@ const wrong = good
   .replace("{title}<", "{title}{subtitle}<");
 
 // Vite logs the wrong import as well.
-test.use({ logs: /^\[vite\]|status of 500.*(words|never)\.tsx/ });
+test.use({ logs: /^\[vite\]|(status of 500|ERR_FAILED).*(words|never)\.tsx/ });
 test("an import that does not exist is named with its file and line", async ({
   studio,
   page,
@@ -150,6 +150,27 @@ test("a problem stays when the version before it is shown once more", async ({
 
   writeFileSync(words, `export const title = "Again";\n`);
   await expect(studio.node(1)).toHaveText("Again");
+  await expect(notice).toHaveCount(0);
+});
+
+test("a file that did not arrive is loaded by “Try again”", async ({
+  studio,
+  page,
+}) => {
+  const words = join(dirname(studio.file), "words.tsx");
+  writeFileSync(words, `export const title = "Hello";\n`);
+  studio.write(good);
+  await expect(studio.node(1)).toHaveText("Hello");
+
+  await page.route(/words\.tsx\?t=/, (route) => route.abort());
+  writeFileSync(words, `export const title = "Next";\n`);
+  const notice = page.locator(".problem-notice");
+  await expect(notice).toBeVisible();
+  const again = notice.getByRole("button", { name: "Try again" });
+  await expect(studio.node(1)).toHaveText("Hello");
+  await page.unroute(/words\.tsx\?t=/);
+  await again.click();
+  await expect(studio.node(1)).toHaveText("Next");
   await expect(notice).toHaveCount(0);
 });
 

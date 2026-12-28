@@ -175,15 +175,21 @@ function letGo() {
 }
 
 /** What Vite could not turn into a module last. */
-let refused: { message: string; loc?: { file?: string; line: number } } | void;
+let refused: {
+  message: string;
+  id?: string;
+  loc?: { file?: string; line: number };
+} | void;
 import.meta.hot?.on("vite:beforeUpdate", () => (refused = undefined));
 for (const event of ["vite:error", IMPORT_EVENT])
   import.meta.hot?.on(event, ({ err }) => (refused = err));
+/** Whether the browser did not get a module at the last try. */
+let missed = false;
 /** The browser says of a module that it could not be fetched, and Vite knows why. */
 async function reasonFor(error: unknown) {
   const message = error instanceof Error ? error.message : String(error);
-  if (!/dynamically imported module|importing a module/i.test(message))
-    return message;
+  missed = /dynamically imported module|importing a module/i.test(message);
+  if (!missed) return message;
   if (!refused) await new Promise((resolve) => setTimeout(resolve, 300));
   if (!refused) return message;
   const { message: reason, loc } = refused;
@@ -556,6 +562,7 @@ function receive(message: ToFrame) {
       return startOver();
     case "retry":
       if (loading) return;
+      if (screen.outdated?.()) return void loadAgain();
       return show({ ...screen });
     case "capture": {
       const { key, width, node, classes = [], open = [] } = message;
@@ -692,6 +699,23 @@ const traces = new Traces();
 function startOver() {
   history.replaceState(null, "", addressFor(file));
   location.reload();
+}
+
+/** Loads a version again that could not be loaded, next to the one that is shown. */
+async function loadAgain() {
+  // Vite tells of it again only if the browser asks again.
+  const { id } = refused || {};
+  if (await follower?.retry()) return;
+  // Nothing is lost if there was no version before it.
+  if (!globalThis.__noxScreen) return startOver();
+  if (!missed) return;
+  // A browser does not ask for a file again that it did not get, unless in a new document. That one
+  // has no version before, so the file has to be there now.
+  const there = id
+    ? `/@fs${id.startsWith("/") ? "" : "/"}${id}`
+    : `/__nox/screen?path=${encodeURIComponent(file)}`;
+  const answer = await fetch(there).catch(() => undefined);
+  if (answer?.ok) startOver();
 }
 
 /** Runs a screen in this document, in place of the one before. */
