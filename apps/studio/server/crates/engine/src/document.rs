@@ -2674,14 +2674,22 @@ impl<'a> Document<'a> {
         let preset = self
             .catalog
             .preset(name)
-            .filter(|preset| is_container(preset.component()))
+            .filter(|preset| is_container(preset.component()));
+        // An element of HTML that begins empty.
+        let plain = (self.catalog.template(name)).filter(|_| {
+            preset.is_none() && self.catalog.html(Some(name)).is_some_and(|c| c.container)
+        });
+        let component = (preset.map(Preset::component).or(plain.map(|_| name)))
             .ok_or_else(|| self.catalog.unavailable(name))?;
-        self.all_fit(preset.component(), run.iter().copied())?;
-        self.stays(layer, &Placed::named(preset.component()))?;
-        let (mut snippet, tag, import) = self.snippet(preset, element.range.start)?;
+        self.all_fit(component, run.iter().copied())?;
+        self.stays(layer, &Placed::named(component))?;
+        let (mut snippet, tag, import) = match (preset, plain) {
+            (Some(preset), _) => self.snippet(preset, element.range.start)?,
+            (None, plain) => (plain.unwrap_or_default().into(), name.into(), None),
+        };
         if let Some(source) = source {
             let given = Snippet::read(source, self.catalog)?;
-            if given.roots != [preset.component()] {
+            if given.roots != [component] {
                 return Err(EditError::InvalidSnippet);
             }
             // The import is known already.

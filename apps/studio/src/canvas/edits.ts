@@ -1,7 +1,7 @@
 import type { Layer, NodeCommand } from "../../../../tooling/catalog";
 import { copyCommands, moveCommands, textPlaces } from "../state/arrange";
 import { shift } from "../state/shift";
-import { appInfo } from "../state/app";
+import { appInfo, usesNox } from "../state/app";
 import { isLockedLayer, whyHeld } from "../state/aside";
 import { guidesNow, guidesShown } from "../state/guides";
 import { isUtility } from "../state/html";
@@ -821,6 +821,13 @@ function move(press: Press, layer: Layer) {
   });
 }
 
+/** Takes a tool that draws a container of Nox, which an app without it does not have. */
+export const pickTool = (tool: Tool) =>
+  usesNox()
+    ? setState({ tool, hovered: "" })
+    : notify(
+        `This app does not use Nox, so there is no ${tool} to draw. Insert a div instead.`,
+      );
 /** Draw a container on the canvas. It goes where the press was, with the size of the rectangle. */
 export function startDraw(press: Press, name: Tool) {
   const origin = pointIn(press);
@@ -1160,7 +1167,7 @@ export function insertAtSelection(name: string) {
 export async function insertText() {
   textExpected();
   const before = getState().pick;
-  const added = await insertAtSelection("Text");
+  const added = await insertAtSelection(usesNox() ? "Text" : "p");
   // What is typed now and the layer are one step.
   const step = added ? getSession().nextStep("undo")?.id : undefined;
   const ready = () => {

@@ -213,9 +213,10 @@ test("a Stack takes it in a rule for its own width", async ({
   const where = page.getByRole("combobox", { name: "Where the gap counts" });
   await where.click();
   await page.getByRole("option", { name: "Only below 700px" }).click();
+  // The page has the margins of the browser, so the Stack is 16px narrower than the window.
   await expect
     .poll(() => app.read(files.screen))
-    .toMatch(/<Stack below=\{\{ width: 700, gap: 8 \}\} className="wide">/);
+    .toMatch(/<Stack below=\{\{ width: 684, gap: 8 \}\} className="wide">/);
   await expect(stack).toHaveCSS("row-gap", "40px");
   await widen(studio, "320");
   await expect(stack).toHaveCSS("row-gap", "8px");

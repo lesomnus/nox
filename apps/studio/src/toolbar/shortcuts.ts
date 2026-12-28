@@ -1,7 +1,7 @@
 import { isTextField, reservedKey, typesText } from "../frame/keys";
 import { openAsk, toggleAssistant } from "../agent/state";
 import { gestureActive } from "../canvas/gesture";
-import { insertText, nudge, shiftSelection } from "../canvas/edits";
+import { insertText, nudge, pickTool, shiftSelection } from "../canvas/edits";
 import { dom, inScreen } from "../canvas/dom";
 import { enterSelection } from "../canvas/pick";
 import { zoomStep, zoomTo, zoomToFit, zoomToSelection } from "../canvas/view";
@@ -124,8 +124,8 @@ export const shortcuts: { group: string; keys: [string[], string][] }[] = [
       [[mod, "Drag"], "Resize or space without snapping"],
       [["Shift", "Drag"], "Turn dragged spacing into a token"],
       [["Shift", "Drag"], "Keep the proportions while you resize or draw"],
-      [["Shift", "A"], "Wrap in a Stack"],
-      [[mod, "G"], "Group in a Stack"],
+      [["Shift", "A"], "Wrap in a Stack, or a div without Nox"],
+      [[mod, "G"], "Group in a Stack, or a div without Nox"],
       [[mod, "Shift", "G"], "Ungroup"],
       [[mod, "⌫"], "Unwrap a container"],
       [[mod, "C / X / V"], "Copy, cut and paste"],
@@ -270,7 +270,7 @@ export function handleShortcut(e: KeyboardEvent) {
     if (!mayEdit()) return e.preventDefault();
     if (key === "t") return run(insertText);
     const tool = ({ f: "Stack", r: "Box" } as const)[key];
-    if (tool) return run(() => setState({ tool, hovered: "" }));
+    if (tool) return run(() => pickTool(tool));
   }
   if (e.shiftKey && key === "a" && (state.selected || selectionArrives()))
     return later(() => wrapSelection());

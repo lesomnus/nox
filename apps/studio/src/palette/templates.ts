@@ -117,6 +117,66 @@ ${indented([metric("Visitors", "12,480", "Up 8% this week"), metric("Orders", "3
   },
 ];
 
+const record = (name: string, owner: string, status: string) =>
+  `<tr>
+  <td>${name}</td>
+  <td>${owner}</td>
+  <td>${status}</td>
+</tr>`;
+const figure = (label: string, value: string, change: string) =>
+  `<section>
+  <h2>${label}</h2>
+  <p>${value}</p>
+  <p>${change}</p>
+</section>`;
+/** The same for an app without Nox. How they look is up to the style sheets of the app. */
+const plain: Readonly<Record<string, Partial<Template>>> = {
+  blank: { description: "An empty main element", jsx: "<main></main>" },
+  form: {
+    jsx: `<main>
+  <h1>New project</h1>
+  <p>
+    <label>Name</label>
+    <input aria-label="Name" name="name" />
+  </p>
+  <p>
+    <label>Email</label>
+    <input aria-label="Email" name="email" type="email" />
+  </p>
+  <button type="button">Save</button>
+</main>`,
+  },
+  list: {
+    jsx: `<main>
+  <h1>Projects</h1>
+  <button type="button">Add project</button>
+  <table>
+    <thead>
+      <tr>
+        <th>Name</th>
+        <th>Owner</th>
+        <th>Status</th>
+      </tr>
+    </thead>
+    <tbody>
+${indented([record("Atlas", "Lin Park", "Active"), record("Beacon", "Noor Aziz", "Active"), record("Cinder", "Sam Rivera", "Archived")], 6)}
+    </tbody>
+  </table>
+</main>`,
+  },
+  dashboard: {
+    description: "Figures",
+    jsx: `<main>
+  <h1>Overview</h1>
+${indented([figure("Visitors", "12,480", "Up 8% this week"), figure("Orders", "342", "Up 3% this week"), figure("Returns", "9", "Down 2 this week")], 2)}
+</main>`,
+  },
+};
+const plainTemplates = templates.map((t) => ({ ...t, ...plain[t.id] }));
+/** What a screen of the app can start with. */
+export const templatesFor = (nox: boolean) =>
+  nox ? templates : plainTemplates;
+
 /** The name of a file, without its extension, for what somebody calls a screen. */
 export function fileNameFor(name: string) {
   const given = name.trim().replace(/\.tsx$/i, "");
@@ -169,5 +229,5 @@ export function sourceOf(jsx: string, component: string, like = "") {
   const shown = jsx.includes("\n")
     ? `${unit}return (\n${indent(jsx, 2)}\n${unit})${end}`
     : `${unit}return ${jsx}${end}`;
-  return `${imports}\n\nexport default function ${component}() {\n${shown}\n}\n`;
+  return `${names.length ? `${imports}\n\n` : ""}export default function ${component}() {\n${shown}\n}\n`;
 }

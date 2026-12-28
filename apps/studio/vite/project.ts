@@ -15,6 +15,7 @@ import type { StudioConfig } from "../package/index.mjs";
 import type { ExecutionPolicy } from "../src/client/protocol";
 import { checkNox } from "./app";
 import { searchingIn } from "./app-plugins";
+import { AppSetup } from "./app-setup";
 import { base, packageRoot, studioRoot } from "./config";
 import { noxStudio } from "./index";
 import { LiveApp } from "./live-app";
@@ -210,6 +211,7 @@ export async function projectConfig(
     },
     directory: stateDir ?? join(root, STATE_DIR),
     nox,
+    asksForNox: true,
     tailwind: wantsTailwind(config.tailwind),
   });
   for (const notice of about.info.notices) console.warn(notice);
@@ -259,7 +261,11 @@ export async function projectConfig(
           workspace: root,
           screen,
           screens: patterns,
-          setup,
+          setup: new AppSetup(
+            { root, directory, app: resolve(appDirectory, app.root ?? "") },
+            network,
+            setup,
+          ),
           stateDir,
           app: about,
           network,

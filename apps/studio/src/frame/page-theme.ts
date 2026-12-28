@@ -31,6 +31,15 @@ const set = (
   root.style.colorScheme = way;
 };
 
+/** For an app without Nox, which looks as it does by itself until somebody chooses a theme. */
+export function dressPage(theme: Theme | undefined) {
+  // What the app says about itself stays.
+  if (theme === dressed) return;
+  dressed = theme;
+  set(undefined, theme, theme ?? "");
+}
+let dressed: Theme | undefined;
+
 /**
  * The theme for the components on a page. An app can have a page that is always light, or always
  * dark, whatever Studio looks like, and its components have to be readable there.
