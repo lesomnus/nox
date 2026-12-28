@@ -1,7 +1,7 @@
 import { resolve } from "node:path";
 import type { Locator, Page } from "@playwright/test";
 import { outsideAgent, type OutsideAgent } from "./pictures";
-import { expect, test as base } from "./studio";
+import { expect, test as base, type Studio } from "./studio";
 
 const source = `import { Avatar, Box, Stack, Text } from "@lesomnus/nox";
 import { Row } from "./row";
@@ -88,6 +88,27 @@ const parts = (page: Page) => ({
 async function finish(page: Page, outside: OutsideAgent) {
   await outside.use("studio_commit", { note: "Done" });
   await expect(parts(page).save).toBeVisible();
+}
+/** Every change was taken back, and somebody closes what is left of the draft. */
+async function closeEmpty(studio: Studio, page: Page) {
+  const { save } = parts(page);
+  const review = page.getByRole("region", { name: "Ready for you to review" });
+  // It says so only if the draft has the same bytes as the file, which has not changed until now.
+  await expect(review).toContainText("Nothing left to save");
+  await expect(save).toHaveCount(0);
+  await review.getByRole("button", { name: "Discard" }).click();
+  await expect(review).toHaveCount(0);
+  await expect(page.locator(".holder-banner")).toHaveCount(0);
+  await expect(page.getByText("Nothing left to save")).toHaveCount(0);
+  await studio.saved(source);
+  await expect(
+    page.getByRole("button", { name: "Undo", exact: true }),
+  ).toBeDisabled();
+  await page.getByRole("button", { name: "History", exact: true }).click();
+  await expect(
+    page.getByRole("region", { name: "Saved changes" }),
+  ).toBeVisible();
+  await expect(page.locator(".history-entry")).toHaveCount(0);
 }
 /** Another file, which the person has to allow. */
 async function widen(page: Page, outside: OutsideAgent, path: string) {
@@ -226,7 +247,7 @@ test("a layer that moves past a text has a mark, and goes back", async ({
   page,
   outside,
 }) => {
-  const { marks, card, save } = parts(page);
+  const { marks, card } = parts(page);
   const path = await outside.ask("The avatar goes before the name");
   await outside.edit(path, (id) => [
     { type: "reparent", id: id("Avatar"), parent: id("Box"), index: 0 },
@@ -240,9 +261,7 @@ test("a layer that moves past a text has a mark, and goes back", async ({
   await change.getByRole("button", { name: "Take back" }).click();
   await expect(marks).toHaveCount(0);
   // It is behind the text again.
-  await save.click();
-  await expect(save).toHaveCount(0);
-  expect(studio.read()).toBe(source);
+  await closeEmpty(studio, page);
 });
 
 test("another tag has one mark, and goes back with its import", async ({
@@ -250,7 +269,7 @@ test("another tag has one mark, and goes back with its import", async ({
   page,
   outside,
 }) => {
-  const { marks, card, save } = parts(page);
+  const { marks, card } = parts(page);
   const path = await outside.ask("Use other elements");
   await outside.edit(path, (id) => [
     { type: "retag", id: id("h3"), name: "h4" },
@@ -269,10 +288,7 @@ test("another tag has one mark, and goes back with its import", async ({
     await expect(change).toHaveCount(0);
   }
   await expect(marks).toHaveCount(0);
-  // Nothing is left of the draft.
-  await expect(save).toHaveCount(0);
-  await expect(page.getByText("Nothing left to save").first()).toBeVisible();
-  expect(studio.read()).toBe(source);
+  await closeEmpty(studio, page);
 });
 
 test("a change inside of a component has a mark that leads there", async ({

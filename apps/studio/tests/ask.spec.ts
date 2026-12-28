@@ -572,6 +572,37 @@ test("a draft without any change left has nothing to save, and is the file as it
   await studio.saved(source.replace("gap={16}", "gap={20}"));
 });
 
+test("Discard closes a draft without any change left", async ({
+  studio,
+  page,
+}) => {
+  const { box, in: button, marks, card, banner } = parts(page);
+  await studio.selectLayer(0);
+  await polish(page);
+  for (const [kind, name, left] of [
+    ["removed", "Removed Text", 2],
+    ["added", "Added Divider", 1],
+    ["changed", "Changed Stack", 0],
+  ] as const) {
+    await page.locator(`.overlay .mark-open[data-kind="${kind}"]`).click();
+    await card(name).getByRole("button", { name: "Take back" }).click();
+    await expect(marks).toHaveCount(left);
+  }
+  await expect(box).toContainText("Nothing left to save");
+  await button("Discard").click();
+  await expect(box).toHaveCount(0);
+  await expect(banner).toHaveCount(0);
+  await expect(
+    page.getByRole("button", { name: "Undo", exact: true }),
+  ).toBeDisabled();
+  await page.getByRole("button", { name: "History", exact: true }).click();
+  await expect(
+    page.getByRole("region", { name: "Saved changes" }),
+  ).toBeVisible();
+  await expect(page.locator(".history-entry")).toHaveCount(0);
+  await studio.saved(source);
+});
+
 test("an open change stays while the draft goes on, and says when it is gone", async ({
   studio,
   page,
