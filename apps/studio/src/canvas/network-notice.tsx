@@ -2,11 +2,12 @@ import { useEffect, useState } from "react";
 import { Button, Checkbox, CopyButton } from "@lesomnus/nox";
 import { NETWORK_NAMES } from "../agent/reach-words";
 import { readHost } from "../client/host-name";
-import type { NetworkRequest } from "../client/network";
+import { companionsOf, reaches, type NetworkRequest } from "../client/network";
 import { Glyph } from "../icons";
 import { useApp } from "../state/app";
 import { useBlocked } from "../state/blocked";
 import {
+  answeredNotice,
   askNetwork,
   confirmNetwork,
   createConfig,
@@ -147,9 +148,37 @@ function Change({ change }: { change: NetworkChange }) {
   );
 }
 
-function Hosts({ hosts }: { hosts: readonly string[] }) {
+const DOCS =
+  "https://github.com/lesomnus/nox/blob/main/apps/studio/docs/guide.md#when-the-screen-tries-to-reach-another-computer";
+
+/** For whoever had a Studio that let the screens go anywhere. */
+function News() {
+  const { usualNetwork } = useApp();
+  const { told } = useNetworkState();
+  if (told || !usualNetwork) return null;
+  return (
+    <p>
+      Studio now keeps screens from reaching other hosts unless you allow them.{" "}
+      <a href={DOCS} target="_blank" rel="noopener noreferrer">
+        How this works
+      </a>
+    </p>
+  );
+}
+
+function Hosts({ blocked }: { blocked: readonly string[] }) {
   const [ticked, setTicked] = useState<ReadonlySet<string>>(new Set());
   const { network, listedHosts = [] } = useApp();
+  const { kept } = useNetworkState();
+  const neededBy = companionsOf(blocked);
+  // The next notice would ask for them. They are offered here, and nothing more.
+  const companions = [...neededBy.keys()].filter(
+    (host) =>
+      !blocked.includes(host) &&
+      !kept.includes(host) &&
+      !(network && reaches(network, host)),
+  );
+  const hosts = [...blocked, ...companions];
   const armed = useArmed(hosts.join(" "));
   const several = hosts.length > 1;
   const allowed = several ? hosts.filter((h) => ticked.has(h)) : hosts;
@@ -161,8 +190,13 @@ function Hosts({ hosts }: { hosts: readonly string[] }) {
     <>
       <strong>
         The screen tried to reach{" "}
-        {several ? `${hosts.length} hosts` : <HostName host={hosts[0]} />}
+        {blocked.length > 1 ? (
+          `${blocked.length} hosts`
+        ) : (
+          <HostName host={blocked[0]} />
+        )}
       </strong>
+      <News />
       <Assistant />
       {several && (
         <ul aria-label="Blocked hosts">
@@ -180,6 +214,9 @@ function Hosts({ hosts }: { hosts: readonly string[] }) {
                 />
                 <span>
                   <HostName host={host} />
+                  {neededBy.has(host) && (
+                    <small>needed by {neededBy.get(host)}</small>
+                  )}
                 </span>
               </label>
             </li>
@@ -198,6 +235,7 @@ function Hosts({ hosts }: { hosts: readonly string[] }) {
           type="button"
           disabled={!armed || !allowed.length}
           onClick={() => {
+            answeredNotice();
             const rest = hosts.filter((h) => !allowed.includes(h));
             askNetwork({ allow: [...allowed] }, rest);
           }}
@@ -212,7 +250,10 @@ function Hosts({ hosts }: { hosts: readonly string[] }) {
           type="button"
           variant="outline"
           disabled={!armed}
-          onClick={() => keepBlocked(hosts)}
+          onClick={() => {
+            answeredNotice();
+            keepBlocked(hosts);
+          }}
         >
           {several ? "Keep all blocked" : "Keep blocked"}
         </Button>
@@ -235,7 +276,9 @@ export function NetworkNotice() {
       aria-label="Network of the screen"
     >
       <Glyph name="lock" />
-      <div>{change ? <Change change={change} /> : <Hosts hosts={hosts} />}</div>
+      <div>
+        {change ? <Change change={change} /> : <Hosts blocked={hosts} />}
+      </div>
     </div>
   );
 }

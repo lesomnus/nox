@@ -35,10 +35,8 @@ test("shows no letters that could mislead further", () => {
 });
 
 test("says when it is not a website", () => {
-  expect(readHost("localhost:4000").about).toBe(
-    "a program on this computer, at port 4000",
-  );
-  expect(readHost("127.0.0.1").about).toBe("a program on this computer");
+  expect(readHost("localhost:4000").about).toBe("this computer, port 4000");
+  expect(readHost("127.0.0.1").about).toBe("this computer");
   expect(readHost("192.168.0.7:81").about).toMatch(/your own network/);
   expect(readHost("8.8.8.8").about).toMatch(/^an IP address,/);
 });

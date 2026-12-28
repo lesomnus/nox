@@ -43,6 +43,8 @@ export type AboutNetwork = {
   network: FrameNetwork;
   /** Hosts that the configuration lists, also if the mode does not let them through. */
   listedHosts: readonly string[];
+  /** Nobody has chosen the mode. */
+  usualNetwork: boolean;
 };
 type Settings = Pick<StudioConfig, "frameNetwork" | "frameHosts">;
 
@@ -86,9 +88,17 @@ export class ScreenNetwork {
   }
 
   about(): AboutNetwork {
+    const { frameNetwork: mode, frameHosts = [] } = this.settings;
+    const { NOX_STUDIO_FRAME_NETWORK, NOX_STUDIO_FRAME_HOSTS } = this.variables;
     return {
       network: this.now,
-      listedHosts: frameNetwork("listed", this.settings.frameHosts).hosts,
+      listedHosts: frameNetwork("listed", frameHosts).hosts,
+      usualNetwork: !(
+        mode ||
+        frameHosts.length ||
+        NOX_STUDIO_FRAME_NETWORK ||
+        NOX_STUDIO_FRAME_HOSTS
+      ),
     };
   }
 

@@ -312,75 +312,109 @@ export default () => <Stack gap={12} padding={24}>
   });
 });
 
-test("the screen's code reaches neither the session nor the edit server", async ({
-  studio,
-  page,
-}) => {
-  const key = await page.evaluate(() =>
-    sessionStorage.getItem("nox-studio-session"),
-  );
-  expect(key).toBeTruthy();
-  const frame = await frameOf(studio);
-  const { origin } = new URL(studio.url);
-  const state = process.env.NOX_STUDIO_STATE_DIR!;
-  const found = await frame.evaluate(
-    async ({ origin, state }) => {
-      const attempt = async (run: () => unknown) => {
-        try {
-          return JSON.stringify(await run()) ?? "nothing";
-        } catch (e) {
-          return `refused: ${(e as Error).name}`;
-        }
-      };
-      const status = async (url: string, init?: RequestInit) =>
-        (await fetch(url, init)).status;
-      const connects = (url: string) =>
-        new Promise((resolve) => {
-          const socket = new WebSocket(url);
-          socket.onopen = () => resolve("open");
-          socket.onerror = () => resolve("closed");
-        });
-      const json = {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: "{}",
-      };
-      const { host } = new URL(origin);
-      return {
-        own: JSON.stringify([{ ...sessionStorage }, { ...localStorage }]),
-        parentStorage: await attempt(() => parent.sessionStorage.length),
-        parentDocument: await attempt(() => parent.document.title),
-        ownServer: await attempt(() => status("/__nox/server/rpc", json)),
-        ownSocket: await attempt(() =>
-          connects(`ws://${location.host}/__nox/server/events`),
-        ),
-        ownScreens: await attempt(() => status("/__nox/screens", json)),
-        ownAgent: await attempt(() => status("/__nox/agent/chats")),
-        server: await attempt(() => status(`${origin}/__nox/server/rpc`, json)),
-        socket: await attempt(() =>
-          connects(`ws://${host}/__nox/server/events`),
-        ),
-        contact: await attempt(() => status(`/@fs${state}/agent.json`)),
-      };
-    },
-    { origin, state },
-  );
-  expect(found.own).not.toContain(key);
-  expect(found).toEqual({
-    own: "[{},{}]",
-    parentStorage: "refused: SecurityError",
-    parentDocument: "refused: SecurityError",
-    ownServer: "403",
-    ownSocket: '"closed"',
-    ownScreens: "403",
-    ownAgent: "403",
-    server: "refused: TypeError",
-    socket: '"closed"',
-    contact: "403",
+test.describe("without the help of a network policy", () => {
+  test.use({ network: "open" });
+
+  test("the screen's code reaches neither the session nor the edit server", async ({
+    studio,
+    page,
+  }) => {
+    const key = await page.evaluate(() =>
+      sessionStorage.getItem("nox-studio-session"),
+    );
+    expect(key).toBeTruthy();
+    const frame = await frameOf(studio);
+    const { origin } = new URL(studio.url);
+    const state = process.env.NOX_STUDIO_STATE_DIR!;
+    const found = await frame.evaluate(
+      async ({ origin, state }) => {
+        const attempt = async (run: () => unknown) => {
+          try {
+            return JSON.stringify(await run()) ?? "nothing";
+          } catch (e) {
+            return `refused: ${(e as Error).name}`;
+          }
+        };
+        const status = async (url: string, init?: RequestInit) =>
+          (await fetch(url, init)).status;
+        const connects = (url: string) =>
+          new Promise((resolve) => {
+            const socket = new WebSocket(url);
+            socket.onopen = () => resolve("open");
+            socket.onerror = () => resolve("closed");
+          });
+        const json = {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: "{}",
+        };
+        const { host } = new URL(origin);
+        return {
+          own: JSON.stringify([{ ...sessionStorage }, { ...localStorage }]),
+          parentStorage: await attempt(() => parent.sessionStorage.length),
+          parentDocument: await attempt(() => parent.document.title),
+          ownServer: await attempt(() => status("/__nox/server/rpc", json)),
+          ownSocket: await attempt(() =>
+            connects(`ws://${location.host}/__nox/server/events`),
+          ),
+          ownScreens: await attempt(() => status("/__nox/screens", json)),
+          ownAgent: await attempt(() => status("/__nox/agent/chats")),
+          server: await attempt(() =>
+            status(`${origin}/__nox/server/rpc`, json),
+          ),
+          socket: await attempt(() =>
+            connects(`ws://${host}/__nox/server/events`),
+          ),
+          contact: await attempt(() => status(`/@fs${state}/agent.json`)),
+        };
+      },
+      { origin, state },
+    );
+    expect(found.own).not.toContain(key);
+    expect(found).toEqual({
+      own: "[{},{}]",
+      parentStorage: "refused: SecurityError",
+      parentDocument: "refused: SecurityError",
+      ownServer: "403",
+      ownSocket: '"closed"',
+      ownScreens: "403",
+      ownAgent: "403",
+      server: "refused: TypeError",
+      socket: '"closed"',
+      contact: "403",
+    });
+    // The page that runs the screen has no copy on Studio's own origin.
+    const copy = await page.request.get(`${origin}/src/frame/frame.html`);
+    expect(copy.status()).toBe(404);
   });
-  // The page that runs the screen has no copy on Studio's own origin.
-  const copy = await page.request.get(`${origin}/src/frame/frame.html`);
-  expect(copy.status()).toBe(404);
+
+  test("only Studio can frame the screen, and nobody can frame Studio", async ({
+    studio,
+    page,
+  }) => {
+    const { origin, port } = new URL(studio.url);
+    const studioPage = await page.request.get(origin);
+    expect(studioPage.headers()).toMatchObject({
+      "content-security-policy": "frame-ancestors 'self'",
+      "x-frame-options": "SAMEORIGIN",
+    });
+    const screen = await page.request.get(origin, {
+      headers: { host: `screen.localhost:${port}`, accept: "text/html" },
+    });
+    const policy = screen.headers()["content-security-policy"];
+    expect(policy).toContain(`frame-ancestors http://127.0.0.1:${port}`);
+    expect(policy).not.toContain("*");
+    // A page of another origin gets an error in place of Studio.
+    const frame = await frameOf(studio);
+    await frame.evaluate((url) => {
+      const iframe = document.createElement("iframe");
+      iframe.src = url;
+      document.body.append(iframe);
+    }, origin);
+    await page.waitForTimeout(1000);
+    const [inner] = frame.childFrames();
+    expect(inner.url()).not.toBe(origin + "/");
+  });
 });
 
 test.describe("the files", () => {
@@ -494,34 +528,6 @@ test("only a page of Studio can make Vite open an editor", async ({
   expect(
     await status({ host: "example.com", "sec-fetch-site": "same-origin" }),
   ).toBe(403);
-});
-
-test("only Studio can frame the screen, and nobody can frame Studio", async ({
-  studio,
-  page,
-}) => {
-  const { origin, port } = new URL(studio.url);
-  const studioPage = await page.request.get(origin);
-  expect(studioPage.headers()).toMatchObject({
-    "content-security-policy": "frame-ancestors 'self'",
-    "x-frame-options": "SAMEORIGIN",
-  });
-  const screen = await page.request.get(origin, {
-    headers: { host: `screen.localhost:${port}`, accept: "text/html" },
-  });
-  const policy = screen.headers()["content-security-policy"];
-  expect(policy).toContain(`frame-ancestors http://127.0.0.1:${port}`);
-  expect(policy).not.toContain("*");
-  // A page of another origin gets an error in place of Studio.
-  const frame = await frameOf(studio);
-  await frame.evaluate((url) => {
-    const iframe = document.createElement("iframe");
-    iframe.src = url;
-    document.body.append(iframe);
-  }, origin);
-  await page.waitForTimeout(1000);
-  const [inner] = frame.childFrames();
-  expect(inner.url()).not.toBe(origin + "/");
 });
 
 test("the canvas moves while the pointer is over the running app", async ({

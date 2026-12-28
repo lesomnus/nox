@@ -50,7 +50,7 @@ export function readHost(raw: string): HostName {
   if (isThisComputer(name))
     return {
       raw,
-      about: `a program on this computer${port ? `, at port ${port}` : ""}`,
+      about: `this computer${port ? `, port ${port}` : ""}`,
     };
   if (/^\d+(\.\d+){3}$/.test(name))
     return {

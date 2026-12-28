@@ -79,6 +79,9 @@ const press = (studio: Studio) =>
 const frameOf = async (studio: Studio) =>
   (await (await studio.node(0).elementHandle())!.ownerFrame())!;
 
+// How to read these questions does not depend on a policy, and what was allowed has to arrive.
+test.use({ network: "open" });
+
 test("code that talks to somebody needs a tick that names them", async ({
   studio,
   page,

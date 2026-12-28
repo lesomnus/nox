@@ -15,6 +15,7 @@ import { getSession, notify } from "./store";
 
 const KEPT = "nox-studio-kept-hosts";
 const RAN = "nox-studio-assistant-ran";
+const TOLD = "nox-studio-told-network";
 
 /** A change that the person asked for and that is not done yet. */
 export type NetworkChange = {
@@ -31,6 +32,8 @@ export type NetworkChange = {
 type State = {
   /** Hosts that stay blocked without another question, until the tab is closed. */
   kept: readonly string[];
+  /** The person has answered a notice that said what is new about the network. */
+  told: boolean;
   change?: NetworkChange;
 };
 
@@ -42,7 +45,7 @@ function restored(): readonly string[] {
     return [];
   }
 }
-let state: State = { kept: restored() };
+let state: State = { kept: restored(), told: !!localStorage.getItem(TOLD) };
 const listeners = new Set<() => void>();
 function set(next: Partial<State>) {
   state = { ...state, ...next };
@@ -59,8 +62,14 @@ const subscribe = (notify: () => void) => {
 export const useNetworkState = () =>
   useSyncExternalStore(subscribe, () => state);
 
-export const keepBlocked = (hosts: readonly string[]) =>
+export function keepBlocked(hosts: readonly string[]) {
   setKept([...new Set([...state.kept, ...hosts])]);
+}
+/** Whoever has answered the first notice knows what it is about. */
+export function answeredNotice() {
+  localStorage.setItem(TOLD, "1");
+  set({ told: true });
+}
 /** Has the notice ask about a host again. */
 export const askAgain = (host: string) =>
   setKept(state.kept.filter((h) => h !== host));
