@@ -38,6 +38,13 @@ export default function Welcome() {
 	)
 }
 `;
+// Another screen with a style sheet of its own.
+const other = `import styles from './other.module.css'
+
+export default function Other() {
+	return <main className={styles.other}>Other</main>
+}
+`;
 const files = {
   css: "src/screens/welcome.module.css",
   screen: "src/screens/welcome.tsx",
@@ -46,7 +53,11 @@ test.use({
   example: {
     name: "studio-app",
     screen: "src/screens/account.tsx",
-    files: { [files.css]: css, [files.screen]: screen },
+    files: {
+      ...{ [files.css]: css, [files.screen]: screen },
+      "src/screens/other.module.css": ".other {\n\tpadding: 9px;\n}\n",
+      "src/screens/other.tsx": other,
+    },
   },
 });
 const widen = ({ page }: Studio, width: string) =>
@@ -137,10 +148,14 @@ test("a screen that comes back has no conditions from being turned off", async (
   const { page } = studio;
   await open(studio, "welcome");
   const notice = studio.screen().getByText("Notice");
-  await expect(notice).toHaveCSS("padding-top", /px/);
-  // The style sheet of the screen before stays in the page, and is off here.
-  await open(studio, "orders");
-  await expect(studio.screen().getByText("Notice")).toHaveCount(0);
+  await expect(notice).toHaveCSS("padding-top", /18px|32px/);
+  // The style sheet of the screen before stays in the page and is off here, while the rules are
+  // read again because of the new one.
+  await open(studio, "other");
+  await expect(studio.screen().getByText("Other")).toHaveCSS(
+    "padding-top",
+    "9px",
+  );
   await expect
     .poll(() =>
       studio
