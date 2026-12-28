@@ -37,7 +37,7 @@ import { Markdown } from "./markdown";
 import { isLost, LostActions } from "./lost";
 import { agreedTo, asksFor, Reach, TICK_FIRST, useUnanswered } from "./reach";
 import { errorsIn, SaveButton, TypeErrors } from "./type-errors";
-import { endOf, kindsOf, placesOf } from "./words";
+import { beyond, endOf, kindsOf, placesOf } from "./words";
 
 export const useServer = () => useServerState(getSession().client);
 export const pathIn = (state: ServerState | undefined) => (document: string) =>
@@ -531,8 +531,9 @@ export function RunCard({ task }: { task: TaskWithDrafts }) {
 export function ScopeRequest({ task }: { task: TaskWithDrafts }) {
   const state = useServer();
   const expansion = task.expansion!;
-  const kinds = kindsOf(expansion);
-  const places = placesOf(expansion, pathIn(state));
+  const more = beyond(expansion, task);
+  const kinds = kindsOf(more);
+  const places = placesOf(more, pathIn(state));
   return (
     <Card
       icon={<Glyph name="lock" size={14} />}

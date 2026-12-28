@@ -83,6 +83,10 @@ pub struct Studio {
     pub held: Shared<HashMap<String, (u32, HashSet<String>)>>,
     /// The last check of types took too long.
     pub slow: AtomicBool,
+    /// What the browser found last about the layout of a document.
+    pub layout: Shared<Option<(Value, Value)>>,
+    /// No browser told it in time.
+    pub blind: AtomicBool,
     http: reqwest::Client,
 }
 
@@ -109,6 +113,8 @@ impl Studio {
             edits: Shared::default(),
             held: Shared::default(),
             slow: AtomicBool::new(false),
+            layout: Shared::default(),
+            blind: AtomicBool::new(false),
             // Loopback never needs a proxy, and one must not see the token.
             http: reqwest::Client::builder()
                 .no_proxy()

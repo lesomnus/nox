@@ -10,6 +10,14 @@ What comes after the last tag. Move it into the notes of the next version.
 - **Avatar and name** — An arrangement for the first cell of a members table. `/` finds it as "avatar" and "member".
 - **Checkbox field and Menu field** — Arrangements of a checkbox and of a menu with a label that everybody sees.
 - **New components go to the others** — "Create component…" puts the file in the folder that most components of your app are in, shows its path, and offers the folder of the screen too.
+- **Broken layouts are noticed** — After an edit, the assistant hears from the page if a word breaks in the middle, something is larger than the room around it, or something is cut off, without taking a picture.
+
+## Changed
+
+- To make a new component, the assistant asks for the whole file by itself, in one step.
+- A request for more permissions lists only what is new.
+- The time of a message is the time that the assistant has worked. The wait for you stands apart.
+- The assistant takes no picture while its code may not run, since that would show the version without it.
 
 ## Fixed
 

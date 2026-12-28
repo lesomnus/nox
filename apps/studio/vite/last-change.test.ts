@@ -66,3 +66,13 @@ test("a single change is told of once", async () => {
   await quiet();
   expect(heard).toEqual(["alone"]);
 });
+
+test("the same content saved again is no second change", async () => {
+  await quiet();
+  heard.length = 0;
+  writeFileSync(file, "same");
+  await next("same");
+  writeFileSync(file, "same");
+  await quiet();
+  expect(heard).toEqual(["same"]);
+});

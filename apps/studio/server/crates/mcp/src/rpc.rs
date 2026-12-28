@@ -190,6 +190,8 @@ async fn call(studio: &Arc<Studio>, params: &Value) -> Result<Value, RpcError> {
     studio.touch();
     let outcome = if studio.is_chat() && name == patience::SCOPE {
         patience::ask(studio, arguments).await
+    } else if studio.is_chat() && name == patience::EDIT {
+        patience::edit(studio, arguments).await
     } else {
         tools::call(studio, name, arguments).await
     };
