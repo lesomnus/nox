@@ -191,3 +191,41 @@ it("is quick with a large screen", () => {
   expect(Math.min(...times)).toBeLessThan(5000);
   // Most of it goes into reading the two screens.
 }, 60_000);
+
+it("puts a layer back behind the text that it stood after", () => {
+  const layers = (body: string) =>
+    inspect(`export default () => (<div>${body}</div>);`, "a.tsx").model.layers;
+  const placeOf = (before: string, after: string) => {
+    const found = layerChanges(layers(before), layers(after)).find(
+      (c) => c.kind === "moved" || c.kind === "removed",
+    )!;
+    return found.home?.index ?? found.index;
+  };
+  const aside = "<hr /><section><i>Aside</i></section>";
+  // Into another container.
+  expect(
+    placeOf(
+      `<p>Hello <b>you</b></p>${aside}`,
+      "<p>Hello </p><hr /><section><i>Aside</i><b>you</b></section>",
+    ),
+  ).toBe(1);
+  expect(
+    placeOf(
+      `<p><u>A</u> and <b>you</b> too <s>B</s></p>${aside}`,
+      "<p><u>A</u> and <s>B</s></p><hr /><section><i>Aside</i><b>you</b></section>",
+    ),
+  ).toBe(2);
+  // In the same one, where it takes a place itself.
+  const card = "<section><i>A</i></section>";
+  expect(placeOf(`Hello <b>you</b>${card}`, `Hello ${card}<b>you</b>`)).toBe(1);
+  expect(placeOf(`${card}Hello <b>you</b>`, `<b>you</b>${card}Hello`)).toBe(3);
+  // The text went as well.
+  expect(
+    placeOf(
+      `<p>Hello <b>you</b></p>${aside}`,
+      "<p></p><hr /><section><i>Aside</i><b>you</b></section>",
+    ),
+  ).toBe(0);
+  expect(placeOf("Hello <b>you</b>", "Hello")).toBe(1);
+  expect(placeOf("<b>you</b> Hello", "Hello")).toBe(0);
+});

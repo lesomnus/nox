@@ -333,6 +333,48 @@ function moversOf(after: Tree[], order: Map<Tree, number>) {
   return moved;
 }
 
+const placed = (trees: readonly Tree[]) =>
+  trees.filter((t) => t.layer.index !== undefined);
+/** How many texts stood right before a layer, after the last one that is still there. */
+function textsBefore(a: Tree, stays: (b: Tree) => boolean) {
+  // `index` counts texts as well, which are no layers.
+  const own = a.layer.index ?? 0;
+  const earlier = placed(a.parent!.children).filter(
+    (t) => t.layer.index! < own,
+  );
+  const isHere = (t: Tree) =>
+    (t.twin ? [t] : keptIn(t)).some((k) => stays(k.twin!));
+  const last = earlier.findLastIndex(isHere);
+  const from = last < 0 ? 0 : earlier[last].layer.index! + 1;
+  return own - from - (earlier.length - 1 - last);
+}
+/** The texts of a container after its last layer. */
+function textsAtEnd({ fields }: Layer) {
+  const parts = fields.filter((f) => /^content\.\d+$/.test(f.name));
+  if (!parts.length)
+    return fields.some((f) => f.name === "content" && f.value) ? 1 : 0;
+  return parts.length - 1 - parts.findLastIndex((f) => f.value === undefined);
+}
+/** The place behind so many texts, or behind those that are left of them. */
+function afterTexts(
+  home: Tree,
+  from: number,
+  texts: number,
+  stays: (b: Tree) => boolean,
+) {
+  const at = new Map(placed(home.children).map((t) => [t.layer.index!, t]));
+  const end = Math.max(-1, ...at.keys()) + 1 + textsAtEnd(home.layer);
+  let place = from;
+  for (let i = from; i < end && texts > 0; i++) {
+    const tree = at.get(i);
+    if (tree?.twin && stays(tree)) break;
+    if (tree) continue;
+    place = i + 1;
+    texts--;
+  }
+  return place;
+}
+
 /**
  * The layers that are new, gone, somewhere else or different from an earlier version. One that is
  * new or gone stands for everything inside it that is not in both versions.
@@ -358,7 +400,9 @@ export function layerChanges(
         return first && stays(first) && order.get(first.twin!)! < order.get(a)!;
       })
       .at(-1);
-    return { node: home.layer.id, index: last ? last.layer.index! + 1 : 0 };
+    const from = last ? last.layer.index! + 1 : 0;
+    const texts = textsBefore(a, stays);
+    return { node: home.layer.id, index: afterTexts(home, from, texts, stays) };
   };
 
   const gone = new Map<string, LayerChange[]>();
