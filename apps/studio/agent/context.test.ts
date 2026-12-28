@@ -18,7 +18,11 @@ it("tells every component with its properties in a small text", () => {
   expect(text).toMatch(
     /- Dialog .*\bopen\b.*in code .*onClose: `\(\) => void`/,
   );
-  expect(text).toContain("space (xs, sm, md, lg, xl)");
+  expect(text).toContain("space (xs=4, sm=8, md=12, lg=16, xl=24)");
+  // The names alone, if the catalog is of a version that has no sizes.
+  expect(catalogText({ ...catalog, sizes: undefined })).toContain(
+    "space (xs, sm, md, lg, xl)",
+  );
   // What a preset adds, without the texts in it.
   expect(text).toContain('- column: `<Stack gap="sm" />`');
   expect(text).toMatch(/- card: `<Box .*\/>` with Stack, Text/);

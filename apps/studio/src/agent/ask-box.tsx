@@ -43,7 +43,13 @@ import { MarksToggle } from "./banner";
 import { ChangeInBox } from "./change-card";
 import { Inline, Markdown } from "./markdown";
 import { firstSentence } from "./prose";
-import { Elapsed, idsNow, openRequest, statusOf, useRecall } from "./progress";
+import {
+  idsNow,
+  openRequest,
+  statusOf,
+  TurnClock,
+  useRecall,
+} from "./progress";
 import {
   askId,
   closeAsk,
@@ -297,7 +303,7 @@ function Working({
   task: TaskWithDrafts | undefined;
 }) {
   const last = turn?.parts.at(-1);
-  const asking = turn && openRequest(turn);
+  const asking = !!turn && (!!openRequest(turn) || turn.waitsSince !== null);
   const streams = !!turn?.thought.trim() || last?.type === "text";
   return (
     <>
@@ -311,7 +317,7 @@ function Working({
         >
           {turn ? statusOf(turn) : "Starting…"}
         </span>
-        {turn && <Elapsed since={asking ? asking.at : turn.startedAt} />}
+        {turn && <TurnClock turn={turn} />}
         {turn && chat && (
           <StopButton
             asks={!!task?.expansion}

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import type { ChatTurn, Places } from "../client";
+import { workedUntil, type ChatTurn, type Places } from "../client";
 import { current } from "../state/store";
 import { isHandedIn, latestThought } from "./prose";
 import { earlierPrompts } from "./state";
@@ -22,6 +22,7 @@ export function statusOf(turn: ChatTurn) {
   if (status === "stopping") return "Stopping…";
   const asking = openRequest(turn);
   if (asking) return `Waiting for you to allow ${asking.asks}`;
+  if (turn.waitsSince !== null) return "Waiting for you to allow more";
   const last = parts.at(-1);
   if (last?.type === "text" && !thought.trim()) return lastLine(last.text);
   if (isHandedIn(turn)) return "The draft is ready";
@@ -51,7 +52,25 @@ export function timeText(ms: number) {
     ? `${seconds} s`
     : `${Math.floor(seconds / 60)} min ${seconds % 60} s`;
 }
-/** How long the agent has been at work. Nothing reads it out, since it changes all the time. */
+/** How long a turn took, with the waits for the person apart. */
+export function tookText(turn: ChatTurn) {
+  const { endedAt, waited } = turn;
+  const worked = endedAt === null ? null : workedUntil(turn, endedAt);
+  if (worked === null) return;
+  return waited < 1000
+    ? timeText(worked)
+    : `${timeText(worked)}, and ${timeText(waited)} waiting for you`;
+}
+/** How long the agent is at work, or waits for the person if it does. */
+export function TurnClock({ turn }: { turn: ChatTurn }) {
+  const { startedAt, waited, waitsSince } = turn;
+  return (
+    <Elapsed
+      since={waitsSince ?? (startedAt === null ? null : startedAt + waited)}
+    />
+  );
+}
+/** The time since a moment. Nothing reads it out, since it changes all the time. */
 export function Elapsed({ since }: { since: number | null | undefined }) {
   const [now, setNow] = useState(Date.now);
   useEffect(() => {

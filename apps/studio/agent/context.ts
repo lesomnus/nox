@@ -26,6 +26,8 @@ type Component = {
 export type CatalogFile = {
   module: string;
   tokens: Record<string, string[]>;
+  /** What tokens for lengths are in pixels. */
+  sizes?: Record<string, Record<string, number>>;
   components: Component[];
   presets?: {
     name: string;
@@ -59,7 +61,7 @@ function presetText({ name, component = "", template = "", starter }: Preset) {
 
 /** Every component with its properties and what they take, in about three thousand tokens. */
 export function catalogText(catalog: CatalogFile) {
-  const { module, tokens, components, project } = catalog;
+  const { module, tokens, sizes = {}, components, project } = catalog;
   // The others are components under their own names.
   const presets = (catalog.presets ?? []).filter((p) => /\./.test(p.name));
   const box = components.find((c) => c.name === "Box")?.fields ?? [];
@@ -102,8 +104,16 @@ Each with its properties; \`studio_catalog\` has their limits and details. SIZIN
 
 ${components.map(line).join("\n")}
 
-Design tokens, for the properties that take them: ${Object.entries(tokens)
-    .map(([kind, names]) => `${kind} (${names.join(", ")})`)
+Design tokens, for the properties that take them${catalog.sizes ? ", with their pixels unless the app has a theme of its own" : ""}: ${Object.entries(
+    tokens,
+  )
+    .map(([kind, names]) => {
+      const size = (name: string) => sizes[kind]?.[name];
+      const all = names.map((name) =>
+        size(name) === undefined ? name : `${name}=${size(name)}`,
+      );
+      return `${kind} (${all.join(", ")})`;
+    })
     .join("; ")}.
 ${presets.length ? `\n\`insert\` also takes presets, with \`${PRESET}\` in front of the name. What each adds:\n\n${presets.map(presetText).join("\n")}\n` : ""}${
     project?.components.length

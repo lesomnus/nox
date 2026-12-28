@@ -1,12 +1,22 @@
-import { statSync } from "node:fs";
+import { readFileSync, statSync } from "node:fs";
 import type { ViteDevServer } from "vite";
 
 /** Vite's watcher keeps quiet about a file for 50 ms after it told of a change. */
 const QUIET_MS = 50;
 
+/** Larger files are told apart by their time, because reading them takes long. */
+const READ_MAX = 1024 * 1024;
+
+/** What is in a file, so that saving the same again is no change. */
 function stampOf(file: string) {
-  const now = statSync(file, { throwIfNoEntry: false });
-  return now && `${now.mtimeMs} ${now.size} ${now.ino}`;
+  try {
+    const { mtimeMs, size } = statSync(file);
+    return size > READ_MAX
+      ? `${mtimeMs} ${size}`
+      : readFileSync(file, "latin1");
+  } catch {
+    return undefined;
+  }
 }
 
 /**
@@ -23,7 +33,7 @@ export function hearLastChange({ watcher }: Pick<ViteDevServer, "watcher">) {
       waiting.delete(file);
       const now = stampOf(file);
       // The watcher tells by itself that a file is gone.
-      if (!before || !now || before === now) return;
+      if (before === undefined || now === undefined || before === now) return;
       watcher.emit("change", file);
       watcher.emit("all", "change", file);
     }, QUIET_MS + 10);

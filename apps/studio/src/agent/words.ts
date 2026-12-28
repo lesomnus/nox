@@ -27,6 +27,33 @@ export function kindsOf({
   ];
 }
 
+/** What a scope has that another does not. */
+export function beyond(wanted: Permissions, has: Permissions): Permissions {
+  const more = <T>(all: readonly T[], old: readonly T[]) =>
+    all.filter((one) => !old.includes(one));
+  const parts = ["components", "functions", "jsx"] as const;
+  const targets = wanted.targets.flatMap((target) => {
+    const known = has.targets.filter((t) => t.document === target.document);
+    const isWhole = (t: typeof target) => parts.every((p) => !t[p]?.length);
+    if (known.some(isWhole)) return [];
+    if (isWhole(target)) return [target];
+    const next = { ...target };
+    for (const part of parts)
+      if (next[part])
+        next[part] = more(
+          next[part],
+          known.flatMap((t) => t[part] ?? []),
+        );
+    return isWhole(next) ? [] : [next];
+  });
+  return {
+    targets,
+    operations: more(wanted.operations, has.operations),
+    code: more(wanted.code, has.code),
+    imports: has.imports.includes("*") ? [] : more(wanted.imports, has.imports),
+  };
+}
+
 /** Where a scope applies, one entry per file. */
 export function placesOf(
   { targets }: Pick<Permissions, "targets">,

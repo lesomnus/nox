@@ -10,6 +10,8 @@ export type Seen = {
   shows_your_draft: boolean;
   not_your_version_of?: string[];
   cut_off_right?: string[];
+  broken_words?: string[];
+  past_their_parent?: string[];
   classes_without_css?: string[];
   note?: string;
   /** The color at a place of the picture. */

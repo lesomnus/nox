@@ -10,6 +10,14 @@ What comes after the last tag. Move it into the notes of the next version.
 - **Marks for changes in other files** — A draft that changes something inside of a component, or a rule of a style sheet, has marks on the layers that look different by it. A click opens the component at the change, or shows the rule. What no layer can show is told in words.
 - The canvas brings the layer into view that a request changed, if it is a single one.
 - **Avatar and name** — An arrangement for the first cell of a members table. `/` finds it as "avatar" and "member".
+- **Broken layouts are noticed** — After an edit, the assistant hears from the page if a word breaks in the middle, something is larger than the room around it, or something is cut off, without taking a picture.
+
+## Changed
+
+- To make a new component, the assistant asks for the whole file by itself, in one step.
+- A request for more permissions lists only what is new.
+- The time of a message is the time that the assistant has worked. The wait for you stands apart.
+- The assistant takes no picture while its code may not run, since that would show the version without it.
 
 ## Fixed
 
