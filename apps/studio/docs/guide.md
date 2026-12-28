@@ -103,6 +103,18 @@ A drag is saved when you release it. `Esc` cancels it. A field that is grey and 
 
 With several elements selected, you change all of them. **Mixed** marks what differs.
 
+### Align
+
+Select elements and press `Alt+A`, `Alt+H` or `Alt+D` to align them left, in the middle or right, and `Alt+W`, `Alt+V` or `Alt+S` for the top, the middle or the bottom. `Alt+Shift+H` and `Alt+Shift+V` distribute them.
+
+A container decides where the elements in it are, so Studio changes what the container says and writes no positions:
+
+- **Everything in a Stack, a Grid or a flex or grid element** — Its **Align** or **Justify** changes, which is what the control **Alignment** in Properties does.
+- **Some of it** — Those elements get an **Align self** or, in a grid, a **Justify self**. Along the direction of a Stack there is no such thing. Studio then says so.
+- **In anything else**, such as a Box, nothing is aligned. Press `Shift+A` to put a Stack around it first.
+
+Distributing puts the free space between the elements, so it needs all of them, and a container that is larger than they are.
+
 ### Give another element the same look
 
 `Ctrl+Alt+C` copies the properties of an element, and `Ctrl+Alt+V` gives them to everything that is selected, in one step. Both are in the menu of a right click, too. It works from one screen to another.
@@ -469,6 +481,14 @@ While the keyboard is on a control in Properties, shortcuts do not change or sel
 | `Ctrl+C / X / V` | Copy, cut and paste                                               |
 | `Ctrl+Alt+C`     | Copy the properties of a layer                                    |
 | `Ctrl+Alt+V`     | Paste them on the selection                                       |
+| `Alt+A`          | Align left                                                        |
+| `Alt+H`          | Align horizontal centers                                          |
+| `Alt+D`          | Align right                                                       |
+| `Alt+W`          | Align top                                                         |
+| `Alt+V`          | Align vertical centers                                            |
+| `Alt+S`          | Align bottom                                                      |
+| `Alt+Shift+H`    | Distribute horizontally                                           |
+| `Alt+Shift+V`    | Distribute vertically                                             |
 | `Ctrl+Shift+L`   | Lock on the canvas, or unlock                                     |
 | `Ctrl+Shift+H`   | Hide while designing, or show                                     |
 | `Ctrl+D`         | Duplicate                                                         |

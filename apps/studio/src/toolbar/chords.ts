@@ -1,3 +1,5 @@
+import { align } from "../canvas/align";
+import { alignments } from "../state/align";
 import { toggleHidden, toggleLocked } from "../state/aside";
 import { onSelection } from "../state/store";
 import { copyProperties, pasteProperties } from "../state/properties";
@@ -26,6 +28,12 @@ const chords: Readonly<Record<string, () => unknown>> = {
   "Mod+Alt+KeyV": pasteProperties,
   "Mod+Shift+KeyL": () => toggleLocked(),
   "Mod+Shift+KeyH": () => toggleHidden(),
+  ...Object.fromEntries(
+    alignments.map(({ keys, ...alignment }) => [
+      [...keys.slice(0, -1), `Key${keys.at(-1)}`].join("+"),
+      () => align(alignment),
+    ]),
+  ),
 };
 /** The action for a press, or undefined if it is none of these. */
 export function chordAction(e: Press): (() => unknown) | undefined {

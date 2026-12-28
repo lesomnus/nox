@@ -31,6 +31,7 @@ import {
   unwrapSelection,
   wrapSelection,
 } from "../state/actions";
+import { alignments, nameOfAlign } from "../state/align";
 import { isLockedLayer } from "../state/aside";
 import { copySelection, cutSelection, paste } from "../state/clipboard";
 import { chordAction } from "./chords";
@@ -129,6 +130,10 @@ export const shortcuts: { group: string; keys: [string[], string][] }[] = [
       [[mod, "C / X / V"], "Copy, cut and paste"],
       [[mod, "Alt", "C"], "Copy the properties of a layer"],
       [[mod, "Alt", "V"], "Paste them on the selection"],
+      ...alignments.map(({ keys, ...alignment }): [string[], string] => [
+        keys,
+        nameOfAlign(alignment),
+      ]),
       [[mod, "Shift", "L"], "Lock on the canvas, or unlock"],
       [[mod, "Shift", "H"], "Hide while designing, or show"],
       [[mod, "D"], "Duplicate"],

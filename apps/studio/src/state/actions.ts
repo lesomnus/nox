@@ -14,6 +14,8 @@ import {
   pasteFromMenu,
   writeClipboard,
 } from "./clipboard";
+import { align } from "../canvas/align";
+import { alignments, nameOfAlign } from "./align";
 import { canBecome, componentOf, kindsFor, refusal } from "./nesting";
 import {
   isAllHidden,
@@ -183,6 +185,8 @@ export function selectParent() {
 export type Action = ActionMenuItem & {
   /** Why it does nothing now, which it says when somebody runs it. */
   problem?: string;
+  /** Only for the quick actions, because a menu would get too long. */
+  searched?: true;
 };
 const apart = "Select elements that are next to each other.";
 
@@ -427,6 +431,16 @@ export function selectionActions(): { label: string; items: Action[] }[] {
     },
     {
       label: "",
+      items: alignments.map(({ keys, ...alignment }) => ({
+        label: nameOfAlign(alignment),
+        shortcut: keys,
+        searched: true,
+        disabled: locked || !layer,
+        run: () => void align(alignment),
+      })),
+    },
+    {
+      label: "",
       items: [
         { label: "Copy as TSX", disabled: !layer, run: () => void copyAsTsx() },
         {
@@ -441,19 +455,24 @@ export function selectionActions(): { label: string; items: Action[] }[] {
 
 /** The same for a menu. What cannot be done now is disabled there, with the reason right below. */
 export const menuActions = () =>
-  selectionActions().map(({ label, items }) => ({
-    label,
-    items: items.flatMap(({ problem, ...item }): ActionMenuItem[] =>
-      problem
-        ? [
-            { ...item, disabled: true },
-            {
-              label: problem,
-              className: "menu-reason",
-              disabled: true,
-              run: () => {},
-            },
-          ]
-        : [item],
-    ),
-  }));
+  selectionActions()
+    .map(({ label, items }) => ({
+      label,
+      items: items.flatMap(
+        ({ problem, searched, ...item }): ActionMenuItem[] =>
+          searched
+            ? []
+            : problem
+              ? [
+                  { ...item, disabled: true },
+                  {
+                    label: problem,
+                    className: "menu-reason",
+                    disabled: true,
+                    run: () => {},
+                  },
+                ]
+              : [item],
+      ),
+    }))
+    .filter(({ items }) => items.length > 0);
