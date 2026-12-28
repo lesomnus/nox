@@ -14,7 +14,7 @@ import { valid } from "../source/value";
 import { isPrimitive, sourceName, toSource } from "./html";
 import { attributesOf } from "./lint";
 import { splitName } from "./parts";
-import { borderOf, joinBorder } from "./shorthand";
+import { borderOf, joinBorder, wordsOf } from "./shorthand";
 import { childrenOf, parentOf, subtreeEnd } from "./tree";
 
 /*
@@ -30,6 +30,7 @@ import { childrenOf, parentOf, subtreeEnd } from "./tree";
  *   that the element does not have yet, such as a utility, would be another suggestion of this kind.
  * - `wrapper`: a container that does nothing.
  * - `repeat`: the same raw value or `style` on several layers.
+ * - `override`: a `style` against the look that a component brings, or a margin next to a `gap`.
  */
 export type FindingKind =
   | "token"
@@ -37,7 +38,8 @@ export type FindingKind =
   | "default"
   | "class"
   | "wrapper"
-  | "repeat";
+  | "repeat"
+  | "override";
 /** What the screen shows after a finding is applied. */
 export type Look =
   | "same"
@@ -57,6 +59,8 @@ export type Finding = {
   has: string;
   /** What it could have instead. */
   to?: string;
+  /** What that is in the screen now, such as `16` or `#181818`. */
+  worth?: string;
   /** What does it. Without any, somebody has to decide. */
   commands: NodeCommand[];
   look: Look;
@@ -66,12 +70,16 @@ export type Finding = {
 export const isExact = ({ look, commands }: Finding) =>
   look === "same" && commands.length > 0;
 
+/** What an element gets from the ones around it. */
+export type Around = { color?: Channels; fontSize?: number };
 export type Channels = { r: number; g: number; b: number; a: number };
 export type Context = {
   /** What a token is in the screen now, in pixels. */
   px(kind: ThemeTokenKind, token: string): number | undefined;
   /** A token of the kind `color`, or a color in CSS. */
   color(value: string): Channels | undefined;
+  /** What a layer gets from around it, as measured. Nothing if the frame does not say. */
+  around?(layer: Layer): Around | undefined;
   /** What the classes of an element say, with the names of CSS. The last one counts. */
   declared?(layer: Layer): readonly { name: string; value: string }[];
 };
@@ -101,25 +109,42 @@ export function readColor(css: string): Channels | undefined {
   );
   return { r, g, b, a };
 }
+function lab({ r, g, b }: Channels) {
+  const [R, G, B] = [r, g, b].map((c) => {
+    const v = c / 255;
+    return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
+  });
+  const l = Math.cbrt(0.4122214708 * R + 0.5363325363 * G + 0.0514459929 * B);
+  const m = Math.cbrt(0.2119034982 * R + 0.6806995451 * G + 0.1073969566 * B);
+  const s = Math.cbrt(0.0883024619 * R + 0.2817188376 * G + 0.6299787005 * B);
+  return [
+    0.2104542553 * l + 0.793617785 * m - 0.0040720468 * s,
+    1.9779984951 * l - 2.428592205 * m + 0.4505937099 * s,
+    0.0259040371 * l + 0.7827717662 * m - 0.808675766 * s,
+  ];
+}
 /** How different two colors look, in Oklab. Next to each other, 0.02 can just be seen. */
 export function colorDistance(a: Channels, b: Channels) {
-  const lab = ({ r, g, b }: Channels) => {
-    const [R, G, B] = [r, g, b].map((c) => {
-      const v = c / 255;
-      return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
-    });
-    const l = Math.cbrt(0.4122214708 * R + 0.5363325363 * G + 0.0514459929 * B);
-    const m = Math.cbrt(0.2119034982 * R + 0.6806995451 * G + 0.1073969566 * B);
-    const s = Math.cbrt(0.0883024619 * R + 0.2817188376 * G + 0.6299787005 * B);
-    return [
-      0.2104542553 * l + 0.793617785 * m - 0.0040720468 * s,
-      1.9779984951 * l - 2.428592205 * m + 0.4505937099 * s,
-      0.0259040371 * l + 0.7827717662 * m - 0.808675766 * s,
-    ];
-  };
   const [x, y] = [lab(a), lab(b)];
   return Math.hypot(...x.map((v, i) => v - y[i]), a.a - b.a);
 }
+/** Whether two colors have the same name in everyday words, such as red, or are both gray. */
+function isAlike(a: Channels, b: Channels) {
+  const [x, y] = [a, b].map((c) => {
+    const [, green, blue] = lab(c);
+    return { hue: Math.atan2(blue, green), strong: Math.hypot(green, blue) };
+  });
+  if (x.strong < 0.04 || y.strong < 0.04)
+    return x.strong < 0.04 && y.strong < 0.04 && colorDistance(a, b) < 0.2;
+  const by = Math.abs(x.hue - y.hue);
+  return Math.min(by, 2 * Math.PI - by) < 0.35;
+}
+/** A color by its name, which nobody picked with care. */
+const isNamed = (value: Scalar) =>
+  typeof value === "string" &&
+  /^[a-z]+$/i.test(value) &&
+  !Object.hasOwn(themeTokens.color, value) &&
+  !/^(currentcolor|transparent|inherit|initial|unset|revert)$/i.test(value);
 
 /** How far a value may be from a token that somebody probably meant. */
 const nearPx: Partial<Record<ThemeTokenKind, number>> = {
@@ -129,6 +154,9 @@ const nearPx: Partial<Record<ThemeTokenKind, number>> = {
   iconSize: 2,
 };
 const NEAR_SHARE = 0.25;
+/** The sizes of titles are further apart than those of texts. */
+const nearOf = (kind: ThemeTokenKind, px: number) =>
+  kind === "fontSize" && px > 16 ? 2 : (nearPx[kind] ?? 0);
 const NEAR_COLOR = 0.03;
 /** What each color is for. One that only looks the same would be wrong in the other theme. */
 const roles = {
@@ -179,7 +207,8 @@ function match(
   if (own) return { token: own, look: "same", ties: [] };
   if (kind === "color") {
     const mine =
-      typeof value === "string" && !/var\(|current|inherit/i.test(value)
+      typeof value === "string" &&
+      (isNamed(value) || !/var\(|^[a-z-]+$/i.test(value))
         ? color(value)
         : undefined;
     // Nothing to see is no color of the theme.
@@ -196,8 +225,12 @@ function match(
     const equal = all.filter((t) => t.hex === hex(mine));
     if (equal.length > 1) return { equal: equal.map((t) => t.name) };
     if (equal.length) return { token: equal[0].name, look: "same", ties: [] };
-    const [best] = all;
-    return best && best.distance <= NEAR_COLOR
+    const [nearest] = all;
+    const best =
+      nearest?.distance <= NEAR_COLOR || !isNamed(value)
+        ? nearest
+        : all.find((t) => isAlike(mine, color(t.name)!));
+    return best && (best.distance <= NEAR_COLOR || isNamed(value))
       ? {
           token: best.name,
           look: { from: hex(mine), to: best.hex },
@@ -217,7 +250,7 @@ function match(
   const equal = all.filter((t) => !t.by);
   if (equal.length > 1) return { equal: equal.map((t) => t.name) };
   if (equal.length) return { token: equal[0].name, look: "same", ties: [] };
-  const limit = Math.min(nearPx[kind] ?? 0, mine * NEAR_SHARE);
+  const limit = Math.min(nearOf(kind, mine), mine * NEAR_SHARE);
   // Of two that are as near, what the file uses already, and otherwise the larger one.
   const near = all
     .filter((t) => Math.abs(t.by) <= limit)
@@ -303,12 +336,83 @@ const weights: Readonly<Record<string, string>> = {
   ...{ normal: "regular", bold: "bold" },
   ...{ 400: "regular", 500: "medium", 600: "semibold", 700: "bold" },
 };
+const words: Readonly<Record<string, Readonly<Record<string, Scalar>>>> = {
+  flexWrap: { wrap: true, nowrap: false },
+  textAlign: { left: "start", right: "end" },
+  alignItems: { "flex-start": "start", "flex-end": "end" },
+  justifyContent: { "flex-start": "start", "flex-end": "end" },
+};
 const translated = (member: string, value: Scalar): Scalar | undefined =>
   member === "fontWeight"
     ? weights[String(value)]
-    : member === "flexWrap"
-      ? value === "wrap" || undefined
-      : value;
+    : (words[member]?.[String(value)] ?? value);
+/** What the component does anyway, whatever its properties say. */
+const always: Readonly<Record<string, Readonly<Record<string, string>>>> = {
+  ...Object.fromEntries(
+    boxes.map((name) => [name, { boxSizing: "border-box" }]),
+  ),
+  Stack: { display: "flex", boxSizing: "border-box" },
+  Grid: { display: "grid", boxSizing: "border-box" },
+  Text: { margin: "0", overflowWrap: "break-word" },
+};
+
+/** How large the text of a variant is next to the text around it. */
+const scales: Readonly<Record<string, number>> = {
+  ...{ body: 1, title: 1.5, heading: 1.2, subheading: 1 },
+  ...{ muted: 1, caption: 0.85, mono: 1 },
+};
+const strong = ["title", "heading", "subheading"];
+/** Elements that have a color of the browser, whatever is around them. */
+const colored = /^(a|button|input|select|textarea|mark|option|legend)$/;
+/** The variant of a Text, or nothing if code decides. */
+const variantOf = (layer: Layer) => {
+  const field = fieldOf(layer, "variant");
+  return field?.locked ? undefined : String(field?.value ?? "body");
+};
+/** What the elements around a layer give it, as far as the file tells. */
+function colorAround(
+  layers: readonly Layer[],
+  layer: Layer,
+  { color }: Context,
+): Channels | undefined {
+  // One that others can use may be inside of anything.
+  if (layers.filter((l) => !l.depth).length > 1) return;
+  let at = parentOf(layers, layer.id);
+  if (!at) return;
+  for (; at; at = parentOf(layers, at.id)) {
+    if (!at.html && !isPrimitive(at)) return;
+    if (at.html && colored.test(at.name)) return;
+    if (isSet(at, "className")) return;
+    for (const name of ["style/color", "color"]) {
+      const field = fieldOf(at, name);
+      if (!field || !isSet(at, name)) continue;
+      return literal(field) ? color(String(field.value)) : undefined;
+    }
+    if (at.name === "Text" && /^(muted|caption)$/.test(variantOf(at) ?? ""))
+      return color("muted");
+  }
+  return color("text");
+}
+/** What a text shows without a color or a size of its own. */
+function without(
+  layers: readonly Layer[],
+  layer: Layer,
+  context: Context,
+): Around {
+  if (!layer.html && !isPrimitive(layer)) return {};
+  if (layer.html && colored.test(layer.name)) return {};
+  if (isSet(layer, "className")) return {};
+  const around = context.around?.(layer);
+  const color = around?.color ?? colorAround(layers, layer, context);
+  if (layer.html) return { color };
+  if (layer.name !== "Text") return { color };
+  const variant = variantOf(layer);
+  if (!variant) return {};
+  return {
+    color: /^(muted|caption)$/.test(variant) ? context.color("muted") : color,
+    fontSize: around?.fontSize && around.fontSize * (scales[variant] ?? NaN),
+  };
+}
 
 /** The lengths and colors that two members of `style` both decide. */
 const groups = [
@@ -431,6 +535,58 @@ function wrapperLook(
     : { check: "what is inside is laid out by the parent then" };
 }
 
+/** What a component of Nox decides itself, so that all of its uses look alike. */
+const looks =
+  /^(padding|margin|gap|background|color$|font|border|boxShadow$|line|letter)/;
+type Member = { name: string; value: Scalar };
+/** The plain members of a `style` that no field is there for. */
+function membersOf(layer: Layer): Member[] {
+  const style = attributesOf(layer.opening).find((a) => a.name === "style");
+  if (!style?.text || !/^\{\s*\{[^{}]*\}\s*\}$/.test(style.text)) return [];
+  const member =
+    /(?<=[{,]\s*)([A-Za-z]+)\s*:\s*(?:"([^"]*)"|'([^']*)'|(-?[\d.]+))\s*(?=[,}])/g;
+  return [...style.text.matchAll(member)].map(([, name, a, b, digits]) => ({
+    name,
+    value: digits === undefined ? (a ?? b) : Number(digits),
+  }));
+}
+/** The kind of token that a member of `style` could have. */
+const kindOf = (member: string): ThemeTokenKind | undefined =>
+  /^(color|background|backgroundColor|borderColor)$/.test(member)
+    ? "color"
+    : undefined;
+function overrideOf(
+  layers: readonly Layer[],
+  layer: Layer,
+  { name, value }: Member,
+): Finding {
+  const parent = parentOf(layers, layer.id);
+  const gap = parent && /^(Stack|Grid)$/.test(parent.name);
+  const note = name.startsWith("margin")
+    ? gap
+      ? `The gap of the ${parent.name} around it makes the distances.`
+      : "A Stack with a gap around it could make this distance."
+    : layer.name === "Card" && name === "padding"
+      ? "Card brings its own. Its bodyPadding is for what is inside."
+      : `${layer.name} brings its own, so that all of them look alike.`;
+  return {
+    ...{ kind: "override", layers: [layer.id], property: `style/${name}` },
+    ...{ has: told(value), commands: [], note },
+    look: { check: "it looks different without" },
+  };
+}
+
+/** The two values of a padding such as `8px 16px`, first the one for the top and the bottom. */
+function axesOf(value: Scalar): [Scalar, Scalar] | undefined {
+  const all = wordsOf(String(value));
+  const [top, side = top, bottom = top, left = side] = all;
+  if (all.length < 2 || all.length > 4 || top !== bottom || side !== left)
+    return;
+  if (top === side) return;
+  const [y, x] = [top, side].map((word) => (word === "0" ? 0 : pixelsOf(word)));
+  return y === undefined || x === undefined ? undefined : [y, x];
+}
+
 const REPEATED = 3;
 /** Everything untidy in a file, in the order of its layers. */
 export function findUntidy(
@@ -442,7 +598,10 @@ export function findUntidy(
   if (layers.some((l) => !source.startsWith(l.opening, l.start))) return [];
   const found: Finding[] = [];
   /** Raw values that no token comes near, by what they are. */
-  const loose = new Map<string, { layer: Layer; name: string }[]>();
+  const loose = new Map<
+    string,
+    { layer: Layer; name: string; value: Scalar }[]
+  >();
   const styles = new Map<string, Layer[]>();
   const counts = new Map<string, number>();
   for (const { fields } of layers)
@@ -468,6 +627,143 @@ export function findUntidy(
     return { ...at, token: whole };
   };
   const wrappers = new Set<string>();
+  const countLoose = (
+    layer: Layer,
+    name: string,
+    kind: ThemeTokenKind | undefined,
+    value: Scalar,
+  ) => {
+    if (!kind || !isRaw(context, kind, value) || name === "basis") return;
+    const key = `${kind} ${value}`;
+    loose.set(key, [...(loose.get(key) ?? []), { layer, name, value }]);
+  };
+  /** What the `style` of a component says that has no property for it. */
+  const restyled = (layer: Layer, members: readonly Member[]) => {
+    for (const member of members) {
+      if (!looks.test(member.name) || member.value === 0) continue;
+      found.push(overrideOf(layers, layer, member));
+      countLoose(layer, member.name, kindOf(member.name), member.value);
+    }
+  };
+  const nothing = (
+    layer: Layer,
+    name: string,
+    value: Scalar,
+    why: string,
+    doubt?: string,
+  ): Finding => ({
+    ...{ kind: "default", layers: [layer.id], property: name },
+    ...{ has: told(value), to: `nothing, ${why}` },
+    commands: [write(layer, name, undefined)],
+    look: doubt ? { check: doubt } : "same",
+  });
+  /** A color, a size or a weight that a text has without saying so, or nearly has. */
+  const inherited = (layer: Layer, field: Property): Finding | undefined => {
+    const { name } = field;
+    const value = field.value!;
+    const member = plain(name);
+    const bare = without(layers, layer, context);
+    // The property is there as well, and would count then.
+    const other = { color: "color", fontSize: "size", fontWeight: "weight" };
+    const prop = other[member as keyof typeof other];
+    const said = name.startsWith("style/") && prop && !!moreOf(layer)[prop];
+    if (said || (!name.startsWith("style/") && moreOf(layer)[`style/${name}`]))
+      return;
+    if (member === "color") {
+      const mine = context.color(String(value));
+      if (!bare.color || !mine?.a || String(value) in themeTokens.color) return;
+      if (/^var\(/.test(String(value))) return;
+      const [from, to] = [hex(mine), hex(bare.color)];
+      const at = match(context, "color", value, roles.text, () => 0);
+      const token = at && "token" in at ? context.color(at.token) : undefined;
+      if (from !== to && (!token || hex(token) !== to)) return;
+      return {
+        ...nothing(layer, name, value, "it has this color anyway"),
+        ...(from !== to && {
+          ...{ to: "nothing", worth: to, look: { from, to } },
+          note: "It gets this color from around it.",
+        }),
+      };
+    }
+    if (/weight/i.test(member)) {
+      const variant = layer.name === "Text" ? variantOf(layer) : undefined;
+      const heavy = value === "semibold" || String(value) === "600";
+      return heavy && variant && strong.includes(variant)
+        ? nothing(layer, name, value, `the variant ${variant} has it`)
+        : undefined;
+    }
+    const mine = pixelsOf(value);
+    if (layer.name !== "Text" || !mine || !bare.fontSize) return;
+    const by = Math.round((bare.fontSize - mine) * 100) / 100;
+    if (!by) return nothing(layer, name, value, "it has this size anyway");
+    const at = match(context, "fontSize", value, [], () => 0);
+    const token =
+      !at || !("token" in at)
+        ? Infinity
+        : at.look === "same"
+          ? 0
+          : Math.abs((at.look as { px: number }).px);
+    const limit = Math.min(nearOf("fontSize", mine), mine * NEAR_SHARE);
+    if (Math.abs(by) > limit || Math.abs(by) > token) return;
+    return {
+      ...nothing(layer, name, value, ""),
+      ...{ to: "nothing", worth: String(bare.fontSize), look: { px: by } },
+      note: `It is the size of the variant ${variantOf(layer)}.`,
+    };
+  };
+  /** A padding with one value for the height and one for the width. */
+  const bothPaddings = (layer: Layer, field: Property): Finding[] => {
+    const { name } = field;
+    const axes = axesOf(field.value!);
+    if (!axes) return [];
+    const others = layer.fields.filter(
+      (f) =>
+        /^padding/.test(plain(f.name)) && f !== field && isSet(layer, f.name),
+    );
+    const doubt = isSet(layer, "className")
+      ? "a class of the element can win over a property"
+      : others.length
+        ? `there is also ${others[0].name}`
+        : undefined;
+    const spec = infoOf(layer.name)!.props.padding;
+    const found = axes.map((v) => tokenOf(layer, "padding", spec, v));
+    const exactly = found.map((t, i) =>
+      t && "token" in t && t.look === "same" ? t.token : axes[i],
+    );
+    const nearly = found.map((t, i) => (t && "token" in t ? t.token : axes[i]));
+    const at = ["paddingY", "paddingX"];
+    const say = (values: readonly Scalar[]) =>
+      at.map((p, i) => `${p}=${told(values[i])}`).join(" ");
+    const commands = (values: readonly Scalar[]) => [
+      ...at.map((p, i) => write(layer, p, values[i])),
+      write(layer, name, undefined),
+    ];
+    const one = { layers: [layer.id], property: name };
+    const has = told(field.value!);
+    const by = found.map((t) =>
+      t && "token" in t && t.look !== "same"
+        ? (t.look as { px: number }).px
+        : 0,
+    );
+    return [
+      {
+        ...{ kind: "property", ...one, has, to: say(exactly) },
+        commands: commands(exactly),
+        look: doubt ? { check: doubt } : "same",
+      },
+      ...(!doubt && by.some(Boolean)
+        ? [
+            {
+              ...{ kind: "token" as const, ...one, has, to: say(nearly) },
+              commands: commands(nearly),
+              look: {
+                px: by.reduce((a, b) => (Math.abs(b) > Math.abs(a) ? b : a)),
+              },
+            },
+          ]
+        : []),
+    ];
+  };
 
   for (const layer of layers) {
     const { id } = layer;
@@ -484,7 +780,34 @@ export function findUntidy(
       const value = field.value!;
       const inStyle = name.startsWith("style/");
       const member = plain(name);
+      if (inStyle && always[layer.name]?.[member] === String(value)) {
+        found.push(nothing(layer, name, value, `${layer.name} does it anyway`));
+        continue;
+      }
+      if (own && inStyle && /^margin/.test(member) && isPrimitive(layer)) {
+        if (value !== 0)
+          found.push(overrideOf(layers, layer, { name: member, value }));
+        left++;
+        continue;
+      }
       const target = inStyle ? moves?.[member] : undefined;
+      if (
+        target === "padding" ||
+        (own && moves?.padding && name === "padding")
+      ) {
+        const both = bothPaddings(layer, field);
+        if (both.length) {
+          found.push(...both);
+          continue;
+        }
+      }
+      if (/^(color|fontSize|fontWeight|size|weight)$/.test(member)) {
+        const bare = inherited(layer, field);
+        if (bare) {
+          found.push(bare);
+          continue;
+        }
+      }
       const spec = target ? infoOf(layer.name)?.props[target] : undefined;
       const into = spec && translated(member, value);
 
@@ -510,13 +833,28 @@ export function findUntidy(
         fieldOf(layer, target)?.locked === undefined &&
         valid(spec, into)
       ) {
+        const clear = write(layer, name, undefined);
+        // The property would only say again what applies without it.
+        if (into === spec.default) {
+          const said = isSet(layer, target);
+          const doubt = isSet(layer, "className")
+            ? "a class of the element can have another value"
+            : isSet(layer, "below")
+              ? "the rules for narrow widths would apply again"
+              : undefined;
+          found.push({
+            ...nothing(layer, name, value, "it is the default", doubt),
+            commands: said ? [write(layer, target, undefined), clear] : [clear],
+          });
+          continue;
+        }
         const doubt = doubtOf(layers, layer, member, target, value);
         const token = tokenOf(layer, target, spec, into);
         const equal =
           token && "token" in token && token.look === "same"
             ? token.token
             : undefined;
-        const clear = write(layer, name, undefined);
+        if (!token) countLoose(layer, name, spec.tokens, into);
         found.push({
           ...{ kind: "property", ...one, property: name, has: told(value) },
           to: `${target}=${told(equal ?? into)}`,
@@ -540,15 +878,17 @@ export function findUntidy(
         value === field.default &&
         !field.required
       ) {
-        found.push({
-          ...{ kind: "default", ...one, property: name, has: told(value) },
-          ...{ to: "nothing, it is the default" },
-          commands: [write(layer, name, undefined)],
-          look:
+        found.push(
+          nothing(
+            layer,
+            name,
+            value,
+            "it is the default",
             unsaid.includes(name) && isSet(layer, "className")
-              ? { check: "a class of the element can have another value" }
-              : "same",
-        });
+              ? "a class of the element can have another value"
+              : undefined,
+          ),
+        );
         continue;
       }
       const token = tokenOf(layer, name, field, value);
@@ -569,10 +909,13 @@ export function findUntidy(
         });
         continue;
       }
-      if (!field.tokens || !isRaw(field, value) || name === "basis") continue;
-      const key = `${field.tokens} ${value}`;
-      loose.set(key, [...(loose.get(key) ?? []), { layer, name }]);
+      countLoose(layer, name, field.tokens, value);
     }
+    if (nox && !isPrimitive(layer) && !layer.fragment)
+      restyled(layer, membersOf(layer));
+
+    if (layer.external && layer.module === "@lesomnus/nox")
+      restyled(layer, membersOf(layer));
 
     const child = own && onlyChild(source, layers, layer);
     if (child) {
@@ -608,13 +951,13 @@ export function findUntidy(
   for (const uses of loose.values()) {
     const at = [...new Set(uses.map((u) => u.layer))];
     if (at.length < REPEATED) continue;
-    const names = [...new Set(uses.map((u) => u.name))].join(", ");
-    const { layer, name } = uses[0];
-    found.push(repeated(at, names, told(fieldOf(layer, name)!.value!)));
+    const names = [...new Set(uses.map((u) => plain(u.name)))].join(", ");
+    found.push(repeated(at, names, told(uses[0].value)));
   }
   for (const [text, at] of styles)
     if (at.length > 1)
       found.push(repeated(at, "style", text.replace(/^\{\s*|\s*\}$/g, "")));
+  tellTogether(found);
   const order = new Map(layers.map((l, i) => [l.id, i]));
   return found.sort(
     (a, b) => order.get(a.layers[0])! - order.get(b.layers[0])!,
@@ -622,10 +965,41 @@ export function findUntidy(
 }
 const cssName = (name: string) =>
   name.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`);
-const isRaw = (field: Property, value: Scalar) =>
-  field.tokens === "color"
-    ? typeof value === "string" && !!readColor(value)?.a
+const isRaw = ({ color }: Context, kind: ThemeTokenKind, value: Scalar) =>
+  kind === "color"
+    ? typeof value === "string" &&
+      !!(readColor(value) ?? (isNamed(value) ? color(value) : undefined))?.a
     : !!pixelsOf(value);
+/** Whether a layer says something, by the names of its fields. */
+const moreOf = (layer: Layer): Readonly<Record<string, boolean>> =>
+  Object.fromEntries(layer.fields.map((f) => [f.name, isSet(layer, f.name)]));
+
+/** Two values that differ now can become the same, which somebody may not want. */
+function tellTogether(found: Finding[]) {
+  const into = new Map<string, Set<string>>();
+  // A gap and a padding are never next to each other to compare.
+  const family = (name: string) => /^[a-z]+/.exec(plain(name))?.[0];
+  const keyOf = ({ kind, look, to, worth, property }: Finding) =>
+    kind === "token" && worth && typeof look === "object"
+      ? `${"px" in look ? family(property) : "color"} ${to} ${worth}`
+      : undefined;
+  const rawOf = ({ look, has }: Finding) =>
+    typeof look === "object" && "from" in look
+      ? look.from
+      : has.replace(/"/g, "");
+  for (const finding of found) {
+    const key = keyOf(finding);
+    if (key) into.set(key, (into.get(key) ?? new Set()).add(rawOf(finding)));
+  }
+  for (const finding of found) {
+    const others = [...(into.get(keyOf(finding) ?? "") ?? [])].filter(
+      (raw) => raw !== rawOf(finding),
+    );
+    if (!others.length) continue;
+    const more = `Also ${others.join(", ")} would be ${finding.to!.replace(/"/g, "")} then.`;
+    finding.note = [finding.note, more].filter(Boolean).join(" ");
+  }
+}
 function tokenFinding(
   layer: Layer,
   name: string,
@@ -640,10 +1014,33 @@ function tokenFinding(
     : raw
       ? "It follows light and dark then."
       : undefined;
+  const mine = pixelsOf(value);
+  const worth =
+    look === "same"
+      ? mine === undefined
+        ? undefined
+        : String(mine)
+      : "px" in look
+        ? String(mine! + look.px)
+        : "to" in look
+          ? look.to
+          : undefined;
   return {
     ...{ kind: "token", layers: [layer.id], property: name, has: told(value) },
-    ...{ to: told(token), commands, look, ...(note && { note }) },
+    ...{ to: told(token), ...(worth && { worth }), commands, look },
+    ...(note && { note }),
   };
+}
+
+/** The text that tells a layer from others: its own, or the first one inside of it. */
+export function textNear(layers: readonly Layer[], id: string): string {
+  const at = layers.findIndex((l) => l.id === id);
+  if (at < 0) return "";
+  const textOf = (layer: Layer) =>
+    String(fieldOf(layer, "content")?.value || layer.label || "");
+  const inside = layers.slice(at, subtreeEnd(layers, at)).map(textOf);
+  const first = inside.find(Boolean) ?? "";
+  return inside[0] || !first ? first : `around “${first}”`;
 }
 
 /** The findings about some layers and what is inside of them. All of them without any layer. */

@@ -1,0 +1,100 @@
+import type { ReactNode } from "react";
+import {
+  Box,
+  Button,
+  Card,
+  Grid,
+  Section,
+  SectionHeading,
+  Stack,
+  Text,
+} from "@lesomnus/nox";
+
+function Panel({ children, ...rest }: { children: ReactNode; gap?: number }) {
+  return (
+    <Stack direction="column" {...rest} align="stretch">
+      {children}
+    </Stack>
+  );
+}
+
+export default function Rough() {
+  return (
+    <Stack direction="column" gap={16} padding={24}>
+      <Text as="h1" variant="title" style={{ color: "#f0f0f0", fontSize: 22 }}>
+        Members
+      </Text>
+      <Stack
+        style={{
+          display: "flex",
+          gap: 13,
+          padding: 15,
+          backgroundColor: "#1a1a1a",
+          borderRadius: 8,
+        }}
+      >
+        <Text style={{ color: "#7c5cff" }}>One</Text>
+        <Text style={{ color: "#7c5cff" }}>Two</Text>
+        <Text color="#7c5cff">Three</Text>
+        <Text as="span" style={{ color: "#7c5cff" }}>
+          Four
+        </Text>
+        <div style={{ color: "#7c5cff", padding: 12 }}>Five</div>
+      </Stack>
+      <Box>
+        <Stack>
+          <Stack direction="row" gap={7}>
+            <Button type="button" style={{ marginTop: 10, padding: 12 }}>
+              Invite
+            </Button>
+            <Button type="button" variant="outline">
+              Export
+            </Button>
+          </Stack>
+        </Stack>
+      </Box>
+      <Stack direction="row" gap={11} style={{ alignItems: "center" }}>
+        <Box>
+          <Stack gap={4} background="#222222" padding={9}>
+            <Text style={{ fontWeight: 600 }}>Ada Lovelace</Text>
+            <Text variant="body" style={{ fontSize: 12 }}>
+              ada@example.com
+            </Text>
+          </Stack>
+        </Box>
+        <Box style={{ width: 120, height: 40, background: "#262626" }} />
+        <Box
+          padding={8}
+          style={{ padding: 16, border: "1px solid #333333", flexGrow: 1 }}
+        >
+          <Text style={{ textAlign: "right", lineHeight: 1.2 }}>Owner</Text>
+        </Box>
+      </Stack>
+      <Stack height={60} gap={0}>
+        <Box>
+          <Stack padding={20} background="raised">
+            <Text>Tall</Text>
+            <Text>Taller</Text>
+          </Stack>
+        </Box>
+        <Text>After</Text>
+      </Stack>
+      <Panel gap={6}>
+        <Text>In a panel</Text>
+      </Panel>
+      <Card title="Plan" style={{ padding: 20, borderRadius: 12 }}>
+        <Text>In a card</Text>
+      </Card>
+      <Grid columns={2} gap={12} style={{ padding: "8px 16px" }}>
+        <Text style={{ width: "100%", color: "#9a9a9a" }}>Left</Text>
+        <Text style={{ width: "100%", color: "#9a9a9a" }}>Right</Text>
+      </Grid>
+      <Section aria-label="Danger" style={{ padding: 16 }}>
+        <SectionHeading title="Danger" />
+        <Stack gap={12} style={{ marginTop: 16 }}>
+          <Text style={{ color: "red" }}>Delete the team</Text>
+        </Stack>
+      </Section>
+    </Stack>
+  );
+}

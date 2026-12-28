@@ -45,6 +45,8 @@ async function acquire(client: StudioClient, documents: string[]) {
 export type Delegation = {
   /** What the person asked for. Its start becomes the name of the history entry. */
   summary: string;
+  /** What the page knows about it and the person did not write. */
+  context?: string;
   /** The AI session, from `startChat` or `aiSessions`. */
   actor: string;
   scope: Permissions;
@@ -58,7 +60,7 @@ export type Delegation = {
  */
 export async function delegateTask(
   client: StudioClient,
-  { summary, actor, scope, review = true }: Delegation,
+  { summary, context, actor, scope, review = true }: Delegation,
 ) {
   const documents = [...new Set(scope.targets.map((t) => t.document))];
   const find = () =>
@@ -88,6 +90,7 @@ export async function delegateTask(
   const begun = await client.call("task.begin", {
     summary: line,
     ...(line !== summary.trim() && { request: summary.trim() }),
+    context,
     actor,
     ...scope,
     review,
@@ -105,8 +108,9 @@ export async function askForMore(
   client: StudioClient,
   { id, actor }: Task,
   request: string,
+  context?: string,
 ) {
-  const params = { task: id, actor, request };
+  const params = { task: id, actor, request, context };
   const { task, seq } = await client.call("task.continue", params);
   await client.reached(seq);
   return task;
