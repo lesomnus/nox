@@ -74,8 +74,8 @@ export type Snippet = {
 export function readSnippet(
   given: string,
   /**
-   * What the catalog begins with can have handlers for the app to replace, and an element as the
-   * value of a property.
+   * What the catalog begins with can have handlers for the app to replace, a fixed style, and an
+   * element as the value of a property.
    */
   idle = false,
 ): Snippet {
@@ -168,6 +168,15 @@ export function readSnippet(
       if (idle && infoOf(name)?.slots[key] && value && isElement(value))
         return (
           !ts.isJsxFragment(value) && !nestingProblem(check(value), [name], key)
+        );
+      if (idle && key === "style" && value)
+        return (
+          ts.isObjectLiteralExpression(value) &&
+          value.properties.every(
+            (p) =>
+              ts.isPropertyAssignment(p) &&
+              ["string", "number"].includes(typeof scalar(p.initializer)),
+          )
         );
       if (!spec)
         return (

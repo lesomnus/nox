@@ -303,10 +303,10 @@ test.describe("a setting row", () => {
     await text.fill("Dark mode");
     await text.press("Enter");
     await expect.poll(studio.read).toContain('<Switch label="Dark mode"');
-    expect(studio.read()).toContain("<Text>Dark mode</Text>");
+    expect(studio.read()).toMatch(/<Text [^>]*>\s*Dark mode\s*<\/Text>/);
     await page.keyboard.press("Control+z");
     await expect.poll(studio.read).toContain('<Switch label="Setting"');
-    expect(studio.read()).toContain("<Text>Setting</Text>");
+    expect(studio.read()).toMatch(/<Text [^>]*>\s*Setting\s*<\/Text>/);
   });
 });
 

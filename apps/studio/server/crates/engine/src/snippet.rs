@@ -9,7 +9,9 @@ use crate::error::EditError;
 use crate::literal::{Structure, is_structured, scalar};
 use crate::model::{Part, Value};
 use crate::nesting::Placed;
-use crate::parse::{Attribute, Child, Element, Initializer, Literal, Parsed, Range, Tag, parse};
+use crate::parse::{
+    Attribute, Child, Element, Initializer, Literal, Member, Parsed, Range, Tag, parse,
+};
 use crate::print::{is_blank, is_space};
 use crate::text::attribute_of;
 
@@ -276,6 +278,17 @@ fn check(
         }
         if matches!(value, Some((_, Initializer::Expression(at, _))) if is_held(*at)) {
             continue;
+        }
+        if let Some((_, Initializer::Expression(_, Literal::Object(members)))) = value
+            && idle
+            && name == "style"
+        {
+            let is_fixed =
+                |m: &Member| matches!(m.value, Some((_, Literal::Text(_) | Literal::Number(_))));
+            if members.iter().all(is_fixed) {
+                continue;
+            }
+            return None;
         }
         let Some(field) = own.fields.iter().find(|f| f.name == *name) else {
             let Some((_, Initializer::Expression(range, _))) = value else {

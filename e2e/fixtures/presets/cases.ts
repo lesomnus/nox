@@ -118,7 +118,10 @@ export const cases: Record<string, string> = {
     use("avatar", undefined, photo) + use("expanded", use("Text", long)),
   ),
   "setting row": use("setting-row"),
-  "setting row, long": use("setting-row", use("Text", long) + use("Switch")),
+  "setting row, long": use(
+    "setting-row",
+    use("Text", long, 'width="fill" minWidth={80}') + use("Switch"),
+  ),
 
   stack: use("Stack", block(40) + block(60)),
   box: use("Box", block(40)),
@@ -154,7 +157,14 @@ export const cases: Record<string, string> = {
       use("Tabs") +
       use("PageSearch"),
   ),
-  form: use("Form", use("FormField") + use("text-field") + use("text-area")),
+  form: use(
+    "Form",
+    use("FormField") +
+      use("text-field") +
+      use("text-area") +
+      use("checkbox-field") +
+      use("menu-field"),
+  ),
   status: use("column", use("Skeleton") + use("Progress")),
   // Shown, because nothing of a closed one has a place.
   dialog: use("Dialog").replace("open={false}", "open"),
