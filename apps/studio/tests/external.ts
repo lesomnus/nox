@@ -211,7 +211,9 @@ export async function expectSameLooks(app: App, studio: Studio) {
         const values = [...style]
           // They follow from the size of the window.
           .filter((name) => !/^(height|block-size|.*-origin)$/.test(name))
-          .map((name) => `${name}: ${style.getPropertyValue(name)}`);
+          .map((name) => `${name}: ${style.getPropertyValue(name)}`)
+          // Variables come in any order.
+          .sort();
         return [element.tagName, ...values];
       });
     const there = await own.locator(TAGS).evaluateAll(looks);
