@@ -2,8 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { ActionMenu, Button, SegmentedControl } from "@lesomnus/nox";
 import { AddIcon, CloseIcon } from "@lesomnus/nox/icons/semantic";
 import type { Layer, NodeCommand, Property } from "../../../../tooling/catalog";
-import { nodesOf } from "../canvas/dom";
-import type { FrameNode } from "../canvas/mirror";
+import { contentWidth, nodesOf } from "../canvas/dom";
 import { showCode } from "../code/reveal";
 import { Glyph } from "../icons";
 import {
@@ -34,11 +33,6 @@ import { labelOf } from "./sections";
 
 const rulesIn = (layer: Layer) =>
   layer.fields.find((f) => f.kind === "breakpoints");
-/** What a rule compares with: the width inside padding and border. */
-export function contentWidth({ box, look }: FrameNode) {
-  const { border, padding } = look;
-  return box.width - border.left - border.right - padding.left - padding.right;
-}
 
 /** Choose whether edits are for every width or only for the one of this frame. */
 export function AppliesTo({ layer }: { layer: Layer }) {

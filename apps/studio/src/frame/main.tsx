@@ -33,6 +33,7 @@ import {
 import { isInline } from "../state/nesting";
 import { followLayer } from "../state/tree";
 import { forgetClasses, unstyled, withoutShown } from "./classes";
+import { forgetRules } from "./conditional";
 import { draw, tryOut, undraw } from "./draw";
 import { canDraw, clearLive, drawLive, isLive } from "./live";
 import "./frame.css";
@@ -444,6 +445,7 @@ function watch() {
   /** Tailwind writes the CSS of a new class some time after the file has it. */
   const restyled = () => {
     forgetClasses();
+    forgetRules();
     const isWaiting = (plan: Plan) => plan.commands.some((c) => c.of);
     if (!isLive() && state?.plans.some(isWaiting)) redraw();
   };

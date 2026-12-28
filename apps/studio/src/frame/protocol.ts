@@ -44,6 +44,37 @@ export type Paint = {
   textAlign: string;
   /** How it takes part in the layout, by the names that a `style` has. */
   layout: Readonly<Record<string, string>>;
+  /** What rules give it under a condition only, the one that counts most last. */
+  conditional?: readonly Conditional[];
+};
+/** When a rule of a style sheet applies. */
+export type Condition =
+  /** The width of the page, or of a container around the element. */
+  | {
+      is: "width";
+      than: "<" | "<=" | ">" | ">=";
+      width: number;
+      of?: "container";
+    }
+  | { is: "state"; name: string; not?: true }
+  | { is: "theme"; name: "dark" | "light" }
+  | { is: "print" }
+  /** A query that only the browser understands. */
+  | { is: "query"; text: string };
+/** What one rule says about an element, all of its conditions together. */
+export type Conditional = {
+  /** The class of the element that the rule is about, or else its selector. */
+  by: string;
+  isClass?: true;
+  /** The file that the rule is from, as Vite calls it. */
+  sheet?: string;
+  when: readonly Condition[];
+  /** What it comes to, by the names that a `style` has. */
+  styles: Readonly<Record<string, string>>;
+  /** Those of them that lose against the `style` or a property of the element. */
+  beaten?: readonly string[];
+  /** The condition holds now. */
+  applies?: true;
 };
 /** The computed styles Studio reads, with lengths in pixels. */
 export type Look = {
@@ -107,6 +138,8 @@ export type Snapshot = {
   /** The height of the page without what is fixed to the viewport. */
   content: number;
   viewport: number;
+  /** How wide the page is, which media queries are about. */
+  width: number;
   /** Something is fixed to the viewport, such as a dialog. */
   covered: boolean;
   scroll: { y: number; max: number };

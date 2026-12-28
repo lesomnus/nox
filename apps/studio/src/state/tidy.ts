@@ -31,6 +31,8 @@ import { childrenOf, parentOf, subtreeEnd } from "./tree";
  * - `wrapper`: a container that does nothing.
  * - `repeat`: the same raw value or `style` on several layers.
  * - `override`: a `style` against the look that a component brings, or a margin next to a `gap`.
+ * - `condition`: a value that wins over a rule for some widths, for hover and so on, which then does
+ *   nothing.
  */
 export type FindingKind =
   | "token"
@@ -39,7 +41,8 @@ export type FindingKind =
   | "class"
   | "wrapper"
   | "repeat"
-  | "override";
+  | "override"
+  | "condition";
 /** What the screen shows after a finding is applied. */
 export type Look =
   | "same"
@@ -82,9 +85,14 @@ export type Context = {
   around?(layer: Layer): Around | undefined;
   /** What the classes of an element say, with the names of CSS. The last one counts. */
   declared?(layer: Layer): readonly { name: string; value: string }[];
+  /** The rules under a condition that a field wins over, such as `32px` `from 768px up`. */
+  beaten?(
+    layer: Layer,
+    name: string,
+  ): readonly { value: string; when: string; by: string }[];
 };
 
-const hex = ({ r, g, b, a }: Channels) =>
+export const hex = ({ r, g, b, a }: Channels) =>
   "#" +
   [r, g, b, ...(a < 1 ? [a * 255] : [])]
     .map((part) => Math.round(part).toString(16).padStart(2, "0"))
@@ -587,6 +595,25 @@ function axesOf(value: Scalar): [Scalar, Scalar] | undefined {
   return y === undefined || x === undefined ? undefined : [y, x];
 }
 
+/** Whoever wrote the value may not know of the rule, and only they can tell which one is meant. */
+function conditionOf(
+  layer: Layer,
+  { name, value }: Property,
+  { beaten }: Context,
+): Finding[] {
+  const rules = beaten?.(layer, name) ?? [];
+  if (!rules.length) return [];
+  const said = rules.map((r) => `${r.by}, which says ${r.value} ${r.when}`);
+  return [
+    {
+      ...{ kind: "condition", layers: [layer.id], property: name },
+      ...{ has: told(value!), commands: [] },
+      look: { check: "it looks different where the rule applies" },
+      note: `It wins over ${said.join(", and over ")}.`,
+    },
+  ];
+}
+
 const REPEATED = 3;
 /** Everything untidy in a file, in the order of its layers. */
 export function findUntidy(
@@ -777,6 +804,7 @@ export function findUntidy(
     for (const field of layer.fields) {
       if (!literal(field)) continue;
       const { name } = field;
+      found.push(...conditionOf(layer, field, context));
       const value = field.value!;
       const inStyle = name.startsWith("style/");
       const member = plain(name);

@@ -132,6 +132,7 @@ const kinds: readonly (readonly [FindingKind, string])[] = [
   ["wrapper", "Containers that do nothing"],
   ["repeat", "The same in several places"],
   ["override", "Styles against the component"],
+  ["condition", "Win over a rule for a width or a state"],
 ];
 function Group({ title, of }: { title: string; of: readonly Finding[] }) {
   if (!of.length) return null;

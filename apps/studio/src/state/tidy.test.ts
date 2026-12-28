@@ -48,6 +48,31 @@ const lines = (body: string) => find(screen(body)).map(line);
 const apply = (source: string, findings: readonly Finding[]) =>
   applyCommand(source, { type: "batch", commands: commandsOf(findings) });
 
+describe("conditions", () => {
+  const rule = { value: "32px", when: "from 768px up", by: "md:p-8" };
+  const beaten: Context["beaten"] = (layer, name) =>
+    /^(style\/)?padding$/.test(name) && !layer.depth ? [rule] : [];
+  it("finds a value that wins over a rule for some widths, and applies nothing", () => {
+    const source = screen(
+      `<div className="md:p-8" style={{ padding: 12 }}><p style={{ padding: 12 }} /></div>`,
+    );
+    const found = find(source, { beaten });
+    expect(found.map(line)).toEqual([
+      "h0 condition padding: 12 (it looks different where the rule applies)",
+    ]);
+    expect(found[0].note).toBe(
+      "It wins over md:p-8, which says 32px from 768px up.",
+    );
+    expect(isExact(found[0])).toBe(false);
+    expect(found[0].commands).toEqual([]);
+    expect(find(source)).toEqual([]);
+  });
+  it("finds a property of Nox that does the same", () => {
+    const source = screen(`<Stack className="md:p-8" padding="md" />`);
+    expect(find(source, { beaten }).map((f) => f.kind)).toEqual(["condition"]);
+  });
+});
+
 describe("tokens", () => {
   it("finds the one that is equal, and the one that is near with its distance", () => {
     expect(
