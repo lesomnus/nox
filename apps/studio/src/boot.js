@@ -41,10 +41,10 @@
   };
 
   /** The whole answer, because a server can end in the middle of one. */
-  const get = async (url) => {
+  const get = async (url, cache = "no-store") => {
     const answer = await fetch(url, {
-      cache: "no-store",
-      signal: AbortSignal.timeout(15_000),
+      cache,
+      signal: AbortSignal.timeout(60_000),
     });
     const text = await answer.text();
     if (!answer.ok) throw new Error(`${url}: ${answer.status}`);
@@ -57,19 +57,22 @@
         .querySelectorAll('script[type="module"][src]'),
     ].map((script) => script.getAttribute("src"));
   /** Which server would deliver this document, with everything that it starts with. */
-  const answering = async (needsEditServer) => {
+  const answering = async (needsEditServer, alone) => {
     let found;
     try {
       found = await get(kind === "frame" ? "/__nox/screen" : location.href);
       // Something else may use the port now.
       if (!found.id) return;
+      if (alone) return found.id;
     } catch {
       return void (document.getElementById("boot") && sayWaiting());
     }
     try {
       const html =
         kind === "frame" ? document.documentElement.outerHTML : found.text;
-      await Promise.all(["/@vite/client", ...modulesOf(html)].map(get));
+      // From the cache if they are there and may be, because the document takes them from there too.
+      const modules = ["/@vite/client", ...modulesOf(html)];
+      await Promise.all(modules.map((url) => get(url, "default")));
       if (needsEditServer) {
         const { text } = await get("/__nox/edit-server");
         if (JSON.parse(text).status !== "running") return;
@@ -99,11 +102,14 @@
     returning = true;
     let last;
     let since = 0;
+    const over = () => Date.now() - since >= settled(last);
     for (let n = 0; ; n++) {
-      const id = await answering(needsEditServer);
+      // The modules of a frame are only worth it if the page around it does not load again.
+      const early = kind === "frame" && !(last && over());
+      const id = await answering(needsEditServer, early);
       if (id !== last) since = Date.now();
       last = id;
-      if (id && Date.now() - since >= settled(id)) {
+      if (id && !early && over()) {
         // Another server means that the last one ended, which explains why a start failed.
         tries(id === server ? tries() + 1 : 0);
         return location.reload();
@@ -137,6 +143,7 @@
       if (kind === "page") sayWaiting();
       void comeBack(needsEditServer);
     },
+    leaves: () => returning,
     started: () => void tries(0),
     /** Takes the connection over from Vite, whose client loads the page as soon as a socket opens. */
     follow(hot) {

@@ -23,6 +23,11 @@ export type ClientOptions = {
   /** Lets the server end the session when it has no task and sends nothing for this long. */
   idleMs?: number;
   fetch?: typeof fetch;
+  /**
+   * Whether the page is about to load again. It then does not come back to the server, because the
+   * next page saves what waits, and an edit that both of them send looks like one of somebody else.
+   */
+  leaves?: () => boolean;
 };
 
 export type Status = "connecting" | "ready" | "closed";
@@ -203,7 +208,10 @@ export class StudioClient {
     let delay = 100;
     while (this.status !== "closed") {
       try {
+        await this.stay();
         await this.identify();
+        // The page can find out only now that the dev server was gone.
+        await this.stay();
         await this.stream(() => {
           delay = 100;
         });
@@ -214,6 +222,11 @@ export class StudioClient {
       await wait(delay);
       delay = Math.min(delay * 2, 3000);
     }
+  }
+
+  /** Resolves unless the page is about to load again. */
+  private async stay() {
+    while (this.options.leaves?.() && this.status !== "closed") await wait(200);
   }
 
   /** Keeps the session if the server still knows it, or else opens one. */

@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { Button } from "@lesomnus/nox";
+import { boot } from "../client/boot";
 import { Glyph } from "../icons";
 import { OfflineNotice, useDisconnected } from "./connection";
 import { followName, newNameOf } from "../state/screens";
@@ -34,17 +35,21 @@ export function LostNotice() {
     setProblem("");
     if (connected) return;
     let active = true;
+    let timer: ReturnType<typeof setTimeout>;
+    // One question at a time. A server that just started is slow, and a browser sends only a few
+    // requests at once, which are for the page that is about to load.
+    const look = async () => {
+      if (!boot?.leaves()) {
+        const answer = await ask("GET");
+        if (active) setStopped(answer?.status === "stopped");
+      }
+      if (active) timer = setTimeout(look, 1000);
+    };
     // It usually comes back by itself, so do not alarm anybody right away.
-    const timer = setInterval(
-      () =>
-        void ask("GET").then(
-          (answer) => active && setStopped(answer?.status === "stopped"),
-        ),
-      1000,
-    );
+    timer = setTimeout(look, 1000);
     return () => {
       active = false;
-      clearInterval(timer);
+      clearTimeout(timer);
     };
   }, [connected]);
   if (lost && !stopped) return <OfflineNotice />;
