@@ -319,7 +319,8 @@ export const test = base.extend<{
       await slowEvents(page);
       // Every window of a test begins dark, as the specs expect. `another` follows the system.
       await page.addInitScript(() => {
-        if (self === top) localStorage["nox.theme"] ??= "dark";
+        if (self === top && location.protocol !== "about:")
+          localStorage["nox.theme"] ??= "dark";
       });
       await page.goto(url);
       const studio = new Studio(page, url, file, () => server.close());

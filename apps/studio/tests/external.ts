@@ -156,7 +156,8 @@ export const test = base.extend<
       await slowEvents(page);
       // As in `studio.ts`. The screen follows Studio, and Nox is dark by itself.
       await page.addInitScript(() => {
-        if (self === top) localStorage["nox.theme"] ??= "dark";
+        if (self === top && location.protocol !== "about:")
+          localStorage["nox.theme"] ??= "dark";
       });
       await page.goto(url);
       const file = join(app.root, example.screen);
