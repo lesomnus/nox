@@ -751,6 +751,46 @@ export function ProfileCard() {
     );
   });
 
+  it("changes single classes, next to what others changed", async () => {
+    const page = (list: string, more = "") =>
+      `import styles from "./card.module.css";
+export function ProfileCard() {
+  return (
+    <main${list && ` className="${list}"`}>
+      <h1 className={styles.title}>Title</h1>
+    </main>
+  );
+}
+${more}`;
+    const human = await start({ "profile.tsx": page("flex p-4") });
+    const { use } = await agent();
+    const { task } = await delegate(human);
+    const path = "profile.tsx";
+    const change = async (more: object) => {
+      const { revision } = await use("studio_read", { path });
+      const commands = [{ type: "class", id: "h0", ...more }];
+      return use("studio_edit", { path, revision, commands });
+    };
+    const draft = () => current(human, task.id).drafts[0]?.source;
+    await change({ add: ["shadow-md"] });
+    await change({ add: ["p-6"], remove: ["p-4"] });
+    await vi.waitFor(() => expect(draft()).toBe(page("flex p-6 shadow-md")));
+    const { revision } = await use("studio_read", { path });
+    await change({ add: ["flex"], remove: ["p-4"] });
+    expect((await use("studio_read", { path })).revision).toBe(revision);
+    // The whole list still works.
+    await change({ type: "set", name: "className", value: "grid" });
+    await vi.waitFor(() => expect(draft()).toBe(page("grid")));
+
+    const code = await change({ id: "h1", add: ["shadow-md"] });
+    expect(code.error.message).toContain(
+      "`className` of h1 is set by code: `styles.title`",
+    );
+    const two = await change({ add: ["p-4 m-4"] });
+    expect(two.error.details.reason).toBe("invalid_value");
+    expect(two.error.message).toContain("class");
+  });
+
   it("says after a refusal what to do", async () => {
     const source = `import { Stack, Text, Icon } from "@lesomnus/nox";
 import styles from "./card.module.css";
@@ -864,12 +904,14 @@ export function ProfileCard({ wide }: { wide: boolean }) {
       expect(current(human, task.id).state).toBe("submitted"),
     );
     const waiting = use("studio_task", { wait_seconds: 20 });
-    await askForMore(human, current(human, task.id), "Even more room");
+    const now = current(human, task.id);
+    await askForMore(human, now, "Even more room", "What was found");
     const view = await waiting;
     expect(view).toMatchObject({
       task: task.id,
       request: "More room",
       asked_since: ["Even more room"],
+      context: "What was found",
     });
     expect(view.state).toContain("asks for more");
     await set(32);
@@ -885,6 +927,7 @@ export function ProfileCard({ wide }: { wide: boolean }) {
     );
     // An answer needs no other edit.
     await askForMore(human, current(human, task.id), "Is that all?");
+    expect(await use("studio_task")).not.toHaveProperty("context");
     await use("studio_commit", { note: "Yes." });
     await vi.waitFor(() =>
       expect(current(human, task.id)).toMatchObject({

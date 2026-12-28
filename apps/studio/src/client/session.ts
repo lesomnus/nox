@@ -6,7 +6,9 @@ import {
   type WireModel,
 } from "../../../../tooling/catalog";
 import type { ClientMessage, StudioClient } from "./client";
+import { changeClasses, splitClassList } from "../source/classes";
 import { Links } from "./links";
+import { Refusals, type Refusal } from "./refusals";
 import { matchLayers, type Match } from "./match";
 import { modelOf } from "./models";
 import {
@@ -116,10 +118,15 @@ export type EditState = {
   missed: Missed | null;
   /** What went wrong when the working document was parsed, transformed or rendered. */
   diagnostics: (Diagnostic & { stage: Stage | "syntax" })[];
-  /** The source changed under an edit of this client, which was dropped. `dismiss` clears it. */
+  /**
+   * The source changed under an edit of this client, which was dropped. `dismiss` clears it, or an
+   * edit of the same property.
+   */
   conflict: Problem | null;
-  /** Why the last edit was refused. The next edit or `dismiss` clears it. */
+  /** Why the last edit was refused, which stays as long, or why undo and the like did not work. */
   error: Problem | null;
+  /** The edits that were not made because of a `conflict` or an `error`, in words. */
+  refused: string[];
   /**
    * Edits the rendered screen does not show yet, with the node IDs of the rendered revision.
    * Draw them on top of it. See `applyOverlay`.
@@ -162,6 +169,10 @@ type Pending = {
   seq?: number;
   /** Where `result` is in `versions`. */
   place?: number;
+  /** The versions that it was put on top of, and those of earlier positions of a drag. */
+  before?: Set<string>;
+  /** The classes that earlier positions of a drag added, by the layer. */
+  passed?: Map<string, Set<string>>;
 };
 /** An edit that somebody confirmed. Without commands it is one that cannot be repeated. */
 export type UnsentEdit = {
@@ -222,6 +233,8 @@ const RETURNED: readonly string[] = [
   "session_closed",
 ];
 const MODEL_LIMIT = 30;
+/** A page is only some edits behind. */
+const ANSWERS = 20;
 const interrupted = () =>
   new StudioError(
     "interrupted",
@@ -248,13 +261,29 @@ const isProperty = (
   command: AnyCommand,
 ): command is Extract<NodeCommand, { type: "set" | "unset" }> =>
   command.type === "set" || command.type === "unset";
-/** Values can be set twice, and nothing else can. */
+type ClassCommand = Extract<NodeCommand, { type: "class" }>;
+const isClass = (command: AnyCommand): command is ClassCommand =>
+  command.type === "class";
+/** Whether doing it twice is the same as doing it once. */
+export const isValue = (command: AnyCommand) =>
+  isProperty(command) || isClass(command);
 export const onlyValues = (commands: readonly AnyCommand[]) =>
-  commands.length > 0 && commands.every(isProperty);
+  commands.length > 0 && commands.every(isValue);
 /** What only the server can show, as a text to compare. */
 const beyondDrawing = (commands: NodeCommand[]) =>
   JSON.stringify(
-    commands.filter((c) => (isProperty(c) ? c.path : c.type !== "move")),
+    commands.filter((c) =>
+      isProperty(c) ? c.path : c.type !== "move" && !isClass(c),
+    ),
+  );
+/** The classes of a layer, as far as they are a text. */
+const classesIn = (layers: readonly Layer[] | undefined, id: string | null) =>
+  splitClassList(
+    String(
+      layers
+        ?.find((l) => l.id === id)
+        ?.fields.find((f) => f.name === "className")?.value ?? "",
+    ),
   );
 
 /** The nodes with the same parent, in order. Layers are listed depth first. */
@@ -304,6 +333,24 @@ function translated(
 }
 
 /**
+ * The commands of an edit for a version that may have an earlier position of the same drag, whose
+ * classes have to go. On the version before the drag they are not there.
+ */
+function redrawn(
+  { commands, passed }: Pick<Pending, "commands" | "passed">,
+  layers: readonly Layer[] | undefined,
+): NodeCommand[] {
+  if (!passed?.size) return commands;
+  return commands.map((c) => {
+    const names = isClass(c) && passed.get(c.id);
+    if (!names) return c;
+    const own = [...classesIn(layers, c.id), ...(c.add ?? [])];
+    const old = [...names].filter((name) => !own.includes(name));
+    return old.length ? { ...c, remove: [...(c.remove ?? []), ...old] } : c;
+  });
+}
+
+/**
  * Whether what a command needs is still there after somebody else changed the file. Whoever made
  * it saw the earlier version, so what it replaces must not have changed: the attribute or the text
  * for a value, and otherwise its own node. An index only means something among the same children.
@@ -316,6 +363,9 @@ function applies(command: AnyCommand, at: (id: string) => Match | null) {
     case "set":
     case "unset":
       return !!node.changed && !node.changed.has(command.name);
+    // The other classes can be others by now. See `joined`.
+    case "class":
+      return !!node.changed;
     case "unwrap":
     case "retag":
     case "expose":
@@ -411,6 +461,8 @@ export class EditSession {
   private answers = 0;
   private patience: ReturnType<typeof setTimeout> | undefined;
   private pending: Pending[] = [];
+  /** The latest edits of this client that were answered, for a page that does not have them yet. */
+  private answered: Pending[] = [];
   /** The edits that somebody confirmed and that are not saved, and whether the server was away. */
   private confirmed = new Map<
     Pending,
@@ -436,6 +488,7 @@ export class EditSession {
   private opening: Promise<void> | undefined;
   private conflict: Problem | null = null;
   private error: Problem | null = null;
+  private refusals = new Refusals();
   private stop: () => void;
 
   /** Opens a document by its path in the workspace. */
@@ -466,6 +519,14 @@ export class EditSession {
     commands: readonly NodeCommand[],
     layers?: readonly Layer[],
   ) => Said[] = (commands, layers) => [{ what: changeOf(commands, layers) }];
+  /** Whether two lists of classes have something to say about the same look. */
+  clash: (one: readonly string[], other: readonly string[]) => boolean = () =>
+    false;
+  /**
+   * The model of a version that only the screen has shown. The next save can come before this client
+   * has asked the edit server for it, which only has the newest one.
+   */
+  seen: (revision: string) => Model | undefined = () => undefined;
 
   private sheets = new Set<string>();
 
@@ -579,18 +640,21 @@ export class EditSession {
     commands: readonly AnyCommand[],
     { at = this.state.revision, summary, extend, create, free }: EditOptions,
   ) {
-    this.conflict = this.error = null;
+    this.begin(commands, at);
     const pending: Pending = { base: at, commands: [] };
-    const work = this.enqueue(async () => {
-      const done = await this.runWhole(commands, pending, {
-        summary,
-        extend,
-        create,
-        free,
-      });
-      if (!done) throw interrupted();
-      return done;
-    });
+    const work = this.enqueue(
+      async () => {
+        const done = await this.runWhole(commands, pending, {
+          summary,
+          extend,
+          create,
+          free,
+        });
+        if (!done) throw interrupted();
+        return done;
+      },
+      () => this.refusal(pending, commands, summary),
+    );
     return this.confirm(pending, summary, work);
   }
 
@@ -615,7 +679,7 @@ export class EditSession {
     } catch (e) {
       if (edit.late) {
         this.miss(this.unsentOf(pending, edit), e as Error);
-        this.error = this.conflict = null;
+        this.refusals.forget(pending);
       }
       throw e;
     } finally {
@@ -729,9 +793,7 @@ export class EditSession {
       const { entry } = await client.call("history.read", { entry: step.id });
       const { before, after } =
         entry.files.find((f) => f.document === document)?.revisions ?? {};
-      const values = entry.commands.every(
-        (c) => c.type === "set" || c.type === "unset",
-      );
+      const values = entry.commands.every((c) => isValue(c as AnyCommand));
       if (after !== at || !before || !values) return false;
       at = before;
     }
@@ -756,8 +818,11 @@ export class EditSession {
     const said = (all: readonly object[]) =>
       JSON.stringify(
         all.map((c) => {
-          const { type, id, name, path, value } = c as Record<string, unknown>;
-          return [type, id, name, path ?? [], value];
+          const { type, id, name, path, value, add, remove } = c as Record<
+            string,
+            unknown
+          >;
+          return [type, id, name, path ?? [], value, add ?? [], remove ?? []];
         }),
       );
     return (
@@ -808,12 +873,21 @@ export class EditSession {
     const update: Gesture["update"] = (command, { quiet = false } = {}) => {
       if (ending) return;
       const given = flatten(command);
-      if (!given.every(isProperty))
-        commands = new Map([...commands].filter(([, c]) => isProperty(c)));
+      if (!given.every(isValue))
+        commands = new Map([...commands].filter(([, c]) => isValue(c)));
+      // The classes of a position are about the list from before the drag, like the position.
+      const passed = (pending.passed ??= new Map<string, Set<string>>());
+      for (const { id } of given.filter(isClass))
+        for (const [key, c] of commands)
+          if (isClass(c) && c.id === id) {
+            const names = passed.get(id) ?? new Set();
+            passed.set(id, new Set([...names, ...(c.add ?? [])]));
+            commands.delete(key);
+          }
       given.forEach((next, index) => {
         const key = isProperty(next)
           ? [next.id, next.name, ...(next.path ?? [])].join(" ")
-          : `#${index}`;
+          : `${isClass(next) ? "class" : ""}#${index}`;
         // The latest command goes last, also when it replaces one.
         commands.delete(key);
         commands.set(key, next);
@@ -825,8 +899,14 @@ export class EditSession {
       // The screen may have caught up with the position before this one.
       if (!this.pending.includes(pending)) this.pending.push(pending);
       if (!work) {
-        this.conflict = this.error = null;
-        work = this.enqueue(() => this.perform(gesture));
+        this.begin(pending.commands, base);
+        work = this.enqueue(
+          () => this.perform(gesture),
+          () => ({
+            ...this.refusal(pending, pending.commands, summary),
+            dragged: !ending,
+          }),
+        );
         // `commit` and `cancel` tell the caller. The state tells everyone else.
         work.catch(() => {
           ending ??= "cancel";
@@ -958,7 +1038,8 @@ export class EditSession {
   /** The layers of a recent revision without syntax errors. */
   modelOf(revision: string) {
     const known = this.models.get(revision);
-    return known?.diagnostics.length ? undefined : known?.model;
+    if (!known) return this.seen(revision);
+    return known.diagnostics.length ? undefined : known.model;
   }
 
   /**
@@ -981,6 +1062,42 @@ export class EditSession {
       ...this.drawBack(shown, this.state?.model),
       ...this.draw(this.pending, shown),
     ];
+  }
+
+  private lastAhead = { revision: "", text: "", commands: [] as NodeCommand[] };
+  /**
+   * The values that this client set and a version does not have yet, whatever the screen shows and
+   * the events have told. An edit that begins at an older version goes on from these.
+   */
+  ahead(revision: string): readonly NodeCommand[] {
+    const all = [...new Set([...this.answered, ...this.pending])];
+    const has = all.map((p) => p.result).lastIndexOf(revision);
+    // The first one that was made for this version or that the edit server put on top of it.
+    const next = all.findIndex(
+      (p) => p.base === revision || p.before?.has(revision),
+    );
+    const missing =
+      has >= 0
+        ? all.slice(has + 1)
+        : all.filter((p, i) => !p.result || (next >= 0 && i >= next));
+    const commands = missing.flatMap((pending) => {
+      const own = this.links.between(pending.base, revision);
+      const others = own ? undefined : this.links.trace(pending.base, revision);
+      return redrawn(pending, this.modelOf(pending.base)?.layers)
+        .filter(isValue)
+        .flatMap(
+          (c) =>
+            translated(c, (id) =>
+              own ? own(id) : (others?.(id)?.to ?? null),
+            ) ?? [],
+        );
+    });
+    // Whoever shows it only looks at real changes.
+    const text = JSON.stringify(commands);
+    const last = this.lastAhead;
+    if (last.revision !== revision || last.text !== text)
+      this.lastAhead = { revision, text, commands };
+    return this.lastAhead.commands;
   }
 
   layer(id: string): Layer | undefined {
@@ -1008,9 +1125,59 @@ export class EditSession {
     await client.reached(seq);
   }
 
+  /** Somebody has read what `state` says about a problem. */
   dismiss() {
-    this.conflict = this.error = null;
+    // The edits that were not made come after what is in front of them.
+    if (this.conflict || this.error) this.conflict = this.error = null;
+    else this.refusals.clear();
     this.notify();
+  }
+  /** Whether there is a problem that is not about an edit. It is over once the file has changed. */
+  get isPassing() {
+    return !!(this.conflict || this.error);
+  }
+  /** How many edits were refused so far, for `takeRefusals`. */
+  get refusalMark() {
+    return this.refusals.mark;
+  }
+  /** Takes back the refusals since then, for whoever tells about them in another way. */
+  takeRefusals(mark: number) {
+    this.conflict = this.error = null;
+    const found = this.refusals.since(mark);
+    this.notify();
+    return found;
+  }
+  /** Whether the last one was a drag that somebody still holds. */
+  get dragRefused() {
+    return !!this.refusals.last?.dragged;
+  }
+
+  /** An edit starts. What it does again needs no notice any more. */
+  private begin(commands: readonly AnyCommand[], at: string, sheet?: string) {
+    this.conflict = this.error = null;
+    const way = (base: string, id: string) => {
+      if (base === at) return id;
+      const [before, now] = [this.modelOf(base), this.modelOf(at)];
+      const own = this.links.between(base, at);
+      if (own) return own(id);
+      const others =
+        this.links.trace(base, at, true) ??
+        (before && now
+          ? (id: string) => matchLayers(before.layers, now.layers).get(id)
+          : undefined);
+      return others?.(id)?.to ?? null;
+    };
+    this.refusals.again(commands, this.clash, way, sheet);
+  }
+  private refusal(
+    edit: Pending,
+    commands: readonly AnyCommand[],
+    summary = commands.length
+      ? this.nameOf(commands as readonly NodeCommand[], edit)
+      : undefined,
+  ) {
+    const { base } = edit;
+    return { edit, base, commands, said: summary, dragged: false };
   }
 
   /** Tells that the screen shows this revision without an error. */
@@ -1062,13 +1229,17 @@ export class EditSession {
       .catch(() => {});
   }
 
-  private async enqueue<T>(run: () => Promise<T>): Promise<T> {
+  private async enqueue<T>(
+    run: () => Promise<T>,
+    /** The edit that this is. */
+    edit?: () => Omit<Refusal, "problem" | "outside">,
+  ): Promise<T> {
     this.waiting++;
     const result = this.queue.then(async () => {
       try {
         return await run();
       } catch (e) {
-        this.fail(e);
+        this.fail(e, edit?.());
         throw e;
       } finally {
         this.waiting--;
@@ -1080,7 +1251,7 @@ export class EditSession {
     return result;
   }
 
-  private fail(e: unknown) {
+  private fail(e: unknown, edit?: Omit<Refusal, "problem" | "outside">) {
     const { code, message, details } =
       e instanceof StudioError
         ? e
@@ -1101,7 +1272,10 @@ export class EditSession {
       code === "history_conflict" && typeof created === "string"
         ? { entry: String(entry), path: created, fits: !!fits }
         : undefined;
-    if (outside) this.conflict = { code, message: conflict().message };
+    if (edit) {
+      const problem = { code, message: outside ? conflict().message : message };
+      this.refusals.add({ ...edit, problem, outside });
+    } else if (outside) this.conflict = { code, message: conflict().message };
     else
       this.error = {
         ...{ code, message },
@@ -1305,7 +1479,11 @@ export class EditSession {
     const names = (id: string) => (own ? own(id) : (others?.(id)?.to ?? null));
     return commands.flatMap((command) => {
       if (others && !applies(command, others)) throw conflict();
-      const edit = translated(command, names);
+      const now =
+        others && isClass(command)
+          ? this.joined(command, from, base, names)
+          : command;
+      const edit = translated(now, names);
       if (edit) return [{ document: this.document, revision: base, ...edit }];
       // An earlier edit of this client removed it already.
       if (command.type === "remove") return [];
@@ -1314,6 +1492,37 @@ export class EditSession {
         "This component no longer exists.",
       );
     });
+  }
+
+  /**
+   * What a change of classes means after somebody else changed the same list. Both changes stay,
+   * unless they are about the same class or the same look.
+   */
+  private joined(
+    command: ClassCommand,
+    from: string,
+    base: string,
+    names: (id: string) => string | null,
+  ): ClassCommand {
+    const before = this.modelOf(from)?.layers;
+    if (!before) return command;
+    const was = classesIn(before, command.id);
+    const now = classesIn(this.modelOf(base)?.layers, names(command.id));
+    const { add = [], remove = [] } = command;
+    const isGone = (name: string) => was.includes(name) && !now.includes(name);
+    // One that only tells where the others go does not come back.
+    const isPlace = (name: string) =>
+      add.includes(name) && remove.includes(name);
+    const next = {
+      ...command,
+      add: add.filter((name) => !(isPlace(name) && isGone(name))),
+      remove: remove.filter((name) => !(isPlace(name) && isGone(name))),
+    };
+    const fresh = now.filter((name) => !was.includes(name));
+    const adds = next.add.filter((name) => !now.includes(name));
+    if (adds.length && (next.remove.some(isGone) || this.clash(adds, fresh)))
+      throw conflict();
+    return next;
   }
 
   /**
@@ -1328,10 +1537,24 @@ export class EditSession {
     const now = to && this.modelOf(to)?.layers;
     const way = to && (this.way(from, to) ?? this.links.trace(from, to));
     if (!now || !way || !onlyValues(commands)) return false;
+    const toNow = (given: string) => {
+      const found = way(given);
+      return typeof found === "string"
+        ? { to: found, placed: true }
+        : (found ?? { to: null, placed: false });
+    };
+    const hasClasses = ({ id, add = [], remove = [] }: ClassCommand) => {
+      const { to, placed } = toNow(id);
+      const names = classesIn(now, to);
+      return (
+        placed &&
+        add.every((name) => names.includes(name)) &&
+        !remove.some((name) => names.includes(name) && !add.includes(name))
+      );
+    };
+    if (!commands.filter(isClass).every(hasClasses)) return false;
     return commands.filter(isProperty).every((c) => {
-      const found = way(c.id);
-      const { to: id, placed } =
-        typeof found === "string" ? { to: found, placed: true } : (found ?? {});
+      const { to: id, placed } = toNow(c.id);
       const field = now
         .find((l) => l.id === id)
         ?.fields.find((f) => f.name === c.name);
@@ -1360,9 +1583,15 @@ export class EditSession {
         "Fix the syntax errors in this file before editing.",
       );
     this.followSaved();
-    const way = this.links.trace(from, base, this.left.has(from));
-    if (!way) throw conflict();
-    return way;
+    const trace = () => this.links.trace(from, base, this.left.has(from));
+    const way = trace();
+    if (way) return way;
+    const [seen, now] = [this.modelOf(from), this.modelOf(base)];
+    if (seen && now)
+      this.links.jump(from, base, matchLayers(seen.layers, now.layers));
+    const found = trace();
+    if (!found) throw conflict();
+    return found;
   }
 
   /** Compares each saved version with the one before, if this client did not make it. */
@@ -1372,12 +1601,13 @@ export class EditSession {
     if (!model || this.lastSaved?.revision === revision) return;
     const before = this.lastSaved;
     this.lastSaved = { revision, model };
-    if (before && !this.way(before.revision, revision))
-      this.links.jump(
-        before.revision,
-        revision,
-        matchLayers(before.model.layers, model.layers),
-      );
+    if (!before || this.way(before.revision, revision)) return;
+    this.answered = [];
+    this.links.jump(
+      before.revision,
+      revision,
+      matchLayers(before.model.layers, model.layers),
+    );
   }
 
   /** Takes over the answer to an edit. */
@@ -1393,8 +1623,13 @@ export class EditSession {
   ) {
     this.remember({ ...file, diagnostics: [] });
     this.links.add(base, file.revision, file.nodes);
+    (pending.before ??= new Set()).add(base).add(file.revision);
     // A newer position may be waiting already.
     if (pending.commands === commands) {
+      if (this.pending.includes(pending)) {
+        const others = this.answered.filter((p) => p !== pending);
+        this.answered = [...others, pending].slice(-ANSWERS);
+      }
       pending.result = file.revision;
       pending.seq = seq;
       const known = this.versions.indexOf(file.revision, before);
@@ -1568,6 +1803,7 @@ export class EditSession {
       const { revision } = client.state!.documents[document];
       if (before) this.leave(before);
       this.left.delete(revision);
+      this.answered = [];
       this.sync();
       return {
         revision,
@@ -1591,6 +1827,7 @@ export class EditSession {
     const revision = this.reviewed()?.revision ?? before;
     this.leave(before);
     this.left.delete(revision);
+    this.answered = [];
     this.sync();
     return { revision, nodes: [] };
   }
@@ -1623,10 +1860,13 @@ export class EditSession {
     this.sync();
   }
 
-  /** Says that an edit was not made, because somebody else changed the same thing meanwhile. */
-  refuse() {
-    this.conflict = { code: "revision_conflict", message: conflict().message };
-    this.error = null;
+  /**
+   * Says that an edit of a style sheet was not made, because somebody else changed the same thing
+   * meanwhile. `sheet` has to tell its rule.
+   */
+  refuseSheet(sheet: string, commands: readonly NodeCommand[], said: string) {
+    this.begin(commands, "", sheet);
+    this.fail(conflict(), { base: "", commands, said, sheet, dragged: false });
     this.notify();
   }
 
@@ -1636,24 +1876,35 @@ export class EditSession {
     revision: string,
     commands: readonly NodeCommand[],
     summary: string,
+    /** Names the rule, for `refuseSheet`. */
+    sheet: string,
   ) {
-    this.conflict = this.error = null;
+    this.begin(commands, revision, sheet);
     const { client } = this;
-    return this.enqueue(async () => {
-      const edits = commands.map((c) => ({ ...c, document, revision }));
-      const patience = Date.now() + HELD_MS;
-      for (;;)
-        try {
-          const { seq } = await client.call("task.run", { summary, edits });
-          await client.reached(seq);
-          return;
-        } catch (e) {
-          const { code } = e as StudioError;
-          const held = code === "lease_held" || code === "document_busy";
-          if (!held || Date.now() > patience) throw e;
-          await new Promise((resolve) => setTimeout(resolve, HELD_PAUSE_MS));
-        }
-    });
+    return this.enqueue(
+      async () => {
+        const edits = commands.map((c) => ({ ...c, document, revision }));
+        const patience = Date.now() + HELD_MS;
+        for (;;)
+          try {
+            const { seq } = await client.call("task.run", { summary, edits });
+            await client.reached(seq);
+            return;
+          } catch (e) {
+            const { code } = e as StudioError;
+            const held = code === "lease_held" || code === "document_busy";
+            if (!held || Date.now() > patience) throw e;
+            await new Promise((resolve) => setTimeout(resolve, HELD_PAUSE_MS));
+          }
+      },
+      () => ({
+        base: revision,
+        commands,
+        said: summary,
+        sheet,
+        dragged: false,
+      }),
+    );
   }
 
   /** The step of this document that waits for the one in `stepElsewhere`, if there is one. */
@@ -1861,6 +2112,7 @@ export class EditSession {
 
   private drop(pending: Pending) {
     this.pending = this.pending.filter((p) => p !== pending);
+    this.answered = this.answered.filter((p) => p !== pending);
     this.notify();
   }
 
@@ -1880,19 +2132,21 @@ export class EditSession {
   }
 
   private draw(
-    pending: Pick<Pending, "base" | "commands">[],
+    pending: Pick<Pending, "base" | "commands" | "passed">[],
     shown: string,
   ): NodeCommand[] {
-    return pending.flatMap(({ base, commands }) => {
+    return pending.flatMap((edit) => {
+      const { base } = edit;
+      const commands = redrawn(edit, this.modelOf(base)?.layers);
       // An unknown revision may contain the edit already, because the screen can be faster than
       // the answer. Moving a node twice would be wrong, while setting a value twice is not.
       const names =
         this.way(base, shown) ??
-        (commands.every(isProperty) ? this.toDraft(base, shown) : undefined);
+        (commands.every(isValue) ? this.toDraft(base, shown) : undefined);
       if (!names) return [];
       return commands
         .map((c) =>
-          isProperty(c) || shown === base
+          isValue(c) || shown === base
             ? translated(c, names)
             : this.moveOn(commands, base, shown, names),
         )
@@ -1926,10 +2180,21 @@ export class EditSession {
   }
 
   /** What puts back everything that a drag changed, as far as it can be drawn. */
-  private undoing({ base, commands }: Pending): NodeCommand[] {
+  private undoing({ base, commands, passed }: Pending): NodeCommand[] {
     const layers = this.modelOf(base)?.layers ?? [];
     return (commands as NodeCommand[]).flatMap((c): NodeCommand[] => {
       if (c.type === "move") return [{ ...c, to: c.id }];
+      if (isClass(c)) {
+        const before = classesIn(layers, c.id);
+        const came = [...(c.add ?? []), ...(passed?.get(c.id) ?? [])];
+        return [
+          {
+            ...{ type: "class", id: c.id },
+            add: (c.remove ?? []).filter((name) => before.includes(name)),
+            remove: came.filter((name) => !before.includes(name)),
+          },
+        ];
+      }
       if (c.type !== "set" || c.path) return [];
       const field = layers
         .find((l) => l.id === c.id)
@@ -1959,7 +2224,7 @@ export class EditSession {
       // A draft can be faster than the answer that tells its name.
       if (over !== undefined || this.models.has(shown)) return [];
       const [move] = drafts.asked ?? [];
-      if (move?.type !== "move") return commands.filter(isProperty);
+      if (move?.type !== "move") return commands.filter(isValue);
       // It has the node where it was dragged to, among the same siblings.
       const before = this.modelOf(base)?.layers;
       if (!model || !before || commands.length > 1) return [];
@@ -2018,6 +2283,7 @@ export class EditSession {
     );
     const syntax = latest?.diagnostics ?? [];
     const byHand = this.reviewed()?.task.byHand;
+    const { last } = this.refusals;
     return {
       connected: client.status === "ready",
       model: shown.model,
@@ -2047,8 +2313,12 @@ export class EditSession {
             : r.diagnostics.map((d) => ({ ...d, stage: r.stage })),
         ),
       ],
-      conflict: this.conflict,
-      error: this.error,
+      conflict:
+        this.conflict ?? (!this.error && last?.outside ? last.problem : null),
+      error:
+        this.error ??
+        (!this.conflict && last && !last.outside ? last.problem : null),
+      refused: this.conflict || this.error ? [] : this.refusals.said,
       missed: this.missed.edits.length
         ? { saved: this.missed.saved, edits: [...this.missed.edits] }
         : null,

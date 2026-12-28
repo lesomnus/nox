@@ -4,7 +4,7 @@ What comes after the last tag. Move it into the notes of the next version.
 
 ## Added
 
-- **Tidy** — Put values in the quick way and tidy up afterwards. Studio finds raw values that equal a token or come near one, `style` that a component has a property for, defaults, containers that do nothing, and values that several layers repeat. It applies what leaves the screen as it is in one step, without a model. The assistant does the rest in a draft that says what changed and by how much. See [Tidy](../../apps/studio/docs/guide.md#tidy) in the guide.
+- **Tidy** — Put values in the quick way and tidy up afterwards. Studio finds raw values that equal a token or come near one, `style` that a component has a property for, defaults, containers that do nothing, and values that several layers repeat. The list groups them, names each layer with its text and shows it on the canvas. It applies what leaves the screen as it is in one step, without a model. The assistant, or an agent that is connected over MCP, does the rest in a draft that says what changed and by how much. See [Tidy](../../apps/studio/docs/guide.md#tidy) in the guide.
 - **Columns of sections** — A section group takes columns, the width where they stack and their order then, and `/` finds Section columns, Section column, Avatar and Page transition. The arrangement of an image that was called Avatar is Round image.
 - **Properties that take any names** — A property of your own component such as `Record<string, number>` gets members in the inspector. Type a name to add one.
 
@@ -16,5 +16,8 @@ What comes after the last tag. Move it into the notes of the next version.
 - The bottom bar says "1 Issue", and the "network" tag has space before it.
 - The inspector shows the properties of your own components also when Studio reads their types while a screen opens. They could stay missing or locked until a reload.
 - The window no longer goes white when you restart Studio. It keeps what it shows, with what is not saved yet, and loads again by itself once Studio answers. The same holds if you reload it while nothing runs.
+- Two edits of the classes of an element right after each other, also from two windows, no longer undo one another. Studio and the agents now say which classes come and go instead of sending the whole list.
 - A property that "Make a property…" gives your own component has its choices and tokens at once, also in a draft of the assistant. Before, the assistant could only set one with a text until you had saved.
+- An edit that could not be saved is named, and stays on the screen until you dismiss it or make the same change again. Before, the next edit of something else took the notice away.
+- "Take back" on an element whose classes a draft changed takes back those classes only.
 - A component of the same file takes something inside as soon as its source has `children`. Before, it could land next to the component while Studio still read the types of the app.

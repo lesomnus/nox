@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Layer, NodeCommand } from "../../../../tooling/catalog";
 import { labelOf } from "../inspector/sections";
-import { summarize } from "./summary";
+import { itemize, summarize } from "./summary";
 
 const layer = (id: string, name: string, more: object = {}) =>
   ({ id, name, depth: 0, fields: [], ...more }) as unknown as Layer;
@@ -35,6 +35,22 @@ describe("what the history says", () => {
         value: 2,
       }),
     ).toBe("Set tiers, seats on Plan");
+  });
+  it("tells the classes that come and go", () => {
+    const change = (add: string[], remove: string[] = [], id = "p") =>
+      ({ type: "class", id, add, remove }) as const;
+    expect(said(change(["p-4"]))).toBe("Add class p-4 to p");
+    expect(said(change([], ["p-4"]))).toBe("Remove class p-4 from p");
+    expect(said(change(["p-6"], ["p-4"]))).toBe("Change class p-4 to p-6 on p");
+    // `b` only tells where the other one goes.
+    expect(said(change(["a", "b"], ["b"]))).toBe("Add class a to p");
+    expect(said(change(["p-4"]), change(["m-4"]))).toBe("Change classes of p");
+    expect(said(change(["p-4"]), change(["p-4"], [], "plan"))).toBe(
+      "Add class p-4 to 2 layers",
+    );
+    expect(itemize([change(["p-6"], ["p-4"])], layers)).toEqual([
+      { what: "p, classes", value: "add p-6, remove p-4" },
+    ]);
   });
   it("names several layers and mixed changes", () => {
     const set = (id: string, name: string): NodeCommand => ({

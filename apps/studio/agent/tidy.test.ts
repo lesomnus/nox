@@ -1,7 +1,7 @@
 import { expect, it } from "vitest";
 import type { TidyItem } from "../src/client/chat";
 import { buildPrompt } from "./prompt";
-import { readTidy, tidyItems } from "./tidy";
+import { readTidy, tidyContext, tidyItems } from "./tidy";
 
 const item: TidyItem = {
   ...{ kind: "token", layers: ["n1 Stack"], property: "gap", has: "14" },
@@ -54,4 +54,17 @@ it("takes only what a page would send", () => {
     { items: [{ ...item, commands: ["set"] }], more: 0 },
   ])
     expect(() => readTidy(wrong)).toThrow("no list of findings");
+});
+
+it("gives an agent elsewhere as much as the edit server takes", () => {
+  const few = tidyContext({ items: [item], more: 0 });
+  expect(few).toContain("node IDs of `studio_read`");
+  expect(few).toContain("Finish with `studio_commit`");
+  expect(tidyItems(few)).toEqual([item]);
+  const items = Array(200).fill({ ...item, has: "ü".repeat(400) });
+  const many = tidyContext({ items, more: 5 });
+  const { length } = tidyItems(many);
+  expect(Buffer.byteLength(many)).toBeLessThan(64_000);
+  expect(length).toBeGreaterThan(20);
+  expect(many).toContain(`There are ${205 - length} more`);
 });

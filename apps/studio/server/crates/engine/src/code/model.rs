@@ -281,6 +281,7 @@ impl<'de> Deserialize<'de> for EditCommand {
             Some(
                 "set"
                     | "unset"
+                    | "class"
                     | "list"
                     | "renumber"
                     | "insert"

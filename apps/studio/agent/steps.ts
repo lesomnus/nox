@@ -294,6 +294,18 @@ function stepOf(c: Command, layers: readonly Known[]): Step {
         `Reset ${part ?? c.name}${part && c.name === "below" ? " for narrow widths" : ""}`,
       );
     }
+    case "class": {
+      const [add, remove] = [texts(c.add), texts(c.remove)];
+      const named = (names: string[]) =>
+        `${names.length > 1 ? "classes" : "class"} ${cut(names.join(" "), 60)}`;
+      const comes = add.filter((name) => !remove.includes(name));
+      const goes = remove.filter((name) => !add.includes(name));
+      const phrases = [
+        ...(comes.length ? [`Added ${named(comes)}`] : []),
+        ...(goes.length ? [`Removed ${named(goes)}`] : []),
+      ];
+      return sets(...(phrases.length ? phrases : ["Changed the classes"]));
+    }
     case "list": {
       const narrow = c.name === "below" && !(c.path as unknown[])?.length;
       if (c.op === "insert") {

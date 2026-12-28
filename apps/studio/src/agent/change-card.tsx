@@ -28,6 +28,7 @@ import { DiffTable } from "./diff-view";
 import { inspect, updateInspected, useAskShows, useAssistant } from "./state";
 import {
   canTakeBack,
+  classWords,
   isTagOnly,
   isWhole,
   takeBack,
@@ -263,6 +264,11 @@ function Details({
           <CloseIcon size={12} />
         </Button>
       </header>
+      {classWords(change).map((words) => (
+        <p key={words} className="card-hint">
+          {words}
+        </p>
+      ))}
       {problem && (
         <p className="card-problem" role="alert">
           {problem}

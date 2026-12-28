@@ -27,6 +27,7 @@ Prefer design commands. They need no code, show at once, and keep the screen edi
 | --------------------- | ----------------------------------------------------------------------------------------------- |
 | `set`                 | `id`, `name`, `value`: a property from the catalog. Text children are the property `content`.   |
 | `unset`               | `id`, `name`                                                                                    |
+| `class`               | `id`, `add`?, `remove`?: lists of classes. See [Classes](#classes)                              |
 | `list`                | `id`, `name`, `op`: `insert` with a `value`, `remove`, or `move` with `to`; `index`             |
 | `insert`              | `id` of the container, `name` of the component, `index`? or `slot`?                             |
 | `move`                | `id`, `to`: takes the place of a sibling                                                        |
@@ -86,6 +87,16 @@ With `include: ["layers"]`, and in the answer to an edit, a layer tells what the
 ```
 
 `below` of Stack and Grid changes their direction, columns or rows, wrapping, gaps and alignment while the element is narrow, and nothing else, such as padding. Its `width` is the inner width of the element itself, not of the screen.
+
+### Classes
+
+Change the classes of an element with `class`, not with a `set` of the whole `className`. It names only what comes and goes, and leaves every other class as it is, also one that the person adds meanwhile:
+
+```json
+{ "type": "class", "id": "h2", "add": ["p-6"], "remove": ["p-4"] }
+```
+
+What you add takes the place of the first removed class, or goes to the end. A class that is there already is not added again, and one that is not there needs no removing. Name every class in full, with its variant: `md:p-4` is another one than `p-4`. If code puts the list together, such as `clsx(…)` or `styles.card`, the command is refused, and `set_attribute` changes it.
 
 ### Style sheets
 
