@@ -302,12 +302,47 @@ function around({ parent }: Tree) {
 const keptIn = (tree: Tree): Tree[] =>
   tree.children.flatMap((c) => (c.twin ? [c] : keptIn(c)));
 
+const partOf = /^content\.\d+$/;
+/**
+ * How many texts, and pieces of code that show one, are before each layer in a container, and in
+ * all of it. They are no layers themselves.
+ */
+function textsAround({ layer, children }: Tree) {
+  const before = new Map<Tree, number>();
+  const left = children.filter(isWithin);
+  let count = 0;
+  for (const { name, locked } of layer.fields) {
+    if (!partOf.test(name)) continue;
+    let isLayer = false;
+    while (left.length && locked?.includes(left[0].layer.opening)) {
+      before.set(left.shift()!, count);
+      isLayer = true;
+    }
+    if (!isLayer) count++;
+  }
+  return { before, count };
+}
+/** Those that went past a text of their container. */
+function pastTexts(after: Tree[]) {
+  return after.flatMap((b) => {
+    if (!b.twin) return [];
+    const [was, is] = [textsAround(b.twin), textsAround(b)];
+    // With another number of texts nobody can tell which one is which.
+    if (!is.count || was.count !== is.count) return [];
+    return b.children.filter((c) => {
+      const old = c.twin && was.before.get(c.twin);
+      const now = is.before.get(c);
+      return old !== undefined && now !== undefined && old !== now;
+    });
+  });
+}
+
 /** Those that are not where they were, if as few as possible changed places. */
 function moversOf(after: Tree[], order: Map<Tree, number>) {
-  const moved = new Set<Tree>();
+  const moved = new Set(pastTexts(after));
   const places = new Map<Tree | undefined, Tree[]>();
   for (const b of after) {
-    if (!b.twin) continue;
+    if (!b.twin || moved.has(b)) continue;
     const place = around(b);
     if (around(b.twin) !== place?.twin) moved.add(b);
     else places.set(place, [...(places.get(place) ?? []), b]);
@@ -350,7 +385,7 @@ function textsBefore(a: Tree, stays: (b: Tree) => boolean) {
 }
 /** The texts of a container after its last layer. */
 function textsAtEnd({ fields }: Layer) {
-  const parts = fields.filter((f) => /^content\.\d+$/.test(f.name));
+  const parts = fields.filter((f) => partOf.test(f.name));
   if (!parts.length)
     return fields.some((f) => f.name === "content" && f.value) ? 1 : 0;
   const isText = parts.map((f) => f.value !== undefined);

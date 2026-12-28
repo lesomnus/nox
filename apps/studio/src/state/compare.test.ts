@@ -229,3 +229,24 @@ it("puts a layer back behind the text that it stood after", () => {
   expect(placeOf("Hello <b>you</b>", "Hello")).toBe(1);
   expect(placeOf("<b>you</b> Hello", "Hello")).toBe(0);
 });
+
+it("marks a layer that went past a text of its container", () => {
+  const cell = (inside: string) => stack(`<Box>${inside}</Box>`);
+  const avatar = '<Button name="ada" />';
+  const [first, last] = [cell(`${avatar}Ada`), cell(`Ada${avatar}`)];
+  const moved = (before: string, after: string) =>
+    layerChanges(layers(before), layers(after)).map((c) => [c.kind, c.home]);
+  expect(changes(last, first)).toEqual(['moved <Button name="ada" />']);
+  // Where it goes back to, among the children there are now.
+  expect(moved(last, first)).toEqual([["moved", { node: "n1", index: 2 }]]);
+  expect(moved(first, last)).toEqual([["moved", { node: "n1", index: 0 }]]);
+  const slot = `{open && ${avatar}}`;
+  expect(changes(cell(`Ada${slot}`), cell(`${slot}Ada`))).toEqual([
+    'moved <Button name="ada" />',
+  ]);
+  // The space and the words around it are not its place.
+  expect(changes(cell(`Ada{" "}${avatar}`), last)).not.toContain(
+    'moved <Button name="ada" />',
+  );
+  expect(changes(cell(`Bob${avatar}`), last)).toEqual(["changed <Box>"]);
+});

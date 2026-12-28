@@ -488,6 +488,17 @@ export function slotAt(
   }
   return position ? undefined : 0;
 }
+/** The line where something would go that has this `index` in a container. */
+export function lineBefore(parent: Layer, node: FrameNode, index: number) {
+  const { layers } = getState().model;
+  const items = itemsIn(parent, node);
+  if (!items.length) return;
+  const at = items.findIndex(
+    (item) => (item.place ?? placeOf(item.node, parent, layers) ?? -1) >= index,
+  );
+  const rects = items.map((item) => item.rect);
+  return flowLine(node, rects, flowAxis(node), at < 0 ? items.length : at);
+}
 /** Where a point falls inside a container, for a line and an insertion. */
 function locateSlot(press: Press, parent: Layer, node: FrameNode) {
   node = holderIn(node);

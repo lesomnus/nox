@@ -4,7 +4,7 @@ What comes after the last tag. Move it into the notes of the next version.
 
 ## Added
 
-- **Tidy** — Put values in the quick way and tidy up afterwards. Studio finds raw values that equal a token or come near one, `style` that a component has a property for, defaults, containers that do nothing, and values that several layers repeat. The list groups them, names each layer with its text and shows it on the canvas. It applies what leaves the screen as it is in one step, without a model. The assistant, or an agent that is connected over MCP, does the rest in a draft that says what changed and by how much. See [Tidy](../../apps/studio/docs/guide.md#tidy) in the guide.
+- **Tidy** — Put values in the quick way and tidy up afterwards. Studio finds raw values that equal a token or come near one, `style` that a component has a property for, defaults, containers that do nothing, values that several layers repeat, and components of the file that nothing uses any more. For a value that no token comes near, such as 41, it names those on both sides. The list groups them, names each layer with its text and shows it on the canvas. It applies what leaves the screen as it is in one step, without a model. The assistant, or an agent that is connected over MCP, does the rest in a draft that says what changed and by how much. See [Tidy](../../apps/studio/docs/guide.md#tidy) in the guide.
 - **Columns of sections** — A section group takes columns, the width where they stack and their order then, and `/` finds Section columns, Section column, Avatar and Page transition. The arrangement of an image that was called Avatar is Round image.
 - **Properties that take any names** — A property of your own component such as `Record<string, number>` gets members in the inspector. Type a name to add one.
 - **Marks for changes in other files** — A draft that changes something inside of a component, or a rule of a style sheet, has marks on the layers that look different by it. A click opens the component at the change, or shows the rule. What no layer can show is told in words.
@@ -50,5 +50,9 @@ What comes after the last tag. Move it into the notes of the next version.
 - An element in `orders.map(…)` and a value in braces keep the layout of Prettier when an edit leaves them without room on their line, or gives it back.
 - "Take back" on an element whose classes a draft changed takes back those classes only.
 - A component of the same file takes something inside as soon as its source has `children`. Before, it could land next to the component while Studio still read the types of the app.
+- "Changes in this draft" names every layer that has a mark, also one that was removed, and counts them like the marks do.
+- A long line of code stays inside the card of a change.
+- A rule of a style sheet that a draft changed can be taken back alone. One that was added goes, and one that was removed comes back where it was.
+- A layer that a draft moves past a text of its container has a mark and a dot in Layers, and the mark of a removed layer is at the gap where it was.
 - A mark says so if a layer is in another place and different too, and every mark of a removed layer opens its change. A layer with another tag, such as `h4` for `h3`, has one mark that takes back all of it. Imports that nothing needs any more go too.
 - A class that the assistant uses has its Tailwind CSS on the canvas and in the assistant's pictures also when the frame was still loading at that moment (experimental setting).

@@ -20,7 +20,8 @@ import { useServerState } from "../client/react";
 import { speakerOf } from "../state/speaker";
 import { Glyph } from "../icons";
 import { reveal } from "../canvas/view";
-import { useMarks, useRuleWords } from "../state/marks";
+import { useDraftLayers, useMarks, useRuleWords } from "../state/marks";
+import { wordsOf } from "./change-words";
 import {
   getSession,
   holderOf,
@@ -112,6 +113,7 @@ export function TaskCard({
   const state = useServer();
   const show = useShowChanges(task);
   const words = useRuleWords(task);
+  const layers = useDraftLayers(task);
   const phase = taskPhase(task);
   if (phase === "saved") return <Saved task={task} />;
   if (task.reason === "answered")
@@ -123,9 +125,15 @@ export function TaskCard({
   if (phase === "discarded" || phase === "cancelled") {
     return answered || leftNothing(task) ? null : <Ended task={task} />;
   }
+  const drawn = task.execution !== "pending" && task.execution !== "denied";
   const files = task.changes.map((changes) => {
     const path = pathIn(state)(changes.document) ?? changes.file;
-    return { path, changes, words: words.get(path) };
+    // The canvas has an earlier version while the code may not run.
+    const now = drawn ? layers.get(path) : undefined;
+    return {
+      ...{ path, changes, words: words.get(path) },
+      layers: now && wordsOf(now.changes, now.before, now.after),
+    };
   });
   const review = phase === "review";
   const asks = phase === "asks_scope";
@@ -149,7 +157,7 @@ export function TaskCard({
         version={task.step}
         show={show}
         read={() => textsOf(task)}
-        drawn={task.execution !== "pending" && task.execution !== "denied"}
+        drawn={drawn}
       />
       {!isMine(task) && (
         <>
