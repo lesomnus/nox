@@ -4471,7 +4471,7 @@
           "openingEnd": 145,
           "depth": 1,
           "index": 5,
-          "container": false,
+          "container": true,
           "fields": [],
           "reorderGroup": "n0"
         },
@@ -13454,7 +13454,7 @@
           "openingEnd": 286,
           "depth": 1,
           "index": 0,
-          "container": false,
+          "container": true,
           "label": "Hello",
           "fields": [
             {
@@ -13488,7 +13488,8 @@
           "index": 1,
           "container": false,
           "label": "there",
-          "fields": [{ "kind": "text", "name": "content", "value": "there" }]
+          "fields": [{ "kind": "text", "name": "content", "value": "there" }],
+          "reorderGroup": "h1"
         },
         {
           "id": "h3",
@@ -23619,7 +23620,7 @@
           "openingEnd": 337,
           "depth": 1,
           "index": 1,
-          "container": false,
+          "container": true,
           "label": "One",
           "fields": [
             {
@@ -23650,7 +23651,8 @@
           "depth": 2,
           "index": 1,
           "container": false,
-          "fields": []
+          "fields": [],
+          "reorderGroup": "h6"
         },
         {
           "id": "h8",
@@ -23957,7 +23959,7 @@
           "openingEnd": 505,
           "depth": 2,
           "index": 1,
-          "container": false,
+          "container": true,
           "label": "First",
           "fields": [
             {
@@ -23993,7 +23995,8 @@
           "depth": 3,
           "index": 1,
           "container": false,
-          "fields": []
+          "fields": [],
+          "reorderGroup": "h18"
         },
         {
           "id": "h20",
@@ -24014,7 +24017,8 @@
               "parts": [{ "name": "color", "value": "red" }],
               "source": "{ color: \"red\" }"
             }
-          ]
+          ],
+          "reorderGroup": "h18"
         },
         {
           "id": "h21",
@@ -24228,13 +24232,19 @@
     "name": "html: insert a block into a text",
     "source": "export default function Page() {\n  return (\n    <main>\n      <p>\n        First line\n        <br />\n        Second <strong>bold</strong> line\n      </p>\n      <ul>\n        <li>One</li>\n      </ul>\n    </main>\n  );\n}\n",
     "command": { "type": "insert", "id": "h1", "name": "div" },
-    "expect": { "error": true, "code": "not_container" }
+    "expect": {
+      "error": true,
+      "code": "unavailable_component",
+      "message": "p holds only text and what goes on a line of text, and div is a block."
+    }
   },
   {
     "name": "html: insert a component into a text",
     "source": "export default function Page() {\n  return (\n    <main>\n      <p>\n        First line\n        <br />\n        Second <strong>bold</strong> line\n      </p>\n      <ul>\n        <li>One</li>\n      </ul>\n    </main>\n  );\n}\n",
     "command": { "type": "insert", "id": "h1", "name": "Text" },
-    "expect": { "error": true, "code": "not_container" }
+    "expect": {
+      "output": "import { Text } from \"@lesomnus/nox\";\n\nexport default function Page() {\n  return (\n    <main>\n      <p>\n        First line\n        <br />\n        Second <strong>bold</strong> line\n        <Text>Text</Text>\n      </p>\n      <ul>\n        <li>One</li>\n      </ul>\n    </main>\n  );\n}\n"
+    }
   },
   {
     "name": "text: removing a break joins the lines",
@@ -50712,6 +50722,46 @@
     },
     "expect": {
       "output": "import { Stack, FormField, ValueMenu } from \"@lesomnus/nox\";\n\nexport default () => (\n  <Stack>\n    <p>One</p>\n    <FormField label=\"Option\">\n      <ValueMenu\n        label=\"Option\"\n        value=\"one\"\n        options={[\n          { value: \"one\", label: \"One\" },\n          { value: \"two\", label: \"Two\" },\n        ]}\n        choose={() => {}}\n      />\n    </FormField>\n  </Stack>\n);\n"
+    }
+  },
+  {
+    "name": "text places: a link in a paragraph moves before the text",
+    "source": "export default () => <main><p>One <a href=\"#x\">link</a> two.</p></main>;\n",
+    "command": { "type": "reparent", "id": "h2", "parent": "h1", "index": 0 },
+    "expect": {
+      "output": "export default () => <main><p><a href=\"#x\">link</a> One two.</p></main>;\n"
+    }
+  },
+  {
+    "name": "text places: a link in a paragraph moves after the text",
+    "source": "export default () => <main><p>One <a href=\"#x\">link</a> two.</p></main>;\n",
+    "command": { "type": "reparent", "id": "h2", "parent": "h1", "index": 3 },
+    "expect": {
+      "output": "export default () => <main><p>One two. <a href=\"#x\">link</a></p></main>;\n"
+    }
+  },
+  {
+    "name": "text places: a paragraph with only text is no container",
+    "source": "export default () => <main><p>One</p><a href=\"#x\">link</a></main>;\n",
+    "command": { "type": "reparent", "id": "h2", "parent": "h1" },
+    "expect": { "error": true, "code": "not_container" }
+  },
+  {
+    "name": "text places: a link moves into a sentence that has one",
+    "source": "export default () => <main><h2>One <b>two</b></h2><a href=\"#x\">link</a></main>;\n",
+    "command": { "type": "reparent", "id": "h3", "parent": "h1", "index": 0 },
+    "expect": {
+      "output": "export default () => <main><h2><a href=\"#x\">link</a>One <b>two</b></h2></main>;\n"
+    }
+  },
+  {
+    "name": "text places: a block does not go into a sentence",
+    "source": "export default () => <main><p>One <b>two</b></p><section>x</section></main>;\n",
+    "command": { "type": "reparent", "id": "h3", "parent": "h1" },
+    "expect": {
+      "error": true,
+      "code": "unavailable_component",
+      "message": "p holds only text and what goes on a line of text, and section is a block."
     }
   },
   {

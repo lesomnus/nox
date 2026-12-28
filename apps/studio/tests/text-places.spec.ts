@@ -130,3 +130,79 @@ test("a cell takes an avatar with a name", async ({ studio, page }) => {
       /<Stack direction="row" align="center" gap="sm">\s*<Avatar name="Mina" \/>\s*<Text>Mina<\/Text>/,
     );
 });
+
+const said = (text: string) => `export default function Note() {
+  return (
+    <main style={{ padding: 40 }}>
+      ${text}
+    </main>
+  );
+}
+`;
+for (const tag of ["p", "h2", "span", "strong", "li", "label", "td"])
+  test.describe(`a link in the text of a ${tag}`, () => {
+    const [open, close] =
+      tag === "td"
+        ? ["<table><tbody><tr>", "</tr></tbody></table>"]
+        : tag === "li"
+          ? ["<ul>", "</ul>"]
+          : ["", ""];
+    const inside = (words: string) =>
+      said(`${open}<${tag}>${words}</${tag}>${close}`);
+    const link = '<a href="#x">link</a>';
+    test.use({ source: inside(`One ${link} two.`) });
+    test("moves among the texts by keys and never out of it by a drag", async ({
+      studio,
+      page,
+    }) => {
+      const row = studio.layers().filter({ hasText: /^a/ });
+      await row.click();
+      await page.locator(".viewport").focus();
+      await page.keyboard.press("ArrowLeft");
+      const words = () => studio.screen().getByRole("link").locator("xpath=..");
+      await expect
+        .poll(() => studio.read())
+        .toMatch(/<a href="#x">\s*link\s*<\/a>[^<]*One[^<]*two\./);
+      await page.keyboard.press("Control+z");
+      await studio.saved(inside(`One ${link} two.`));
+
+      const from = await studio.box(studio.screen().getByRole("link"));
+      const line = await studio.box(words());
+      const y = from.y + from.height / 2;
+      await page.mouse.move(from.x + from.width / 2, y);
+      await page.mouse.down();
+      // A hand does not stay on the line.
+      await page.mouse.move(line.x + 3, line.y + line.height + 3, { steps: 8 });
+      await expect
+        .poll(async () => {
+          const now = await studio.box(studio.screen().getByRole("link"));
+          return now.x;
+        })
+        .toBeLessThan(from.x);
+      await page.mouse.up();
+      await expect
+        .poll(() => studio.read())
+        .toMatch(
+          new RegExp(
+            `<${tag}>\\s*<a href="#x">\\s*link\\s*</a>[^<]*One[^<]*two\\.\\s*</${tag}>`,
+          ),
+        );
+    });
+  });
+
+test("arrow keys follow the row of a table, and another one says which do", async ({
+  studio,
+  page,
+}) => {
+  await studio.layers().filter({ hasText: "Lead" }).click();
+  await page.locator(".viewport").focus();
+  await page.keyboard.press("ArrowUp");
+  await expect(page.locator(".studio-status p[role=status]")).toContainText(
+    "side by side. Press ← or →",
+  );
+  expect(studio.read()).toBe(members);
+  await page.keyboard.press("ArrowLeft");
+  await expect
+    .poll(() => studio.read())
+    .toMatch(/<TableCell>Lead<\/TableCell>\s*<TableCell>\s*Atlas/);
+});

@@ -178,6 +178,7 @@ test("Enter right after an insert is about the new layer", async ({
   await page.getByRole("combobox", { name: "Find a component" }).fill("title");
   await page.keyboard.press("Enter");
   await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(canvas(page)).toBeFocused();
   await page.keyboard.press("Enter");
   await expect(page.locator(".text-editor")).toBeFocused();
   await expect(page.locator(".text-editor")).not.toHaveValue("Alpha");

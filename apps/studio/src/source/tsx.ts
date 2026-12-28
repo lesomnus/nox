@@ -547,7 +547,8 @@ export function inspect(
         (foreign
           ? inside === "any" || children.some(isElement)
           : html
-            ? html.container
+            ? // A line of text has places as soon as something stands among the text.
+              html.container || (html.text && children.some(isElement))
             : kind.drawing
               ? false
               : containers.includes(name as ComponentName))) &&

@@ -72,6 +72,7 @@ import { startGesture } from "./gesture";
 import { TALLEST, type FrameNode } from "./mirror";
 import { useNear } from "./near";
 import { pickAt } from "./pick";
+import { lineOfGone } from "./gone";
 import { Placed, onScreen } from "./placed";
 import { mod } from "../state/actions";
 import { scopeOf } from "../state/shared";
@@ -726,6 +727,7 @@ function placeLine(drag: Drag | undefined): Rect | undefined {
     : undefined;
 }
 
+const axisOfLine = (line: Rect | undefined) => line && (line.width ? "y" : "x");
 /** How much room the button of a change takes. */
 const MARK = 18;
 /** What the agent changed so far, each with a button for its code. */
@@ -751,13 +753,17 @@ function Marks() {
   };
   return changes.flatMap((change) => {
     const gone = change.kind === "removed";
+    const lineOf = (node: FrameNode) =>
+      change.kind === "removed" ? lineOfGone(change, node) : undefined;
     return nodesOfMark(change)
       .flatMap((id) => nodesOf(id))
       .map((node, index) => (
         <Placed
           key={`${markKey(change)}-${index}`}
           on={node}
+          area={() => lineOf(node) ?? rectOf(node)}
           className={gone ? "agent-gone" : "agent-mark"}
+          data-axis={axisOfLine(lineOf(node))}
           data-mark={
             gone
               ? undefined
@@ -767,7 +773,10 @@ function Marks() {
           }
         >
           {index === 0 && (
-            <ChangeButton change={change} order={placeFor(rectOf(node))} />
+            <ChangeButton
+              change={change}
+              order={placeFor(lineOf(node) ?? rectOf(node))}
+            />
           )}
         </Placed>
       ));

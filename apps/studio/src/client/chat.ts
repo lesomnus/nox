@@ -63,6 +63,13 @@ export type TidyItem = {
   look: "exact" | "changes" | "unsure";
   by?: string;
   note?: string;
+  /** The tokens on both sides of a value that none comes near. */
+  choices?: {
+    to: string;
+    worth: string;
+    by: string;
+    commands: Record<string, unknown>[];
+  }[];
   /** Design commands that do it. */
   commands: Record<string, unknown>[];
 };

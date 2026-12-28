@@ -186,6 +186,15 @@ export function selectParent() {
   if (parent) reveal(parent.id);
 }
 
+/** Duplicates layers and goes to the copy, which can be further down than anybody sees. */
+export async function duplicate(ids: readonly string[]) {
+  if (!(await duplicateLayers(ids))) return;
+  onSelection(() => {
+    const { selected } = getState();
+    if (selected) revealWhenShown(selected, true);
+  });
+}
+
 export type Action = ActionMenuItem & {
   /** Why it does nothing now, which it says when somebody runs it. */
   problem?: string;
@@ -267,7 +276,7 @@ export function selectionActions(): { label: string; items: Action[] }[] {
           label: "Duplicate",
           shortcut: [mod, "D"],
           disabled: !loose,
-          run: () => void duplicateLayers(ids),
+          run: () => void duplicate(ids),
         },
         {
           label: "Rename",

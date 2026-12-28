@@ -627,7 +627,7 @@ impl<'a> File<'a> {
         let code = format!("{keyword} {clause} from {quote}{module}{quote}{semicolon}");
         if module == "react" {
             // Where the file shows where: at the top if React is there, and in the order of the
-            // names of its packages. A single package shows no order, and React goes above it. In
+            // names of its packages. A single package shows no order, and React goes to the top. In
             // any other order it goes to the end like everything else.
             let is_own =
                 |module: &str| module.starts_with(['.', '/', '~', '#']) || module.starts_with("@/");
@@ -638,10 +638,8 @@ impl<'a> File<'a> {
             };
             let is_top = imports().next().is_some_and(|(_, i)| is_react(&i.module));
             let is_sorted = packages.is_sorted_by_key(|(_, i)| &i.module);
-            let next = if is_top || packages.is_empty() {
+            let next = if is_top || packages.len() < 2 {
                 imports().next()
-            } else if packages.len() == 1 {
-                packages.first().copied()
             } else if is_sorted {
                 let next = packages.iter().find(|(_, i)| i.module.as_str() > module);
                 if let (None, Some((above, _))) = (next, packages.last()) {

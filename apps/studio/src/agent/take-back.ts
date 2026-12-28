@@ -1,8 +1,14 @@
-import { StudioError, type AnyCommand } from "../client";
+import {
+  readTask,
+  StudioError,
+  type AnyCommand,
+  type TaskWithDrafts,
+} from "../client";
 import type { EditCommand, Layer } from "../../../../tooling/catalog";
 import { classChanges, splitClassList } from "../source/classes";
 import { moveCommands } from "../state/arrange";
 import { isRetagged, type LayerChange } from "../state/compare";
+import type { Elsewhere } from "../state/elsewhere";
 import {
   getSession,
   getState,
@@ -264,6 +270,33 @@ export function leftOver(
       name,
       ...(name !== local && { alias: local }),
     }));
+}
+
+/**
+ * Takes one rule of a style sheet out of a draft that waits for review, as one edit by hand in it.
+ * `code` is the whole text with the rule as it was.
+ */
+export async function takeBackRule(
+  { path, rule }: Elsewhere & { kind: "rule" },
+  { id: task }: TaskWithDrafts,
+  now: string,
+  code: string,
+) {
+  const { client } = getSession();
+  const { files } = await readTask(client, task);
+  const file = files.find((f) => f.path === path);
+  if (file?.source !== now)
+    throw new StudioError(
+      "revision_conflict",
+      "The draft has changed since. Try again.",
+    );
+  const { document, revision } = file;
+  const { seq } = await client.call("task.amend", {
+    task,
+    summary: `Take back a change of ${rule.selector}`,
+    edits: [{ document, revision, type: "replace_sheet", code }],
+  });
+  await client.reached(seq);
 }
 
 /**

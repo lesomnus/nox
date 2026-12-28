@@ -1689,6 +1689,8 @@ async function settleEdit(
         `${nameOf(kept)} stays, because it was changed or something else uses it.`,
       );
     if (started !== picks || !follow) return true;
+    // The canvas may not show the edit yet. An undo selects this again.
+    rememberSelection();
     const after = modelAt(revision);
     if (follow !== "new") anchor = { ids: follow, revision: before.at };
     else if (after)

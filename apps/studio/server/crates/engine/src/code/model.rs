@@ -262,6 +262,8 @@ pub enum CodeAction {
     },
     /// The Source API: replaces the range with this handle by exactly this text.
     ReplaceRange { range: String, code: String },
+    /// Gives a style sheet another text, for a person who takes a rule back. No agent may send it.
+    ReplaceSheet { code: String },
 }
 
 /// Any command a task can send. Design and code commands have different `type`s.

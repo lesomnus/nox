@@ -20,6 +20,21 @@ it("tells the agent what was found and what to do with it, before the message", 
   expect(buildPrompt("Tidy this", null, [])).not.toContain("<tidy>");
 });
 
+it("tells between which tokens a value is, and that a component is unused", () => {
+  const { commands } = item;
+  const between: TidyItem = {
+    ...{ ...item, has: "41", commands: [], to: undefined },
+    choices: [{ to: '"xl"', worth: "24", by: "17 px less", commands }],
+  };
+  const tidy = readTidy({ items: [between], more: 0 })!;
+  const prompt = buildPrompt("Tidy this", null, [], { tidy });
+  expect(prompt).toContain("Take the one that fits");
+  expect(prompt).toContain("`unused` is a component of the file");
+  expect(tidyItems(prompt)[0].choices).toEqual(between.choices);
+  const wrong = { ...between, choices: [{ to: '"xl"', commands }] };
+  expect(() => readTidy({ items: [wrong], more: 0 })).toThrow();
+});
+
 it("says that nothing was found", () => {
   const tidy = { items: [], more: 0 };
   const prompt = buildPrompt("Tidy this", null, [], { tidy });
