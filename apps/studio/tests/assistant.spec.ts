@@ -312,7 +312,7 @@ test("a second person can look around but not edit during an edit", async ({
   await expect(other.getByRole("treeitem", { selected: true })).toHaveCount(2);
   await other.getByRole("button", { name: "Layer actions" }).click();
   const item = (name: string) =>
-    other.getByRole("menuitem", { name, exact: false });
+    other.getByRole("menuitem", { name, exact: true });
   await expect(item("Copy as TSX")).toBeEnabled();
   for (const name of ["Cut", "Paste", "Duplicate", "Delete", "Wrap in Stack"])
     await expect(item(name)).toBeDisabled();

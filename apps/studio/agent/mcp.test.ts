@@ -426,7 +426,8 @@ export default function Screen() {
     expect(extracted.error).toBeUndefined();
     const component = "ProfileName";
     const { made } = extracted;
-    expect(made).toMatchObject({ component, instance: "x0" });
+    expect(made).toMatchObject({ component, instance: "x0", properties: [] });
+    expect(made.source).toMatch(/^function ProfileName\(\) \{[^]*<Text[^]*\}$/);
     expect(made.note).toContain("`component` as ProfileCard");
     ({ revision } = extracted);
 
@@ -474,6 +475,103 @@ export default function Screen() {
     const { error } = await asked;
     expect(error.code).toBe("out_of_scope");
     expect(error.message).toContain("said no");
+  });
+
+  it("asks for the component that gets a new property, and goes on", async () => {
+    const plans = (type: string, props: string) =>
+      `import { Stack, Text } from "@lesomnus/nox";
+${type}
+function PlanCard({ price }: ${props}) {
+  return <Text>{price}</Text>;
+}
+export function ProfileCard() {
+  return (
+    <Stack>
+      <PlanCard price="$8" />
+      <PlanCard price="$24" />
+    </Stack>
+  );
+}
+`;
+    const inline = "{ price: string }";
+    const human = await start({
+      "profile.tsx": plans("", inline),
+      "apart.tsx": plans(`type Props = ${inline};`, "Props"),
+    });
+    const { use } = await agent();
+    const expose = { type: "expose", id: "n1", name: "weight", as: "look" };
+    /** Edits while the task has only the screen, and answers the question. */
+    const attempt = async (path: string, answer: typeof approveScope) => {
+      const { document } = await human.call("document.open", { path });
+      const task = await delegateTask(human, {
+        summary: "Make the price bold",
+        actor: await session(human),
+        scope: defaultScope({
+          document: document.id,
+          component: "ProfileCard",
+        }),
+      });
+      const open = () => current(human, task.id);
+      const component = "PlanCard";
+      const { layers, revision } = await use("studio_read", {
+        ...{ path, component },
+      });
+      const [id] = layers[0].trim().split(" ");
+      const given = { path, component, revision };
+      const commands = [{ ...expose, id }];
+      const dry = await use("studio_edit", {
+        ...{ ...given, commands, dry_run: true },
+      });
+      expect(dry.error.message).toContain("Studio asks the person");
+      expect(open().expansion).toBeNull();
+      const asked = use("studio_edit", { ...given, commands });
+      await vi.waitFor(() => expect(open().expansion).toBeTruthy(), {
+        timeout: 5000,
+      });
+      const { expansion } = open();
+      await answer(human, open());
+      return { edited: await asked, expansion: expansion!, open };
+    };
+
+    const denied = await attempt("profile.tsx", denyScope);
+    expect(denied.edited.error).toMatchObject({ code: "out_of_scope" });
+    expect(denied.edited.error.message).toContain("without `expose`");
+    await use("studio_cancel");
+
+    const given = await attempt("profile.tsx", approveScope);
+    expect(given.expansion.reason).toContain("give PlanCard a new property");
+    expect(given.expansion.targets).toMatchObject([
+      { components: ["PlanCard"] },
+    ]);
+    expect(given.edited.error).toBeUndefined();
+    // Nobody has set it, so nothing looks different.
+    const { source } = await use("studio_read", { path: "profile.tsx" });
+    expect(source).toContain("<Text weight={look}>{price}</Text>");
+    expect(source).toContain(
+      'look?: React.ComponentProps<typeof Text>["weight"]',
+    );
+    expect(source).toContain('<PlanCard price="$8" />');
+    expect(given.open().execution).toBe("not_needed");
+    await use("studio_cancel");
+
+    // The type is another part of the file.
+    const apart = await attempt("apart.tsx", approveScope);
+    expect(apart.edited.error).toBeUndefined();
+    const [target] = apart.expansion.targets;
+    expect(target.components ?? []).toEqual([]);
+  });
+
+  it("says which way there is where a text cannot be a property", async () => {
+    const human = await start({ "profile.tsx": GROUPS });
+    const { use } = await agent();
+    await delegate(human);
+    const path = "profile.tsx";
+    const { revision } = await use("studio_read", { path });
+    const commands = [
+      { type: "expose", id: "n0", name: "content", as: "label" },
+    ];
+    const { error } = await use("studio_edit", { path, revision, commands });
+    expect(error.message).toContain("Use `children`");
   });
 
   it("puts instances of a new component in place of similar elements", async () => {
@@ -716,6 +814,11 @@ export function ProfileCard() {
     const undone = await use("studio_undo", { steps: 2 });
     expect(undone).toMatchObject({ taken_back: 2, files: [{ path }] });
     expect(undone.files[0].layers[0]).toMatch(/^n0 Stack :\d+$/);
+    // Only what changed back is told with its values.
+    const { restored } = undone.files[0];
+    expect(restored.map((l: { id: string }) => l.id)).toEqual(["n0", "n2"]);
+    expect(restored[0].properties).toEqual({ gap: 16, padding: 24 });
+    expect(restored[1].properties.content).toBe("Designer");
     const include = ["layers"];
     const { layers } = await use("studio_read", { path, include });
     expect(layers[0].properties).toEqual({ gap: 16, padding: 24 });

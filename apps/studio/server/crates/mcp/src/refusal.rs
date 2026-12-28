@@ -162,9 +162,15 @@ fn of_code(reason: &str, failure: &Failure, command: &Value, document: &Value) -
             text("name"),
         )),
         ("out_of_scope", "expose") => Some(format!(
-            "{} A new property needs the whole component and the type of its props. Ask with studio_request_scope for them, or for the whole file with a target that has only the path.",
+            "{} A new property needs the whole component and the type of its props. Send it without `dry_run`, and Studio asks the person for that. {WHOLE_FILE}, if it has asked already.",
             failure.message,
         )),
+        ("unknown_property" | "invalid_path", "expose") if text("name") == "content" => {
+            Some(format!(
+                "{} has no text of its own that could become a property: it has nothing inside, or something else next to the text. Use `children` as `name` and `as` for all that is inside, or name the element that has the text.",
+                text("id"),
+            ))
+        }
         ("out_of_scope" | "operation_denied" | "import_denied", _) => Some(format!(
             "{} If the request needs it, ask with studio_request_scope.",
             failure.message,
