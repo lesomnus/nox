@@ -14,6 +14,7 @@ import {
 import { usesNox } from "@studio-nox";
 import type { Layer } from "../../../../tooling/catalog";
 import { boot } from "../client/boot";
+import { selectorOf } from "../client/overlay";
 import { connected, keepFresh, screenNow } from "../client/fresh";
 import { ScreenBoundary } from "../client/react";
 import {
@@ -206,7 +207,7 @@ function redraw() {
   if (plan) keepOpen([...plan.opened, ...shown]);
   clearLive();
   slot = draw(plan);
-  outline();
+  outline(plan);
 }
 
 /** When the last position of a drag was drawn on the elements themselves. */
@@ -236,7 +237,9 @@ function follow({ plans, serial, watch }: Live) {
     ...state,
     plans: state.plans.map((plan) => {
       const next = plans.find((p) => p.revision === plan.revision);
-      return next ? { ...next, opened: plan.opened } : plan;
+      return next
+        ? { ...next, opened: plan.opened, hidden: plan.hidden }
+        : plan;
     }),
   };
   const plan = !between && planFor(screen.model.revision);
@@ -276,7 +279,7 @@ function follow({ plans, serial, watch }: Live) {
 const outlines = document.createElement("style");
 outlines.dataset.noxOverlay = "";
 /** An empty container without a size of its own cannot be seen, so give it one while designing. */
-function outline() {
+function outline(plan?: Plan) {
   const containers = state?.design
     ? screen.model.layers.filter(
         // A style sheet decides about the size of an element with a class.
@@ -301,7 +304,11 @@ function outline() {
       : "";
   const narrow = containers.filter((l) => lacks(l, "width"));
   const flat = containers.filter((l) => lacks(l, "height"));
+  const hidden = plan?.hidden ?? [];
   const css =
+    (hidden.length
+      ? `${hidden.map(selectorOf).join(",")}{display:none!important}`
+      : "") +
     rule(narrow, "min-width:48px") +
     rule(flat, "min-height:32px") +
     rule(

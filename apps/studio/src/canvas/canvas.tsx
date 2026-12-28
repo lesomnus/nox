@@ -363,7 +363,7 @@ export function Canvas() {
         // Handles and gap regions explain themselves.
         if (
           (e.target as Element).closest(
-            ".handle,.frame-edge,.frame-title,.insert-slot,.insert-empty,.text-lost",
+            ".handle,.frame-edge,.frame-title,.insert-slot,.insert-empty,.text-lost,.ruler,.ruler-guide",
           )
         )
           return hover("");
@@ -422,7 +422,7 @@ export function Canvas() {
           !screenLeaves() &&
           !screenSettles() &&
           !(e.target as Element).closest(
-            ".handle,.insert-slot,.insert-empty,.text-lost",
+            ".handle,.insert-slot,.insert-empty,.text-lost,.ruler,.ruler-guide",
           )
         )
           drillInto(e);

@@ -34,7 +34,7 @@ export default defineConfig({
 | -------------- | ------------------------------------------------------------------------------------------------------------------------- |
 | `root`         | Only files below it can be opened. Default: the directory of the configuration                                            |
 | `screens`      | Patterns for the menu of screens. Default: every TSX file                                                                 |
-| `screen`       | The screen to start with. `npx nox-studio <file>` does the same                                                           |
+| `screen`       | The screen to start with. Default: the first file that exports a component. `npx nox-studio <file>` does the same         |
 | `setup`        | The module described below                                                                                                |
 | `vite`         | Another Vite configuration, as a path or an object. `false` for none                                                      |
 | `port`         | Default: 6010, or the next free port. Also `--port`                                                                       |

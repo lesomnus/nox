@@ -18,7 +18,7 @@ import type { Log } from "./edit-server";
 import type { Checked, TypeProblem } from "./type-check";
 
 export type AppOptions = {
-  screen: string;
+  screen?: string;
   request: Request;
   /** The screens there are now. */
   screens: () => string[];
@@ -36,7 +36,7 @@ const formatsOf = (
   opened: Iterable<string>,
 ) =>
   readFormats(root, [
-    screen,
+    ...(screen ? [screen] : []),
     ...[...screens(), ...opened].map((file) => resolve(root, file)),
   ]);
 

@@ -17,6 +17,10 @@ export type Refusal = {
   dragged: boolean;
   /** The edit, to tell it from others. */
   edit?: object;
+  /** Makes it again. */
+  again?: () => Promise<unknown>;
+  /** The read-only document that it would replace, if the person may decide that. */
+  overwrites?: string;
 };
 type Kept = Refusal & { count: number };
 type Clash = (one: readonly string[], other: readonly string[]) => boolean;
@@ -103,6 +107,12 @@ export class Refusals {
   /** Forgets those of which `isDone` says that the file has what they were going to do. */
   settle(isDone: (refusal: Refusal) => boolean) {
     this.kept = this.kept.filter((r) => r.sheet || !isDone(r));
+  }
+  /** Takes those out that only wait for somebody to say that a read-only file may be replaced. */
+  takeOverwrites() {
+    const found = this.kept.filter((r) => r.overwrites && r.again);
+    this.kept = this.kept.filter((r) => !found.includes(r));
+    return found;
   }
   forget(edit: object) {
     this.kept = this.kept.filter((r) => r.edit !== edit);

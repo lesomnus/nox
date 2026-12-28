@@ -17,6 +17,7 @@ import { zoomStep, zoomTo, zoomToFit, zoomToSelection } from "../canvas/view";
 import { Glyph } from "../icons";
 import { selectionActions, selectSiblings } from "../state/actions";
 import { notExposable } from "../state/expose";
+import { clearGuides, guidesShown, hasGuides } from "../state/guides";
 import { fitsRoot, refusalOfNew } from "../state/nesting";
 import {
   activeLayer,
@@ -132,6 +133,7 @@ function commands(menus: readonly ActionMenuGroup[]): Finding[] {
     ["Select all siblings", selectSiblings, design],
     // With a selection it is among the actions for that.
     ["Paste", pasteFromMenu, design && !state.selected && !isStill(state)],
+    ["Clear guides", clearGuides, guidesShown(state) && hasGuides()],
     ["Open file…", () => setState({ dialog: "open" })],
     ["New screen…", () => setState({ dialog: "new" })],
     ["Keyboard shortcuts", () => setState({ dialog: "help" })],

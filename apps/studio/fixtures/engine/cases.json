@@ -50705,6 +50705,60 @@
     }
   },
   {
+    "name": "html: a child aligns itself",
+    "source": "export default () => (\n  <div style={{ display: \"grid\" }}>\n    <p>One</p>\n  </div>\n);\n",
+    "command": {
+      "type": "set",
+      "id": "h1",
+      "name": "style",
+      "path": ["alignSelf"],
+      "value": "end"
+    },
+    "expect": {
+      "output": "export default () => (\n  <div style={{ display: \"grid\" }}>\n    <p style={{ alignSelf: \"end\" }}>One</p>\n  </div>\n);\n"
+    }
+  },
+  {
+    "name": "html: a grid aligns what is in its cells",
+    "source": "export default () => (\n  <div style={{ display: \"grid\" }}>\n    <p>One</p>\n  </div>\n);\n",
+    "command": {
+      "type": "set",
+      "id": "h0",
+      "name": "style",
+      "path": ["justifyItems"],
+      "value": "center"
+    },
+    "expect": {
+      "output": "export default () => (\n  <div style={{ display: \"grid\", justifyItems: \"center\" }}>\n    <p>One</p>\n  </div>\n);\n"
+    }
+  },
+  {
+    "name": "html: a child has no such place",
+    "source": "export default () => (\n  <div style={{ display: \"grid\" }}>\n    <p>One</p>\n  </div>\n);\n",
+    "command": {
+      "type": "set",
+      "id": "h1",
+      "name": "style",
+      "path": ["justifySelf"],
+      "value": "left"
+    },
+    "expect": { "error": true, "code": "invalid_value" }
+  },
+  {
+    "name": "primitive: a style can align it too",
+    "source": "import { Stack, Text } from \"@lesomnus/nox\";\nexport default () => (\n  <Stack>\n    <Text>One</Text>\n  </Stack>\n);\n",
+    "command": {
+      "type": "set",
+      "id": "n1",
+      "name": "style",
+      "path": ["alignSelf"],
+      "value": "center"
+    },
+    "expect": {
+      "output": "import { Stack, Text } from \"@lesomnus/nox\";\nexport default () => (\n  <Stack>\n    <Text style={{ alignSelf: \"center\" }}>One</Text>\n  </Stack>\n);\n"
+    }
+  },
+  {
     "name": "wrap: puts a div around siblings of HTML",
     "source": "export default () => (\n  <main>\n    <h1>Hi</h1>\n    <p>There</p>\n    <ul>\n      <li>One</li>\n    </ul>\n  </main>\n);\n",
     "command": { "type": "wrap", "id": "h1", "name": "div", "to": "h2" },
