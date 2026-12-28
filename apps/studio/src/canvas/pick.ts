@@ -27,6 +27,7 @@ import {
   pointIn,
   rectOf,
 } from "./dom";
+import { until } from "./capture";
 import { screenSettles } from "./frames";
 import type { FrameNode } from "./mirror";
 import { reveal } from "./view";
@@ -194,6 +195,8 @@ export function rectOfText(node: FrameNode, text: string): Rect {
     ? { ...spot, x: rectOf(node).x + spot.x - node.box.x }
     : rectOf(node);
 }
+/** Whether the canvas still draws an older version than Layers shows. */
+const isBehind = () => dom.link?.mirror?.revision !== getState().model.revision;
 /**
  * What Enter does, on the canvas and in Layers: selects the children, or else edits the text of
  * the layer on the canvas. A component of the app without both opens by itself.
@@ -202,9 +205,16 @@ export function enterSelection() {
   if (selectChildren()) return;
   const { selected: id, instance } = getState();
   if (!id) return;
-  const type = ([id]: readonly string[]) => {
+  const type = async ([id]: readonly string[]) => {
     const [field] = textFields(id);
     if (!field) return void editComponent(id);
+    // The canvas shows what was just added a moment later than Layers.
+    if (isBehind()) {
+      const { pick } = getState();
+      await until(() => !isBehind(), "").catch(() => {});
+      if (getState().pick !== pick) return;
+      id = getState().selected;
+    }
     // Nobody could see what they type.
     if (!nodeOf(id, instance)) return notify("This text is not on the canvas.");
     reveal(id);

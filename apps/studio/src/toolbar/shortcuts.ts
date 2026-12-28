@@ -210,7 +210,7 @@ export function handleShortcut(e: KeyboardEvent) {
     e.preventDefault();
     void action();
   };
-  /** For what changes the selected layers. The last edit may have selected others just now. */
+  /** For what changes the selected layers, or goes on from them. The last edit may have selected others just now. */
   const later = (action: () => unknown) => run(() => onSelection(action));
   const chord = state.mode === "design" ? chordAction(e) : undefined;
   if (chord)
@@ -316,13 +316,13 @@ export function handleShortcut(e: KeyboardEvent) {
       const { selection } = getState();
       if (selection.length) return removeLayers(selection);
     });
+  if (e.key === "Enter" && (layer || selectionArrives())) {
+    // Still held down since it saved a field.
+    if (e.repeat) return e.preventDefault();
+    return later(e.shiftKey ? selectParent : enterSelection);
+  }
   if (!layer) return;
   switch (e.key) {
-    case "Enter":
-      // Still held down since it saved a field.
-      if (e.repeat) return e.preventDefault();
-      if (e.shiftKey) return run(selectParent);
-      return run(enterSelection);
     case "Tab":
       if (step(e.shiftKey ? -1 : 1)) e.preventDefault();
       return;
