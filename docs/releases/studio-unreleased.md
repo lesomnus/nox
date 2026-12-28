@@ -8,6 +8,8 @@ What comes after the last tag. Move it into the notes of the next version.
 - **Columns of sections** — A section group takes columns, the width where they stack and their order then, and `/` finds Section columns, Section column, Avatar and Page transition. The arrangement of an image that was called Avatar is Round image.
 - **Properties that take any names** — A property of your own component such as `Record<string, number>` gets members in the inspector. Type a name to add one.
 - **Avatar and name** — An arrangement for the first cell of a members table. `/` finds it as "avatar" and "member".
+- **Ask before a screen reaches another host** — If `frameNetwork` is `same-origin` or `listed`, the first request that is blocked shows a notice with **Allow this host** and **Keep blocked**. Studio writes your answer to `nox-studio.config.ts`, or shows the lines to paste if the file computes its options. The frames follow without a restart. The default is still `open`.
+- **Network in the bottom bar** — Shows where the code of the screen may go, and changes it: open, only this app, or listed hosts.
 
 ## Fixed
 

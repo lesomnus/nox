@@ -169,9 +169,16 @@ The app on the canvas talks to its own backend, so a screen can use the network 
 
 - The policy covers requests, sockets, scripts, styles, fonts, pictures, media, frames, workers and forms, also of documents and workers that the screen makes itself. Studio's own page holds a frame that tries to go to another address. Embedded objects such as PDF files are off in both strict modes. Updates, fonts and files of the project still work.
 - **An answer to the assistant does not widen it.** If you tick a host that the policy does not list, the question says that it stays blocked.
-- **Issues** names what was blocked: “The screen tried to reach …, which the frame policy blocks.” Requests that a worker makes are blocked without a line there.
+- **The first request that is blocked asks.** A notice in Studio's own page names the host, with **Allow this host** and **Keep blocked**. Several hosts share one notice, each with a tick. **Issues** keeps the list, with the same two actions. Requests that a worker makes are blocked without a word.
+- **Allow this host** writes it to `frameHosts` and sets `frameNetwork` to `listed`. Studio edits `nox-studio.config.ts` only if the options are written out in a plain object, also inside of `defineConfig`. For a file that computes them it shows the lines to paste. If there is no file, it offers to create one. If the variables are set, it shows those, because they win.
+- **Network** in the bottom bar has the current mode and changes it in the same way.
+- The policy changes while Studio runs, for all windows, also when you edit the file yourself: the frames load again. A configuration that cannot be read leaves the last policy in place.
+- **Only a person can allow a host.** The dev server takes a change only from Studio's own page with the session key of a person. The screen and the sessions of agents are refused. What the screen says about a blocked request counts as the name of a host and nothing else: no wildcards, and not Studio's own address. A name with other letters is shown in both spellings, and an IP address or a program on this computer is named as one.
+- If code by the assistant waits for an answer or ran in this tab, the notice says so, and whatever opens the network asks once more.
+- **Keep blocked** holds for the tab until it is closed. **Ask again** in Issues takes it back.
 - A proxy in the Vite configuration of the app is a way out that the app has chosen, and stays open.
 - The policy does not cover WebRTC, and a browser can look up the name of a host before it blocks the request. Both can carry a little data out. Do not run code that you know is hostile.
+- A service worker that a screen registered while the network was open keeps its own policy. Remove it in the developer tools of the browser after you close the network.
 - A name that is not a host stops the start.
 
 ### What a screen can read

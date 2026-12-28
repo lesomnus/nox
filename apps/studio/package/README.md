@@ -44,6 +44,8 @@ export default defineConfig({
 | `tailwind`     | Experimental: `true` writes classes of Tailwind 4 instead of styles. [See below](#tailwind). Also `NOX_STUDIO_TAILWIND=1` |
 | `components`   | What to say about components of the app. See below                                                                        |
 
+With `same-origin` or `listed`, Studio asks when a screen tries to reach another host, and writes the hosts that you allow to `frameHosts`. **Network** in the bottom bar changes the mode. Both edit the configuration if its options are written out in a plain object, and show the lines to paste if not.
+
 The setup module runs in the browser, together with the screen. It gives screens what the app has around them: global styles, a session, a router, a theme and data.
 
 ```tsx
