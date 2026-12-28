@@ -465,7 +465,10 @@ function watch() {
     const own = (node: Node) =>
       node instanceof HTMLStyleElement && "noxOverlay" in node.dataset;
     const drawn = records.every(
-      (r) => own(r.target) || [...r.addedNodes, ...r.removedNodes].every(own),
+      (r) =>
+        own(r.target) ||
+        (r.type === "childList" &&
+          [...r.addedNodes, ...r.removedNodes].every(own)),
     );
     if (drawn) return;
     followTheme();
@@ -473,7 +476,11 @@ function watch() {
     forgetTokens();
     forgetLooks();
     touch();
-  }).observe(document.head, { subtree: true, childList: true });
+  }).observe(document.head, {
+    ...{ subtree: true, childList: true },
+    // Turns a sheet on or off, which `showStyles` does for each screen.
+    attributeFilter: ["media", "disabled"],
+  });
   const events = ["run", "end", "cancel"].map((e) => "transition" + e);
   events.push("animationstart", "animationend", "animationcancel", "load");
   for (const name of events) document.addEventListener(name, touch, true);
