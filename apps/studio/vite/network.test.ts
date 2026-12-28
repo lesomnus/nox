@@ -19,8 +19,10 @@ const directives = (policy: string) =>
 test("open leaves the network as it is in any browser", () => {
   const ancestors =
     "frame-ancestors http://127.0.0.1:6010 http://localhost:6010";
-  expect(screenPolicy(frameNetwork(), place)).toBe(ancestors);
-  expect(studioPolicy(frameNetwork(), place)).toBe("frame-ancestors 'self'");
+  expect(screenPolicy(frameNetwork("open"), place)).toBe(ancestors);
+  expect(studioPolicy(frameNetwork("open"), place)).toBe(
+    "frame-ancestors 'self'",
+  );
 });
 
 test("same-origin has no address of anybody else in it", () => {
@@ -101,5 +103,16 @@ test("the environment wins over the project", () => {
   expect(network).toEqual({ mode: "listed", hosts: ["a.dev", "b.dev:80"] });
   const none = {} as never;
   expect(networkFrom("same-origin", [], none).mode).toBe("same-origin");
-  expect(networkFrom(undefined, undefined, none).mode).toBe("open");
+  expect(networkFrom("open", ["a.dev"], none).mode).toBe("open");
+});
+
+test("without a mode the screens stay at home, or with the hosts of the list", () => {
+  const none = {} as never;
+  expect(networkFrom(undefined, undefined, none).mode).toBe("same-origin");
+  expect(networkFrom(undefined, [], none).mode).toBe("same-origin");
+  const listed = { mode: "listed", hosts: ["a.dev"] };
+  expect(networkFrom(undefined, ["a.dev"], none)).toEqual(listed);
+  const env = { NOX_STUDIO_FRAME_HOSTS: "a.dev" } as never;
+  expect(networkFrom(undefined, undefined, env)).toEqual(listed);
+  expect(networkFrom("same-origin", undefined, env).mode).toBe("same-origin");
 });

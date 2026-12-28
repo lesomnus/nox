@@ -31,6 +31,8 @@ export type AppInfo = {
   network?: FrameNetwork;
   /** Hosts that the configuration lists, also if the mode does not let them through. */
   listedHosts?: readonly string[];
+  /** Nobody has chosen where the screens may go, so the policy is the usual one. */
+  usualNetwork?: boolean;
   /** No file of the app imports Nox. What needs it says so, and Studio adds none of its styles. */
   withoutNox?: boolean;
   /** The module that surrounds the screens, if there is one. */

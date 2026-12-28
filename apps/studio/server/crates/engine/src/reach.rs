@@ -571,8 +571,9 @@ const LIVE_KEYS: [&str; 8] = [
     "attributes",
     "open",
 ];
-/// Styles that can name a picture, or a file of another kind.
-const PICTURES: [&str; 13] = [
+/// Styles that can name a picture, or a file of another kind. No other one loads anything, such as
+/// `color`, `gap` or `width`, apart from properties of ones own that these can use.
+const PICTURES: [&str; 14] = [
     "background",
     "backgroundImage",
     "borderImage",
@@ -586,15 +587,19 @@ const PICTURES: [&str; 13] = [
     "WebkitMaskImage",
     "WebkitBorderImage",
     "WebkitMaskBoxImage",
+    "WebkitMaskBoxImageSource",
 ];
 /// The same, with names that other things have as well.
-const LOOSE: [&str; 13] = [
+const LOOSE: [&str; 16] = [
     "content",
     "cursor",
     "filter",
     "backdropFilter",
     "WebkitFilter",
     "clipPath",
+    "WebkitBackdropFilter",
+    "WebkitClipPath",
+    "WebkitShapeOutside",
     "mask",
     "shapeOutside",
     "offsetPath",

@@ -39,12 +39,12 @@ export default defineConfig({
 | `vite`         | Another Vite configuration, as a path or an object. `false` for none                                                      |
 | `port`         | Default: 6010, or the next free port. Also `--port`                                                                       |
 | `stateDir`     | Default: `.nox-studio` in `root`                                                                                          |
-| `frameNetwork` | Where the code of the screens may go: `open` (default), `listed` or `same-origin`. Also `NOX_STUDIO_FRAME_NETWORK`        |
+| `frameNetwork` | Where the code of the screens may go: `same-origin` (default), `listed` or `open`. Also `NOX_STUDIO_FRAME_NETWORK`        |
 | `frameHosts`   | The hosts for `listed`, such as `api.example.com`. Also `NOX_STUDIO_FRAME_HOSTS`, with commas                             |
 | `tailwind`     | Experimental: `true` writes classes of Tailwind 4 instead of styles. [See below](#tailwind). Also `NOX_STUDIO_TAILWIND=1` |
 | `components`   | What to say about components of the app. See below                                                                        |
 
-With `same-origin` or `listed`, Studio asks when a screen tries to reach another host, and writes the hosts that you allow to `frameHosts`. **Network** in the bottom bar changes the mode. Both edit the configuration if its options are written out in a plain object, and show the lines to paste if not.
+Screens reach only the server of Studio, with its proxies, unless you allow more. Studio asks when a screen tries to reach another host, such as an API on another port, and writes the hosts that you allow to `frameHosts`. **Network** in the bottom bar changes the mode. `frameNetwork: "open"` lets the screens go anywhere. Both edit the configuration if its options are written out in a plain object, and show the lines to paste if not.
 
 The setup module runs in the browser, together with the screen. It gives screens what the app has around them: global styles, a session, a router, a theme and data. Studio adds the styles and the theme of Nox if a file of the app imports `@lesomnus/nox`, and nothing otherwise.
 

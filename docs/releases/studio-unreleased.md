@@ -16,7 +16,7 @@ What comes after the last tag. Move it into the notes of the next version.
 - **Lock and hide layers** — `Ctrl+Shift+L` lets clicks on the canvas go through a layer, and `Ctrl+Shift+H` leaves it out while you design. Both are in Layers and in the menu of a right click. They stay in your browser, and the file does not change.
 - The canvas brings the layer into view that a request changed, if it is a single one.
 - **Avatar and name** — An arrangement for the first cell of a members table. `/` finds it as "avatar" and "member".
-- **Ask before a screen reaches another host** — If `frameNetwork` is `same-origin` or `listed`, the first request that is blocked shows a notice with **Allow this host** and **Keep blocked**. Studio writes your answer to `nox-studio.config.ts`, or shows the lines to paste if the file computes its options. The frames follow without a restart. The default is still `open`.
+- **Ask before a screen reaches another host** — The first request that is blocked, also of a worker, shows a notice with **Allow this host** and **Keep blocked**. Studio writes your answer to `nox-studio.config.ts`, or shows the lines to paste if the file computes its options. The frames follow without a restart.
 - **Network in the bottom bar** — Shows where the code of the screen may go, and changes it: open, only this app, or listed hosts.
 - **Checkbox field and Menu field** — Arrangements of a checkbox and of a menu with a label that everybody sees.
 - **New components go to the others** — "Create component…" puts the file in the folder that most components of your app are in, shows its path, and offers the folder of the screen too.
@@ -26,6 +26,7 @@ What comes after the last tag. Move it into the notes of the next version.
 
 ## Changed
 
+- **Changed default: screens stay with their own app** — The code of a screen reaches only the server of Studio, with the proxies of your Vite configuration, until you allow another host. Before, it could go anywhere. If your screens load fonts, pictures or data from elsewhere, or from an API on another port, Studio asks about these hosts once and writes them to `nox-studio.config.ts`. A project that sets `frameNetwork` is as before. One with only `frameHosts` keeps to that list now. To have the old behavior, set `frameNetwork: "open"`, or start Studio with `NOX_STUDIO_FRAME_NETWORK=open`.
 - To make a new component, the assistant asks for the whole file by itself, in one step. To give one a new property, it asks for that component in the same way.
 - The assistant can make a property of something that an element does not have yet, such as the weight of a text. Every use looks as before until one sets it.
 - If you go on in a conversation with another file open, the assistant is told which file the earlier messages were about.
@@ -47,6 +48,7 @@ What comes after the last tag. Move it into the notes of the next version.
 - "Nothing here yet" is below the frame and does not cover **+ Add**.
 - With several widths next to each other, the outline of an element that is too wide ends at its frame.
 - The status bar no longer says "Release to save" while you drag a rectangle to select.
+- A draft that gives a component of the same file a property for its color no longer asks about an address, as long as every use there writes its color out.
 - A link, an icon or a badge in the text of a paragraph, a heading or a `span` moves among the words with the arrow keys and by dragging. A drag along the line never takes it out of the paragraph, unless the pointer clearly leaves that.
 - A layer whose handlers need nothing else from the screen, such as a Switch or a Dialog that Studio has just inserted, can be cut and pasted into another screen.
 - Left and Right move a cell in its table row.

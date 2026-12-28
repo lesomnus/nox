@@ -19,8 +19,11 @@ import type { DraftClasses } from "./draft-classes";
 import { useEditServer } from "./edit-server";
 import { findImporter } from "./links";
 import { infoOf, type LiveApp } from "./live-app";
+import { REPORTS } from "./network";
 import { separateOrigins } from "./origins";
+import { handleReport } from "./blocked-reports";
 import { ScreenNetwork } from "./screen-network";
+import { BLOCKED_EVENT } from "../src/client/network";
 import { APP_EVENT } from "../src/client/version";
 import { IMPORT_EVENT } from "../src/frame/protocol";
 import { JSX_SOURCE, WorkingFiles } from "./preview";
@@ -59,7 +62,7 @@ export type StudioOptions = {
   stateDir?: string;
   /** When code of an AI session may run before it is committed. Default: `ask`. */
   executionPolicy?: ExecutionPolicy;
-  /** Where the code of the screens may go. Default: anywhere. */
+  /** Where the code of the screens may go. Default: only to this server. */
   network?: ScreenNetwork;
   /** The screens are those of this repository, and import the Nox of this repository. */
   ownNox?: boolean;
@@ -432,6 +435,13 @@ export function noxStudio({
       vite.middlewares.use(
         "/__nox/network",
         (req, res) => void network.handle(req, res, server.current),
+      );
+      vite.middlewares.use(
+        REPORTS,
+        (req, res) =>
+          void handleReport(req, res, (data) =>
+            vite.ws.send({ type: "custom", event: BLOCKED_EVENT, data }),
+          ),
       );
       // What the entry of the app has and this screen lacks.
       vite.middlewares.use("/__nox/screen/around", async (req, res) => {

@@ -23,9 +23,18 @@ async function of(source?: string, variables = {}) {
   );
 }
 
-test("stays open until somebody says otherwise", async () => {
+test("keeps the screens at home until somebody says otherwise", async () => {
   const network = await of();
-  expect(network.now).toEqual({ mode: "open", hosts: [] });
+  expect(network.now).toEqual({ mode: "same-origin", hosts: [] });
+  expect(network.about().usualNetwork).toBe(true);
+  for (const source of [
+    `export default { frameNetwork: "same-origin" };`,
+    `export default { frameNetwork: "open" };`,
+    `export default { frameHosts: ["a.dev"] };`,
+  ])
+    expect((await of(source)).about().usualNetwork, source).toBe(false);
+  const variables = { NOX_STUDIO_FRAME_NETWORK: "same-origin" };
+  expect((await of("", variables)).about().usualNetwork).toBe(false);
 });
 
 test("writes a host for everybody and holds to it at once", async () => {
@@ -71,7 +80,7 @@ test("gives the lines for a configuration that computes something", async () => 
     code: `frameNetwork: "listed",\nframeHosts: ["a.dev", "b.dev"],`,
   });
   expect(text()).toBe(source);
-  expect(network.now.mode).toBe("open");
+  expect(network.now.hosts).toEqual(["a.dev"]);
 });
 
 test("puts the file back if the change did not work", async () => {
@@ -84,7 +93,7 @@ test("puts the file back if the change did not work", async () => {
     code: `frameNetwork: "same-origin",`,
   });
   expect(text()).toBe(source);
-  expect(network.now.mode).toBe("open");
+  expect(network.now.mode).toBe("same-origin");
 });
 
 test("creates a missing file only when the person agrees", async () => {
@@ -95,7 +104,7 @@ test("creates a missing file only when the person agrees", async () => {
     file: "nox-studio.config.ts",
   });
   expect(findConfig(directory)).toBeUndefined();
-  expect(network.now.mode).toBe("open");
+  expect(network.now.mode).toBe("same-origin");
   await network.change({ allow: ["a.dev"], create: true });
   expect(text()).toBe((answer as { code: string }).code);
   expect(network.now).toEqual({ mode: "listed", hosts: ["a.dev"] });
