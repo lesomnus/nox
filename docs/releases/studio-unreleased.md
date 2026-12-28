@@ -19,3 +19,4 @@ What comes after the last tag. Move it into the notes of the next version.
 - A property that "Make a property…" gives your own component has its choices and tokens at once, also in a draft of the assistant. Before, the assistant could only set one with a text until you had saved.
 - An edit that could not be saved is named, and stays on the screen until you dismiss it or make the same change again. Before, the next edit of something else took the notice away.
 - "Take back" on an element whose classes a draft changed takes back those classes only.
+- A component of the same file takes something inside as soon as its source has `children`. Before, it could land next to the component while Studio still read the types of the app.
