@@ -164,7 +164,7 @@ export function noxStudio({
       label: "Vite",
     });
     close = async () => {
-      network.close();
+      await network.close();
       await app?.close();
       files?.close();
       await runner?.close();

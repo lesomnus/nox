@@ -125,6 +125,6 @@ test("follows a file that a person writes, and a broken one opens nothing", asyn
     expect(network.now.mode).toBe("same-origin");
     expect(tell).toHaveBeenCalledTimes(1);
   } finally {
-    network.close();
+    await network.close();
   }
 }, 30_000);

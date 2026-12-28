@@ -104,8 +104,10 @@ export class ScreenNetwork {
       watchFile(file, { interval: LOOK_MS, persistent: false }, heard);
     this.stop = () => files.forEach((file) => unwatchFile(file, heard));
   }
-  close() {
+  /** Ends once nothing reads or writes the file any more. */
+  async close() {
     this.stop();
+    await this.last;
   }
 
   private read = ({ frameNetwork, frameHosts }: Settings) =>
