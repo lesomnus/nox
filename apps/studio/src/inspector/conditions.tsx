@@ -123,7 +123,6 @@ function Choice({
     <>
       <ValueMenu
         label={`Where the ${label.toLowerCase()} counts`}
-        variant="compact"
         value="all"
         options={[
           { value: "else", label: elsewhere },
