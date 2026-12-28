@@ -7,6 +7,8 @@ What comes after the last tag. Move it into the notes of the next version.
 - **Tidy** — Put values in the quick way and tidy up afterwards. Studio finds raw values that equal a token or come near one, `style` that a component has a property for, defaults, containers that do nothing, and values that several layers repeat. The list groups them, names each layer with its text and shows it on the canvas. It applies what leaves the screen as it is in one step, without a model. The assistant, or an agent that is connected over MCP, does the rest in a draft that says what changed and by how much. See [Tidy](../../apps/studio/docs/guide.md#tidy) in the guide.
 - **Columns of sections** — A section group takes columns, the width where they stack and their order then, and `/` finds Section columns, Section column, Avatar and Page transition. The arrangement of an image that was called Avatar is Round image.
 - **Properties that take any names** — A property of your own component such as `Record<string, number>` gets members in the inspector. Type a name to add one.
+- **Marks for changes in other files** — A draft that changes something inside of a component, or a rule of a style sheet, has marks on the layers that look different by it. A click opens the component at the change, or shows the rule. What no layer can show is told in words.
+- The canvas brings the layer into view that a request changed, if it is a single one.
 - **Avatar and name** — An arrangement for the first cell of a members table. `/` finds it as "avatar" and "member".
 - **Checkbox field and Menu field** — Arrangements of a checkbox and of a menu with a label that everybody sees.
 - **New components go to the others** — "Create component…" puts the file in the folder that most components of your app are in, shows its path, and offers the folder of the screen too.
@@ -43,3 +45,5 @@ What comes after the last tag. Move it into the notes of the next version.
 - An edit that could not be saved is named, and stays on the screen until you dismiss it, make the same change again, or the file has it anyway. That is also so for a choice that waited too long for another window. Before, the next edit of something else took the notice away.
 - "Take back" on an element whose classes a draft changed takes back those classes only.
 - A component of the same file takes something inside as soon as its source has `children`. Before, it could land next to the component while Studio still read the types of the app.
+- A mark says so if a layer is in another place and different too, and every mark of a removed layer opens its change. A layer with another tag, such as `h4` for `h3`, has one mark that takes back all of it. Imports that nothing needs any more go too.
+- A class that the assistant uses has its Tailwind CSS on the canvas and in the assistant's pictures also when the frame was still loading at that moment (experimental setting).

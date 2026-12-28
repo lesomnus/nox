@@ -6,6 +6,7 @@ import {
   classWords,
   canTakeBack,
   importsOf,
+  leftOver,
   oldClasses,
   oldProperties,
   whatItTakes,
@@ -151,8 +152,75 @@ it("says what goes away with a change", () => {
   expect(whatItTakes(around)).toBe("Removes it. What is inside stays.");
   const [text] = only("<Text>Old</Text>", "<Text>New</Text>");
   expect(whatItTakes(text, 2)).toBe(
-    "Resets the text: all that this draft changed on this element, also from earlier requests.",
+    "Resets the text to “Old”: all that this draft changed on this element, also from earlier requests.",
   );
+});
+
+it("shows and names a text that became code", () => {
+  const found = only("<Text>Studio team</Text>", "<Text>{teamName}</Text>");
+  expect(codeOf(...found)).toEqual({
+    before: "<Text>Studio team</Text>",
+    after: "<Text>{teamName}</Text>",
+  });
+  expect(withOldTag(...found)).toBe("<Text>Studio team</Text>");
+  expect(whatItTakes(found[0])).toMatch(/^Resets the text to “Studio team”:/);
+});
+
+it("tells about a layer that moved and changed", () => {
+  const line = (text: string) => `<Text>${text}</Text>`;
+  const text = (source: string) =>
+    inspect(screen(source), "a.tsx").model.layers;
+  const [a, b, c] = ["One two three", "Four", "Five"].map(line);
+  const changes = layerChanges(
+    text(`<Stack>${a}${b}${c}</Stack>`),
+    text(
+      `<Stack>${b}${c}${a.replace("<Text>", '<Text variant="title">')}</Stack>`,
+    ),
+  );
+  expect(changes.map((c) => c.kind).sort()).toEqual(["changed", "moved"]);
+  const of = (kind: string) => changes.find((c) => c.kind === kind)!;
+  expect(whatItTakes(of("moved"), 1, changes)).toBe(
+    "Moves it back. What changed in it stays: variant.",
+  );
+  expect(whatItTakes(of("changed"), 1, changes)).toMatch(
+    /^Resets variant: .*It stays where it is now\.$/,
+  );
+});
+
+it("changes an element back to the one that it was", () => {
+  const found = only(
+    "<Stack gap={8}><Text>A</Text><Text>B</Text></Stack>",
+    "<Box><Text>A</Text><Text>B</Text></Box>",
+  );
+  expect(whatItTakes(found[0])).toMatch(
+    /^Changes it back to Stack and resets gap:/,
+  );
+  expect(oldProperties(found[0])).toBeUndefined();
+  const [heading, old, now] = only("<h3>Orders</h3>", "<h4>Orders</h4>");
+  expect(heading.kind).toBe("changed");
+  expect(whatItTakes(heading)).toMatch(/^Changes it back to h3:/);
+  expect(withOldTag(heading, old, now)).toBe("<h3>Orders</h3>");
+});
+
+it("finds the imports that only the draft needed", () => {
+  const file = (names: string, body: string) =>
+    `import { ${names} } from "@lesomnus/nox";\nexport default () => ${body};`;
+  const old = file("Stack", "<Stack />");
+  const now = file("Stack, Box, Text as T", "<Box><T>Boxes</T></Box>");
+  expect(
+    leftOver(old, now, file("Stack, Box, Text as T", "<Stack />")),
+  ).toEqual([
+    { type: "remove_import", module: "@lesomnus/nox", name: "Box" },
+    {
+      type: "remove_import",
+      module: "@lesomnus/nox",
+      name: "Text",
+      alias: "T",
+    },
+  ]);
+  expect(leftOver(old, now, now)).toEqual([]);
+  // The file had one that nothing uses.
+  expect(leftOver(now, now, old)).toEqual([]);
 });
 
 it("reads the names of imports", () => {

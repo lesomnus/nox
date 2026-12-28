@@ -40,7 +40,7 @@ export const componentNamed = (
   components.find((c) => c.name === name);
 
 /** The innermost component that a place in the file belongs to. */
-const around = (components: readonly SourceComponent[], at: number) =>
+export const around = (components: readonly SourceComponent[], at: number) =>
   lastOf(components, (c) => c.start <= at && at < c.end);
 
 /** The component to render, so that another one inside of it is on the canvas. */

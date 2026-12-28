@@ -7,6 +7,8 @@ import {
   type EnvironmentModuleNode,
   type ViteDevServer,
 } from "vite";
+import type { StyleNow } from "../src/client/fresh";
+import { sumOf } from "../src/client/sum";
 import { SCREEN_MODULE } from "../src/frame/protocol";
 import { isModule, isSheet } from "../src/source/sheet-names";
 import { compile } from "./compile";
@@ -98,10 +100,30 @@ const modulesOf = (
 export const stylesOf = (
   vite: ViteDevServer,
   ids: readonly (string | undefined)[],
-) =>
-  runOrder(modulesOf(vite, ids)).flatMap(({ id }) =>
-    id && isCSSRequest(id) ? [id] : [],
+) => sheetsOf(vite, ids).map(({ id }) => id!);
+const sheetsOf = (vite: ViteDevServer, ids: readonly (string | undefined)[]) =>
+  runOrder(modulesOf(vite, ids)).filter(({ id }) => id && isCSSRequest(id));
+
+/**
+ * What Vite serves for these style sheets now. It makes those anew that changed, as it would for a
+ * browser that asks, so the answer is about everything that was sent before.
+ */
+export async function versionsOfStyles(
+  vite: ViteDevServer,
+  ids: readonly (string | undefined)[],
+): Promise<StyleNow[]> {
+  const { client } = vite.environments;
+  const found = await Promise.all(
+    sheetsOf(vite, ids).map(async ({ id, url }) => {
+      const result = await client.transformRequest(url).catch(() => null);
+      // Vite puts the CSS on a line of its own in the module that adds it to the page.
+      const [, css] =
+        /^const __vite__css = (".*")$/m.exec(result?.code ?? "") ?? [];
+      return css ? [{ id: id!, url, sum: sumOf(JSON.parse(css)) }] : [];
+    }),
   );
+  return found.flat();
+}
 
 /**
  * The files of plain CSS that a screen and its setup need, in the order in which they count. What
