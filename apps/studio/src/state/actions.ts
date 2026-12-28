@@ -15,6 +15,7 @@ import {
   writeClipboard,
 } from "./clipboard";
 import { canBecome, componentOf, kindsFor, refusal } from "./nesting";
+import { usesNox } from "./app";
 import { canExpose } from "./expose";
 import { editComponent, isEditable } from "./screens";
 import {
@@ -87,9 +88,12 @@ export function canWrap(targets: readonly Layer[], name: string) {
     targets.every((l) => !refusal([box], box, l, undefined, layers))
   );
 }
-/** Without a name, a Stack that leaves the layers where they are now. */
+/** What a group is made of: a Stack, or a plain element in an app that has no Nox. */
+const groupName = () => (usesNox() ? "Stack" : "div");
+/** Without a name, a Stack that leaves the layers where they are now, or a plain `div`. */
 export function wrapSelection(name?: string) {
   const targets = possible();
+  if (!name && !usesNox()) name = groupName();
   if (!canWrap(targets, name ?? "Stack")) return;
   const parent = parentOf(potentialLayers(), targets[0].id);
   return wrapLayers(
@@ -194,7 +198,7 @@ export function selectionActions(): { label: string; items: Action[] }[] {
   const wrap = (label: string, name?: string, shortcut?: string[]) => ({
     label: `Wrap in ${label}`,
     shortcut,
-    disabled: locked || !canWrap(targets, name ?? "Stack"),
+    disabled: locked || !canWrap(targets, name ?? groupName()),
     run: () => void wrapSelection(name),
   });
   const change = (layer ? kindsFor(layer) : [])
@@ -312,10 +316,14 @@ export function selectionActions(): { label: string; items: Action[] }[] {
     {
       label: "",
       items: [
-        wrap("Stack", undefined, ["Shift", "A"]),
-        wrap("Row", "nox.preset.row"),
-        wrap("Box", "Box"),
-        wrap("Grid", "Grid"),
+        wrap(groupName(), undefined, ["Shift", "A"]),
+        ...(usesNox()
+          ? [
+              wrap("Row", "nox.preset.row"),
+              wrap("Box", "Box"),
+              wrap("Grid", "Grid"),
+            ]
+          : [wrap("section", "section")]),
         {
           label: "Unwrap",
           shortcut: [mod, "⌫"],

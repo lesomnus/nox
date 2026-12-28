@@ -12,8 +12,9 @@ import {
   componentIn,
   fileNameFor,
   sourceOf,
-  templates,
+  templatesFor,
 } from "../palette/templates";
+import { useApp } from "../state/app";
 import {
   getSession,
   getState,
@@ -56,9 +57,10 @@ async function formatted(path: string, source: string): Promise<string> {
 /** Creates a TSX file from a template and opens it. */
 export function NewScreenDialog() {
   const open = useStudio((s) => s.dialog === "new");
+  const templates = templatesFor(!useApp().withoutNox);
   const [name, setName] = useState("");
   const [folder, setFolder] = useState("");
-  const [template, setTemplate] = useState(templates[0].id);
+  const [template, setTemplate] = useState("blank");
   const [files, setFiles] = useState<string[]>([]);
   const [refused, setRefused] = useState<string>();
   const [busy, setBusy] = useState(false);
@@ -69,7 +71,7 @@ export function NewScreenDialog() {
     let active = true;
     setName("");
     setFolder(folderOf(getState().model.file));
-    setTemplate(templates[0].id);
+    setTemplate("blank");
     setRefused(undefined);
     getSession()
       .client.call("workspace.list", {})

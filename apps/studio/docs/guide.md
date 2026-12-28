@@ -450,8 +450,8 @@ While the keyboard is on a control in Properties, shortcuts do not change or sel
 | `Ctrl+Drag`      | Resize or space without snapping                                  |
 | `Shift+Drag`     | Turn dragged spacing into a token                                 |
 | `Shift+Drag`     | Keep the proportions while you resize or draw                     |
-| `Shift+A`        | Wrap in a Stack                                                   |
-| `Ctrl+G`         | Group in a Stack                                                  |
+| `Shift+A`        | Wrap in a Stack, or a `div` in an app without Nox                 |
+| `Ctrl+G`         | Group in a Stack, or a `div` in an app without Nox                |
 | `Ctrl+Shift+G`   | Ungroup                                                           |
 | `Ctrl+⌫`         | Unwrap a container                                                |
 | `Ctrl+C / X / V` | Copy, cut and paste                                               |
