@@ -626,18 +626,30 @@ impl<'a> File<'a> {
         };
         let code = format!("{keyword} {clause} from {quote}{module}{quote}{semicolon}");
         if module == "react" {
-            // First, as most do, unless the packages are in the order of their names.
-            let packages: Vec<_> = imports()
-                .filter(|(_, i)| !i.module.starts_with(['.', '/']))
-                .collect();
-            let is_sorted = packages.len() > 1 && packages.is_sorted_by_key(|(_, i)| &i.module);
-            let next = if is_sorted {
-                packages
-                    .iter()
-                    .find(|(_, i)| i.module.as_str() > module)
-                    .copied()
-            } else {
+            // Where the file shows where: at the top if React is there, and in the order of the
+            // names of its packages. A single package shows no order, and React goes above it. In
+            // any other order it goes to the end like everything else.
+            let is_own =
+                |module: &str| module.starts_with(['.', '/', '~', '#']) || module.starts_with("@/");
+            let packages: Vec<_> = imports().filter(|(_, i)| !is_own(&i.module)).collect();
+            let is_react = |module: &str| {
+                let rest = module.strip_prefix("react");
+                rest.is_some_and(|rest| rest.is_empty() || rest.starts_with(['-', '/']))
+            };
+            let is_top = imports().next().is_some_and(|(_, i)| is_react(&i.module));
+            let is_sorted = packages.is_sorted_by_key(|(_, i)| &i.module);
+            let next = if is_top || packages.is_empty() {
                 imports().next()
+            } else if packages.len() == 1 {
+                packages.first().copied()
+            } else if is_sorted {
+                let next = packages.iter().find(|(_, i)| i.module.as_str() > module);
+                if let (None, Some((above, _))) = (next, packages.last()) {
+                    return Ok(Some(self.new_import(Some(above.range), code)));
+                }
+                next.copied()
+            } else {
+                None
             };
             // A comment for the next line stays with it.
             let is_bound = |at: usize| {

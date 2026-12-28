@@ -34,7 +34,7 @@ What comes after the last tag. Move it into the notes of the next version.
 - The bottom bar and its panel say "1 Issue", and the "network" and "project" tags have space before them.
 - Esc closes a change that you opened with its mark.
 - An error of a draft leads to its line, which is marked, also before the code runs and where no layer starts.
-- `react` is imported above the others, or in its place among packages in the order of their names.
+- `react` is imported above Nox if that is the only package of a file, and otherwise where the order of its imports has it. Without an order it goes to the end. Your own imports stay where they are.
 - A Form is inserted without the number of columns that it has anyway, and the name of a Setting row does not break in a narrow column.
 - Sections next to each other keep their content at the top in "Section columns".
 - The arrow keys keep the fraction of a number, such as a default of 0.5.
