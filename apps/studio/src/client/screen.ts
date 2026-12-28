@@ -82,6 +82,8 @@ export type Follower = {
   pause(): void;
   /** Follows another screen from here on, or tells why it could not be loaded. */
   open(module: ScreenModule | undefined, reason?: unknown): void;
+  /** Loads the version that the dev server has now, if its update did not arrive. */
+  again(): void;
 };
 
 /**
@@ -256,5 +258,11 @@ export function followScreen(
       replacing++;
     },
     open,
+    again() {
+      const now = evaluated();
+      if (paused || !now) return;
+      const acceptedPath = encodeURI(addressOf(now.url));
+      void catchUp({ acceptedPath, timestamp: Date.now() });
+    },
   };
 }

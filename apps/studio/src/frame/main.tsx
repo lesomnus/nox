@@ -14,7 +14,12 @@ import {
 import "@lesomnus/nox/styles.css";
 import type { Layer } from "../../../../tooling/catalog";
 import { boot } from "../client/boot";
-import { connected, keepFresh, screenNow } from "../client/fresh";
+import {
+  connected,
+  keepFresh,
+  screenNow,
+  VERSION_EVENT,
+} from "../client/fresh";
 import { ScreenBoundary } from "../client/react";
 import {
   evaluatedModel,
@@ -31,6 +36,7 @@ import {
   showAlone,
   type ScreenModule,
 } from "../client/setup";
+import type { SentVersion } from "../client/version";
 import { isInline } from "../state/nesting";
 import { followLayer } from "../state/tree";
 import { forgetClasses, unstyled, withoutShown } from "./classes";
@@ -694,6 +700,30 @@ import.meta.hot?.on("vite:afterUpdate", ({ updates }) => {
   if (someHidden()) void sheets();
   if (updates.some((u) => /\.css(\?|$)/.test(u.path)))
     void refreshStyles(() => file);
+});
+
+let verifying = 0;
+/**
+ * Every version is announced before its update is sent. Nothing would tell the page afterwards that
+ * the update did not arrive, and it would show the version before until the next edit.
+ */
+function verify() {
+  const own = ++verifying;
+  const path = file;
+  const shown = () => {
+    if (own !== verifying || path !== file || loading || unwanted()) return;
+    // One that cannot be loaded is no reason to try again, and the last good one stays.
+    if (!follower || screen.outdated?.()) return;
+    return { path, revision: screen.model.revision };
+  };
+  // Not for every version of a drag.
+  setTimeout(() => {
+    if (own === verifying) void keepFresh(shown, () => follower?.again());
+  }, VERIFY_MS);
+}
+const VERIFY_MS = 500;
+import.meta.hot?.on(VERSION_EVENT, ({ model }: SentVersion) => {
+  if (model.file === file) verify();
 });
 
 const traces = new Traces();
