@@ -3,6 +3,7 @@ import { Button, ValueMenu } from "@lesomnus/nox";
 import type { Layer, Property } from "../../../../tooling/catalog";
 import { askAbout } from "../agent/state";
 import { conditionalFrom, useConditional } from "../canvas/conditional";
+import { contentWidth, nodeOf, useMeasured } from "../canvas/dom";
 import {
   nameIn,
   notesFor,
@@ -11,6 +12,7 @@ import {
   type Note,
 } from "../state/conditional";
 import { moveValue, placeFor, usePlaces } from "../state/give-way";
+import { winnerAt } from "../state/parts";
 import { useSheetClasses, type SheetClass } from "../state/sheets";
 import { layerById, useStudio } from "../state/store";
 import { labelOf } from "./sections";
@@ -23,6 +25,8 @@ type Props = {
 };
 const says = (field: Property) =>
   field.value !== undefined || field.locked !== undefined || !!field.parts;
+/** One of several lengths, or the color of a shadow. */
+export const isPart = ({ name }: Property) => name.includes(":");
 
 /**
  * What style sheets say about a property at some widths only, on hover and so on. Where the value
@@ -33,8 +37,33 @@ export function Conditions({ layer, fields, named }: Props) {
   const text = useConditional(layer.id, instance);
   // The field does not follow every change of its layer.
   const now = useStudio((s) => layerById(s, layer.id));
-  if (!text || !now) return null;
-  return <Notes layer={now} fields={fields} text={text} named={named} />;
+  if (!now) return null;
+  return (
+    <>
+      {fields.filter(says).map((field) => (
+        <Winner key={field.name} layer={now} field={field} />
+      ))}
+      {text && <Notes layer={now} fields={fields} text={text} named={named} />}
+    </>
+  );
+}
+/** Tells of a rule in `below` that wins here over the value, which then changes nothing on the canvas. */
+function Winner({ layer, field }: { layer: Layer; field: Property }) {
+  const instance = useStudio((s) => s.instance);
+  const below = useStudio((s) => s.below) ?? Infinity;
+  const text = useMeasured(() => {
+    const node = nodeOf(layer.id, instance);
+    const rule = node && winnerAt(layer, field.name, contentWidth(node));
+    // The field is that of this rule already.
+    if (!rule || rule.width >= below) return "";
+    const has = rule.value === undefined ? "" : ` with ${rule.value}`;
+    return `Below ${rule.width}px the rule${has} wins here`;
+  });
+  return text ? (
+    <div className="field-conditions">
+      <p>{text}</p>
+    </div>
+  ) : null;
 }
 /** The same for fields next to each other: one line for each that says something. */
 export function PairConditions({ layer, fields }: Props) {
