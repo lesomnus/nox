@@ -174,6 +174,101 @@ pub fn merge(base: &str, one: &[Hunk], other: &[Hunk]) -> Option<String> {
     Some(merged)
 }
 
+/// The tokens of a text without white space, and the gap before each of them and after the last.
+fn spaced(text: &str) -> (Vec<&str>, Vec<&str>) {
+    let (mut words, mut gaps) = (Vec::new(), Vec::new());
+    let mut gap = "";
+    for token in tokens(text) {
+        if token.trim().is_empty() {
+            gap = token;
+        } else {
+            words.push(token);
+            gaps.push(std::mem::take(&mut gap));
+        }
+    }
+    gaps.push(gap);
+    (words, gaps)
+}
+
+/// How far these tokens can move up and down so that the text around and with them stays the same.
+fn slack(tokens: &[&str], at: &Range<usize>) -> (usize, usize) {
+    let up = (1..=at.start).take_while(|k| tokens[at.start - k] == tokens[at.end - k]);
+    let down =
+        (0..tokens.len() - at.end).take_while(|k| tokens[at.start + k] == tokens[at.end + k]);
+    (up.count(), down.count())
+}
+
+/// Another version of a text with the line breaks of `base` wherever nothing but these differs, or
+/// nothing if there is no such place.
+pub fn laid_out_like(base: &str, other: &str) -> Option<String> {
+    let ((a, before), (b, after)) = (spaced(base), spaced(other));
+    let deadline = Instant::now().checked_add(PATIENCE);
+    // Where each token of the other version is in the base.
+    let mut from: Vec<Option<usize>> = vec![None; b.len()];
+    // Where the comparison could just as well have put a change, such as before the `<` of a new
+    // tag or before the one of the next tag. The layout there belongs to the change.
+    let mut loose = BTreeSet::new();
+    for op in capture_diff_slices_deadline(Algorithm::Myers, &a, &b, deadline) {
+        let (old, new) = (op.old_range(), op.new_range());
+        match op {
+            DiffOp::Equal { .. } => {
+                for (at, place) in new.zip(old) {
+                    from[at] = Some(place);
+                }
+            }
+            DiffOp::Insert { .. } => {
+                let (up, down) = slack(&b, &new);
+                loose.extend(new.start - up..=new.end + down);
+            }
+            DiffOp::Delete { .. } => {
+                let (up, down) = slack(&a, &old);
+                loose.extend(new.start.saturating_sub(up)..=new.start + down);
+            }
+            DiffOp::Replace { .. } => {}
+        }
+    }
+    let follows = |one: usize, next: usize| {
+        let (one, next) = (from.get(one)?.as_ref()?, from.get(next)?.as_ref()?);
+        (one + 1 == *next).then_some(*next)
+    };
+    let mut text = String::with_capacity(other.len());
+    let mut at = 0;
+    while at < b.len() {
+        let last = at.checked_sub(1);
+        // A list on several lines has a comma at its end.
+        let closes = |token: &&str| matches!(*token, ")" | "]" | "}");
+        let is_extra =
+            b[at] == "," && b.get(at + 1).is_some_and(closes) && after[at + 1].contains('\n');
+        if let Some(place) = last.filter(|_| is_extra).and_then(|l| follows(l, at + 1)) {
+            text.push_str(before[place]);
+            text.push_str(b[at + 1]);
+            at += 2;
+            continue;
+        }
+        let own = after[at];
+        let gap = last.filter(|_| !loose.contains(&at)).and_then(|last| {
+            let old = before[follows(last, at)?];
+            // A space on the line of a tag is a part of the text there.
+            let is_text = (b[last] == ">" || b[at] == "<")
+                && [old, own]
+                    .iter()
+                    .any(|g| !g.is_empty() && !g.contains('\n'));
+            (!is_text && (old.contains('\n') || own.contains('\n'))).then_some(old)
+        });
+        text.push_str(gap.unwrap_or(own));
+        text.push_str(b[at]);
+        at += 1;
+    }
+    text.push_str(after[b.len()]);
+    // In a template, white space is a part of the value.
+    let same = other
+        .split('`')
+        .skip(1)
+        .step_by(2)
+        .eq(text.split('`').skip(1).step_by(2));
+    (same && text != other).then_some(text)
+}
+
 /// Something two people should not change without knowing of each other.
 #[derive(Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Part {
@@ -276,6 +371,28 @@ mod tests {
         assert_eq!(merged, "import { A, C, B, D } from \"x\";\n<A />");
         assert!(names_known(&merged));
         assert!(!names_known("import { A } from \"x\"; <A><E /></A>"));
+    }
+
+    #[test]
+    fn only_the_layout_goes_back() {
+        let base = "<A gap={8}><B>one</B></A>\nf(a, b)";
+        let other = "<A gap={9}>\n  <B>one</B>\n</A>\nf(\n  a,\n  b,\n)";
+        assert_eq!(
+            laid_out_like(base, other).as_deref(),
+            Some("<A gap={9}><B>one</B></A>\nf(a, b)")
+        );
+        assert_eq!(laid_out_like(base, base), None);
+        assert_eq!(laid_out_like("a b", "a  b"), None);
+        assert_eq!(laid_out_like("a b", "a\nc"), None);
+        // The layout of a new or a removed element is its own.
+        let (one, two) = ("<A>\n  <B />\n</A>", "<A>\n  <B />\n  <C />\n</A>");
+        assert_eq!(laid_out_like(one, two), None);
+        assert_eq!(laid_out_like(two, one), None);
+        let twice = "<A>\n  <B />\n  <B />\n</A>";
+        assert_eq!(laid_out_like(one, twice), None);
+        assert_eq!(laid_out_like(twice, one), None);
+        assert_eq!(laid_out_like("<A /> <B />", "<A />\n<B />"), None);
+        assert_eq!(laid_out_like("`a b`", "`a\nb`"), None);
     }
 
     #[test]

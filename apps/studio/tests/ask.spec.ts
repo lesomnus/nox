@@ -538,6 +538,40 @@ test("the next change stays open when the last one was taken back late", async (
   await expect(marks).toHaveCount(1);
 });
 
+test("a draft without any change left has nothing to save, and is the file as it was", async ({
+  studio,
+  page,
+}) => {
+  const { in: button, marks, card } = parts(page);
+  await studio.selectLayer(0);
+  await polish(page);
+  for (const [kind, name, left] of [
+    ["removed", "Removed Text", 2],
+    ["added", "Added Divider", 1],
+    ["changed", "Changed Stack", 0],
+  ] as const) {
+    await page.locator(`.overlay .mark-open[data-kind="${kind}"]`).click();
+    await card(name).getByRole("button", { name: "Take back" }).click();
+    await expect(marks).toHaveCount(left);
+  }
+  await expect(button("Save")).toHaveCount(0);
+  await expect(button("Discard")).toBeVisible();
+  await page.reload();
+  await studio.loaded();
+  await page.getByRole("tab", { name: "Assistant" }).click();
+  await expect(page.getByText("Nothing left to save").first()).toBeVisible();
+  const review = page.getByRole("region", { name: "Ready for you to review" });
+  await expect(review.getByRole("button", { name: "Discard" })).toBeVisible();
+  // Neither here nor above the canvas.
+  const save = page.getByRole("button", { name: "Save", exact: true });
+  await expect(save).toHaveCount(0);
+  // One change by hand is something to save again, and the only one.
+  await page.getByRole("region", { name: "Canvas" }).focus();
+  await page.keyboard.press("Control+z");
+  await save.first().click();
+  await studio.saved(source.replace("gap={16}", "gap={20}"));
+});
+
 test("an open change stays while the draft goes on, and says when it is gone", async ({
   studio,
   page,

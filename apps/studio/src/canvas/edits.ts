@@ -10,6 +10,7 @@ import {
   fits,
   fitsRoot,
   homeless,
+  isLine,
   refusal,
   refusalOfNew,
   ROOT,
@@ -547,6 +548,8 @@ function containersNow(
   return (dom.link?.mirror?.nodes ?? []).flatMap((node) => {
     const layer = node.id && layers.find((l) => l.id === node.id);
     if (!layer || !layer.container) return [];
+    // A paragraph is no obstacle for what cannot go into it.
+    if (isLine(layer) && !takes(layer)) return [];
     const holder = holderIn(node);
     const parent = parentOf(layers, layer.id);
     return [
@@ -586,6 +589,25 @@ const EDGE = 0.25;
 const EDGE_PX = 8;
 /** Inside a container that was entered, only the outermost pixels lead out of it again. */
 const LEAVE_PX = 4;
+/** This far outside of a line of text the pointer has clearly left it. */
+const OUT_PX = 12;
+const grown = ({ x, y, width, height }: Rect, by: number): Rect => ({
+  x: x - by,
+  y: y - by,
+  width: width + 2 * by,
+  height: height + 2 * by,
+});
+/** The same place on the closest line of a text, for a pointer above the first or below the last. */
+function ontoLine(rects: readonly Rect[], point: Point): Point {
+  if (!rects.length) return point;
+  const middle = ({ y, height }: Rect) => y + height / 2;
+  const first = rects.reduce((a, b) => (bottom(b) < bottom(a) ? b : a));
+  const last = rects.reduce((a, b) => (b.y > a.y ? b : a));
+  if (rects.every((r) => point.y < r.y)) return { ...point, y: middle(first) };
+  if (rects.every((r) => point.y > bottom(r)))
+    return { ...point, y: middle(last) };
+  return point;
+}
 /** How long the pointer has to rest on a container with content before the element goes inside. */
 export const HOLD_MS = 800;
 /** A hand that holds still moves by a few pixels. More than this is on its way elsewhere. */
@@ -747,7 +769,19 @@ function move(press: Press, layer: Layer) {
       (layer) =>
         !inside(layer.id) && dragged.every((l) => fits(layers, layer, l)),
     ).filter((t) => !inside(t.layer.id));
-    const target = aim.at(targets, point, now);
+    const aimed = aim.at(targets, point, now);
+    // On a line of text the pointer is easily a bit above or below it.
+    const line =
+      !copy && around && textPlaces(layers, around).length
+        ? targets.find((t) => t.layer.id === home)
+        : undefined;
+    const target =
+      line &&
+      within(grown(line.rect, OUT_PX / view.zoom), point) &&
+      // Something else on the line can take it.
+      !(aimed && pathTo(layers, aimed.layer.id).some((l) => l.id === home))
+        ? line
+        : aimed;
     const at = target?.layer.id;
     if (!copy && siblings.length > 1 && (!at || at === home)) {
       // The sibling now at this index is where the engine puts the element.
@@ -759,7 +793,14 @@ function move(press: Press, layer: Layer) {
     }
     if (!target || !at) return { commands: [] };
     const skip = copy ? [] : ids;
-    const { index, position } = slotIn(target, point, skip, layers);
+    const spot =
+      target === line
+        ? ontoLine(
+            target.items.map((c) => c.rect),
+            point,
+          )
+        : point;
+    const { index, position } = slotIn(target, spot, skip, layers);
     const place = { parent: at, index };
     const commands = copy
       ? copyCommands(layers, ids, place)

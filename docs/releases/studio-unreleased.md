@@ -38,6 +38,11 @@ What comes after the last tag. Move it into the notes of the next version.
 
 ## Fixed
 
+- A link, an icon or a badge in the text of a paragraph, a heading or a `span` moves among the words with the arrow keys and by dragging. A drag along the line never takes it out of the paragraph, unless the pointer clearly leaves that.
+- A layer whose handlers need nothing else from the screen, such as a Switch or a Dialog that Studio has just inserted, can be cut and pasted into another screen.
+- Left and Right move a cell in its table row.
+- A draft of which every change was taken back has nothing to save, and taking a change back leaves the code around it as it was.
+- "Duplicate" goes to a copy that is out of view, and undoing it selects the original again.
 - In a narrow left panel, the buttons at its right edge are no longer cut, such as **New screen** and the lock and the eye of a layer.
 - The canvas shows a screen with exactly the styles of the app. Before, an app without Nox got the font size, the margins and the buttons of Nox, and one with it a font size of 14px for text of its own.
 - Enter right after an insert is about the new layer and opens its text, however slow the app is. It could go to the layer that was selected before, or do nothing. The layers of a new screen no longer go back a version while its first frame loads.
@@ -50,7 +55,7 @@ What comes after the last tag. Move it into the notes of the next version.
 - The bottom bar and its panel say "1 Issue", and the "network" and "project" tags have space before them.
 - Esc closes a change that you opened with its mark.
 - An error of a draft leads to its line, which is marked, also before the code runs and where no layer starts.
-- `react` is imported above Nox if that is the only package of a file, and otherwise where the order of its imports has it. Without an order it goes to the end. Your own imports stay where they are.
+- `react` is imported at the top of a file that has no package or only one, such as Nox, and otherwise where the order of its imports has it. Without an order it goes to the end. Your own imports stay where they are.
 - A Form is inserted without the number of columns that it has anyway, and the name of a Setting row does not break in a narrow column.
 - Sections next to each other keep their content at the top in "Section columns".
 - The arrow keys keep the fraction of a number, such as a default of 0.5.
