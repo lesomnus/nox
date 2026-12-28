@@ -95,6 +95,7 @@ Select an element. Its properties are on the right.
 - **Size** — The three buttons beside **Width** and **Height** are Fixed, Hug and Fill. Fixed keeps the size. Hug follows the content. Fill takes the space that is left.
 - **On the canvas** — Drag the handles of the selection to resize it, and the hatched areas to change padding and gaps. Red lines show what a size is equal to. Hold `Ctrl` to turn snapping off, and Shift to write the nearest token. The padding or the gap can come from a [style sheet](#style-sheets), which is changed then. A component of your app has no handles here, because its size belongs to the component.
 - **Guides** — Drag from a ruler onto the canvas to make a line (`Shift+R` shows the rulers). An edge that you resize and an item of a Layer that you move stop at it. Drag a line to move it, and back onto the ruler to remove it. **Clear guides** in the menu of a right click removes all of them. They are only in your browser, for each screen.
+- **Opacity** — Press a number on the canvas or in Layers: 5 is 50 %, 0 is 100 %, and 2 and 5 quickly after one another are 25 %. A component without an opacity, such as Button, stays as it is.
 - **Padding** — The buttons beside **Sides** choose one value for all sides, one for each axis, or one for each side. The components of Nox have no margin. Use the gap of the container to put space between them. Elements of HTML also have a **Margin**.
 - **Round corners** — Drag one of the round handles inside the corners. Hold `Alt` for that corner only. The change goes to where the radius comes from, which can be a [style sheet](#style-sheets). An element has them when it has a radius, a background, a border or a shadow, and when its shorter side is at least 24 pixels long on the screen. Zoom in for a smaller one. Corners that are ellipses, such as `40px / 20px`, have none.
 - **Remove a property** — Click the × next to its label. The element then has its default again.
@@ -490,6 +491,7 @@ While the keyboard is on a control in Properties, shortcuts do not change or sel
 | `Alt+S`          | Align bottom                                                      |
 | `Alt+Shift+H`    | Distribute horizontally                                           |
 | `Alt+Shift+V`    | Distribute vertically                                             |
+| `0 – 9`          | Opacity: 5 is 50%, 0 is 100%, 2 and 5 are 25%                     |
 | `Ctrl+Shift+L`   | Lock on the canvas, or unlock                                     |
 | `Ctrl+Shift+H`   | Hide while designing, or show                                     |
 | `Ctrl+D`         | Duplicate                                                         |

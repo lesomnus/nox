@@ -11,6 +11,7 @@ What comes after the last tag. Move it into the notes of the next version.
 - **Copy and paste properties** — `Ctrl+Alt+C` copies how a layer looks and is laid out, and `Ctrl+Alt+V` gives that to every selected layer in one step, also on another screen. The status bar says what a layer has no property for.
 - **Align and distribute with the keyboard** — `Alt+A`, `H` and `D`, `Alt+W`, `V` and `S`, and `Alt+Shift+H` and `V`, as in Figma. Studio changes the alignment of the container, or of a single child, and never writes a position. Where a container cannot do it, the status bar says why.
 - **Guides from the rulers** — Drag a line out of a ruler, and edges that you drag stop at it. Guides stay in your browser, for each screen.
+- **Opacity with the number keys** — `5` is 50 %, `0` is 100 % and `2` `5` is 25 %, for everything that is selected.
 - **`alignSelf`, `justifySelf` and `justifyItems`** in the `style` of an element can be edited in the inspector.
 - **Lock and hide layers** — `Ctrl+Shift+L` lets clicks on the canvas go through a layer, and `Ctrl+Shift+H` leaves it out while you design. Both are in Layers and in the menu of a right click. They stay in your browser, and the file does not change.
 - The canvas brings the layer into view that a request changed, if it is a single one.

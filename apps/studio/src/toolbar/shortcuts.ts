@@ -33,6 +33,7 @@ import {
 } from "../state/actions";
 import { alignments, nameOfAlign } from "../state/align";
 import { isLockedLayer } from "../state/aside";
+import { typeOpacity } from "../state/opacity";
 import { copySelection, cutSelection, paste } from "../state/clipboard";
 import { chordAction } from "./chords";
 import {
@@ -134,6 +135,7 @@ export const shortcuts: { group: string; keys: [string[], string][] }[] = [
         keys,
         nameOfAlign(alignment),
       ]),
+      [["0 – 9"], "Opacity: 5 is 50%, 0 is 100%, 2 and 5 are 25%"],
       [[mod, "Shift", "L"], "Lock on the canvas, or unlock"],
       [[mod, "Shift", "H"], "Hide while designing, or show"],
       [[mod, "D"], "Duplicate"],
@@ -296,6 +298,16 @@ export function handleShortcut(e: KeyboardEvent) {
       return e.repeat || run(() => leaveComponent());
     return chosen && run(selectParent);
   }
+  // The digits of a keypad type the same.
+  if (
+    /^\d$/.test(e.key) &&
+    !e.shiftKey &&
+    (state.selected || selectionArrives()) &&
+    (onCanvas || target.closest?.("[role=tree]"))
+  )
+    return e.repeat
+      ? e.preventDefault()
+      : later(() => typeOpacity(e.key, e.timeStamp));
   // The remaining keys act on the selection while the canvas has focus.
   const layer = activeLayer(state);
   if (!onCanvas) return;
