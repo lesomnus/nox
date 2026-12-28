@@ -223,7 +223,9 @@ export function handleShortcut(e: KeyboardEvent) {
     if (key === "a" && !e.shiftKey && !e.altKey)
       return run(() => selectText(target) || own || selectSiblings());
     if (key === "z") return run(e.shiftKey ? redo : undo);
-    if (key === "y") return run(redo);
+    // With Alt as well, the pointer is in the app. Shift makes others of the rest.
+    if (e.altKey) return;
+    if (key === "y" && !e.shiftKey) return run(redo);
     if (key === "0") return run(() => zoomTo(1));
     if (key === "=" || key === "+") return run(() => zoomStep(1));
     if (key === "-") return run(() => zoomStep(-1));
@@ -237,7 +239,8 @@ export function handleShortcut(e: KeyboardEvent) {
     if (!state.selected && !selectionArrives()) return;
     // The browser would load the page again.
     if (key === "r" && !e.shiftKey) return later(() => renameSelected());
-    if (key === "d") return later(() => duplicateLayers(getState().selection));
+    if (key === "d" && !e.shiftKey)
+      return later(() => duplicateLayers(getState().selection));
     if (e.code === "BracketLeft") return run(() => shiftSelection(-1));
     if (e.code === "BracketRight") return run(() => shiftSelection(1));
     if (e.key === "Backspace") return later(unwrapSelection);
@@ -249,6 +252,7 @@ export function handleShortcut(e: KeyboardEvent) {
   if (e.shiftKey && e.code === "Digit2") return run(zoomToSelection);
   if (e.altKey) return;
   if (key === "?") return run(() => setState({ dialog: "help" }));
+  if (e.shiftKey && ["v", "p", "c", "h"].includes(key)) return;
   if (key === "v")
     return run(() => {
       setMode("design");
