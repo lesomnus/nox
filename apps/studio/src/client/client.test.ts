@@ -465,6 +465,29 @@ describe.skipIf(process.env.NOX_SKIP_STUDIO_SERVER)("edit session", () => {
     expect(edit.getState()).toMatchObject({ conflict: null, refused: [] });
   });
 
+  it("forgets a refusal once the file has what was refused", async () => {
+    const edit = await open();
+    const { revision } = edit.getState();
+    const set = { type: "set", id: "n0", name: "gap", value: 12 } as const;
+    edit.refuse([set], revision, "Busy.");
+    edit.refuse([{ type: "remove", id: "n2" }], revision, "Busy.");
+    expect(edit.getState().refused).toHaveLength(2);
+    const other = await open();
+    const seen = async () => {
+      const { revision } = other.getState();
+      await until(() => edit.getState().revision === revision);
+    };
+    await other.set("n0", "padding", 4);
+    await seen();
+    expect(edit.getState().refused).toHaveLength(2);
+    await other.set("n0", "gap", 12);
+    await seen();
+    expect(edit.getState().refused).toHaveLength(1);
+    await other.remove("n2");
+    await seen();
+    expect(edit.getState()).toMatchObject({ refused: [], error: null });
+  });
+
   it("moves an edit to what somebody else saved a moment before", async () => {
     const edit = await open();
     const at = edit.getState().revision;
