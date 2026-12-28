@@ -177,6 +177,11 @@ test("each change has a mark with its code, and one can be taken back alone", as
   const removed = card("Removed Text");
   await expect(removed).toContainText("One line too many");
   await shoot(page, "6-removed");
+  // The keyboard is still on the mark.
+  await page.keyboard.press("Escape");
+  await expect(removed).toHaveCount(0);
+  await page.keyboard.press("Enter");
+  await expect(removed).toBeVisible();
   await removed.getByRole("button", { name: "Take back" }).click();
   await expect(removed).toHaveCount(0);
   await expect(marks).toHaveCount(2);

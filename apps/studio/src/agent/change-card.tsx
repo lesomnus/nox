@@ -78,6 +78,11 @@ export function ChangeButton({
       title={`${titleOf(change)}. Click to see the code.`}
       onPointerDown={(e) => e.stopPropagation()}
       onClick={() => inspect(open ? undefined : change)}
+      onKeyDown={(e) => {
+        if (e.key !== "Escape" || !open) return;
+        e.stopPropagation();
+        inspect(undefined);
+      }}
     >
       <Glyph name={glyphs[change.kind]} size={10} />
     </button>

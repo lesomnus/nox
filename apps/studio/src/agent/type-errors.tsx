@@ -50,8 +50,8 @@ export function TypeErrors({
   task: TaskWithDrafts;
   read: () => Promise<FileText[]>;
 }) {
-  const [reading, setReading] = useState(false);
-  const code = useTexts(reading, task.step, read);
+  const [reading, setReading] = useState<{ path: string; line: number }>();
+  const code = useTexts(!!reading, task.step, read);
   const { count, errors, state } = task.types;
   if (!count) return null;
   const pathOf = (document: string) =>
@@ -76,7 +76,9 @@ export function TypeErrors({
                 data-nox-focus-ring="inset"
                 title={message}
                 onClick={() =>
-                  held ? setReading(true) : void show(task, path, line)
+                  held
+                    ? setReading({ path, line })
+                    : void show(task, path, line)
                 }
               >
                 <span>{message}</span>
@@ -89,7 +91,12 @@ export function TypeErrors({
         })}
       </ul>
       {more > 0 && <small>and {more} more</small>}
-      <DiffDialog open={reading} onClose={() => setReading(false)} {...code} />
+      <DiffDialog
+        open={!!reading}
+        onClose={() => setReading(undefined)}
+        target={reading}
+        {...code}
+      />
     </div>
   );
 }

@@ -43,8 +43,11 @@ export function DiffTable({
   after,
   style,
   first = { before: 1, after: 1 },
+  target,
 }: FileText & {
   style: Style;
+  /** A line of the new version to show, also if it did not change. */
+  target?: number;
   /** The lines of the file where these pieces of it begin. */
   first?: { before: number; after: number };
 }) {
@@ -58,13 +61,15 @@ export function DiffTable({
         !(kind === "removed" && !before) && !(kind === "added" && !after),
     );
     return {
-      hunks: hunksOf(lines, 3),
+      hunks: hunksOf(lines, 3, target),
       tokensOf: (line: DiffLine) =>
         line.after ? now[line.after - 1] : old[line.before! - 1],
     };
-  }, [before, after]);
+  }, [before, after, target]);
   const numberOf = (line: DiffLine, side: "before" | "after") =>
     line[side] && line[side] + first[side] - 1;
+  const isTarget = (line: DiffLine | undefined) =>
+    (!!target && line?.after === target) || undefined;
   const row = (line: DiffLine | undefined, side?: "before" | "after") => (
     <>
       <span aria-hidden="true">
@@ -98,6 +103,7 @@ export function DiffTable({
                   <div
                     key={`${line.before}-${line.after}`}
                     data-kind={line.kind}
+                    data-target={isTarget(line)}
                     data-change={starts(changed(line), changed(all[i - 1]))}
                   >
                     {row(line)}
@@ -114,7 +120,10 @@ export function DiffTable({
                     <div data-kind={old?.kind ?? "none"}>
                       {row(old, "before")}
                     </div>
-                    <div data-kind={now?.kind ?? "none"}>
+                    <div
+                      data-kind={now?.kind ?? "none"}
+                      data-target={isTarget(now)}
+                    >
                       {row(now, "after")}
                     </div>
                   </div>
@@ -176,6 +185,7 @@ export function DiffDialog({
   texts,
   problem,
   drawn = false,
+  target,
 }: {
   open: boolean;
   onClose: () => void;
@@ -184,10 +194,15 @@ export function DiffDialog({
   problem?: string;
   /** The canvas shows the version after the changes. */
   drawn?: boolean;
+  /** Where to begin instead of at the top. */
+  target?: { path: string; line: number };
 }) {
   const [looking, setLooking] = useState(false);
   const saved = useStudio((s) => s.edit.savedRevision);
   const [chosen, setChosen] = useState<string>();
+  useEffect(() => {
+    if (target) setChosen(target.path);
+  }, [target]);
   const [style, setStyle] = useState<Style>(() =>
     load<{ style: Style }>("diff").style === "unified" ? "unified" : "split",
   );
@@ -198,17 +213,30 @@ export function DiffDialog({
   // Only the file on the canvas has pictures.
   const drawable = open && drawn && file?.path === getState().model.file;
   const before = usePictureBefore(drawable ? file.path : undefined, saved);
-  const pictures = looking && !!before;
+  const line = file && file.path === target?.path ? target.line : undefined;
+  const pictures = looking && !!before && !line;
   const hunks = () => [
     ...(body.current?.querySelectorAll<HTMLElement>("[data-change]") ?? []),
   ];
   const [count, setCount] = useState(0);
   // Before anybody sees it, because the count moves the buttons next to it.
   useLayoutEffect(() => {
-    setAt(0);
-    setCount(hunks().length);
-    body.current?.scrollTo({ top: 0 });
-  }, [file, open, style, pictures]);
+    const rows = hunks();
+    setCount(rows.length);
+    const row = body.current?.querySelector("[data-target]");
+    if (!row) {
+      setAt(0);
+      body.current?.scrollTo({ top: 0 });
+      return;
+    }
+    // The steps go on from the change that the line is in or after.
+    const isBefore = (start: Element) =>
+      start.compareDocumentPosition(row) & Node.DOCUMENT_POSITION_FOLLOWING ||
+      start === row ||
+      start.contains(row);
+    setAt(Math.max(0, rows.filter(isBefore).length - 1));
+    row.scrollIntoView({ block: "center" });
+  }, [file, open, style, pictures, line]);
   useEffect(() => {
     hunks().forEach((row, i) => row.toggleAttribute("data-current", i === at));
   });
@@ -302,7 +330,7 @@ export function DiffDialog({
                 {pictures ? (
                   <Pictures before={before} />
                 ) : (
-                  <DiffTable {...file} style={style} />
+                  <DiffTable {...file} style={style} target={line} />
                 )}
               </>
             ) : (
