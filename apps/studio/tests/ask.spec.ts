@@ -252,7 +252,9 @@ test("the panel shows what the agent says and does, and points at the layers", a
   await expect(dock).toContainText("This is calmer now", { timeout: 20_000 });
   await expect(thought).toHaveCount(1);
   await expect(dock.locator(".tool").first()).toContainText("uneven");
-  await expect(dock.locator(".usage")).toContainText(/tokens · \d+ s/);
+  await expect(dock.locator(".usage")).toContainText(
+    /tokens · (under 1|\d+) s/,
+  );
   // The selected layer is outlined anyway.
   await studio.selectLayer(1);
   await dock.getByRole("button", { name: /gap/ }).hover();

@@ -52,14 +52,17 @@ export function timeText(ms: number) {
     ? `${seconds} s`
     : `${Math.floor(seconds / 60)} min ${seconds % 60} s`;
 }
-/** How long a turn took, with the waits for the person apart. */
+/**
+ * How long a turn took, with the waits for the person apart. One that nobody noticed is not named.
+ */
 export function tookText(turn: ChatTurn) {
   const { endedAt, waited } = turn;
   const worked = endedAt === null ? null : workedUntil(turn, endedAt);
   if (worked === null) return;
+  const text = worked < 1000 ? "under 1 s" : timeText(worked);
   return waited < 1000
-    ? timeText(worked)
-    : `${timeText(worked)}, and ${timeText(waited)} waiting for you`;
+    ? text
+    : `${text}, and ${timeText(waited)} waiting for you`;
 }
 /** How long the agent is at work, or waits for the person if it does. */
 export function TurnClock({ turn }: { turn: ChatTurn }) {
