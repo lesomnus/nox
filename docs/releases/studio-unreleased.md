@@ -18,7 +18,10 @@ What comes after the last tag. Move it into the notes of the next version.
 
 ## Changed
 
-- To make a new component, the assistant asks for the whole file by itself, in one step.
+- To make a new component, the assistant asks for the whole file by itself, in one step. To give one a new property, it asks for that component in the same way.
+- The assistant can make a property of something that an element does not have yet, such as the weight of a text. Every use looks as before until one sets it.
+- If you go on in a conversation with another file open, the assistant is told which file the earlier messages were about.
+- The draft of another conversation stands above the messages, so that it does not hide the newest answer.
 - A request for more permissions lists only what is new.
 - The time of a message is the time that the assistant has worked. The wait for you stands apart.
 - The assistant takes no picture while its code may not run, since that would show the version without it.
