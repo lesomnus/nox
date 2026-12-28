@@ -40,7 +40,7 @@ fn screen_of(model: &Value) -> Option<&Value> {
 }
 
 /// The innermost component around a position.
-fn around(model: &Value, position: u64) -> Option<&Value> {
+pub fn around(model: &Value, position: u64) -> Option<&Value> {
     let inside = |c: &&Value| at(c, "start") <= position && position < at(c, "end");
     items(&model["components"]).iter().rfind(inside)
 }
@@ -92,6 +92,11 @@ impl<'a> View<'a> {
         items(&self.model["layers"]).iter().filter(uses).count()
     }
 
+    /// The name of the component that has to be open to change a layer, if it is not.
+    pub fn inside(&self, layer: &Value) -> Option<&'a str> {
+        self.closed(layer)?["name"].as_str()
+    }
+
     /// The component that has to be open to change a layer, if it is not.
     fn closed(&self, layer: &Value) -> Option<&'a Value> {
         let home = around(self.model, at(layer, "start"));
@@ -101,6 +106,11 @@ impl<'a> View<'a> {
             return (start(home) != start(Some(open))).then(|| home.or(screen))?;
         }
         home.filter(|c| start(home) != start(screen_of(self.model)) && self.is_used(c))
+    }
+
+    /// Every layer of the file, also inside of components that are closed.
+    pub fn all(&self) -> &'a [Value] {
+        items(&self.model["layers"])
     }
 
     /// The layers that can be changed now.
@@ -193,6 +203,44 @@ impl<'a> View<'a> {
     }
 }
 
+/// The code of a component of a file, from the start of its first line.
+pub fn code_of<'s>(component: &Value, source: &'s str) -> &'s str {
+    // The model counts in UTF-16 units.
+    let byte = |wanted: u64| {
+        let mut units = 0;
+        let place = source.char_indices().find(|(_, c)| {
+            let is_there = units >= wanted;
+            units += c.len_utf16() as u64;
+            is_there
+        });
+        place.map_or(source.len(), |(at, _)| at)
+    };
+    let (start, end) = (byte(at(component, "start")), byte(at(component, "end")));
+    // It begins with the name, behind `function` or `const`.
+    let line = source[..start].rfind('\n').map_or(0, |at| at + 1);
+    &source[line..end]
+}
+
+/// Whether the parameters of a component name a type of the file, which a new property changes.
+pub fn has_type_apart(component: &Value, source: &str) -> bool {
+    let code = code_of(component, source);
+    // The body begins behind the parameters.
+    let ends = [") {", ") =>", ")=>", "){"]
+        .iter()
+        .filter_map(|end| code.find(end));
+    let head = &code[..ends.min().unwrap_or(code.len())];
+    let words = |text: &str| -> Vec<String> {
+        let words = text.split(|c: char| !c.is_alphanumeric() && c != '_' && c != '$');
+        words.map(str::to_owned).collect()
+    };
+    let head = words(head);
+    source.lines().any(|line| {
+        let line = line.strip_prefix("export ").unwrap_or(line);
+        let name = (line.strip_prefix("type ")).or_else(|| line.strip_prefix("interface "));
+        name.is_some_and(|rest| words(rest).first().is_some_and(|name| head.contains(name)))
+    })
+}
+
 /// The only component that the task may change in a document.
 pub fn of_task<'a>(task: &'a Value, document: &Value) -> Option<&'a str> {
     let mut targets = items(&task["targets"])
@@ -205,5 +253,30 @@ pub fn of_task<'a>(task: &'a Value, document: &Value) -> Option<&'a str> {
     match (named.next(), named.next(), targets.next()) {
         (Some(only), None, None) => only.as_str(),
         _ => None,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn finds_the_code_of_a_component_and_whether_its_type_is_apart() {
+        let source = "// 박린 🎨\ntype Props = { a: string };\ntype Other = 1;\n\
+            export function One({ a }: Props) {\n  return <b>{a}</b>;\n}\n\
+            const Two = ({ a }: { a: string }) => {\n  const b: Other = 1;\n  return b;\n};\n";
+        let part = |from: &str, to: &str| {
+            let start = source.find(from).unwrap();
+            let end = start + source[start..].find(to).unwrap() + to.len();
+            let units = |at: usize| source[..at].encode_utf16().count();
+            json!({ "start": units(start), "end": units(end) })
+        };
+        let one = part("One", "\n}");
+        assert_eq!(
+            code_of(&one, source),
+            "export function One({ a }: Props) {\n  return <b>{a}</b>;\n}"
+        );
+        assert!(has_type_apart(&one, source));
+        assert!(!has_type_apart(&part("Two", "\n}"), source));
     }
 }

@@ -26,9 +26,12 @@ What comes after the last tag. Move it into the notes of the next version.
 
 ## Changed
 
+- To make a new component, the assistant asks for the whole file by itself, in one step. To give one a new property, it asks for that component in the same way.
+- The assistant can make a property of something that an element does not have yet, such as the weight of a text. Every use looks as before until one sets it.
+- If you go on in a conversation with another file open, the assistant is told which file the earlier messages were about.
+- The draft of another conversation stands above the messages, so that it does not hide the newest answer.
 - An arrow key that cannot move the selected layer says why.
 - In Layers, a layer that code decides something about is marked with `< >`. The lock is for layers that you lock.
-- To make a new component, the assistant asks for the whole file by itself, in one step.
 - A request for more permissions lists only what is new.
 - The time of a message is the time that the assistant has worked. The wait for you stands apart.
 - The assistant takes no picture while its code may not run, since that would show the version without it.
@@ -36,6 +39,7 @@ What comes after the last tag. Move it into the notes of the next version.
 ## Fixed
 
 - The canvas shows a screen with exactly the styles of the app. Before, an app without Nox got the font size, the margins and the buttons of Nox, and one with it a font size of 14px for text of its own.
+- In a narrow left panel, the buttons at its right edge are no longer cut, such as **New screen** and the lock and the eye of a layer.
 - Enter right after an insert is about the new layer and opens its text, however slow the app is. It could go to the layer that was selected before, or do nothing. The layers of a new screen no longer go back a version while its first frame loads.
 - Text next to elements has a place like they do. Insert, drag, the arrow keys and Ctrl+[ put an avatar in front of the text of a table cell. Where an element cannot change places, Studio says why.
 - The inspector shows what applies because of `props.label ?? "New"` and `props.look || "solid"` in your own component, as it does for a default in its parameters.

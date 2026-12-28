@@ -40,8 +40,21 @@ export function standing(events: ChatEvent[]) {
   return events.filter((e) => !replaced.has(e.turn));
 }
 
+const nameOf = (path: string) => path.split("/").at(-1)!;
+/** The files that the person had open during some turns, in the words of a list. */
+function filesOf(events: ChatEvent[]) {
+  const paths = events.flatMap((e) =>
+    e.type === "turn" && e.selection ? [e.selection.path] : [],
+  );
+  const all = [...new Set(paths)];
+  // Two can have the same name.
+  const isOnly = (path: string) =>
+    all.filter((p) => nameOf(p) === nameOf(path)).length < 2;
+  return new Map(all.map((p) => [p, isOnly(p) ? nameOf(p) : p]));
+}
+
 /** What was said and done so far. Every turn starts a new model session. */
-function history(events: ChatEvent[]) {
+function history(events: ChatEvent[], files: Map<string, string>) {
   const lines: string[] = [];
   let speaking = false;
   for (const event of events) {
@@ -52,9 +65,12 @@ function history(events: ChatEvent[]) {
       continue;
     }
     speaking = false;
+    const open = event.type === "turn" && event.selection?.path;
+    // Which file it was matters only if there are several.
+    const about = open && files.size > 1 ? `, about ${files.get(open)}` : "";
     if (event.type === "turn")
       lines.push(
-        `Person: ${event.prompt}${event.images?.length ? ` (with ${event.images.length} attached pictures)` : ""}`,
+        `Person${about}: ${event.prompt}${event.images?.length ? ` (with ${event.images.length} attached pictures)` : ""}`,
       );
     if (event.type === "tool" && event.state === "done")
       lines.push(`(${[event.title, ...(event.steps ?? [])].join("; ")})`);
@@ -95,11 +111,23 @@ export function buildPrompt(
   } = {},
 ) {
   const parts: string[] = [];
-  if (before.length)
+  if (before.length) {
+    const now = selection?.path;
+    const earlier = filesOf(before);
+    const files = filesOf([
+      ...before,
+      { id: 0, turn: 0, type: "turn", prompt: "", selection },
+    ]);
+    const others = [...earlier.keys()].filter((path) => path !== now);
     parts.push(
-      `<conversation_so_far>\n${history(before)}\n</conversation_so_far>`,
+      `<conversation_so_far>\n${history(before, files)}\n</conversation_so_far>`,
       "The person may have saved, changed or discarded earlier results. Read the current state.",
     );
+    if (now && others.length)
+      parts.push(
+        `${others.length < earlier.size ? "Some earlier turns" : "Earlier turns"} were about ${others.map((path) => files.get(path)).join(" and ")}. Now the person has ${files.get(now)} open, and this message is about that file unless it says otherwise. What you did in another file is not in this one, and nothing is missing here because of that.`,
+      );
+  }
   if (screen) parts.push(screen);
   if (selection) {
     const { path, node, name, label, component } = selection;

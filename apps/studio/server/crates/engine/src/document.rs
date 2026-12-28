@@ -2772,23 +2772,33 @@ impl<'a> Document<'a> {
             return Err(EditError::LockedProperty);
         }
         let element = target.element;
-        let value = target.field.and_then(|field| field.value.as_ref());
-        let place = if !target.is_content {
-            target.attribute.map(Attribute::range)
-        } else if name == "content" {
-            Content::read(&self.source, &self.parsed, element).sole()
+        let set = target.field.and_then(|field| field.value.as_ref());
+        let place = if target.is_content {
+            let sole = Content::read(&self.source, &self.parsed, element).sole();
+            let sole = sole.filter(|_| name == "content" && set.is_some());
+            Some(sole.ok_or(EditError::InvalidPath)?)
         } else {
-            None
+            target.attribute.map(Attribute::range)
         };
-        let (Some(value), Some(place)) = (value, place) else {
-            return Err(EditError::InvalidPath);
-        };
+        if place.is_some() && set.is_none() {
+            return Err(EditError::NeedsScope(format!(
+                "Only a text, a number, a choice or a switch can become a property, and {name} has several parts. Add the property in the source."
+            )));
+        }
+        // Without a value, the property hands on what a use gives it, and otherwise nothing changes.
+        if place.is_none() && target.spec.required {
+            return Err(EditError::NeedsScope(format!(
+                "This component needs {name} and does not have it. Set it first."
+            )));
+        }
+        let value = set.or(target.spec.default.as_ref());
         let layer = self.position(id)?;
         let origin = self.origins[self.elements[layer]].as_ref();
         let layer = &self.model.layers[layer];
         let end = self.end();
         let start = element.range.start;
-        let literal = print::literal(value, None);
+        let literal = value.map(|value| print::literal(value, None));
+        let default = |_: &str| literal.clone().unwrap_or_default();
         let added = expose::component_around(&self.source, start, |component| {
             if start < component.body() {
                 return Err(EditError::LockedProperty);
@@ -2820,21 +2830,29 @@ impl<'a> Document<'a> {
             let prop = Prop {
                 name: prop,
                 kind,
-                value: Some(&|_| literal.clone()),
+                value: literal.is_some().then_some(&default),
                 tall: false,
             };
             component.add_prop(&prop, &self.style, end)
         })?;
-        let given = match &added.value {
-            Some(value) => format!("{value} ?? {literal}"),
-            None => prop.into(),
+        let given = match (&added.value, &literal) {
+            (Some(value), Some(literal)) => format!("{value} ?? {literal}"),
+            (Some(value), None) => value.clone(),
+            (None, _) => prop.into(),
         };
         let text = if target.is_content {
             format!("{{{given}}}")
         } else {
             format!("{name}={{{given}}}")
         };
-        Ok(self.exposed(added, vec![Change { range: place, text }], vec![start]))
+        let own = match place {
+            Some(range) => Change { range, text },
+            None => {
+                let order: Vec<&str> = target.specs.iter().map(|(name, _)| *name).collect();
+                attribute::add_text(&self.source, element, name, &text, &order)
+            }
+        };
+        Ok(self.exposed(added, vec![own], vec![start]))
     }
 
     /// The changes for a new prop with those that use it, and the code that they move.
