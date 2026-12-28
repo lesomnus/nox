@@ -8,6 +8,8 @@ What comes after the last tag. Move it into the notes of the next version.
 - **Columns of sections** — A section group takes columns, the width where they stack and their order then, and `/` finds Section columns, Section column, Avatar and Page transition. The arrangement of an image that was called Avatar is Round image.
 - **Properties that take any names** — A property of your own component such as `Record<string, number>` gets members in the inspector. Type a name to add one.
 - **Avatar and name** — An arrangement for the first cell of a members table. `/` finds it as "avatar" and "member".
+- **Checkbox field and Menu field** — Arrangements of a checkbox and of a menu with a label that everybody sees.
+- **New components go to the others** — "Create component…" puts the file in the folder that most components of your app are in, shows its path, and offers the folder of the screen too.
 
 ## Fixed
 
@@ -17,7 +19,16 @@ What comes after the last tag. Move it into the notes of the next version.
 - Undo is no longer offered for a step in a file that was deleted since. Studio says so instead.
 - "Make a property…" on a use of your own component says why it has nothing to offer.
 - A handler that Interaction shows is no longer listed a second time under Behavior.
-- The bottom bar says "1 Issue", and the "network" tag has space before it.
+- The bottom bar and its panel say "1 Issue", and the "network" and "project" tags have space before them.
+- Esc closes a change that you opened with its mark.
+- An error of a draft leads to its line, which is marked, also before the code runs and where no layer starts.
+- `react` is imported above the others, or in its place among packages in the order of their names.
+- A Form is inserted without the number of columns that it has anyway, and the name of a Setting row does not break in a narrow column.
+- Sections next to each other keep their content at the top in "Section columns".
+- The arrow keys keep the fraction of a number, such as a default of 0.5.
+- A member such as `ünï` is written without quotes, as Prettier does.
+- History shows the whole reason why a step cannot be undone.
+- An agent that misspells the name of an arrangement, such as `Bage`, is told which one it may have meant.
 - The inspector shows the properties of your own components also when Studio reads their types while a screen opens. They could stay missing or locked until a reload.
 - Two edits of the classes of an element right after each other, also from two windows, no longer undo one another. Studio and the agents now say which classes come and go instead of sending the whole list.
 - A property that "Make a property…" gives your own component has its choices and tokens at once, also in a draft of the assistant. Before, the assistant could only set one with a text until you had saved.
