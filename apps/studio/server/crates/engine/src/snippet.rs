@@ -9,9 +9,7 @@ use crate::error::EditError;
 use crate::literal::{Structure, is_structured, scalar};
 use crate::model::{Part, Value};
 use crate::nesting::Placed;
-use crate::parse::{
-    Attribute, Child, Element, Initializer, Literal, Member, Parsed, Range, Tag, parse,
-};
+use crate::parse::{Attribute, Child, Element, Initializer, Literal, Parsed, Range, Tag, parse};
 use crate::print::{is_blank, is_space};
 use crate::text::attribute_of;
 
@@ -258,6 +256,18 @@ fn literal(source: &str, value: Option<&(Range, Initializer)>) -> Option<Value> 
     }
 }
 
+/// Lists and objects of nothing but fixed values.
+fn is_data(literal: &Literal) -> bool {
+    match literal {
+        Literal::Object(members) => {
+            let mut values = members.iter().map(|m| m.value.as_ref());
+            values.all(|value| value.is_some_and(|(_, value)| is_data(value)))
+        }
+        Literal::List(items) => items.iter().all(|(_, item)| is_data(item)),
+        other => scalar(other).is_some(),
+    }
+}
+
 /// The properties of an element and the text in it.
 fn check(
     element: &Element,
@@ -279,22 +289,21 @@ fn check(
         if matches!(value, Some((_, Initializer::Expression(at, _))) if is_held(*at)) {
             continue;
         }
-        if let Some((_, Initializer::Expression(_, Literal::Object(members)))) = value
+        let field = own.fields.iter().find(|f| f.name == *name);
+        if let Some((_, Initializer::Expression(_, literal))) = value
             && idle
-            && name == "style"
+            && (name == "style" || (field.is_none() && own.has_binding(name)))
         {
-            let is_fixed =
-                |m: &Member| matches!(m.value, Some((_, Literal::Text(_) | Literal::Number(_))));
-            if members.iter().all(is_fixed) {
+            if is_data(literal) {
                 continue;
             }
             return None;
         }
-        let Some(field) = own.fields.iter().find(|f| f.name == *name) else {
+        let Some(field) = field else {
             let Some((_, Initializer::Expression(range, _))) = value else {
                 return None;
             };
-            if idle && name.starts_with("on") && range.of(source) == "() => {}" {
+            if idle && own.has_event(name) && range.of(source) == "() => {}" {
                 continue;
             }
             return None;

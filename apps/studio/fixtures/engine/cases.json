@@ -50391,5 +50391,29 @@
     "expect": {
       "output": "import { Bars } from \"./bars\";\nexport default () => <Bars values={{ mon: 3, \"x-y\": a, \"tue-1\": 5 }} />;\n"
     }
+  },
+  {
+    "name": "insert: the arrangement checkbox-field",
+    "source": "import { Stack } from \"@lesomnus/nox\";\n\nexport default () => (\n  <Stack>\n    <p>One</p>\n  </Stack>\n);\n",
+    "command": {
+      "type": "insert",
+      "id": "n0",
+      "name": "nox.preset.checkbox-field"
+    },
+    "expect": {
+      "output": "import { Stack, FormField, Checkbox } from \"@lesomnus/nox\";\n\nexport default () => (\n  <Stack>\n    <p>One</p>\n    <FormField label=\"Option\">\n      <Checkbox aria-label=\"Option\" />\n    </FormField>\n  </Stack>\n);\n"
+    }
+  },
+  {
+    "name": "insert: the arrangement menu-field",
+    "source": "import { Stack } from \"@lesomnus/nox\";\n\nexport default () => (\n  <Stack>\n    <p>One</p>\n  </Stack>\n);\n",
+    "command": {
+      "type": "insert",
+      "id": "n0",
+      "name": "nox.preset.menu-field"
+    },
+    "expect": {
+      "output": "import { Stack, FormField, ValueMenu } from \"@lesomnus/nox\";\n\nexport default () => (\n  <Stack>\n    <p>One</p>\n    <FormField label=\"Option\">\n      <ValueMenu\n        label=\"Option\"\n        value=\"one\"\n        options={[\n          { value: \"one\", label: \"One\" },\n          { value: \"two\", label: \"Two\" },\n        ]}\n        choose={() => {}}\n      />\n    </FormField>\n  </Stack>\n);\n"
+    }
   }
 ]

@@ -128,6 +128,16 @@ pub fn nearest<'n>(name: &str, names: impl Iterator<Item = &'n str>) -> Vec<&'n 
 }
 
 impl Component {
+    /// Whether it calls a function by this name.
+    pub(crate) fn has_event(&self, name: &str) -> bool {
+        name.starts_with("on") || self.events.contains_key(name)
+    }
+
+    /// Whether it takes a value by this name that is no property of the design.
+    pub(crate) fn has_binding(&self, name: &str) -> bool {
+        self.bindings.contains_key(name)
+    }
+
     fn names(&self) -> impl Iterator<Item = &str> {
         let fields = self.fields.iter().map(|f| &f.name);
         let others = self.slots.iter().chain(self.bindings.keys());

@@ -1,7 +1,8 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import type { Layer } from "../../../../tooling/catalog";
+import { palette, type Layer } from "../../../../tooling/catalog";
 import { applyCommand } from "../source/commands";
+import type { EditError } from "../source/error";
 import { inspect } from "../source/tsx";
 import { readModel } from "./html";
 import {
@@ -546,4 +547,23 @@ it("has little to say about the examples, and what is exact applies as it is", (
       "settings.tsx: ",
     ]
   `);
+});
+
+it("has nothing to say about what Studio inserts itself", () => {
+  let inserted = 0;
+  const untidy = palette.flatMap(({ id }) => {
+    let source: string;
+    try {
+      const command = { type: "insert", id: "n0", name: id } as const;
+      source = String(applyCommand(screen("<Stack>\n    </Stack>"), command));
+    } catch (e) {
+      // Parts such as a cell of a table have no place there.
+      if ((e as EditError).code === "unavailable_component") return [];
+      throw e;
+    }
+    inserted++;
+    return find(source).map((f) => `${id}: ${line(f)}`);
+  });
+  expect(inserted).toBeGreaterThan(40);
+  expect(untidy).toEqual([]);
 });
