@@ -91,13 +91,17 @@ test("Ctrl+Shift+G right after Ctrl+G takes the new group apart", async ({
     .layers()
     .nth(3)
     .click({ modifiers: ["Shift"] });
+  await page.keyboard.press("h");
+  const steps = page.locator(".history-summary");
+  await expect(
+    page.getByRole("region", { name: "Saved changes" }),
+  ).toBeVisible();
   // Faster than the canvas shows the group.
   await page.keyboard.press("Control+g");
   await page.keyboard.press("Control+Shift+g");
-  const history = page.getByRole("button", { name: "Undo", exact: true });
-  await expect(history).toBeEnabled();
+  // The file has the group for so short a time that a test can miss it.
+  await expect(steps).toHaveCount(2);
   const grouped = /<Stack gap=\{8\}>\s*<Stack gap=\{8\}>\s*<Text size="sm">/;
-  await expect.poll(studio.read).toMatch(grouped);
   await studio.saved(board());
   // Both were done, and are a step each.
   await page.keyboard.press("Control+z");

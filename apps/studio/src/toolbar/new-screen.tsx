@@ -13,8 +13,9 @@ import {
   componentIn,
   fileNameFor,
   sourceOf,
-  templates,
+  templatesFor,
 } from "../palette/templates";
+import { useApp } from "../state/app";
 import {
   getSession,
   getState,
@@ -91,9 +92,10 @@ export function NewScreenForm({
   openScreen: (path: string) => Promise<unknown>;
   onClose: () => void;
 }) {
+  const templates = templatesFor(!useApp().withoutNox);
   const [name, setName] = useState("");
   const [folder, setFolder] = useState("");
-  const [template, setTemplate] = useState(templates[0].id);
+  const [template, setTemplate] = useState("blank");
   const [files, setFiles] = useState<string[]>([]);
   const [refused, setRefused] = useState<string>();
   const [busy, setBusy] = useState(false);
@@ -104,7 +106,7 @@ export function NewScreenForm({
     let active = true;
     setName("");
     setFolder(folderOf(near().file));
-    setTemplate(templates[0].id);
+    setTemplate("blank");
     setRefused(undefined);
     client
       .call("workspace.list", {})

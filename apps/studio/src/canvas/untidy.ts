@@ -85,7 +85,9 @@ const overridden = ({ layers, revision }: Model) =>
     .join();
 const hasStyle = ({ opening }: Layer) => /\sstyle=/.test(opening);
 
-type Shown = Pick<Model, "file" | "layers"> & { revision?: string };
+type Shown = Pick<Model, "file" | "layers" | "components"> & {
+  revision?: string;
+};
 /** What is untidy in a version of a screen, about some of its layers or all of them. */
 export const untidyIn = (
   model: Shown,
@@ -93,7 +95,12 @@ export const untidyIn = (
   selection: readonly string[] = [],
 ) =>
   findingsIn(
-    findUntidy(source, model.layers, contextFor(model as Model, source)),
+    findUntidy(
+      source,
+      model.layers,
+      contextFor(model as Model, source),
+      model.components,
+    ),
     model.layers,
     selection,
   );

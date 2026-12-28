@@ -318,7 +318,9 @@ export async function capture(width: number, node?: string): Promise<Captured> {
   canvas.width = Math.max(1, right - left);
   canvas.height = Math.max(1, Math.min(HEIGHT_MAX, bottom - top));
   const context = canvas.getContext("2d")!;
-  context.fillStyle = "white";
+  // What a browser shows behind a page without a background.
+  const { colorScheme } = getComputedStyle(document.documentElement);
+  context.fillStyle = colorScheme === "dark" ? "#121212" : "white";
   for (const color of ["", ...grounds]) {
     if (color) context.fillStyle = color;
     context.fillRect(0, 0, canvas.width, canvas.height);

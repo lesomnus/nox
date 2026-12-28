@@ -6,7 +6,12 @@ import { showPanel } from "../panels/slot";
 import { pasteFromMenu } from "../state/clipboard";
 import { presets } from "../toolbar/frame-width";
 import { useThemeGroups } from "../toolbar/theme-menu";
-import { insertAtSelection, insertTarget, insertText } from "../canvas/edits";
+import {
+  insertAtSelection,
+  insertTarget,
+  insertText,
+  pickTool,
+} from "../canvas/edits";
 import { reloadFrames } from "../canvas/frames";
 import { zoomStep, zoomTo, zoomToFit, zoomToSelection } from "../canvas/view";
 import { Glyph } from "../icons";
@@ -123,8 +128,8 @@ function commands(menus: readonly ActionMenuGroup[]): Finding[] {
     ["Ask the assistant", showAssistant],
     ["Insert a component…", () => openInsert(), design],
     ["Insert a text and type", insertText, design],
-    ["Draw a Stack", () => mayEdit() && setState({ tool: "Stack" }), design],
-    ["Draw a Box", () => mayEdit() && setState({ tool: "Box" }), design],
+    ["Draw a Stack", () => mayEdit() && pickTool("Stack"), design],
+    ["Draw a Box", () => mayEdit() && pickTool("Box"), design],
     ["Select all siblings", selectSiblings, design],
     // With a selection it is among the actions for that.
     ["Paste", pasteFromMenu, design && !state.selected && !isStill(state)],

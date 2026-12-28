@@ -7,7 +7,7 @@ import {
   words,
   type Layer,
 } from "../../../../tooling/catalog";
-import { appInfo, appProject } from "../state/app";
+import { appInfo, appProject, usesNox } from "../state/app";
 import { restOfFile } from "../state/circle";
 import { fits, isInline } from "../state/nesting";
 
@@ -70,13 +70,21 @@ const appItems = () =>
         })),
       ];
     });
+const catalogNames = new Set(palette.map((item) => item.component as string));
+/** Whether an app without Nox would import it for the first time. */
+export const isOfNox = ({ name, component, category }: Item) =>
+  category !== "HTML" && !name.includes("#") && catalogNames.has(component);
+export const NEEDS_NOX =
+  "The components below are from @lesomnus/nox, which this app does not import yet. Inserting one adds the import, and the app needs the package and its style sheet.";
 let known: { app: unknown; items: Item[] } | undefined;
 /** Everything that can be inserted, what belongs to the app first. Presets have their id as name. */
 export const items = () => {
   if (known?.app !== appInfo())
     known = {
       app: appInfo(),
-      items: [...appItems(), ...catalogItems(), ...htmlItems()],
+      items: usesNox()
+        ? [...appItems(), ...catalogItems(), ...htmlItems()]
+        : [...appItems(), ...htmlItems(), ...catalogItems()],
     };
   return known.items;
 };
@@ -157,7 +165,8 @@ export const ranked = (query: string): { item: Item; rank: number }[] => {
                     : names.split(/\s+/).includes(all)
                       ? 4
                       : 5;
-      return [{ item, rank }];
+      // What the app would have to install comes last, whatever it is called.
+      return [{ item, rank: !usesNox() && isOfNox(item) ? 10 + rank : rank }];
     })
     .sort((a, b) => a.rank - b.rank);
 };

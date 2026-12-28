@@ -36,7 +36,7 @@ import {
   wrapCommands,
   type Place,
 } from "./arrange";
-import { ownItem } from "./app";
+import { ownItem, usesNox } from "./app";
 import { itemize, summarize } from "./summary";
 import { isRun, keepEdges } from "./runs";
 import {
@@ -233,6 +233,7 @@ export type StudioState = Focus & {
     | "insert"
     | "open"
     | "new"
+    | "setup"
     | "component"
     | "property"
     | "actions"
@@ -1686,6 +1687,8 @@ async function settleEdit(
         `${nameOf(kept)} stays, because it was changed or something else uses it.`,
       );
     if (started !== picks || !follow) return true;
+    // The canvas may not show the edit yet. An undo selects this again.
+    rememberSelection();
     const after = modelAt(revision);
     if (follow !== "new") anchor = { ids: follow, revision: before.at };
     else if (after)
@@ -2398,8 +2401,8 @@ export function wayAround(layer: Layer | undefined): Way | undefined {
   // One that shows something is the whole component, and takes others next to it in a container.
   if (by === "root" && !layer.scoped)
     return {
-      label: "Wrap in a Stack",
-      run: () => void wrapLayers([layer.id], "Stack"),
+      label: usesNox() ? "Wrap in a Stack" : "Wrap in a div",
+      run: () => void wrapLayers([layer.id], usesNox() ? "Stack" : "div"),
     };
 }
 const explainFixed = (layer: Layer | undefined) =>

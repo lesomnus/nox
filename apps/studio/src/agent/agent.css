@@ -1853,6 +1853,18 @@ p.card-hint.card-hint {
 }
 .change .diff {
   max-height: 220px;
+  overflow: auto;
+  border-radius: 6px;
+  overscroll-behavior: contain;
+}
+/* The card is as wide as its code, up to a limit. A longer line goes on in the next one. */
+.change .diff-table {
+  width: auto;
+}
+.change .diff-table code {
+  min-width: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
 }
 .card-line > .thought {
   white-space: nowrap;

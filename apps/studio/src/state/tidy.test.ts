@@ -82,12 +82,65 @@ describe("tokens", () => {
       'n0 token gap: 16 -> "lg" exact',
       'n0 token padding: 14 -> "lg" (2 px more)',
       'n0 token radius: 9999 -> "full" exact',
+      "n0 token rowGap: 20 (it looks different with a token)",
     ]);
-    // 2 px are half of it.
-    expect(lines(`<Stack gap={2} padding={32} rowGap={0} />`)).toEqual([]);
+    // On small values, 2 px are near although they are a large share.
+    expect(
+      lines(`<Stack gap={3} padding={2} rowGap={0} columnGap={1} />`),
+    ).toEqual([
+      'n0 token gap: 3 -> "xs" (1 px more)',
+      'n0 token padding: 2 -> "xs" (2 px more)',
+      "n0 token columnGap: 1 (it looks different with a token)",
+    ]);
+    expect(lines(`<Box radius={1} />`)).toEqual([
+      'n0 token radius: 1 -> "xs" (1 px more)',
+    ]);
     expect(lines(`<Text size={13}>A</Text>`)).toEqual([
       'n0 token size: 13 -> "md" (1 px more)',
     ]);
+  });
+  it("names the tokens on both sides of a value that none comes near", () => {
+    const source = screen(
+      `<Stack gap={20} padding={41} radius={30}><Text size={40}>B</Text></Stack>`,
+    );
+    const found = find(source, {
+      px: (kind, token) =>
+        token === "xl" && kind === "space" ? 48 : px[kind][token],
+    });
+    expect(found.map((f) => `${f.property}: ${f.note}`)).toEqual([
+      "gap: 20 is between lg (16) and xl (48).",
+      "padding: 41 is between lg (16) and xl (48).",
+      "radius: 30 is more than xl (12), the largest one.",
+      "size: 40 is more than 2xl (24), the largest one.",
+    ]);
+    // Nobody but the assistant or the person chooses.
+    expect(found.some(isExact)).toBe(false);
+    expect(commandsOf(found)).toEqual([]);
+    expect(found[1].choices).toEqual([
+      {
+        ...{ to: '"lg"', worth: "16", px: -25 },
+        commands: [{ type: "set", id: "n0", name: "padding", value: "lg" }],
+      },
+      {
+        ...{ to: '"xl"', worth: "48", px: 7 },
+        commands: [{ type: "set", id: "n0", name: "padding", value: "xl" }],
+      },
+    ]);
+  });
+  it("chooses for a style too, and once for a value that several have", () => {
+    const source = screen(
+      `<Stack style={{ gap: 41 }}><Box padding={50} /><Box padding={50} /><Box padding={50} /></Stack>`,
+    );
+    const found = find(source).filter((f) => f.choices);
+    expect(found.map((f) => [f.kind, f.layers.length])).toEqual([
+      ["token", 1],
+      ["repeat", 3],
+    ]);
+    const [{ commands }] = found[0].choices!;
+    expect(applyCommand(source, { type: "batch", commands })).toContain(
+      '<Stack gap="xl">',
+    );
+    expect(found[1].choices![0].commands).toHaveLength(3);
   });
   it("takes the larger one of two that are as near, also after others are applied", () => {
     for (const other of ["{12}", '"md"', '"lg"']) {
@@ -517,6 +570,7 @@ it("finds what is rough on a screen that somebody made by hand", () => {
       "n20 property style/textAlign: "right" -> align="end" (a Text with this property is a block)",
       "n21 default gap: 0 -> nothing, it is the default exact",
       "n22 wrapper : <Box> -> only what is inside exact",
+      "n23 token padding: 20 (it looks different with a token)",
       "x1 override style/padding: 20 (it looks different without)",
       "x1 override style/borderRadius: 12 (it looks different without)",
       "n29 token gap: 12 -> "md" exact",
@@ -567,10 +621,10 @@ it("has little to say about the examples, and what is exact applies as it is", (
       "projects.tsx: ",
       "project-row.tsx: ",
       "detail.tsx: n16 token paddingX: 10 -> "md" (2 px more)",
-      "gallery.tsx: ",
-      "profile.tsx: n0 token gap: 16 -> "lg" exact; n0 token padding: 24 -> "xl" exact; n0 token background: "#232427" -> "raised" (#232427 → #282828); n0 token border: "1px solid #36373b" -> "line" (#36373b → #303030); n1 token gap: 12 -> "md" exact; n9 token gap: 8 -> "sm" exact",
+      "gallery.tsx: n18 token paddingY: 2 -> "xs" (2 px more); n21 token paddingY: 2 -> "xs" (2 px more)",
+      "profile.tsx: n0 token gap: 16 -> "lg" exact; n0 token padding: 24 -> "xl" exact; n0 token background: "#232427" -> "raised" (#232427 → #282828); n0 token border: "1px solid #36373b" -> "line" (#36373b → #303030); n0 token radius: 20 (it looks different with a token); n1 token gap: 12 -> "md" exact; n2 token gap: 2 -> "xs" (2 px more); n9 token gap: 8 -> "sm" exact",
       "search-list.tsx: ",
-      "settings.tsx: ",
+      "settings.tsx: n12 token gap: 2 -> "xs" (2 px more); n18 token gap: 2 -> "xs" (2 px more)",
     ]
   `);
 });
@@ -592,4 +646,52 @@ it("has nothing to say about what Studio inserts itself", () => {
   });
   expect(inserted).toBeGreaterThan(40);
   expect(untidy).toEqual([]);
+});
+
+describe("components", () => {
+  const file = (
+    body: string,
+    rest = "",
+  ) => `import { Stack, Text } from "@lesomnus/nox";
+
+function Price() {
+  return <Text>12</Text>;
+}
+function PlanCard() {
+  return (
+    <Stack>
+      <Price />
+    </Stack>
+  );
+}
+${rest}
+export default function Plans() {
+  return <Stack>${body}</Stack>;
+}
+`;
+  const unused = (source: string) => {
+    const model = readModel(inspect(source).wire, source);
+    const { layers, components } = model;
+    return findUntidy(source, layers, context, components).filter(
+      (f) => f.kind === "unused",
+    );
+  };
+  it("names those that nothing uses any more, and applies nothing", () => {
+    const found = unused(file("<Text>A</Text>"));
+    // Price is only in the other one.
+    expect(found.map((f) => f.note)).toEqual([
+      "Price is no longer used.",
+      "PlanCard is no longer used.",
+    ]);
+    expect(found.some(isExact)).toBe(false);
+    expect(commandsOf(found)).toEqual([]);
+    expect(unused(file("<Text>A</Text>", "// The old PlanCard"))).toHaveLength(
+      2,
+    );
+  });
+  it("leaves those that something uses, also by its name in code", () => {
+    expect(unused(file("<PlanCard />"))).toEqual([]);
+    expect(unused(file("", "const cards = { plan: PlanCard };"))).toEqual([]);
+    expect(unused(file("", "export { PlanCard };"))).toEqual([]);
+  });
 });

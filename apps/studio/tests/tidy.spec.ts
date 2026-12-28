@@ -271,6 +271,45 @@ for (const [width, theme] of [
     });
   });
 
+test.describe("what only somebody can decide", () => {
+  const plans = `import { Stack, Text } from "@lesomnus/nox";
+
+function PlanCard() {
+  return <Text>Plan</Text>;
+}
+
+export default function Plans() {
+  return (
+    <Stack gap={20} padding={3}>
+      <Text>Plans</Text>
+    </Stack>
+  );
+}
+`;
+  test.use({ source: plans });
+  test("a value between two tokens, and a component that nothing uses", async ({
+    studio,
+    page,
+  }) => {
+    const { tidy, toggle, in: button, box } = parts(page);
+    await expect(toggle).toHaveText("Tidy · 3");
+    await toggle.click();
+    const values = tidy.getByRole("group", { name: "Raw values with a token" });
+    await expect(values).toContainText("20 is between lg (16) and xl (24).");
+    await expect(values).toContainText("3→xs (4)");
+    await expect(
+      tidy.getByRole("group", { name: "Not used any more" }),
+    ).toContainText("PlanCard is no longer used.");
+    // Nothing of it is applied without anybody looking at it.
+    await expect(tidy.getByRole("button", { name: /^Apply/ })).toHaveCount(0);
+    await button("Ask the assistant for 3").click();
+    await expect(box).toContainText("I tidied up 1 of 3 values.", {
+      timeout: 20_000,
+    });
+    expect(studio.read()).toBe(plans);
+  });
+});
+
 test.describe("rows of a list", () => {
   const list = `import { Stack, Text } from "@lesomnus/nox";
 

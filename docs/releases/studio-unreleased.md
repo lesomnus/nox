@@ -4,7 +4,7 @@ What comes after the last tag. Move it into the notes of the next version.
 
 ## Added
 
-- **Tidy** — Put values in the quick way and tidy up afterwards. Studio finds raw values that equal a token or come near one, `style` that a component has a property for, defaults, containers that do nothing, and values that several layers repeat. The list groups them, names each layer with its text and shows it on the canvas. It applies what leaves the screen as it is in one step, without a model. The assistant, or an agent that is connected over MCP, does the rest in a draft that says what changed and by how much. See [Tidy](../../apps/studio/docs/guide.md#tidy) in the guide.
+- **Tidy** — Put values in the quick way and tidy up afterwards. Studio finds raw values that equal a token or come near one, `style` that a component has a property for, defaults, containers that do nothing, values that several layers repeat, and components of the file that nothing uses any more. For a value that no token comes near, such as 41, it names those on both sides. The list groups them, names each layer with its text and shows it on the canvas. It applies what leaves the screen as it is in one step, without a model. The assistant, or an agent that is connected over MCP, does the rest in a draft that says what changed and by how much. See [Tidy](../../apps/studio/docs/guide.md#tidy) in the guide.
 - **Columns of sections** — A section group takes columns, the width where they stack and their order then, and `/` finds Section columns, Section column, Avatar and Page transition. The arrangement of an image that was called Avatar is Round image.
 - **Properties that take any names** — A property of your own component such as `Record<string, number>` gets members in the inspector. Type a name to add one.
 - **Marks for changes in other files** — A draft that changes something inside of a component, or a rule of a style sheet, has marks on the layers that look different by it. A click opens the component at the change, or shows the rule. What no layer can show is told in words.
@@ -21,6 +21,8 @@ What comes after the last tag. Move it into the notes of the next version.
 - **Checkbox field and Menu field** — Arrangements of a checkbox and of a menu with a label that everybody sees.
 - **New components go to the others** — "Create component…" puts the file in the folder that most components of your app are in, shows its path, and offers the folder of the screen too.
 - **Broken layouts are noticed** — After an edit, the assistant hears from the page if a word breaks in the middle, something is larger than the room around it, or something is cut off, without taking a picture.
+- **Create a setup file** — If `main.tsx` loads style sheets or wraps the app in components that the screens in Studio do not get, Studio says so once and lists it in Issues. **Create a setup file…** shows the file and the line of the configuration before it writes them. The style sheets are copied; the components are listed for you to decide on.
+- **Apps without Nox** — Studio groups in a plain `div`, starts a new screen with plain HTML, and lists the elements of HTML and your own components first. It says that the components of Nox need the package.
 
 ## Changed
 
@@ -38,6 +40,13 @@ What comes after the last tag. Move it into the notes of the next version.
 ## Fixed
 
 - A draft that gives a component of the same file a property for its color no longer asks about an address, as long as every use there writes its color out.
+- A link, an icon or a badge in the text of a paragraph, a heading or a `span` moves among the words with the arrow keys and by dragging. A drag along the line never takes it out of the paragraph, unless the pointer clearly leaves that.
+- A layer whose handlers need nothing else from the screen, such as a Switch or a Dialog that Studio has just inserted, can be cut and pasted into another screen.
+- Left and Right move a cell in its table row.
+- A draft of which every change was taken back has nothing to save, and taking a change back leaves the code around it as it was.
+- "Duplicate" goes to a copy that is out of view, and undoing it selects the original again.
+- In a narrow left panel, the buttons at its right edge are no longer cut, such as **New screen** and the lock and the eye of a layer.
+- The canvas shows a screen with exactly the styles of the app. Before, an app without Nox got the font size, the margins and the buttons of Nox, and one with it a font size of 14px for text of its own.
 - Enter right after an insert is about the new layer and opens its text, however slow the app is. It could go to the layer that was selected before, or do nothing. The layers of a new screen no longer go back a version while its first frame loads.
 - Text next to elements has a place like they do. Insert, drag, the arrow keys and Ctrl+[ put an avatar in front of the text of a table cell. Where an element cannot change places, Studio says why.
 - The inspector shows what applies because of `props.label ?? "New"` and `props.look || "solid"` in your own component, as it does for a default in its parameters.
@@ -48,7 +57,7 @@ What comes after the last tag. Move it into the notes of the next version.
 - The bottom bar and its panel say "1 Issue", and the "network" and "project" tags have space before them.
 - Esc closes a change that you opened with its mark.
 - An error of a draft leads to its line, which is marked, also before the code runs and where no layer starts.
-- `react` is imported above Nox if that is the only package of a file, and otherwise where the order of its imports has it. Without an order it goes to the end. Your own imports stay where they are.
+- `react` is imported at the top of a file that has no package or only one, such as Nox, and otherwise where the order of its imports has it. Without an order it goes to the end. Your own imports stay where they are.
 - A Form is inserted without the number of columns that it has anyway, and the name of a Setting row does not break in a narrow column.
 - Sections next to each other keep their content at the top in "Section columns".
 - The arrow keys keep the fraction of a number, such as a default of 0.5.
@@ -64,6 +73,10 @@ What comes after the last tag. Move it into the notes of the next version.
 - An element in `orders.map(…)` and a value in braces keep the layout of Prettier when an edit leaves them without room on their line, or gives it back.
 - "Take back" on an element whose classes a draft changed takes back those classes only.
 - A component of the same file takes something inside as soon as its source has `children`. Before, it could land next to the component while Studio still read the types of the app.
+- "Changes in this draft" names every layer that has a mark, also one that was removed, and counts them like the marks do.
+- A long line of code stays inside the card of a change.
+- A rule of a style sheet that a draft changed can be taken back alone. One that was added goes, and one that was removed comes back where it was.
+- A layer that a draft moves past a text of its container has a mark and a dot in Layers, and the mark of a removed layer is at the gap where it was.
 - A mark says so if a layer is in another place and different too, and every mark of a removed layer opens its change. A layer with another tag, such as `h4` for `h3`, has one mark that takes back all of it. Imports that nothing needs any more go too.
 - A class that the assistant uses has its Tailwind CSS on the canvas and in the assistant's pictures also when the frame was still loading at that moment (experimental setting).
 - Studio opens although the file that was open last was deleted, moved or cannot be shown. It says why once and shows another screen. A project without a component gets a start page with its files and "New screen", and without a configuration the first file that exports a component is the first screen.

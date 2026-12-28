@@ -15,7 +15,12 @@ function around() {
     [...node.attributes]
       // An element that had a style keeps an empty attribute.
       .filter(({ name, value }) => !THEME.test(name) && value !== "")
-      .map(({ name, value }) => `${name}=${value}`)
+      // The theme that somebody chose stays from screen to screen.
+      .map(({ name, value }) =>
+        name === "style"
+          ? value.replace(/(^|; ?)color-scheme:[^;]*(?=;|$)/, "")
+          : `${name}=${value}`,
+      )
       .sort()
       .join("\n"),
   );

@@ -7,6 +7,8 @@
     <!-- The one to begin with. -->
     <meta name="nox-screen" content="%SCREEN%" />
     <script>
+      // The frame grows with the page. A scrollbar in between would change its width.
+      document.documentElement.style.scrollbarWidth = "none";
       // Tells Studio that this is its document and not one that the app went to.
       parent.postMessage({ nox: { type: "document" } }, "*");
     </script>

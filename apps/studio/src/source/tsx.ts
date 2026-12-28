@@ -547,7 +547,8 @@ export function inspect(
         (foreign
           ? inside === "any" || children.some(isElement)
           : html
-            ? html.container
+            ? // A line of text has places as soon as something stands among the text.
+              html.container || (html.text && children.some(isElement))
             : kind.drawing
               ? false
               : containers.includes(name as ComponentName))) &&
@@ -1492,17 +1493,23 @@ export function inspect(
       const { parent } = node;
       const run = runOf(node, last);
       const item = paletteItem(name);
-      if (!item || !containers.includes(item.component)) throw unavailable();
+      // An element of HTML that begins empty.
+      const html = item ? undefined : htmlInfo(name);
+      if (item ? !containers.includes(item.component) : !html?.container)
+        throw unavailable();
+      const component = item?.component ?? name;
       allow(
         run.flatMap((n) => byElement.get(n)?.layer ?? []).map(placed),
-        holding(item.component),
+        holding(component),
       );
-      allow([{ name: item.component }], (node) => problemAt(info, node));
-      const { tags, changes } = named([item.component], node);
-      let snippet = item.snippet(tags[0]);
+      allow([{ name: component }], (node) => problemAt(info, node));
+      const { tags, changes } = item
+        ? named([item.component], node)
+        : { tags: [name], changes: [] };
+      let snippet = item?.snippet(tags[0]) ?? html?.template ?? "";
       if (text !== undefined) {
         const given = readSnippet(text);
-        if (given.roots.join() !== item.component)
+        if (given.roots.join() !== component)
           throw new EditError(
             "invalid_snippet",
             "Only Nox components with fixed properties can be pasted.",

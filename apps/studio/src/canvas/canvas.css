@@ -91,6 +91,8 @@
 .art > iframe {
   display: block;
   border: 0;
+  /* What a browser shows behind a page without a background. */
+  background: Canvas;
 }
 /* A document that has not answered yet is white, also in the dark theme. */
 .art[data-blank] > iframe {
@@ -411,6 +413,19 @@
 }
 .mark-open.mark-open[data-kind="removed"] {
   background: var(--studio-removed);
+}
+/* The place where something was. */
+.agent-gone[data-axis="y"] {
+  border-top: 1.5px dashed var(--studio-removed);
+}
+.agent-gone[data-axis="x"] {
+  border-left: 1.5px dashed var(--studio-removed);
+}
+.agent-gone[data-axis] > .mark-open.mark-open {
+  bottom: calc(50% - 7px);
+}
+.agent-gone[data-axis="x"] > .mark-open.mark-open {
+  margin-right: -7px;
 }
 .mark-open[aria-expanded="true"] {
   outline: 2px solid var(--studio-accent);

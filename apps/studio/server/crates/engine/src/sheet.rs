@@ -543,6 +543,42 @@ pub fn permit(scope: &Scope, source: &str, action: &Action) -> Result<(), CodeEr
     Ok(())
 }
 
+/// Whether a task may write all of a style sheet.
+pub fn permit_all(scope: &Scope) -> Result<(), CodeError> {
+    if !scope.targets.contains(&Target::File) {
+        return Err(CodeError::OutOfScope("the style sheet".into()));
+    }
+    if !scope.allow.jsx {
+        return Err(CodeError::OperationDenied("JSX"));
+    }
+    Ok(())
+}
+
+/// What the rules are called in another text, or nothing if one of the two has a syntax error.
+/// Those before and after the place that differs are the same.
+pub fn moved(before: &str, after: &str) -> Option<Vec<NodeRemap>> {
+    let (old, new) = (read(before)?, read(after)?);
+    let same = |(a, b): &(&Rule, &Rule)| a.prelude == b.prelude && a.depth == b.depth;
+    let most = old.len().min(new.len());
+    let first = old.iter().zip(&new).take_while(same).count();
+    let rest = old.iter().rev().zip(new.iter().rev());
+    let last = rest.take(most - first).take_while(same).count();
+    let to = |i: usize| {
+        if i < first {
+            Some(i)
+        } else if i + last >= old.len() {
+            Some(i + new.len() - old.len())
+        } else {
+            None
+        }
+    };
+    let nodes = (0..old.len()).map(|i| NodeRemap {
+        from: format!("r{i}"),
+        to: to(i).map(|i| format!("r{i}")),
+    });
+    Some(nodes.collect())
+}
+
 /// The commands without batches around them. History belongs to the server.
 pub fn flatten<'a>(command: &'a Command, steps: &mut Vec<&'a Action>) {
     match &command.action {
