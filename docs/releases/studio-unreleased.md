@@ -8,6 +8,7 @@ What comes after the last tag. Move it into the notes of the next version.
 - **Columns of sections** — A section group takes columns, the width where they stack and their order then, and `/` finds Section columns, Section column, Avatar and Page transition. The arrangement of an image that was called Avatar is Round image.
 - **Properties that take any names** — A property of your own component such as `Record<string, number>` gets members in the inspector. Type a name to add one.
 - **Marks for changes in other files** — A draft that changes something inside of a component, or a rule of a style sheet, has marks on the layers that look different by it. A click opens the component at the change, or shows the rule. What no layer can show is told in words.
+- **Copy and paste properties** — `Ctrl+Alt+C` copies how a layer looks and is laid out, and `Ctrl+Alt+V` gives that to every selected layer in one step, also on another screen. The status bar says what a layer has no property for.
 - The canvas brings the layer into view that a request changed, if it is a single one.
 - **Avatar and name** — An arrangement for the first cell of a members table. `/` finds it as "avatar" and "member".
 - **Ask before a screen reaches another host** — If `frameNetwork` is `same-origin` or `listed`, the first request that is blocked shows a notice with **Allow this host** and **Keep blocked**. Studio writes your answer to `nox-studio.config.ts`, or shows the lines to paste if the file computes its options. The frames follow without a restart. The default is still `open`.

@@ -99,6 +99,14 @@ A drag is saved when you release it. `Esc` cancels it. A field that is grey and 
 
 With several elements selected, you change all of them. **Mixed** marks what differs.
 
+### Give another element the same look
+
+`Ctrl+Alt+C` copies the properties of an element, and `Ctrl+Alt+V` gives them to everything that is selected, in one step. Both are in the menu of a right click, too. It works from one screen to another.
+
+- **Copied** are the layout, the size, the spacing, the typography and the appearance that the element has of its own, with the `style` and the classes of HTML. Its text, what is in it, its name, its handlers and its place in a Grid or a Layer stay behind.
+- **Pasted** is what the other element has a property for. What it has besides stays as it is. The status bar tells what was left out, such as “Pasted 5 properties; Button has no gap.”
+- A property that code decides is neither copied nor replaced.
+
 ### How it looks
 
 ![The Appearance section of a Stack, with its background and its corners](images/appearance.png)
@@ -455,6 +463,8 @@ While the keyboard is on a control in Properties, shortcuts do not change or sel
 | `Ctrl+Shift+G`   | Ungroup                                                           |
 | `Ctrl+⌫`         | Unwrap a container                                                |
 | `Ctrl+C / X / V` | Copy, cut and paste                                               |
+| `Ctrl+Alt+C`     | Copy the properties of a layer                                    |
+| `Ctrl+Alt+V`     | Paste them on the selection                                       |
 | `Ctrl+D`         | Duplicate                                                         |
 | `F2`             | Rename                                                            |
 | `Ctrl+R`         | Rename                                                            |

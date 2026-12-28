@@ -32,6 +32,7 @@ import {
   wrapSelection,
 } from "../state/actions";
 import { copySelection, cutSelection, paste } from "../state/clipboard";
+import { chordAction } from "./chords";
 import {
   fieldTaken,
   forgetField,
@@ -125,6 +126,8 @@ export const shortcuts: { group: string; keys: [string[], string][] }[] = [
       [[mod, "Shift", "G"], "Ungroup"],
       [[mod, "⌫"], "Unwrap a container"],
       [[mod, "C / X / V"], "Copy, cut and paste"],
+      [[mod, "Alt", "C"], "Copy the properties of a layer"],
+      [[mod, "Alt", "V"], "Paste them on the selection"],
       [[mod, "D"], "Duplicate"],
       [["F2"], "Rename"],
       [[mod, "R"], "Rename"],
@@ -197,6 +200,11 @@ export function handleShortcut(e: KeyboardEvent) {
   };
   /** For what changes the selected layers. The last edit may have selected others just now. */
   const later = (action: () => unknown) => run(() => onSelection(action));
+  const chord = state.mode === "design" ? chordAction(e) : undefined;
+  if (chord)
+    return inProperties(target) || !(state.selected || selectionArrives())
+      ? e.preventDefault()
+      : run(chord);
   if (command) {
     const own = inProperties(target);
     // The browser would select the text of the whole interface.

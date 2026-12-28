@@ -16,6 +16,7 @@ import {
 } from "./clipboard";
 import { canBecome, componentOf, kindsFor, refusal } from "./nesting";
 import { canExpose } from "./expose";
+import { copyProperties, hasLook, pasteProperties } from "./properties";
 import { editComponent, isEditable } from "./screens";
 import {
   consented,
@@ -231,6 +232,18 @@ export function selectionActions(): { label: string; items: Action[] }[] {
           shortcut: [mod, "V"],
           disabled: locked,
           run: () => void pasteFromMenu(),
+        },
+        {
+          label: "Copy properties",
+          shortcut: [mod, "Alt", "C"],
+          disabled: !layer,
+          run: copyProperties,
+        },
+        {
+          label: "Paste properties",
+          shortcut: [mod, "Alt", "V"],
+          disabled: locked || !layer || !hasLook(),
+          run: () => void pasteProperties(),
         },
         {
           label: "Duplicate",
