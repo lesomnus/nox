@@ -1,10 +1,6 @@
-// Written into the documents of Studio by `vite/boot.ts`: its page, its frames, and the page that the
-// service worker shows while nothing answers. None of them may end up blank when the dev server goes
-// away, so this is no module. It has to work when nothing else arrives.
-((
-  /** @type {"page" | "frame" | "waiting"} */ kind,
-  /** @type {string} */ server,
-) => {
+// Written into the page of Studio and into its frames by `vite/boot.ts`. None of them may end up blank
+// when the dev server goes away, so this is no module. It has to work when nothing else arrives.
+((/** @type {"page" | "frame"} */ kind, /** @type {string} */ server) => {
   const TRIES = `nox-studio-tries-${kind}`;
   const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
   /** How often this window loaded in vain. A frame may have no storage. */
@@ -133,6 +129,8 @@
   let leaving = false;
   addEventListener("beforeunload", () => (leaving = true));
   globalThis.__noxBoot = {
+    /** The server that this document came from. */
+    server,
     /** Something that the document starts with did not arrive, or it threw. */
     failed(needsEditServer = false) {
       if (returning) return;
@@ -154,13 +152,14 @@
     },
   };
 
-  if (kind === "waiting") {
-    sayWaiting();
-    void comeBack();
-  }
-  // Keeps the window from going blank when somebody loads the page while nothing answers.
+  // Builds from fa6e3f2a to fbdd0b13 registered a service worker. No tag ever had it.
   if (kind === "page")
-    navigator.serviceWorker
-      ?.register("/__nox/worker.js", { scope: "/" })
+    void navigator.serviceWorker
+      ?.getRegistrations()
+      .then((all) =>
+        all
+          .filter((r) => r.active?.scriptURL.endsWith("/__nox/worker.js"))
+          .forEach((r) => r.unregister()),
+      )
       .catch(() => {});
 })(__KIND__, __SERVER__);

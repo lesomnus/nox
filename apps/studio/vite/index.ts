@@ -310,9 +310,6 @@ export function noxStudio({
         (req, res, next) =>
           void separateOrigins(vite, screens.latest, network, req, res, next),
       );
-      vite.middlewares.use("/__nox/worker.js", (req, res) =>
-        boot.serveWorker(req, res),
-      );
       // Tells a page that it hears about changes from now on. See `keepFresh`.
       vite.ws.on("nox:connected", (_, page) => page.send("nox:connected"));
       vite.middlewares.use(PREFIX, (req, res) =>

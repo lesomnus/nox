@@ -76,7 +76,9 @@ const revision = (page: Page) =>
 
 async function open(page: Page) {
   page.setDefaultTimeout(10_000);
-  await page.goto(url);
+  // The modules of the first page are not transformed yet, which takes long on a busy machine. The
+  // card is there once the page is ready.
+  await page.goto(url, { waitUntil: "commit" });
   await expect(card(page)).toHaveText("A나 🎨C", { timeout: 40_000 });
   await expect(card(page)).toHaveCSS("gap", "8px");
   await page.waitForFunction(() => !window.nox.edit.getState().busy);

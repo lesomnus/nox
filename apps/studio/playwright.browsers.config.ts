@@ -9,7 +9,7 @@ import studio from "./playwright.config";
 export default defineConfig({
   ...studio,
   testMatch: "smoke.spec.ts",
-  use: { serviceWorkers: "block" },
+  use: {},
   projects: [
     {
       name: "firefox",

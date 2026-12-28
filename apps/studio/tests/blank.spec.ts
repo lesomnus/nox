@@ -7,7 +7,8 @@ import { expect, freePort, Studio, test as base } from "./studio";
 
 /** How long Studio may take to be there again once the server answers, also on a busy machine. */
 const BACK = 45_000;
-const CYCLES = 10;
+/** Ten restarts take minutes, so a normal run has one of each kind. */
+const LONG = !!process.env.NOX_STUDIO_LONG;
 const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 /** The dev server as somebody runs it, in a process that can be killed. */
@@ -74,23 +75,27 @@ const test = base.extend<{ server: Server; live: Studio }>({
       rmSync(dir, { recursive: true, force: true, maxRetries: 5 });
     }
   },
-  live: async ({ server, page }, use, info) => {
+  live: async ({ server, page }, use) => {
     await page.goto(server.url());
     const [screen] = await page.evaluate(async () => [
       (await (await fetch("/__nox/screen")).json()).path as string,
     ]);
     const studio = new Studio(page, server.url(), resolve(screen));
     await back(studio);
-    if (info.project.use.serviceWorkers !== "block")
-      await page.evaluate(() => navigator.serviceWorker?.ready);
     await use(studio);
   },
 });
 
-/** Studio is there with its layers and frames, and connected. */
+/** Which start of the server the document in the window came from. */
+const servedBy = (page: Page) =>
+  page.evaluate(() => globalThis.__noxBoot?.server).catch(() => undefined);
+
+/** Studio is there with its layers and frames, connected, and loaded from the server that runs. */
 async function back(studio: Studio) {
   const { page } = studio;
   const until = { timeout: BACK };
+  const now = (await fetch(studio.url)).headers.get("x-nox-studio");
+  await expect.poll(() => servedBy(page), until).toBe(now);
   await expect(studio.layers()).toHaveCount(7, until);
   await expect(page.locator(".offline-notice")).toHaveCount(0, until);
   await expect(studio.node(1)).toBeVisible(until);
@@ -137,85 +142,83 @@ function numbers(seed: number) {
   };
 }
 
-for (const serviceWorkers of ["allow", "block"] as const)
-  test.describe(`service workers: ${serviceWorkers}`, () => {
-    test.use({ serviceWorkers });
+test("the page stays while the server is away, and comes back with what was typed", async ({
+  server,
+  live,
+  page,
+}) => {
+  test.setTimeout(180_000);
+  const watched = watch(page);
+  await live.selectLayer(1);
+  await server.stop("SIGKILL");
+  const notice = page.locator(".offline-notice");
+  await expect(notice).toContainText("Waiting for Studio…");
+  await live.field("gap").fill("27");
+  await live.field("gap").press("Enter");
+  await expect(notice).toContainText("1 change is not saved yet.");
+  await pause(4000);
+  await expect(notice).toBeVisible();
+  await expect(live.node(1)).toBeVisible();
+  await server.start().answers();
+  await back(live);
+  await expect
+    .poll(() => readFileSync(live.file, "utf8"), { timeout: BACK })
+    .toBe(board().replace("gap={8}", "gap={27}"));
+  await watched();
+});
 
-    test("the page stays while the server is away, and comes back with what was typed", async ({
-      server,
-      live,
-      page,
-    }) => {
-      test.setTimeout(180_000);
-      const watched = watch(page);
-      await live.selectLayer(1);
-      await server.stop("SIGKILL");
-      const notice = page.locator(".offline-notice");
-      await expect(notice).toContainText("Waiting for Studio…");
-      await live.field("gap").fill("27");
-      await live.field("gap").press("Enter");
-      await expect(notice).toContainText("1 change is not saved yet.");
-      await pause(4000);
-      await expect(notice).toBeVisible();
-      await expect(live.node(1)).toBeVisible();
-      if (serviceWorkers === "allow") {
-        // Somebody is impatient.
-        await page.reload();
-        const shell = page.locator("#boot");
-        await expect(shell).toContainText("Waiting for Studio…");
-        await expect(shell).toContainText("1 change is not saved yet.");
-        await page.reload();
-        await expect(shell).toContainText("1 change is not saved yet.");
+type Restart = { signal: NodeJS.Signals; duringLoad?: boolean };
+const kinds: Restart[] = [
+  { signal: "SIGTERM" },
+  { signal: "SIGKILL" },
+  // The server that the page loads from is killed before the page is there.
+  { signal: "SIGINT", duringLoad: true },
+];
+const restarts = LONG
+  ? Array.from({ length: 10 }, (_, i) => kinds[i % kinds.length])
+  : kinds;
+
+test(`the page is never blank over ${restarts.length} restarts`, async ({
+  server,
+  live,
+  page,
+}) => {
+  test.setTimeout(restarts.length * 90_000);
+  const seed = Number(process.env.NOX_SEED ?? Date.now() % 1e6);
+  const random = numbers(seed);
+  const steps: string[] = [`NOX_SEED=${seed}`];
+  const watched = watch(page);
+  const away = async () => {
+    const ms = Math.round(random() * (LONG ? 8000 : 3000));
+    steps.push(`away ${ms} ms`);
+    await pause(ms);
+  };
+  try {
+    for (const { signal, duringLoad } of restarts) {
+      steps.push(signal);
+      await server.stop(signal);
+      await away();
+      if (duringLoad) {
+        const loads = page.waitForEvent("framenavigated", {
+          predicate: (frame) => frame === page.mainFrame(),
+          timeout: BACK,
+        });
+        await server.start().answers();
+        await loads;
+        const ms = Math.round(random() * 1500);
+        steps.push(`killed ${ms} ms into the load`);
+        await pause(ms);
+        await server.stop("SIGKILL");
+        await away();
       }
       await server.start().answers();
+      const from = Date.now();
       await back(live);
-      await expect
-        .poll(() => readFileSync(live.file, "utf8"), { timeout: BACK })
-        .toBe(board().replace("gap={8}", "gap={27}"));
-      await watched();
-    });
-  });
-
-test.describe("restarts", () => {
-  test.use({ serviceWorkers: "allow" });
-
-  test("the page is never blank, however often and whenever the server is restarted", async ({
-    server,
-    live,
-    page,
-  }) => {
-    test.setTimeout(CYCLES * 60_000);
-    const seed = Number(process.env.NOX_SEED ?? Date.now() % 1e6);
-    const random = numbers(seed);
-    const steps: string[] = [`NOX_SEED=${seed}`];
-    const watched = watch(page);
-    try {
-      for (let i = 0; i < CYCLES; i++) {
-        const signal = (["SIGKILL", "SIGTERM", "SIGINT"] as const)[
-          i % 2 ? 0 : 1 + Math.floor(random() * 2)
-        ];
-        const away = Math.round(random() * 8000);
-        await server.stop(signal);
-        await pause(away);
-        const started = server.start();
-        // Every third one ends while it starts, or while the page loads from it.
-        if (i % 3 === 1) {
-          const up = Math.round(random() * 8000);
-          steps.push(`${signal}, away ${away} ms, up ${up} ms`);
-          await pause(up);
-          continue;
-        }
-        await started.answers();
-        const from = Date.now();
-        await back(live);
-        const took = Date.now() - from;
-        steps.push(`${signal}, away ${away} ms, back in ${took} ms`);
-        expect(took).toBeLessThan(BACK);
-      }
-      await watched();
-      expect(live.read()).toBe(board());
-    } finally {
-      console.log(steps.join("\n"));
+      steps.push(`back in ${Date.now() - from} ms`);
     }
-  });
+    await watched();
+    expect(live.read()).toBe(board());
+  } finally {
+    console.log(steps.join(", "));
+  }
 });

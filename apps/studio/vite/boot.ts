@@ -1,6 +1,5 @@
 import { randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
-import type { IncomingMessage, ServerResponse } from "node:http";
 import { fileURLToPath } from "node:url";
 
 /** On every answer of Studio, with a value that no other start of it has. */
@@ -20,7 +19,7 @@ const literal = (value: string) =>
 export class Boot {
   readonly id = randomUUID();
 
-  private script(kind: "page" | "frame" | "waiting") {
+  private script(kind: "page" | "frame") {
     const code = read("../src/boot.js")
       .replace("__KIND__", () => literal(kind))
       .replace("__SERVER__", () => literal(this.id));
@@ -38,22 +37,5 @@ export class Boot {
       HOT,
       `<script type="module" onerror="__noxBoot.failed()">import { createHotContext } from "/@vite/client"; __noxBoot.follow(createHotContext("/__nox/boot/"));</script>`,
     );
-  }
-
-  /** The script of the service worker, with the page that it shows while nothing answers. */
-  serveWorker(_: IncomingMessage, res: ServerResponse) {
-    const page = read("../index.html")
-      .replace(BOOT, () => this.script("waiting"))
-      .replace(HOT, "")
-      .replace(/<script\s+type="module"[^>]*><\/script>/, "");
-    res
-      .writeHead(200, {
-        "content-type": "text/javascript",
-        "cache-control": "no-cache",
-        "service-worker-allowed": "/",
-      })
-      .end(
-        read("../src/worker.js").replace("__WAITING__", () => literal(page)),
-      );
   }
 }
