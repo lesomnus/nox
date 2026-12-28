@@ -23,10 +23,11 @@ async function adopt() {
   const before = known(last);
   setApp(info);
   const { network } = info;
-  if (network && JSON.stringify(network) !== JSON.stringify(last.network)) {
-    adoptNetwork(network);
-    replaceFrames();
-  }
+  const opens = JSON.stringify(network) !== JSON.stringify(last.network);
+  if (network && opens) adoptNetwork(network);
+  // A frame has what is around the screen from the moment it loads.
+  const around = ({ setup, withoutNox }: AppInfo) => `${setup} ${withoutNox}`;
+  if ((network && opens) || around(info) !== around(last)) replaceFrames();
   if (before === known(info)) return;
   forgetModels();
   forgetVersions();

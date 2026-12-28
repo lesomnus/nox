@@ -1,4 +1,5 @@
 import { Glyph } from "../icons";
+import { useAround } from "../state/around";
 import { useBlocked } from "../state/blocked";
 import { useHint } from "../state/hint";
 import { useNetworkState } from "../state/network";
@@ -9,7 +10,12 @@ export function useIssueCount() {
   const { kept } = useNetworkState();
   // The person has answered the others.
   const blocked = useBlocked().filter((b) => !b.host || !kept.includes(b.host));
-  return useIssues().length + blocked.length + (useHint() ? 1 : 0);
+  return (
+    useIssues().length +
+    blocked.length +
+    (useHint() ? 1 : 0) +
+    (useAround() ? 1 : 0)
+  );
 }
 /** The icon of the Issues panel, which also tells whether there are any. */
 export function IssueCount() {

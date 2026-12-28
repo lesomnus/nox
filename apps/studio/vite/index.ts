@@ -29,6 +29,7 @@ import { PAGE, Prebuilt } from "./prebuilt";
 import { isOwnPage, PREFIX, proxyRequest, proxyUpgrade } from "./proxy";
 import { DENIED, expectReadable } from "./reading";
 import {
+  filesOf,
   hasTraces,
   loadedBy,
   loaderCode,
@@ -41,6 +42,7 @@ import { handleFormat, Screens } from "./screens";
 import { followChecks } from "./type-check";
 import { handleStyleUses } from "./style-uses";
 import { handleComponents } from "./component-home";
+import type { AppSetup } from "./app-setup";
 
 export type StudioOptions = {
   /** Only TSX and CSS files below this directory can be edited. */
@@ -49,8 +51,8 @@ export type StudioOptions = {
   screen: string;
   /** Patterns for the screens to offer in addition, from the workspace. */
   screens?: readonly string[];
-  /** A module that default-exports a `StudioSetup`. */
-  setup?: string;
+  /** The module that default-exports a `StudioSetup`, if there is one. */
+  setup?: AppSetup;
   /** What is known about the app that the workspace belongs to. */
   app?: LiveApp;
   /** Where the edit server keeps its journal. Default: `.nox-studio` in the workspace. */
@@ -66,6 +68,12 @@ export type StudioOptions = {
 const noSetup = fileURLToPath(
   new URL("../src/client/no-setup.ts", import.meta.url),
 );
+
+/** What the frame takes from Nox, besides the components that a screen imports. */
+const frameWith = (name: "own" | "app" | "none") =>
+  normalizePath(
+    fileURLToPath(new URL(`../src/frame/nox-${name}.ts`, import.meta.url)),
+  );
 
 /** Editing these would change Studio under the hands of whoever does it. */
 const own = ["agent", "server", "src", "tests", "vite"].map((name) =>
@@ -138,7 +146,20 @@ export function noxStudio({
   const boot = new Boot();
   let close = async () => {};
   /** What pages know. The layers of the screens are those that follow from it. */
-  const told = () => ({ ...infoOf(app), ...network.about() });
+  const told = () => ({
+    ...infoOf(app),
+    ...network.about(),
+    ...(setup?.now && { setup: setup.now }),
+  });
+  const setupId = () => normalizePath(setup?.now ?? noSetup);
+  const noxId = () =>
+    frameWith(ownNox ? "own" : infoOf(app).withoutNox ? "none" : "app");
+  /** A frame that loads from now on resolves the two above again. */
+  const forgetFrame = (vite: ViteDevServer) => {
+    const { moduleGraph } = vite.environments.client;
+    const module = moduleGraph.getModuleById(frame);
+    if (module) moduleGraph.invalidateModule(module);
+  };
   /** What Vite serves files from. */
   let root = "";
 
@@ -190,12 +211,17 @@ export function noxStudio({
       app?.follow(vite, log, async () => {
         await client.call("catalog.reload", {});
         await shown.refresh();
+        forgetFrame(vite);
         // Last, because a page asks for the version on the canvas again.
         vite.ws.send({ type: "custom", event: APP_EVENT, data: told() });
       });
-      network.follow(log, () =>
-        vite.ws.send({ type: "custom", event: APP_EVENT, data: told() }),
-      );
+      const tell = () =>
+        vite.ws.send({ type: "custom", event: APP_EVENT, data: told() });
+      setup?.follow(log, () => {
+        forgetFrame(vite);
+        tell();
+      });
+      network.follow(log, tell);
       return { server, files, screens };
     } catch (e) {
       await close();
@@ -231,7 +257,8 @@ export function noxStudio({
       if (loadedBy(id) !== undefined) return id;
       const open = files?.resolve(id);
       if (open) return open;
-      if (id === "@studio-setup") return normalizePath(setup ?? noSetup);
+      if (id === "@studio-setup") return setupId();
+      if (id === "@studio-nox") return noxId();
     },
     transformIndexHtml: {
       order: "pre",
@@ -402,12 +429,30 @@ export function noxStudio({
         "/__nox/network",
         (req, res) => void network.handle(req, res, server.current),
       );
+      // What the entry of the app has and this screen lacks.
+      vite.middlewares.use("/__nox/screen/around", async (req, res) => {
+        const { searchParams } = new URL(req.url ?? "", "http://localhost");
+        const id = files.screenIdOf(searchParams.get("path") ?? screens.latest);
+        const missing = await setup
+          ?.missing(vite, filesOf(vite, id))
+          .catch(() => undefined);
+        res
+          .writeHead(200, {
+            "content-type": "application/json",
+            "cache-control": "no-store",
+          })
+          .end(JSON.stringify(missing ?? null));
+      });
+      if (setup)
+        vite.middlewares.use(
+          "/__nox/setup",
+          (req, res) => void setup.handle(req, res, server.current),
+        );
       vite.middlewares.use("/__nox/screen", async (req, res) => {
         const { searchParams } = new URL(req.url ?? "", "http://localhost");
         const left = searchParams.get("left");
         const path = searchParams.get("path") ?? left ?? screens.latest;
-        const setupId = normalizePath(setup ?? noSetup);
-        const ids = [frame, setupId, files.screenIdOf(path)];
+        const ids = [frame, setupId(), files.screenIdOf(path)];
         res.writeHead(200, { "content-type": "application/json" }).end(
           JSON.stringify({
             path,
@@ -422,7 +467,7 @@ export function noxStudio({
               traces: await hasTraces(
                 vite,
                 files.screenIdOf(left),
-                [frame, setupId],
+                [frame, setupId()],
                 (id) => files.load(id),
               ).catch(() => true),
             }),
@@ -458,16 +503,15 @@ export function noxStudio({
         const base = realpathSync(workspace);
         const path = searchParams.get("path") ?? screens.latest;
         const found = await Promise.all(
-          plainSheets(vite, base, [
-            normalizePath(setup ?? noSetup),
-            files.screenIdOf(path),
-          ]).map(async (path) => ({
-            path,
-            // It can be gone by now.
-            classes: classesOfSheet(
-              await readFile(join(base, path), "utf8").catch(() => ""),
-            ),
-          })),
+          plainSheets(vite, base, [setupId(), files.screenIdOf(path)]).map(
+            async (path) => ({
+              path,
+              // It can be gone by now.
+              classes: classesOfSheet(
+                await readFile(join(base, path), "utf8").catch(() => ""),
+              ),
+            }),
+          ),
         );
         res
           .writeHead(200, {

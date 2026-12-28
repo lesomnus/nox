@@ -91,6 +91,8 @@
 .art > iframe {
   display: block;
   border: 0;
+  /* What a browser shows behind a page without a background. */
+  background: Canvas;
 }
 /* A document that has not answered yet is white, also in the dark theme. */
 .art[data-blank] > iframe {

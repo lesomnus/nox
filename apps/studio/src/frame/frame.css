@@ -1,8 +1,4 @@
-/* What an empty page looks like. The app's own rules win. */
-:where(html) {
-  /* The frame grows with the page. A scrollbar in between would change its width. */
-  scrollbar-width: none;
-}
+/* What an empty page of this repository looks like. A frame of an app does not get any of it. */
 :where(body) {
   margin: 0;
   background: var(--ui-shade-16);

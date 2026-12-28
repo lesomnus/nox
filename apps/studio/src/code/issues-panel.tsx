@@ -6,6 +6,7 @@ import { reveal } from "../canvas/view";
 import { Glyph } from "../icons";
 import { iconOf } from "../layers/row";
 import { appInfo } from "../state/app";
+import { openSetup, sentenceFor, useAround } from "../state/around";
 import { dismissBlocked, useBlocked } from "../state/blocked";
 import { dismissHint, useHint } from "../state/hint";
 import { useIssues, useProblems } from "../state/issues";
@@ -47,9 +48,11 @@ export function IssuesPanel() {
   const blocked = useBlocked();
   const { kept } = useNetworkState();
   const hint = useHint();
+  const around = useAround();
   return (
     <ScrollArea scrollbarLabel="Scroll issues">
       {hint ||
+      around ||
       issues.length + problems.length + notices.length + blocked.length ? (
         <ul className="issues">
           {notices.map((notice) => (
@@ -71,6 +74,21 @@ export function IssuesPanel() {
                 onClick={() => dismissHint(hint)}
               >
                 Dismiss
+              </Button>
+            </li>
+          )}
+          {around && (
+            <li data-notice="">
+              <Glyph name="alert" size={14} />
+              <span>{sentenceFor(around)}</span>
+              <small>project</small>
+              <Button
+                type="button"
+                variant="outline"
+                className="issue-fix"
+                onClick={openSetup}
+              >
+                Create a setup file…
               </Button>
             </li>
           )}

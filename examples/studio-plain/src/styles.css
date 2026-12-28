@@ -1,0 +1,13 @@
+:root {
+  --accent: rebeccapurple;
+}
+button {
+  padding: 8px 16px;
+  border: 0;
+  border-radius: 6px;
+  background: var(--accent);
+  color: white;
+}
+a {
+  color: var(--accent);
+}
