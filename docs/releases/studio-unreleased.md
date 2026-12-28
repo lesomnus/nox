@@ -8,6 +8,12 @@ What comes after the last tag. Move it into the notes of the next version.
 - **Columns of sections** — A section group takes columns, the width where they stack and their order then, and `/` finds Section columns, Section column, Avatar and Page transition. The arrangement of an image that was called Avatar is Round image.
 - **Properties that take any names** — A property of your own component such as `Record<string, number>` gets members in the inspector. Type a name to add one.
 - **Marks for changes in other files** — A draft that changes something inside of a component, or a rule of a style sheet, has marks on the layers that look different by it. A click opens the component at the change, or shows the rule. What no layer can show is told in words.
+- **Copy and paste properties** — `Ctrl+Alt+C` copies how a layer looks and is laid out, and `Ctrl+Alt+V` gives that to every selected layer in one step, also on another screen. The status bar says what a layer has no property for.
+- **Align and distribute with the keyboard** — `Alt+A`, `H` and `D`, `Alt+W`, `V` and `S`, and `Alt+Shift+H` and `V`, as in Figma. Studio changes the alignment of the container, or of a single child, and never writes a position. Where a container cannot do it, the status bar says why.
+- **Guides from the rulers** — Drag a line out of a ruler, and edges that you drag stop at it. Guides stay in your browser, for each screen.
+- **Opacity with the number keys** — `5` is 50 %, `0` is 100 % and `2` `5` is 25 %, for everything that is selected.
+- **`alignSelf`, `justifySelf` and `justifyItems`** in the `style` of an element can be edited in the inspector.
+- **Lock and hide layers** — `Ctrl+Shift+L` lets clicks on the canvas go through a layer, and `Ctrl+Shift+H` leaves it out while you design. Both are in Layers and in the menu of a right click. They stay in your browser, and the file does not change.
 - The canvas brings the layer into view that a request changed, if it is a single one.
 - **Avatar and name** — An arrangement for the first cell of a members table. `/` finds it as "avatar" and "member".
 - **Ask before a screen reaches another host** — If `frameNetwork` is `same-origin` or `listed`, the first request that is blocked shows a notice with **Allow this host** and **Keep blocked**. Studio writes your answer to `nox-studio.config.ts`, or shows the lines to paste if the file computes its options. The frames follow without a restart. The default is still `open`.
@@ -18,6 +24,8 @@ What comes after the last tag. Move it into the notes of the next version.
 
 ## Changed
 
+- An arrow key that cannot move the selected layer says why.
+- In Layers, a layer that code decides something about is marked with `< >`. The lock is for layers that you lock.
 - To make a new component, the assistant asks for the whole file by itself, in one step.
 - A request for more permissions lists only what is new.
 - The time of a message is the time that the assistant has worked. The wait for you stands apart.

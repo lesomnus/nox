@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from "react";
+import { isHiddenLayer, isLockedLayer } from "../state/aside";
 import { getState, type Rect } from "../state/store";
 import { parentOf } from "../state/tree";
 import { moved } from "./follow";
@@ -65,6 +66,8 @@ export function nodesOf(id: string, frame = getState().frame) {
   const mirror = dom.links[frame]?.mirror;
   // Another frame can be a moment behind, and then its IDs mean other layers.
   if (!id || mirror?.revision !== getState().model.revision) return [];
+  // It is there without a place.
+  if (isHiddenLayer(id)) return [];
   return mirror.copies(id);
 }
 export const nodeOf = (id: string, instance = 0): FrameNode | undefined => {
@@ -218,7 +221,7 @@ export function hitPath(
   const near: { node: FrameNode; far: number }[] = [];
   const reach = 3 / space().zoom;
   for (const node of mirror.nodes) {
-    if (!isOpen(node)) continue;
+    if (!isOpen(node) || isLockedLayer(node.id!)) continue;
     const r = rectOf(node);
     if (!r.width && !r.height) continue;
     const thin = Math.min(r.width, r.height) < 2 * reach;

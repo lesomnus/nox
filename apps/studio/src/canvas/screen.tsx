@@ -1,6 +1,7 @@
 import { memo, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { onVersion } from "../client/version";
 import { addressFor, screenOrigin } from "../frame/protocol";
+import { hiddenNow } from "../state/aside";
 import { getState, useStudio } from "../state/store";
 import { dom, frameStarts, useMeasured } from "./dom";
 import { followFile, adoptActive, leaveScreen, linkEvents } from "./frames";
@@ -100,6 +101,7 @@ export function Artboard() {
   const mode = useStudio((s) => s.mode);
   const passing = useStudio((s) => s.passing);
   const opened = useStudio((s) => s.opened);
+  const aside = useStudio(hiddenNow);
   const starts = frameStarts(frames);
   const screenTheme = useStudio((s) => s.screenTheme);
   const states = useStudio((s) => s.previewStates);
@@ -114,6 +116,7 @@ export function Artboard() {
     mode,
     passing,
     opened,
+    aside,
     screenTheme,
     states,
     opening,

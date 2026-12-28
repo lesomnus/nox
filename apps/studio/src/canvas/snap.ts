@@ -73,6 +73,8 @@ export function sizeSnapper(
   axis: Axis,
   sign: number,
   ratio: number,
+  /** Where the lines of the rulers are, which hold wherever the element is. */
+  pulled: readonly number[] = [],
 ) {
   const from = rectOf(node);
   const parent = node.parent;
@@ -84,7 +86,16 @@ export function sizeSnapper(
   const fixed = flowAxis(parent) === axis ? [] : siblings;
   const edge = sign > 0 ? endOf(from, axis) : startOf(from, axis);
   const own = sizeOf(from, axis);
+  const lines = pulled.map((at) => ({
+    at,
+    start: startOf(from, other(axis)),
+    end: endOf(from, other(axis)),
+  }));
   const stops = [
+    ...lines.map((line) => ({
+      size: own + (sign * (line.at - edge)) / ratio,
+      guide: along(line, from, axis),
+    })),
     ...[contentOf(parent), ...fixed].flatMap((r) =>
       linesOf(r, axis).map((line) => ({
         size: own + (sign * (line.at - edge)) / ratio,
@@ -111,14 +122,25 @@ export function sizeSnapper(
 }
 
 /** Moves a box so that its edges or centre line up with others in the same container. */
-export function snapBox(box: Rect, others: readonly Rect[], reach: number) {
+export function snapBox(
+  box: Rect,
+  others: readonly Rect[],
+  reach: number,
+  pulled: Readonly<Record<Axis, readonly number[]>> = { x: [], y: [] },
+) {
   const guides: Guide[] = [];
   const offset = { x: 0, y: 0 };
   for (const axis of ["x", "y"] as const) {
-    const pairs = others.flatMap((r) =>
-      linesOf(r, axis).flatMap((line) =>
-        linesOf(box, axis).map((own) => ({ line, by: line.at - own.at })),
-      ),
+    const lines = [
+      ...others.flatMap((r) => linesOf(r, axis)),
+      ...pulled[axis].map((at) => ({
+        at,
+        start: startOf(box, other(axis)),
+        end: endOf(box, other(axis)),
+      })),
+    ];
+    const pairs = lines.flatMap((line) =>
+      linesOf(box, axis).map((own) => ({ line, by: line.at - own.at })),
     );
     const best = nearest(pairs, (p) => p.by, reach);
     if (!best) continue;

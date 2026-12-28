@@ -208,6 +208,20 @@
 .layer-open[aria-pressed="true"] {
   color: var(--studio-accent-text);
 }
+/* A layer that the canvas leaves out. */
+.layer[data-out] > :is(.glyph, .layer-name, .layer-text) {
+  opacity: 0.55;
+}
+/* Every row would have two of them otherwise. */
+.layer:not(:hover) > .layer-switch:not([data-on]) {
+  display: none;
+}
+.layer-switch + .layer-switch {
+  margin-left: -4px;
+}
+.layer-switch[data-on="around"] {
+  opacity: 0.45;
+}
 .layer-mark {
   flex: none;
   width: 7px;
