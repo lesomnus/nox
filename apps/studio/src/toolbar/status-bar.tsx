@@ -6,6 +6,7 @@ import { useProblems } from "../state/issues";
 import { useIssueCount } from "./issue-count";
 import { panelsIn } from "../panels/registry";
 import { mod } from "../state/actions";
+import { NetworkMenu } from "./network-menu";
 import { People } from "./people";
 import type { Missed } from "../client";
 import { useApp } from "../state/app";
@@ -95,6 +96,7 @@ export function StatusBar() {
           {notice.way.label}
         </Button>
       )}
+      <NetworkMenu />
       <People />
       <p
         className="save-state"

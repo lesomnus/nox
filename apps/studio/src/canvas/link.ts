@@ -4,6 +4,7 @@ import {
   type ScreenVersion,
 } from "../client/version";
 import {
+  addressFor,
   screenOrigin,
   type Box,
   type Envelope,
@@ -193,6 +194,12 @@ export class FrameLink {
     this.stale = true;
     // The page alone does not tell when less would do.
     if (this.height.fluid && !gestureActive()) void this.measure();
+  }
+
+  /** Loads a new document with a screen, whatever the last one does. */
+  replace(file: string) {
+    this.reset();
+    this.iframe.src = screenOrigin(location) + addressFor(file);
   }
 
   private noteUse() {

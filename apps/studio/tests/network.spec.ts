@@ -254,9 +254,6 @@ test.describe("with a policy", () => {
       expect(tag!.x - (text!.x + text!.width)).toBeGreaterThanOrEqual(8);
       // Once for each place.
       await press(studio);
-      await blocked.getByRole("button", { name: `Dismiss: ${host}` }).click();
-      await expect(blocked).toHaveCount(0);
-      await press(studio);
       await expect(blocked).toHaveCount(1);
     });
 

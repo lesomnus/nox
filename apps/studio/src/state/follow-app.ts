@@ -1,3 +1,4 @@
+import { replaceFrames } from "../canvas/frames";
 import { gestureActive } from "../canvas/gesture";
 import { connected } from "../client/fresh";
 import { hot } from "../client/hot";
@@ -5,6 +6,7 @@ import { forgetModels } from "../client/models";
 import { APP_EVENT, fetchVersion, forgetVersions } from "../client/version";
 import type { AppInfo } from "../../vite/app";
 import { appInfo, fetchApp, setApp } from "./app";
+import { adoptNetwork } from "./network";
 import { getSession, getState, showScreen } from "./store";
 
 let next: AppInfo | undefined;
@@ -17,8 +19,14 @@ async function adopt() {
   next = undefined;
   const known = ({ project, utilities }: AppInfo) =>
     JSON.stringify([project, utilities]);
-  const before = known(appInfo());
+  const last = appInfo();
+  const before = known(last);
   setApp(info);
+  const { network } = info;
+  if (network && JSON.stringify(network) !== JSON.stringify(last.network)) {
+    adoptNetwork(network);
+    replaceFrames();
+  }
   if (before === known(info)) return;
   forgetModels();
   forgetVersions();

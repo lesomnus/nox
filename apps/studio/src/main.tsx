@@ -12,6 +12,7 @@ import "./panels/builtin";
 import { followApp } from "./state/follow-app";
 import { loadApp } from "./state/app";
 import { loadPreviewStates } from "./state/preview-states";
+import { watchAssistant } from "./state/network";
 import { followComponents, reopenComponent } from "./state/screens";
 import { connect, showScreen } from "./state/store";
 import { followSheets } from "./state/sheets";
@@ -38,6 +39,7 @@ try {
     </ThemeProvider>,
   );
   answerCaptures(client);
+  watchAssistant();
   followApp();
   followComponents();
   watchUnsent();

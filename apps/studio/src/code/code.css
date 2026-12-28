@@ -154,7 +154,7 @@
   gap: 4px 8px;
 }
 .issues [data-blocked] > span {
-  flex: 0 1 auto;
+  flex: 1 1 200px;
   min-width: 0;
 }
 

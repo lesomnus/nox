@@ -147,6 +147,17 @@
   background: var(--ui-hover);
   color: var(--ui-shade-237);
 }
+.studio-status .network-menu {
+  display: flex;
+  gap: 4px;
+  align-items: center;
+  width: auto;
+  min-height: 22px;
+  padding: 2px 8px;
+  color: inherit;
+  font-size: 11px;
+  white-space: nowrap;
+}
 .save-state {
   flex: 0 1 auto;
   min-width: 0;
