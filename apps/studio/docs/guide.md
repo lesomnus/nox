@@ -298,7 +298,7 @@ To ask without leaving the canvas, select something and press `Ctrl+K`. A box op
 
 ![The box for a request next to the selected element](images/ask.png)
 
-Each changed layer has a small mark above its corner. Click it to see the code before and after. **Take back** undoes only that change and leaves the rest of the draft.
+Each changed layer has a small mark above its corner, and one that was removed at the gap where it was. Click it to see the code before and after. **Take back** undoes only that change and leaves the rest of the draft, also for one rule of a style sheet.
 
 A draft belongs to its screen. If you open another screen meanwhile, the box names the file of the draft and offers to go there. A request that you write on the new screen is about the new screen.
 
