@@ -1,5 +1,11 @@
 import { expect, it } from "vitest";
-import { conditionsOf, splitList, withoutStates } from "./conditions";
+import {
+  conditionsOf,
+  isImpossible,
+  isNever,
+  splitList,
+  withoutStates,
+} from "./conditions";
 
 const from = (width: number) => ({ is: "width", than: ">=", width });
 
@@ -25,6 +31,26 @@ it("leaves out what is no news, and keeps the text of what it does not know", ()
   ]);
   for (const text of ["(orientation: landscape)", "screen, print"])
     expect(conditionsOf(text)).toEqual([{ is: "query", text }]);
+});
+
+it("knows what no page can match", () => {
+  expect(["not all", "NOT  ALL, not all"].every(isNever)).toBe(true);
+  for (const query of [
+    "",
+    "all",
+    "not all and (width < 9px)",
+    "not all, print",
+  ])
+    expect(isNever(query)).toBe(false);
+  const impossible = (query: string, of?: "container") =>
+    isImpossible(conditionsOf(query, of));
+  expect(impossible("(min-width: 800px) and (max-width: 600px)")).toBe(true);
+  expect(impossible("(width >= 600px) and (width < 600px)")).toBe(true);
+  expect(impossible("(width >= 600px) and (width <= 600px)")).toBe(false);
+  expect(impossible("(600px <= width < 800px)")).toBe(false);
+  // Those can be two containers.
+  const both = "(min-width: 800px) and (max-width: 600px)";
+  expect(impossible(both, "container")).toBe(false);
 });
 
 it("takes the states and the theme out of a selector", () => {
