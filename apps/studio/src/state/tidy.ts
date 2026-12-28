@@ -204,8 +204,6 @@ function match(
   kind: ThemeTokenKind,
   value: Scalar,
   role: readonly string[],
-  /** How often the file has a token already. */
-  used: (token: string) => number,
 ): Match | undefined {
   const css = cssOf(kind);
   if (Object.hasOwn(css, String(value))) return;
@@ -259,15 +257,11 @@ function match(
   if (equal.length > 1) return { equal: equal.map((t) => t.name) };
   if (equal.length) return { token: equal[0].name, look: "same", ties: [] };
   const limit = Math.min(nearOf(kind, mine), mine * NEAR_SHARE);
-  // Of two that are as near, what the file uses already, and otherwise the larger one.
+  // Of two that are as near, the larger one. What the file uses already does not decide, because
+  // that changes with each finding that somebody applies.
   const near = all
     .filter((t) => Math.abs(t.by) <= limit)
-    .sort(
-      (a, b) =>
-        Math.abs(a.by) - Math.abs(b.by) ||
-        used(b.name) - used(a.name) ||
-        b.by - a.by,
-    );
+    .sort((a, b) => Math.abs(a.by) - Math.abs(b.by) || b.by - a.by);
   const [best] = near;
   return (
     best && {
@@ -630,24 +624,14 @@ export function findUntidy(
     { layer: Layer; name: string; value: Scalar }[]
   >();
   const styles = new Map<string, Layer[]>();
-  const counts = new Map<string, number>();
-  for (const { fields } of layers)
-    for (const { tokens, value } of fields)
-      if (tokens && value !== undefined) {
-        const key = `${tokens} ${value}`;
-        counts.set(key, (counts.get(key) ?? 0) + 1);
-      }
   const tokenOf = (layer: Layer, name: string, spec: PropField, v: Scalar) => {
     const { tokens } = spec;
     // A basis is a size, which is no distance between things.
     if (!tokens || tokens === "font" || name === "basis") return;
-    const used = (token: string) => counts.get(`${tokens} ${token}`) ?? 0;
     const role = roleOf(layer, name);
-    if (!/^border$/.test(plain(name)))
-      return match(context, tokens, v, role, used);
+    if (!/^border$/.test(plain(name))) return match(context, tokens, v, role);
     const border = borderOf(v);
-    const at =
-      border?.color && match(context, tokens, border.color, role, used);
+    const at = border?.color && match(context, tokens, border.color, role);
     if (!border || !at || "equal" in at) return at || undefined;
     const whole = joinBorder({ ...border, color: at.token }, true);
     // A line in another style keeps its width, with the variable of the color.
@@ -701,7 +685,7 @@ export function findUntidy(
       if (!bare.color || !mine?.a || String(value) in themeTokens.color) return;
       if (/^var\(/.test(String(value))) return;
       const [from, to] = [hex(mine), hex(bare.color)];
-      const at = match(context, "color", value, roles.text, () => 0);
+      const at = match(context, "color", value, roles.text);
       const token = at && "token" in at ? context.color(at.token) : undefined;
       if (from !== to && (!token || hex(token) !== to)) return;
       return {
@@ -723,7 +707,7 @@ export function findUntidy(
     if (layer.name !== "Text" || !mine || !bare.fontSize) return;
     const by = Math.round((bare.fontSize - mine) * 100) / 100;
     if (!by) return nothing(layer, name, value, "it has this size anyway");
-    const at = match(context, "fontSize", value, [], () => 0);
+    const at = match(context, "fontSize", value, []);
     const token =
       !at || !("token" in at)
         ? Infinity
