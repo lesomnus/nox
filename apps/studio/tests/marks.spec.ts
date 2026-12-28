@@ -3,7 +3,7 @@ import type { Locator, Page } from "@playwright/test";
 import { outsideAgent, type OutsideAgent } from "./pictures";
 import { expect, test as base } from "./studio";
 
-const source = `import { Badge, Box, Stack, Text } from "@lesomnus/nox";
+const source = `import { Avatar, Box, Stack, Text } from "@lesomnus/nox";
 import { Row } from "./row";
 import styles from "./list.module.css";
 
@@ -30,7 +30,7 @@ export default function Plans() {
       </Stack>
       <Box>
         Atlas
-        <Badge>New</Badge>
+        <Avatar name="Mina" />
       </Box>
       <Row />
       <ul className={styles.list}>
@@ -206,14 +206,12 @@ test("the mark of a removed layer is at the gap where it was", async ({
 test("a long line of code stays in the card", async ({ page, outside }) => {
   const { marks } = parts(page);
   const path = await outside.ask("Say more about it");
-  const long = "A very long name for this one that nobody would ever read ";
-  await outside.edit(path, (id) => [
-    { type: "set", id: id("Text", 1), name: "title", value: long.repeat(4) },
-  ]);
+  const add = Array.from({ length: 12 }, (_, i) => `a-long-name-${i}`);
+  await outside.edit(path, (id) => [{ type: "class", id: id("Text", 1), add }]);
   await finish(page, outside);
   await marks.click();
   const diff = page.locator(".change-card .diff");
-  await expect(diff).toContainText("A very long name");
+  await expect(diff).toContainText("a-long-name-11");
   const over = await diff.evaluate((node) => {
     const card = node.closest(".change-card")!.getBoundingClientRect();
     return [...node.querySelectorAll("*")].filter(
@@ -228,20 +226,23 @@ test("a layer that moves past a text has a mark, and goes back", async ({
   page,
   outside,
 }) => {
-  const { marks, card } = parts(page);
-  const path = await outside.ask("The badge goes before the name");
+  const { marks, card, save } = parts(page);
+  const path = await outside.ask("The avatar goes before the name");
   await outside.edit(path, (id) => [
-    { type: "reparent", id: id("Badge"), parent: id("Box"), index: 0 },
+    { type: "reparent", id: id("Avatar"), parent: id("Box"), index: 0 },
   ]);
   await finish(page, outside);
   await expect(marks).toHaveCount(1);
-  const row = page.getByRole("treeitem").filter({ hasText: /^Badge/ });
+  const row = page.getByRole("treeitem").filter({ hasText: /^Avatar/ });
   await expect(row.locator(".layer-mark, [data-mark]")).toHaveCount(1);
   await marks.click();
-  const change = card("Moved Badge");
+  const change = card("Moved Avatar");
   await change.getByRole("button", { name: "Take back" }).click();
   await expect(marks).toHaveCount(0);
-  await expect(studio.screen().getByText("AtlasNew")).toBeVisible();
+  // It is behind the text again.
+  await save.click();
+  await expect(save).toHaveCount(0);
+  expect(studio.read()).toBe(source);
 });
 
 test("another tag has one mark, and goes back with its import", async ({
