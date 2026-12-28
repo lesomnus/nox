@@ -2,6 +2,7 @@ import { loaded } from "./client/light-react";
 import { createRoot } from "react-dom/client";
 import { ThemeProvider } from "@lesomnus/nox";
 import "@lesomnus/nox/styles.css";
+import { publishConditions } from "./agent/conditions";
 import { startAssistant } from "./agent/state";
 import { Studio } from "./app";
 import { answerCaptures } from "./canvas/capture";
@@ -38,6 +39,7 @@ try {
     </ThemeProvider>,
   );
   answerCaptures(client);
+  publishConditions();
   followApp();
   followComponents();
   watchUnsent();
