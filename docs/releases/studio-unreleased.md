@@ -36,6 +36,7 @@ What comes after the last tag. Move it into the notes of the next version.
 
 ## Fixed
 
+- In a narrow left panel, the buttons at its right edge are no longer cut, such as **New screen** and the lock and the eye of a layer.
 - Enter right after an insert is about the new layer and opens its text, however slow the app is. It could go to the layer that was selected before, or do nothing. The layers of a new screen no longer go back a version while its first frame loads.
 - Text next to elements has a place like they do. Insert, drag, the arrow keys and Ctrl+[ put an avatar in front of the text of a table cell. Where an element cannot change places, Studio says why.
 - The inspector shows what applies because of `props.label ?? "New"` and `props.look || "solid"` in your own component, as it does for a default in its parameters.

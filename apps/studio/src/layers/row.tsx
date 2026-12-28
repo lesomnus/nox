@@ -166,7 +166,7 @@ function NameInput({
   );
 }
 
-/** A button that shows once the pointer is on the row, and stays while it is on. */
+/** A button that shows once the pointer or the keyboard is on the row, and stays while it is on. */
 function Switch({
   on,
   label,
@@ -195,7 +195,7 @@ function Switch({
       }}
       onDoubleClick={(e) => e.stopPropagation()}
     >
-      <Glyph name={icon} size={14} />
+      <Glyph name={icon} size={12} />
     </button>
   );
 }
@@ -316,48 +316,54 @@ export const Row = memo(
               <Glyph name={repeated ? "repeat" : "code"} size={12} />
             </span>
           )}
-          {design && (
-            <Switch
-              on={held}
-              label={held === "own" ? `Unlock ${name}` : `Lock ${name}`}
-              title={
-                held === "around"
-                  ? "A layer around it is locked."
-                  : "Clicks on the canvas go through a locked layer. This does not change the file."
-              }
-              icon={held ? "lock" : "unlock"}
-              press={() => handlers.lock(id)}
-            />
-          )}
-          {design && !(exposed !== undefined && !hidden) && (
-            <Switch
-              on={hidden}
-              label={hidden === "own" ? `Stop hiding ${name}` : `Hide ${name}`}
-              title={
-                hidden === "around"
-                  ? "A layer around it is hidden."
-                  : "Hide while designing. This does not change the file."
-              }
-              icon={hidden ? "eyeOff" : "eye"}
-              press={() => handlers.hide(id)}
-            />
-          )}
-          {exposed !== undefined && !hidden && (
-            <button
-              type="button"
-              tabIndex={-1}
-              className="layer-open"
-              aria-pressed={exposed}
-              aria-label={`Show ${name} while designing`}
-              title="Show while designing. This does not change the file."
-              onClick={(e) => {
-                e.stopPropagation();
-                handlers.expose(id);
-              }}
-              onDoubleClick={(e) => e.stopPropagation()}
-            >
-              <Glyph name={exposed ? "eye" : "eyeOff"} size={14} />
-            </button>
+          {!renaming && (design || exposed !== undefined) && (
+            <span className="layer-buttons">
+              {design && (
+                <Switch
+                  on={held}
+                  label={held === "own" ? `Unlock ${name}` : `Lock ${name}`}
+                  title={
+                    held === "around"
+                      ? "A layer around it is locked."
+                      : "Clicks on the canvas go through a locked layer. This does not change the file."
+                  }
+                  icon={held ? "lock" : "unlock"}
+                  press={() => handlers.lock(id)}
+                />
+              )}
+              {design && !(exposed !== undefined && !hidden) && (
+                <Switch
+                  on={hidden}
+                  label={
+                    hidden === "own" ? `Stop hiding ${name}` : `Hide ${name}`
+                  }
+                  title={
+                    hidden === "around"
+                      ? "A layer around it is hidden."
+                      : "Hide while designing. This does not change the file."
+                  }
+                  icon={hidden ? "eyeOff" : "eye"}
+                  press={() => handlers.hide(id)}
+                />
+              )}
+              {exposed !== undefined && !hidden && (
+                <button
+                  type="button"
+                  tabIndex={-1}
+                  className="layer-open"
+                  aria-pressed={exposed}
+                  aria-label={`Show ${name} while designing`}
+                  title="Show while designing. This does not change the file."
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    handlers.expose(id);
+                  }}
+                  onDoubleClick={(e) => e.stopPropagation()}
+                >
+                  <Glyph name={exposed ? "eye" : "eyeOff"} size={14} />
+                </button>
+              )}
+            </span>
           )}
           {others.map((other) => (
             <span
