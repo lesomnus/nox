@@ -52,14 +52,15 @@ export function StatusBar() {
   const shown = useStudio((s) => s.model.revision);
   const saved = useStudio((s) => s.edit.savedRevision);
   const behind = useStudio((s) => s.model.revision !== s.edit.revision);
-  const dragging = useStudio((s) => !!s.drag);
+  // A rectangle that selects changes nothing.
+  const dragging = useStudio((s) => !!s.drag && s.drag.kind !== "marquee");
   const { open, tab } = useStudio((s) => s.panels.bottom);
   useEffect(() => {
     if (notice?.tone !== "info") return;
     const timer = setTimeout(
       () => setState({ notice: undefined }),
       // Somebody has to read it and then get to the button.
-      notice.way ? 12_000 : 6000,
+      notice.way ? 12_000 : 4000 + 20 * Math.max(0, notice.text.length - 80),
     );
     return () => clearTimeout(timer);
   }, [notice]);

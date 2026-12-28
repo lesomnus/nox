@@ -15,10 +15,19 @@
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
+  white-space: nowrap;
   margin: 0;
   font: 600 13px/20px var(--ui-font-sans);
 }
+.inspector-title > :is(.glyph, .icon-button, .action-menu) {
+  flex: none;
+}
 .inspector-title small {
+  flex: 0 1 auto;
+  max-width: 40%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   padding-right: 8px;
   color: var(--ui-muted);
 }

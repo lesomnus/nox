@@ -1376,6 +1376,8 @@ export function replaceScreen(
     drag: undefined,
     staged: undefined,
     notice: undefined,
+    // It is about the last file.
+    stuck: same ? state.stuck : undefined,
     choices: same ? choices : [],
     heldLong: same && heldLong,
     away: undefined,
