@@ -10,7 +10,7 @@ What comes after the last tag. Move it into the notes of the next version.
 - **Marks for changes in other files** — A draft that changes something inside of a component, or a rule of a style sheet, has marks on the layers that look different by it. A click opens the component at the change, or shows the rule. What no layer can show is told in words.
 - The canvas brings the layer into view that a request changed, if it is a single one.
 - **Avatar and name** — An arrangement for the first cell of a members table. `/` finds it as "avatar" and "member".
-- **Ask before a screen reaches another host** — If `frameNetwork` is `same-origin` or `listed`, the first request that is blocked shows a notice with **Allow this host** and **Keep blocked**. Studio writes your answer to `nox-studio.config.ts`, or shows the lines to paste if the file computes its options. The frames follow without a restart. The default is still `open`.
+- **Ask before a screen reaches another host** — The first request that is blocked, also of a worker, shows a notice with **Allow this host** and **Keep blocked**. Studio writes your answer to `nox-studio.config.ts`, or shows the lines to paste if the file computes its options. The frames follow without a restart.
 - **Network in the bottom bar** — Shows where the code of the screen may go, and changes it: open, only this app, or listed hosts.
 - **Checkbox field and Menu field** — Arrangements of a checkbox and of a menu with a label that everybody sees.
 - **New components go to the others** — "Create component…" puts the file in the folder that most components of your app are in, shows its path, and offers the folder of the screen too.
@@ -18,6 +18,7 @@ What comes after the last tag. Move it into the notes of the next version.
 
 ## Changed
 
+- **Changed default: screens stay with their own app** — The code of a screen reaches only the server of Studio, with the proxies of your Vite configuration, until you allow another host. Before, it could go anywhere. If your screens load fonts, pictures or data from elsewhere, or from an API on another port, Studio asks about these hosts once and writes them to `nox-studio.config.ts`. A project that sets `frameNetwork` is as before. One with only `frameHosts` keeps to that list now. To have the old behavior, set `frameNetwork: "open"`, or start Studio with `NOX_STUDIO_FRAME_NETWORK=open`.
 - To make a new component, the assistant asks for the whole file by itself, in one step.
 - A request for more permissions lists only what is new.
 - The time of a message is the time that the assistant has worked. The wait for you stands apart.

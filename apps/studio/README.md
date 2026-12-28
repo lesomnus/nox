@@ -160,17 +160,21 @@ Studio is served from `http://127.0.0.1:6010`. The screen is in iframes from `ht
 
 ### The network of the screen
 
-The app on the canvas talks to its own backend, so a screen can use the network like any page. `NOX_STUDIO_FRAME_NETWORK`, or `frameNetwork` in `nox-studio.config.ts`, closes that with a `Content-Security-Policy` that the browser enforces:
+The code of a screen reaches the server of Studio, and other hosts only if the project allows them. `frameNetwork` in `nox-studio.config.ts`, or `NOX_STUDIO_FRAME_NETWORK`, says so, and a `Content-Security-Policy` makes the browser enforce it:
 
 | Mode          | The code of a screen reaches                                                                                                          |
 | ------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
-| `open`        | Everything, as in any browser. This is the default.                                                                                   |
+| `open`        | Everything, as in any browser                                                                                                         |
 | `listed`      | The server of Studio, and the hosts of `NOX_STUDIO_FRAME_HOSTS` or `frameHosts`: `api.example.com`, `*.example.com`, `localhost:8080` |
-| `same-origin` | Only the server of Studio, with what the app proxies through it                                                                       |
+| `same-origin` | Only the server of Studio, with what the app proxies through it. This is the default.                                                 |
 
+- `frameHosts` without a `frameNetwork` counts as `listed`. `frameNetwork: "open"` brings back what Studio did before `same-origin` was the default.
 - The policy covers requests, sockets, scripts, styles, fonts, pictures, media, frames, workers and forms, also of documents and workers that the screen makes itself. Studio's own page holds a frame that tries to go to another address. Embedded objects such as PDF files are off in both strict modes. Updates, fonts and files of the project still work.
 - **An answer to the assistant does not widen it.** If you tick a host that the policy does not list, the question says that it stays blocked.
-- **The first request that is blocked asks.** A notice in Studio's own page names the host, with **Allow this host** and **Keep blocked**. Several hosts share one notice, each with a tick. **Issues** keeps the list, with the same two actions. Requests that a worker makes are blocked without a word.
+- **The first request that is blocked asks.** A notice in Studio's own page names the host, with **Allow this host** and **Keep blocked**. Several hosts share one notice, each with a tick. **Issues** keeps the list, with the same two actions. Until somebody has chosen a mode, the first notice also says that Studio keeps screens from other hosts.
+- **Workers ask too.** A page does not hear what its workers were kept from. The browser reports it to the dev server, at the `report-uri` of the policy, and the server tells every open window, whichever screen that shows. Chrome does this for every kind of worker. In a browser that sends no such reports, those requests are blocked without a word.
+- **Google Fonts are two hosts.** The style sheet of `fonts.googleapis.com` names files on `fonts.gstatic.com`, so the notice offers both, with “needed by”. No other pair is known to Studio. The list is `COMPANIONS` in `src/client/network.ts`.
+- **An API on this computer is another host as well.** The notice names it, like “this computer, port 4000”. One yes is for HTTP and WebSocket at that port, under the name that the code uses: `localhost` and `127.0.0.1` are two. Other ports stay blocked, because whatever listens there did not expect the screen. With a proxy in the Vite configuration of the app, nothing has to be allowed.
 - **Allow this host** writes it to `frameHosts` and sets `frameNetwork` to `listed`. Studio edits `nox-studio.config.ts` only if the options are written out in a plain object, also inside of `defineConfig`. For a file that computes them it shows the lines to paste. If there is no file, it offers to create one. If the variables are set, it shows those, because they win.
 - **Network** in the bottom bar has the current mode and changes it in the same way.
 - The policy changes while Studio runs, for all windows, also when you edit the file yourself: the frames load again. A configuration that cannot be read leaves the last policy in place.
