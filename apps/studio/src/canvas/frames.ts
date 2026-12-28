@@ -172,7 +172,8 @@ function heard(link: FrameLink, message: Heard) {
   else if (message.type === "navigate") {
     const { url, newTab } = message;
     setState({ away: { url: String(url), newTab: !!newTab } });
-  } else if (message.type === "blocked") addBlocked(message.url);
+  } else if (message.type === "blocked")
+    addBlocked(message.url, message.directive);
 }
 
 export const linkEvents: LinkEvents = {
@@ -214,6 +215,16 @@ const startOver = () => {
   closeSpare();
   for (const link of dom.links) link?.post({ type: "reload" });
 };
+/**
+ * Loads every document anew because of another network policy. This page does it, since code that
+ * runs under the last one could ignore a message about it.
+ */
+export function replaceFrames() {
+  setState({ blocked: [] });
+  closeSpare();
+  const { file } = getState().model;
+  for (const link of dom.links) link?.replace(file);
+}
 /** Loads the screen anew in every frame, for what the running app keeps or left behind. */
 export const reloadFrames = () => {
   setState({ blocked: [] });

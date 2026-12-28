@@ -161,6 +161,10 @@
   flex: 0 1 auto;
   min-width: 0;
 }
+/* Its buttons need the room next to the text. */
+.issues [data-blocked] > span {
+  flex: 1 1 200px;
+}
 
 .code-sheet {
   display: flex;

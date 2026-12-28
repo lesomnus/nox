@@ -266,6 +266,8 @@ export const test = base.extend<{
   files: Record<string, string>;
   /** Where the code of the screen may go: a mode, and the hosts after it. */
   network: string;
+  /** The configuration of the project, which Studio can change. */
+  config: string | undefined;
   studio: Studio;
 }>({
   source: [profile, { option: true }],
@@ -275,7 +277,11 @@ export const test = base.extend<{
   types: [false, { option: true }],
   files: [{}, { option: true }],
   network: ["", { option: true }],
-  studio: async ({ page, source, agent, logs, types, files, network }, use) => {
+  config: [undefined, { option: true }],
+  studio: async (
+    { page, source, agent, logs, types, files, network, config },
+    use,
+  ) => {
     const [mode = "", ...hosts] = network.split(" ");
     process.env.NOX_STUDIO_FRAME_NETWORK = mode;
     process.env.NOX_STUDIO_FRAME_HOSTS = hosts.join();
@@ -287,6 +293,9 @@ export const test = base.extend<{
       mkdirSync(dirname(resolve(dir, name)), { recursive: true });
       writeFileSync(resolve(dir, name), text);
     }
+    if (config !== undefined)
+      writeFileSync(resolve(dir, "nox-studio.config.ts"), config);
+    process.env.NOX_STUDIO_CONFIG_DIR = dir;
     process.env.NOX_SCREEN = file;
     // One edit server can run per state directory, and somebody may be using Studio.
     process.env.NOX_STUDIO_STATE_DIR = resolve(dir, "state");

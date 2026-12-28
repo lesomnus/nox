@@ -49,7 +49,8 @@ export function spareAt(width: number) {
       moved() {},
       heard(_, message) {
         // The network policy can hold something back at one width only.
-        if (message.type === "blocked") addBlocked(message.url);
+        if (message.type === "blocked")
+          addBlocked(message.url, message.directive);
       },
       resized() {},
     });

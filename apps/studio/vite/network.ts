@@ -1,13 +1,12 @@
 import { SCREEN_HOST } from "../src/frame/protocol";
-import type { FrameNetwork, NetworkMode } from "../src/client/network";
+import {
+  frameSources,
+  HOST,
+  type FrameNetwork,
+  type NetworkMode,
+} from "../src/client/network";
 
 const MODES: readonly NetworkMode[] = ["open", "listed", "same-origin"];
-/**
- * A name or an IPv4 address, with a port if it is not the usual one. `*.` stands for every name
- * below. Browsers ignore anything else, such as IPv6 addresses, and would block it without a word.
- */
-const HOST = /^(\*\.)?[a-z0-9_-]+(\.[a-z0-9_-]+)*(:(\d{1,5}|\*))?$/;
-
 /** Reads where the screens may go. A mistake in it stops the start, and does not open anything. */
 export function frameNetwork(
   mode: string = "open",
@@ -90,9 +89,8 @@ export function screenPolicy(
  * The policy of the page of Studio. A frame that goes to another address leaves its own policy
  * behind, with whatever it puts into the address. Only the page around it can hold it.
  */
-export function studioPolicy({ mode, hosts }: FrameNetwork, { port }: Place) {
+export function studioPolicy(network: FrameNetwork, { port }: Place) {
   const own = "frame-ancestors 'self'";
-  if (mode === "open") return own;
-  const listed = hosts.flatMap((h) => [`http://${h}`, `https://${h}`]);
-  return `${own}; frame-src ${["'self'", `http://${SCREEN_HOST}${port}`, ...listed].join(" ")}`;
+  if (network.mode === "open") return own;
+  return `${own}; ${frameSources(network, `http://${SCREEN_HOST}${port}`)}`;
 }

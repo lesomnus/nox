@@ -1,5 +1,7 @@
 import { useState } from "react";
 import { Button, ScrollArea } from "@lesomnus/nox";
+import { HostName } from "../canvas/network-notice";
+import { readHost } from "../client/host-name";
 import { reveal } from "../canvas/view";
 import { Glyph } from "../icons";
 import { iconOf } from "../layers/row";
@@ -7,6 +9,12 @@ import { appInfo } from "../state/app";
 import { dismissBlocked, useBlocked } from "../state/blocked";
 import { dismissHint, useHint } from "../state/hint";
 import { useIssues, useProblems } from "../state/issues";
+import {
+  askAgain,
+  askNetwork,
+  keepBlocked,
+  useNetworkState,
+} from "../state/network";
 import type { Issue } from "../state/lint";
 import {
   isStill,
@@ -22,6 +30,11 @@ import { showCode } from "./reveal";
 const keyOf = ({ layer, line, message }: Issue) =>
   `${layer} ${line} ${message}`;
 
+const whatIs = (host: string) => {
+  const { about } = readHost(host);
+  return about ? ` It is ${about}.` : "";
+};
+
 /** What to finish before the screen is used, linked to the layers. */
 export function IssuesPanel() {
   const issues = useIssues();
@@ -32,6 +45,7 @@ export function IssuesPanel() {
   const [review, setReview] = useState<string>();
   const { notices } = appInfo();
   const blocked = useBlocked();
+  const { kept } = useNetworkState();
   const hint = useHint();
   return (
     <ScrollArea scrollbarLabel="Scroll issues">
@@ -73,21 +87,56 @@ export function IssuesPanel() {
               </button>
             </li>
           ))}
-          {blocked.map(({ to }) => (
+          {blocked.map(({ to, host }) => (
             <li key={`blocked ${to}`} data-blocked="">
               <Glyph name="lock" size={14} />
               <span>
-                The screen tried to reach {to}, which the frame policy blocks.
+                The screen tried to reach{" "}
+                {host ? <HostName host={host} explained={false} /> : to}, which
+                the frame policy blocks.{host && whatIs(host)}
               </span>
               <small>network</small>
-              <Button
-                type="button"
-                className="issue-fix"
-                aria-label={`Dismiss: ${to}`}
-                onClick={() => dismissBlocked(to)}
-              >
-                Dismiss
-              </Button>
+              {host ? (
+                <>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    className="issue-fix"
+                    aria-label={`Allow this host: ${host}`}
+                    onClick={() => askNetwork({ allow: [host] })}
+                  >
+                    Allow this host
+                  </Button>
+                  {kept.includes(host) ? (
+                    <Button
+                      type="button"
+                      className="issue-fix"
+                      aria-label={`Kept blocked. Ask again: ${host}`}
+                      onClick={() => askAgain(host)}
+                    >
+                      Kept blocked. Ask again
+                    </Button>
+                  ) : (
+                    <Button
+                      type="button"
+                      className="issue-fix"
+                      aria-label={`Keep blocked: ${host}`}
+                      onClick={() => keepBlocked([host])}
+                    >
+                      Keep blocked
+                    </Button>
+                  )}
+                </>
+              ) : (
+                <Button
+                  type="button"
+                  className="issue-fix"
+                  aria-label={`Dismiss: ${to}`}
+                  onClick={() => dismissBlocked(to)}
+                >
+                  Dismiss
+                </Button>
+              )}
             </li>
           ))}
           {issues.map((issue, index) => {

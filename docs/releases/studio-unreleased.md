@@ -10,6 +10,8 @@ What comes after the last tag. Move it into the notes of the next version.
 - **Marks for changes in other files** — A draft that changes something inside of a component, or a rule of a style sheet, has marks on the layers that look different by it. A click opens the component at the change, or shows the rule. What no layer can show is told in words.
 - The canvas brings the layer into view that a request changed, if it is a single one.
 - **Avatar and name** — An arrangement for the first cell of a members table. `/` finds it as "avatar" and "member".
+- **Ask before a screen reaches another host** — If `frameNetwork` is `same-origin` or `listed`, the first request that is blocked shows a notice with **Allow this host** and **Keep blocked**. Studio writes your answer to `nox-studio.config.ts`, or shows the lines to paste if the file computes its options. The frames follow without a restart. The default is still `open`.
+- **Network in the bottom bar** — Shows where the code of the screen may go, and changes it: open, only this app, or listed hosts.
 - **Checkbox field and Menu field** — Arrangements of a checkbox and of a menu with a label that everybody sees.
 - **New components go to the others** — "Create component…" puts the file in the folder that most components of your app are in, shows its path, and offers the folder of the screen too.
 - **Broken layouts are noticed** — After an edit, the assistant hears from the page if a word breaks in the middle, something is larger than the room around it, or something is cut off, without taking a picture.

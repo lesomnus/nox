@@ -33,6 +33,16 @@ async fn two_clients_read_one_state_and_both_hear_a_change() {
 }
 
 #[tokio::test]
+async fn the_state_says_whose_key_asks_for_it() {
+    let server = Server::start(&[]).await;
+    let (human, ai) = (server.client("human").await, server.client("ai").await);
+    for client in [&human, &ai] {
+        let state = client.ok("state.read", json!({})).await;
+        assert_eq!(state["session"], client.session);
+    }
+}
+
+#[tokio::test]
 async fn a_resent_request_is_applied_once_and_gets_the_stored_response() {
     let server = Server::start(&[("card.tsx", "one")]).await;
     let a = server.client("human").await;

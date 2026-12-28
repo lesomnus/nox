@@ -168,6 +168,11 @@ export class StudioClient {
     this.socket?.close();
   }
 
+  /** Tells another part of the dev server which session asks. */
+  get credentials() {
+    return this.key ?? "";
+  }
+
   private get url() {
     const { url } = this.options;
     const base = typeof url === "function" ? url() : url;

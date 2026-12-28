@@ -13,7 +13,6 @@ import { AGENT_PREFIX, handleAgent } from "../agent/http";
 import { AgentRunner } from "../agent/runner";
 import { hearLastChange } from "./last-change";
 import { StudioClient } from "../src/client/client";
-import { openNetwork, type FrameNetwork } from "../src/client/network";
 import type { ExecutionPolicy } from "../src/client/protocol";
 import { Boot, SERVER_HEADER } from "./boot";
 import type { DraftClasses } from "./draft-classes";
@@ -21,6 +20,7 @@ import { useEditServer } from "./edit-server";
 import { findImporter } from "./links";
 import { infoOf, type LiveApp } from "./live-app";
 import { separateOrigins } from "./origins";
+import { ScreenNetwork } from "./screen-network";
 import { APP_EVENT } from "../src/client/version";
 import { IMPORT_EVENT } from "../src/frame/protocol";
 import { JSX_SOURCE, WorkingFiles } from "./preview";
@@ -58,7 +58,7 @@ export type StudioOptions = {
   /** When code of an AI session may run before it is committed. Default: `ask`. */
   executionPolicy?: ExecutionPolicy;
   /** Where the code of the screens may go. Default: anywhere. */
-  network?: FrameNetwork;
+  network?: ScreenNetwork;
   /** The screens are those of this repository, and import the Nox of this repository. */
   ownNox?: boolean;
 };
@@ -128,7 +128,7 @@ export function noxStudio({
   stateDir,
   app,
   executionPolicy,
-  network = openNetwork,
+  network = new ScreenNetwork(workspace, undefined, {}, {}),
   ownNox,
 }: StudioOptions): Plugin[] {
   let files: WorkingFiles | undefined;
@@ -138,7 +138,7 @@ export function noxStudio({
   const boot = new Boot();
   let close = async () => {};
   /** What pages know. The layers of the screens are those that follow from it. */
-  let told = { ...infoOf(app), network };
+  const told = () => ({ ...infoOf(app), ...network.about() });
   /** What Vite serves files from. */
   let root = "";
 
@@ -166,6 +166,7 @@ export function noxStudio({
       label: "Vite",
     });
     close = async () => {
+      await network.close();
       await app?.close();
       files?.close();
       await runner?.close();
@@ -186,13 +187,15 @@ export function noxStudio({
       const shown = files;
       followChecks(client, root, app && ((drafts) => app.check(drafts)));
       app?.include(path);
-      app?.follow(vite, log, async (info) => {
+      app?.follow(vite, log, async () => {
         await client.call("catalog.reload", {});
         await shown.refresh();
-        told = { ...info, network };
         // Last, because a page asks for the version on the canvas again.
-        vite.ws.send({ type: "custom", event: APP_EVENT, data: told });
+        vite.ws.send({ type: "custom", event: APP_EVENT, data: told() });
       });
+      network.follow(log, () =>
+        vite.ws.send({ type: "custom", event: APP_EVENT, data: told() }),
+      );
       return { server, files, screens };
     } catch (e) {
       await close();
@@ -309,7 +312,14 @@ export function noxStudio({
       );
       vite.middlewares.use(
         (req, res, next) =>
-          void separateOrigins(vite, screens.latest, network, req, res, next),
+          void separateOrigins(
+            vite,
+            screens.latest,
+            network.now,
+            req,
+            res,
+            next,
+          ),
       );
       // Tells a page that it hears about changes from now on. See `keepFresh`.
       vite.ws.on("nox:connected", (_, page) => page.send("nox:connected"));
@@ -386,7 +396,11 @@ export function noxStudio({
       vite.middlewares.use("/__nox/app", (_, res) =>
         res
           .writeHead(200, { "content-type": "application/json" })
-          .end(JSON.stringify(told)),
+          .end(JSON.stringify(told())),
+      );
+      vite.middlewares.use(
+        "/__nox/network",
+        (req, res) => void network.handle(req, res, server.current),
       );
       vite.middlewares.use("/__nox/screen", async (req, res) => {
         const { searchParams } = new URL(req.url ?? "", "http://localhost");

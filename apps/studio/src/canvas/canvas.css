@@ -224,6 +224,53 @@
 .away-notice a {
   color: var(--studio-accent-text);
 }
+.network-notice small {
+  margin-left: 6px;
+  color: var(--ui-muted);
+  font-size: 11px;
+  font-weight: 400;
+}
+.network-notice > div {
+  display: grid;
+  gap: 6px;
+}
+.network-notice ul {
+  display: grid;
+  gap: 4px;
+  max-height: 200px;
+  margin: 0;
+  padding: 0;
+  overflow: auto;
+  list-style: none;
+}
+.network-notice label {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+.network-notice pre {
+  max-height: 160px;
+  margin: 0;
+  padding: 8px 10px;
+  overflow: auto;
+  border-radius: 6px;
+  background: var(--ui-hover);
+}
+.network-notice .network-assistant {
+  display: flex;
+  gap: 6px;
+  color: var(--ui-shade-237);
+}
+.network-assistant .glyph {
+  flex: none;
+  margin-top: 1px;
+}
+.network-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 2px;
+}
 .problem-notice > .glyph {
   flex: none;
   margin-top: 1px;

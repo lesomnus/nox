@@ -287,7 +287,7 @@ New code runs in the screen, on your computer, and can do what the app can. So S
 - **Code that this list cannot read** — A worker or a text runs as code. Studio lists the addresses that it finds in there, and there can be more.
 - **If you are not sure** — Choose **Don't run**, or **Discard**. Nothing has happened until then.
 
-The list is a reading of the code, not a guarantee, because code can hide what it does. That is also true of **Uses nothing new**. Below the list, the card says where the network of the screen is open to. A developer can [close the network of the screen](../README.md#the-network-of-the-screen). Then the question says which addresses stay blocked, whatever you tick, and **Issues** names what the screen tried to reach.
+The list is a reading of the code, not a guarantee, because code can hide what it does. That is also true of **Uses nothing new**. Below the list, the card says where the network of the screen is open to. You can [close the network of the screen](#when-the-screen-tries-to-reach-another-computer). Then the question says which addresses stay blocked, whatever you tick, and **Issues** names what the screen tried to reach.
 
 ![A finished draft with its summary, which waits for Save or Discard](images/assistant.png)
 
@@ -358,6 +358,19 @@ One window changes a file at a time. While somebody else drags or an assistant w
 | Studio is disconnected                                | Check the terminal where it was started. Start it again if it has ended. Values that you type in Properties meanwhile are saved then, but not those under **Style sheet**. If somebody else changed the same property or text, Studio lists what it could not save, and you can copy it |
 | The terminal says that another edit server is running | Only one Studio can run for a project. Use the one that is open, or end it                                                                                                                                                                                                              |
 | “The screen does not load”                            | The browser does not open `screen.localhost`. Try Chrome                                                                                                                                                                                                                                |
+
+### When the screen tries to reach another computer
+
+**Network** in the bottom bar says where the code of the screen may go: everywhere, only to this app, or to the hosts of a list. It is a setting of the project, so your choice is written to `nox-studio.config.ts` and holds for everybody who works on it.
+
+Unless it is open, a notice asks when the screen tries to reach another computer:
+
+- **Allow this host** — Lets the screen reach it, and loads the screen again. Choose it for the backend of your app, its fonts or its pictures. With several hosts, tick those that you know.
+- **Keep blocked** — Leaves it blocked and does not ask again in this tab. **Issues** keeps it in the list, with **Ask again** and **Allow this host**.
+- **A name in two spellings** — Some letters look like others. Compare the name in brackets, and keep it blocked if you do not know it.
+- **This request comes after code by the assistant was run** — The code of the assistant could be what asks. Studio wants a second yes.
+
+If Studio cannot edit the file, it shows the lines to paste. The screen follows as soon as you save them.
 
 ## Shortcuts
 

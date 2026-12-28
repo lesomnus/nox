@@ -6,7 +6,7 @@ import { noxStudio } from "./vite";
 import { slashes } from "./vite/components";
 import { base, packageRoot as workspace } from "./vite/config";
 import { LiveApp } from "./vite/live-app";
-import { networkFrom } from "./vite/network";
+import { ScreenNetwork } from "./vite/screen-network";
 import { findScreens } from "./vite/screens";
 import { wantsTailwind } from "./vite/tailwind-setting";
 
@@ -64,7 +64,10 @@ export default defineConfig(async () => ({
       app: process.env.NOX_STUDIO_TYPES === "off" ? undefined : await openApp(),
       ownNox: true,
       stateDir,
-      network: networkFrom(),
+      // The tests have one of their own.
+      network: await ScreenNetwork.open(
+        process.env.NOX_STUDIO_CONFIG_DIR || workspace,
+      ),
       executionPolicy: executionPolicy(process.env.NOX_STUDIO_EXECUTION_POLICY),
     }),
   ],

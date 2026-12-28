@@ -10,6 +10,7 @@ import { ChangeCard } from "./agent/change-card";
 import { FollowChange } from "./agent/follow-change";
 import { Canvas } from "./canvas/canvas";
 import { ContextMenu } from "./canvas/context-menu";
+import { NetworkNotice } from "./canvas/network-notice";
 import { ProblemNotice } from "./canvas/problem-notice";
 import { dom } from "./canvas/dom";
 import { watchPopups } from "./canvas/focus";
@@ -147,6 +148,7 @@ export function Studio() {
             <div className="canvas-top">
               <ComponentPath />
               <AwayNotice />
+              <NetworkNotice />
               <ClosedNotice />
               <StuckNotice />
               <ProblemNotice />

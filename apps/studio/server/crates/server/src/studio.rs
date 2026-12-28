@@ -618,7 +618,12 @@ impl Core {
                 self.end_session(&actor.id, "closed");
                 Ok(json!({}))
             }
-            Request::StateRead(_) => Ok(self.state()),
+            Request::StateRead(_) => {
+                let mut state = self.state();
+                // Whose key this is, for a program that got a request with one.
+                state["session"] = json!(actor.id);
+                Ok(state)
+            }
             Request::WorkspaceList(_) => {
                 let (files, truncated) = self.workspace.list();
                 Ok(json!({ "files": files, "truncated": truncated }))
