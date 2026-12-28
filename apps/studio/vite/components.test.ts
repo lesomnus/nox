@@ -54,13 +54,16 @@ export const Context = { Provider: 1 };
   note?: string;
   /** @default "Said" */
   title?: string;
+  open?: boolean; label?: string; at2?: number;
 }): Element {
   const { most = LIMITS.most, mark = MARK, loose = LOOSE.mark } = rest;
+  use(rest.open ?? true, rest.label || MARK, rest.at2 ?? Date.now());
   return null as never;
 });
 import type { Element } from "../react";
 import { LIMITS, LOOSE, MARK } from "../limits";
 declare function memo<T>(it: T): T;
+declare function use(...all: unknown[]): void;
 `,
   "src/limits.ts": `const LEAST = 4;
 export const LIMITS = { least: LEAST, most: LEAST * 2 } as const;
@@ -214,6 +217,9 @@ it("tells from the code what a component gives its props", async () => {
     ["loose", true],
     ["note", "Hi"],
     ["title", "Said"],
+    ["open", true],
+    ["label", "*!"],
+    ["at2", true],
   ]);
 });
 

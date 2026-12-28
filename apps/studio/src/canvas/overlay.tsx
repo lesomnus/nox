@@ -57,6 +57,7 @@ import {
   isGapLocked,
   HOLD_MS,
   sizeName,
+  itemsIn,
   slotAt,
   spacingOf,
   startResize,
@@ -488,8 +489,8 @@ function InsertButtons({ layer }: { layer: Layer }) {
   const layers = useStudio(layersOf);
   const own = nodeOf(layer.id);
   const node = own && holderIn(own);
-  const children = node ? flowChildren(node) : [];
-  const rects = children.map((c) => c.rect);
+  const items = node ? itemsIn(layer, node) : [];
+  const rects = items.map((c) => c.rect);
   const axis = node ? flowAxis(node) : "y";
   const lines =
     node && rects.length
@@ -524,7 +525,6 @@ function InsertButtons({ layer }: { layer: Layer }) {
   }
   // Between the rows of a grid or of wrapped children there is no single place for a line.
   if (!rects.length || flowLines(rects, axis).length > 1) return null;
-  const nodes = children.map((c) => c.node);
   const outer = place(box);
   return lines.map((at, position) => {
     if (lines.length > MANY && !near(position)) return null;
@@ -557,7 +557,7 @@ function InsertButtons({ layer }: { layer: Layer }) {
         onClick={() =>
           openInsert({
             parent: layer.id,
-            index: slotAt(layer, nodes, position),
+            index: slotAt(layer, items, position),
           })
         }
       >
@@ -716,8 +716,9 @@ function placeLine(drag: Drag | undefined): Rect | undefined {
   const node = nodeOf(current(parent, drag.at));
   if (!node) return;
   const ids = skip.map((id) => current(id, drag.at));
-  const rects = flowChildren(node)
-    .filter((c) => !ids.includes(c.node.id ?? ""))
+  const layer = getState().model.layers.find((l) => l.id === node.id);
+  const rects = (layer ? itemsIn(layer, node) : flowChildren(node))
+    .filter((c) => !ids.includes(c.node?.id ?? ""))
     .map((c) => c.rect);
   return rects.length
     ? flowLine(node, rects, flowAxis(node), Math.min(position, rects.length))

@@ -9,9 +9,13 @@ What comes after the last tag. Move it into the notes of the next version.
 - **Properties that take any names** — A property of your own component such as `Record<string, number>` gets members in the inspector. Type a name to add one.
 - **Marks for changes in other files** — A draft that changes something inside of a component, or a rule of a style sheet, has marks on the layers that look different by it. A click opens the component at the change, or shows the rule. What no layer can show is told in words.
 - The canvas brings the layer into view that a request changed, if it is a single one.
+- **Avatar and name** — An arrangement for the first cell of a members table. `/` finds it as "avatar" and "member".
 
 ## Fixed
 
+- Text next to elements has a place like they do. Insert, drag, the arrow keys and Ctrl+[ put an avatar in front of the text of a table cell. Where an element cannot change places, Studio says why.
+- The inspector shows what applies because of `props.label ?? "New"` and `props.look || "solid"` in your own component, as it does for a default in its parameters.
+- A screen that cannot run, such as one with a wrong import, can be edited. Layers, properties and Tidy follow the file, and Studio says at the top of the canvas that the screen does not run and why.
 - Undo is no longer offered for a step in a file that was deleted since. Studio says so instead.
 - "Make a property…" on a use of your own component says why it has nothing to offer.
 - A handler that Interaction shows is no longer listed a second time under Behavior.

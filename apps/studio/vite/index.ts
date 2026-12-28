@@ -3,7 +3,12 @@ import { existsSync, realpathSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { join, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
-import { normalizePath, type Plugin, type ViteDevServer } from "vite";
+import {
+  normalizePath,
+  type ErrorPayload,
+  type Plugin,
+  type ViteDevServer,
+} from "vite";
 import { AGENT_PREFIX, handleAgent } from "../agent/http";
 import { AgentRunner } from "../agent/runner";
 import { hearLastChange } from "./last-change";
@@ -16,6 +21,7 @@ import { findImporter } from "./links";
 import { infoOf, type LiveApp } from "./live-app";
 import { separateOrigins } from "./origins";
 import { APP_EVENT } from "../src/client/version";
+import { IMPORT_EVENT } from "../src/frame/protocol";
 import { JSX_SOURCE, WorkingFiles } from "./preview";
 import { PreviewStates } from "./preview-states";
 import { PAGE, Prebuilt } from "./prebuilt";
@@ -88,6 +94,29 @@ const frame = normalizePath(
 const runtime = fileURLToPath(
   new URL("../src/frame/jsx-dev-runtime.ts", import.meta.url),
 );
+
+/**
+ * Vite puts an error in front of every page that it serves. That a module has a wrong import is
+ * only for the frame that asked for it, because Studio says so next to the canvas, where one can
+ * go on.
+ */
+function quietImports(
+  { environments }: ViteDevServer,
+  refused: (id: string) => void,
+) {
+  const { hot } = environments.client;
+  const send = hot.send.bind(hot) as (...args: unknown[]) => void;
+  hot.send = (...args: unknown[]) => {
+    const [said] = args as [Partial<ErrorPayload> | string];
+    const isImport =
+      typeof said === "object" &&
+      said.type === "error" &&
+      said.err?.plugin === "vite:import-analysis";
+    if (!isImport) return send(...args);
+    if (said.err?.id) refused(said.err.id);
+    send({ type: "custom", event: IMPORT_EVENT, data: { err: said.err } });
+  };
+}
 
 /** Runs the edit server next to Vite and previews its working documents. */
 export function noxStudio({
@@ -237,6 +266,7 @@ export function noxStudio({
     },
     async configureServer(vite) {
       root = vite.config.root;
+      quietImports(vite, (id) => files?.refused(id));
       if (app?.writesClasses) {
         const { DraftClasses } = await import("./draft-classes");
         classes = await DraftClasses.open(

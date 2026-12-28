@@ -31,6 +31,8 @@ export function wordsFor(c: Capability) {
     case "code":
       if (unclear === "unreadable")
         return "Has a syntax error, so Studio cannot tell what it does";
+      if (name === "URL.createObjectURL" && !unclear)
+        return "Makes a file in the browser";
       return unclear === "elsewhere"
         ? `Runs code that this list cannot read, with ${name}`
         : `Runs a text as code with ${name}`;
