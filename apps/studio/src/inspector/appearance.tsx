@@ -16,6 +16,7 @@ import {
 } from "../state/shorthand";
 import { setProps } from "../state/store";
 import { inheritedFor, type Inherited } from "./computed";
+import { Conditions, PairConditions } from "./conditions";
 import { Field, NumberField, reset, Row } from "./fields";
 import { isMixed } from "./merge";
 import { labelOf, spokenName } from "./sections";
@@ -215,6 +216,16 @@ function RadiusFields({ layer, find, field, show, inherited }: Part) {
           })}
         </div>
       )}
+      {each && (
+        <PairConditions
+          layer={layer}
+          fields={
+            isSet(base)
+              ? [base, ...longhands.filter(isSet)]
+              : longhands.filter((f) => f !== undefined)
+          }
+        />
+      )}
     </>
   );
 }
@@ -286,6 +297,7 @@ function ShadowFields({
           }
         />
       </Row>
+      <Conditions layer={layer} fields={[base]} />
       {parts && (
         <>
           <div className="field-pair">

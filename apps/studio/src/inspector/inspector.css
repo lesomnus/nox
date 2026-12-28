@@ -599,6 +599,21 @@
   line-height: 15px;
   color: var(--studio-warning);
 }
+.field-conditions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 6px;
+  margin: 0 0 4px 84px;
+  font-size: 11px;
+  line-height: 15px;
+  color: var(--ui-muted);
+}
+.field-conditions p {
+  flex-basis: 100%;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
 .field-pair .field-reason {
   margin-left: 0;
 }
