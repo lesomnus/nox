@@ -22,6 +22,7 @@ What comes after the last tag. Move it into the notes of the next version.
 
 ## Changed
 
+- An arrow key that cannot move the selected layer says why.
 - In Layers, a layer that code decides something about is marked with `< >`. The lock is for layers that you lock.
 - To make a new component, the assistant asks for the whole file by itself, in one step.
 - A request for more permissions lists only what is new.
