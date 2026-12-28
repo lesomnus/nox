@@ -13,6 +13,9 @@ use crate::studio::{Failure, Outcome, Studio, list};
 use crate::tools::{self, Part};
 
 pub const SCOPE: &str = "studio_request_scope";
+/// It asks for the whole file by itself if it makes a component.
+pub const EDIT: &str = "studio_edit";
+pub const NOT_ANSWERED: &str = "scope_not_answered";
 const POLL: Duration = Duration::from_millis(300);
 
 /// Asks for a wider scope and returns once somebody answered, or with why it could not ask.
@@ -29,6 +32,17 @@ pub async fn ask(studio: &Arc<Studio>, arguments: &Value) -> Option<Outcome<Vec<
         return Some(outcome);
     }
     Some(answer(studio, &arguments["task"]).await)
+}
+
+/// Edits, for as long as the person thinks about a question that the edit has led to.
+pub async fn edit(studio: &Arc<Studio>, arguments: &Value) -> Option<Outcome<Vec<Part>>> {
+    loop {
+        studio.touch();
+        match tools::call(studio, EDIT, arguments).await? {
+            Err(failure) if failure.code == NOT_ANSWERED => {}
+            outcome => return Some(outcome),
+        }
+    }
 }
 
 fn view_of(parts: &[Part]) -> Value {

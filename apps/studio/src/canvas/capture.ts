@@ -1,6 +1,11 @@
 import type { StudioClient } from "../client";
-import type { CaptureRequested } from "../client/protocol";
-import { isExpanded, openable, type Captured } from "../frame/protocol";
+import type { CaptureRequested, Layout } from "../client/protocol";
+import {
+  isExpanded,
+  openable,
+  type Captured,
+  type LayoutProblems,
+} from "../frame/protocol";
 import { getState, nameOf, subscribe } from "../state/store";
 import { pathTo } from "../state/tree";
 import { dom } from "./dom";
@@ -45,6 +50,11 @@ const LATE =
   "The browser does not show the current version. The screen may have a problem, which studio_preview tells.";
 const names = (given: unknown) =>
   Array.isArray(given) ? given.map(String).slice(0, NAMES_MAX) : [];
+const problemsOf = ({ past, broken, over }: LayoutProblems) => ({
+  past: names(past),
+  broken: names(broken),
+  over: names(over),
+});
 
 /** Pictures at other widths come one after another, because they share a frame. */
 let line: Promise<unknown> = Promise.resolve();
@@ -111,9 +121,44 @@ async function take(
   linkNow: () => FrameLink | null,
   frame: number,
   node: string | undefined,
-  { of, copied, classes, wanted }: Options,
+  { copied, classes, ...options }: Options,
   open: string[] = [],
 ) {
+  const asked = { width: frame, node, classes, open };
+  const { picture, problem, revision } = await ask(
+    linkNow,
+    asked,
+    options,
+    copied,
+  );
+  if (!picture) throw new Error(problem || "The screen could not be drawn.");
+  if (!isPicture(picture)) throw new Error("The screen sent no picture.");
+  const { data, width, height, cut } = picture;
+  const used = linkNow()?.wasUsed;
+  return {
+    ...{ data, width, height, cut: !!cut, frame, revision },
+    ...problemsOf(picture),
+    unstyled: names(picture.unstyled),
+    ...(used && { used }),
+  };
+}
+/** What the frame on the canvas finds wrong with its layout, as wide as the person has it. */
+async function layoutNow(wanted: () => void): Promise<Layout> {
+  const frame = Math.round(getState().frameWidth);
+  const asked = { width: frame, layout: true };
+  const answer = await ask(() => dom.link, asked, { wanted });
+  const { layout, problem, revision } = answer;
+  if (!layout) throw new Error(problem || "The screen did not answer.");
+  return { ...problemsOf(layout), frame, revision };
+}
+/** Asks a frame once it shows the version. */
+async function ask(
+  linkNow: () => FrameLink | null,
+  asked: Parameters<FrameLink["capture"]>[0],
+  { of, wanted }: Options,
+  copied?: () => void,
+) {
+  const { width: frame } = asked;
   // A page that has to load again for a change starts over, and so does the picture.
   for (let left = 3; left; left--) {
     await until(() => {
@@ -134,21 +179,8 @@ async function take(
         snapshot.rendered
       );
     }, LATE);
-    const message = await linkNow()!.capture(
-      { width: frame, node, classes, open },
-      copied,
-    );
-    if (!message) continue;
-    const { picture, problem, revision } = message;
-    if (!picture) throw new Error(problem || "The screen could not be drawn.");
-    if (!isPicture(picture)) throw new Error("The screen sent no picture.");
-    const { data, width, height, cut } = picture;
-    const [past, unstyled] = [names(picture.past), names(picture.unstyled)];
-    const used = linkNow()?.wasUsed;
-    return {
-      ...{ data, width, height, cut: !!cut, past, frame, revision, unstyled },
-      ...(used && { used }),
-    };
+    const message = await linkNow()!.capture(asked, copied);
+    if (message) return message;
   }
   throw new Error("The screen loads again and again.");
 }
@@ -188,18 +220,23 @@ export function answerCaptures(client: StudioClient) {
         throw new Error(
           `Studio shows ${nameOf(file)}, so there is no picture of ${nameOf(wanted ?? "the other file")}.`,
         );
+      const wantedNow = () => {
+        const now = client.state?.tasks.find((t) => t.id === task);
+        if (!now || !isActive(now)) throw new Error("The agent was stopped.");
+      };
       const { outdated, classes, scanned } = await draftOn(file, task, seq);
+      if (asked.layout) {
+        const layout = await layoutNow(wantedNow);
+        await client.call("capture.resolve", { capture, layout });
+        return;
+      }
       const picture = await captureScreen(
         asked.width ?? undefined,
         asked.node ?? undefined,
         {
           classes,
           show: asked.show ?? undefined,
-          wanted: () => {
-            const now = client.state?.tasks.find((t) => t.id === task);
-            if (!now || !isActive(now))
-              throw new Error("The agent was stopped.");
-          },
+          wanted: wantedNow,
         },
       );
       // Tailwind will have the CSS once the file is saved, and until then the screen looks wrong.

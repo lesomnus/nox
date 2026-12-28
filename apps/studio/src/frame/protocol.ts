@@ -272,17 +272,26 @@ export type ToFrame =
       classes?: string[];
       /** Layers to keep open until the picture is taken. */
       open?: string[];
+      /** Only what the page finds wrong with its layout, and no picture. */
+      layout?: boolean;
     };
 
+/** Layers with a problem that the page can find by itself. */
+export type LayoutProblems = {
+  /** They go on past the right edge of the frame, where they are cut off. */
+  past?: string[];
+  /** A word goes on in the next line. */
+  broken?: string[];
+  /** They are larger than the room in the layer around them. */
+  over?: string[];
+};
 /** A PNG file in base64, with its size in pixels. */
-export type Captured = {
+export type Captured = LayoutProblems & {
   data: string;
   width: number;
   height: number;
   /** The page goes on below the picture. */
   cut: boolean;
-  /** Layers that go on past the right edge of the frame, where they are cut off. */
-  past?: string[];
   /** Classes in the picture without a rule. */
   unstyled?: string[];
 };
@@ -345,6 +354,8 @@ export type FromFrame =
       key: number;
       revision: string;
       picture?: Captured;
+      /** In place of a picture, if only that was asked for. */
+      layout?: LayoutProblems;
       problem?: string;
     }
   /** The revision is empty if no version could be loaded. */

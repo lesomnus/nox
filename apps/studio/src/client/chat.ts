@@ -118,6 +118,7 @@ type EventData =
       state: TaskState;
       execution: Execution;
       asksScope: boolean;
+      at?: number;
     }
   | { type: "text"; delta: string }
   /** What the agent thinks. It is no part of the answer. */
@@ -213,7 +214,23 @@ export type ChatTurn = {
   /** When the message was sent and when the work ended, for the time it took. */
   startedAt: number | null;
   endedAt: number | null;
+  /** How long the agent has waited for answers of the person, without the wait of now. */
+  waited: number;
+  /** Since when it waits for one. */
+  waitsSince: number | null;
 };
+
+/** How long the agent has worked by a moment, which does not count its waits for the person. */
+export const workedUntil = (
+  { startedAt, waited, waitsSince }: ChatTurn,
+  now: number,
+) => (startedAt === null ? null : (waitsSince ?? now) - startedAt - waited);
+
+/** Adds the end of a wait. */
+const answeredAt = ({ waited, waitsSince }: ChatTurn, at = waitsSince) => ({
+  waited: waitsSince === null ? waited : waited + (at! - waitsSince),
+  waitsSince: null,
+});
 
 /** Adds an event to the turns. */
 export function reduceChat(turns: ChatTurn[], event: ChatEvent): ChatTurn[] {
@@ -235,6 +252,8 @@ export function reduceChat(turns: ChatTurn[], event: ChatEvent): ChatTurn[] {
         thought: "",
         startedAt: event.at ?? null,
         endedAt: null,
+        waited: 0,
+        waitsSince: null,
       },
     ];
   }
@@ -257,7 +276,13 @@ function change(turn: ChatTurn, event: ChatEvent): ChatTurn {
         ? turn
         : { ...turn, status: event.status };
     case "task":
-      return { ...turn, task: event.task };
+      return {
+        ...turn,
+        task: event.task,
+        ...(!event.asksScope
+          ? answeredAt(turn, event.at)
+          : { waitsSince: turn.waitsSince ?? event.at ?? null }),
+      };
     case "text": {
       const last = parts.at(-1);
       if (last?.type !== "text")
@@ -312,6 +337,7 @@ function change(turn: ChatTurn, event: ChatEvent): ChatTurn {
         ),
         outcome: event.outcome,
         endedAt: event.at ?? null,
+        ...answeredAt(turn, event.at),
       };
     default:
       return turn;

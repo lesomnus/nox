@@ -274,6 +274,9 @@ pub struct CaptureRequest {
     pub width: Option<u32>,
     /// A node that is or is in something closed, such as a dialog, to open for the picture.
     pub show: Option<String>,
+    /// Only what the page can tell about its layout, without a picture.
+    #[serde(default)]
+    pub layout: bool,
 }
 
 #[derive(Debug, Deserialize)]
@@ -281,8 +284,25 @@ pub struct CaptureRequest {
 pub struct CaptureResolve {
     pub capture: String,
     pub picture: Option<Picture>,
+    pub layout: Option<Layout>,
     /// Why there is no picture.
     pub problem: Option<String>,
+}
+
+/// The layers with a problem that a page can find by itself.
+#[derive(Debug, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Layout {
+    pub revision: String,
+    /// The width of the frame.
+    pub frame: u32,
+    /// See `Picture`.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub past: Vec<String>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub broken: Vec<String>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub over: Vec<String>,
 }
 
 #[derive(Debug, Serialize, Deserialize)]
@@ -301,6 +321,12 @@ pub struct Picture {
     /// Layers that go on past the right edge of the frame, where they are cut off.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub past: Vec<String>,
+    /// Layers with a word that goes on in the next line.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub broken: Vec<String>,
+    /// Layers that are larger than the room that the layer around them has.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub over: Vec<String>,
     /// Files of the screen that the picture has in another version than the task.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub outdated: Vec<String>,
