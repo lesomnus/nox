@@ -1,5 +1,6 @@
 import { getState, setState, type Rect, type View } from "../state/store";
 import { isEmpty } from "../state/nesting";
+import { TALLEST } from "./mirror";
 import { dom, frameStarts, nodeOf, rectOf, toClient, union } from "./dom";
 
 export const minZoom = 0.1;
@@ -245,12 +246,21 @@ function revealAwaited() {
   if (dx || dy) panBy(dx, dy);
 }
 
+/** Whether something begins below the end of a page that is too tall for its frame. */
+export function isBeyond({ y }: Rect) {
+  const { shown = 0 } = dom.link?.height ?? {};
+  return shown >= TALLEST && y >= shown;
+}
+/** Where the canvas shows something, which is the end of the frame for what is beyond it. */
+export const shownPart = (rect: Rect): Rect =>
+  isBeyond(rect) ? { ...rect, y: dom.link!.height.shown, height: 0 } : rect;
+
 /** Pan just enough to bring a layer picked elsewhere into view. */
 export function reveal(id: string) {
   const node = nodeOf(id);
   const box = dom.viewport?.getBoundingClientRect();
   if (!node || !box) return;
-  const r = toClient(rectOf(node));
+  const r = toClient(shownPart(rectOf(node)));
   const margin = 32;
   const by = (start: number, end: number, min: number, max: number) =>
     end < min + margin || start > max - margin

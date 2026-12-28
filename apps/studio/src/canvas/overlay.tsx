@@ -69,7 +69,7 @@ import type { ClassRule } from "./class-rule";
 import { useSpacingRules } from "./spacing-rule";
 import { hintNow, put, say, useFollow } from "./follow";
 import { startGesture } from "./gesture";
-import type { FrameNode } from "./mirror";
+import { TALLEST, type FrameNode } from "./mirror";
 import { useNear } from "./near";
 import { pickAt } from "./pick";
 import { Placed, onScreen } from "./placed";
@@ -89,7 +89,7 @@ import {
   type Axis,
 } from "./spacing";
 import { TextEditor } from "./text-editor";
-import { selectionRect } from "./view";
+import { isBeyond, selectionRect, shownPart } from "./view";
 
 /** Overlays are laid out in screen pixels so strokes stay sharp at any zoom. */
 function useScreenRect() {
@@ -843,15 +843,27 @@ function Echoes() {
   const frame = useStudio((s) => s.frame);
   const selection = useStudio((s) => s.selection);
   const frames = useStudio((s) => s.frames);
-  return frames.flatMap((_, i) =>
-    i === frame
-      ? []
-      : selection.flatMap((id) =>
-          nodesOf(id, i).map((node, j) => (
-            <Placed key={`${i} ${id} ${j}`} on={node} className="twin echo" />
-          )),
-        ),
-  );
+  const starts = frameStarts(frames);
+  return frames.flatMap((width, i) => {
+    if (i === frame) return [];
+    /** What is wider than its frame does not reach into the next one. */
+    const within = (node: FrameNode): Rect => {
+      const at = rectOf(node);
+      const left = Math.max(at.x, starts[i]);
+      const right = Math.min(at.x + at.width, starts[i] + width);
+      return { ...at, x: left, width: Math.max(0, right - left) };
+    };
+    return selection.flatMap((id) =>
+      nodesOf(id, i).map((node, j) => (
+        <Placed
+          key={`${i} ${id} ${j}`}
+          on={node}
+          area={() => within(node)}
+          className="twin echo"
+        />
+      )),
+    );
+  });
 }
 
 export function Overlay({ alt }: { alt: boolean }) {
@@ -874,6 +886,8 @@ export function Overlay({ alt }: { alt: boolean }) {
   const copies = selected ? nodesOf(selected.id) : [];
   const node = copies[instance] ?? copies[0];
   const box = several ? selectionRect() : node && rectOf(node);
+  // The frame ends before it, so an outline would be around nothing.
+  const cut = box && !several && isBeyond(box);
   const over =
     hovered && !selection.includes(hovered.id) && !drag && !editing
       ? nodeOf(hovered.id)
@@ -948,9 +962,22 @@ export function Overlay({ alt }: { alt: boolean }) {
               </Placed>
             </>
           )}
+          {selected && cut && (
+            <Placed
+              className="beyond"
+              role="note"
+              area={() => shownPart(node ? rectOf(node) : box)}
+            >
+              <span>
+                {nameOfLayer(selected)} is below what Studio draws (
+                {TALLEST.toLocaleString("en")} px)
+              </span>
+            </Placed>
+          )}
           {selected &&
             node &&
             box &&
+            !cut &&
             !several &&
             !moving &&
             editing?.id !== selected.id && (

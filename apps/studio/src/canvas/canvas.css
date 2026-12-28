@@ -860,6 +860,17 @@
 .overlay:has(.drop-target) :is(.size-badge, .handle) {
   visibility: hidden;
 }
+.beyond > span {
+  position: absolute;
+  left: 0;
+  top: 8px;
+  padding: 4px 8px;
+  border-radius: 5px;
+  background: var(--studio-accent-strong);
+  color: var(--studio-on-accent);
+  font: 500 11px/16px var(--ui-font-sans);
+  white-space: nowrap;
+}
 .echo {
   opacity: 0.6;
 }
