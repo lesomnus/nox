@@ -1177,7 +1177,7 @@ impl<'a> Document<'a> {
             let is_new = |number: &usize| fresh.contains(starts[*number]);
             tidy.extend((0..starts.len()).filter(is_new));
         }
-        for _ in 0..8 {
+        for _ in 0..32 {
             let mut changes = after.tidy().arrange(&tidy, &long);
             if changes.is_empty() {
                 break;
@@ -2391,7 +2391,8 @@ impl<'a> Document<'a> {
             let group = self.siblings(container);
             if let Some(from) = from.filter(|_| group.len() > container.slots.len()) {
                 let to = if to > from { to - 1 } else { to };
-                return Ok(Edited::reorder(&self.source, &group, from, to));
+                let edited = Edited::reorder(&self.source, &group, from, to);
+                return Ok(edited.touching(vec![container.range.start]));
             }
         } else {
             self.can_hold(Some(self.elements[to]), &self.placed(layer))?;
@@ -3249,7 +3250,10 @@ impl<'a> Document<'a> {
             group.iter().position(|range| *range == slot.range)
         };
         match (position(self.element(layer)), position(destination)) {
-            (Some(from), Some(to)) => Ok(Edited::reorder(&self.source, &group, from, to)),
+            (Some(from), Some(to)) => {
+                let edited = Edited::reorder(&self.source, &group, from, to);
+                Ok(edited.touching(vec![self.parsed.elements[parent].range.start]))
+            }
             _ => Err(APART),
         }
     }

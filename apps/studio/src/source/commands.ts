@@ -183,7 +183,7 @@ function arrange(
     starts.forEach((at, i) => {
       if (range.start <= at && at < range.end) tidy.push(i);
     });
-  for (let round = 0; round < 8; round++) {
+  for (let round = 0; round < 32; round++) {
     const { starts, arrange } = after.tidy();
     const at = (numbers: number[]) => new Set(numbers.map((i) => starts[i]));
     const changes = arrange(at(tidy), at(long));

@@ -207,11 +207,22 @@ pub enum Context {
     List,
     /// Code after which an element of several lines goes in parentheses.
     Prefix,
-    /// The same, even for an element of one line.
-    Callback,
+    /// The same, even for an element of one line, with the call that has it if that can break.
+    Callback(Option<Passed>),
     /// A condition, with its index.
     Condition(usize),
     Other,
+}
+
+/// A call in braces whose only argument is a function that returns an element.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Passed {
+    pub braces: usize,
+    pub call: Range,
+    /// Where the name of the function that is called ends.
+    pub open: usize,
+    /// Where the argument starts.
+    pub start: usize,
 }
 
 /// The type of the props of a component.
@@ -1027,7 +1038,8 @@ enum Code {
     Parentheses,
     /// An array or a call.
     List,
-    Call,
+    /// With where the name ends, if that is all in front of the only argument.
+    Call(Option<usize>),
     Chain,
     /// A return or a declaration.
     Prefix,
@@ -1195,6 +1207,28 @@ fn handler(function: &ArrowFunctionExpression) -> Option<Handler> {
     })
 }
 
+/// Where the name of a call ends, if its only argument is a function without a type of its own.
+fn opening(call: &CallExpression) -> Option<usize> {
+    fn is_name(expression: &Expression) -> bool {
+        match expression {
+            Expression::Identifier(_) => true,
+            Expression::StaticMemberExpression(it) => is_name(&it.object),
+            _ => false,
+        }
+    }
+    let [argument] = call.arguments.as_slice() else {
+        return None;
+    };
+    let is_plain = !call.optional
+        && call.type_arguments.is_none()
+        && is_name(&call.callee)
+        && matches!(
+            argument.as_expression(),
+            Some(Expression::ArrowFunctionExpression(it)) if it.return_type.is_none()
+        );
+    is_plain.then(|| call.callee.span().end as usize)
+}
+
 /// A name, or a property of one.
 fn is_path(expression: &Expression) -> bool {
     match expression {
@@ -1340,25 +1374,36 @@ impl Reader<'_> {
         while let Some(frame) = frames.next_if(|f| f.code == Code::Parentheses) {
             outer = frame.range;
         }
-        let mut next = || frames.next().map_or(Code::Other, |f| f.code);
-        let context = match next() {
+        let mut frame = || {
+            frames
+                .next()
+                .map_or((Code::Other, outer), |f| (f.code, f.range))
+        };
+        let (code, function) = frame();
+        let context = match code {
             Code::Element => Context::Element,
-            Code::List | Code::Call => Context::List,
+            Code::List | Code::Call(_) => Context::List,
             Code::Prefix | Code::Return => Context::Prefix,
-            Code::Logical(right) if right == outer.start && next() == Code::Braces => {
+            Code::Logical(right) if right == outer.start && frame().0 == Code::Braces => {
                 Context::Prefix
             }
             Code::Condition(index) => Context::Condition(index),
             Code::Arrow(body) if body == outer.start => {
-                let is_argument = next() == Code::Call;
-                let mut around = next();
+                let (called, call) = frame();
+                let (mut around, mut braces) = frame();
                 if around == Code::Chain {
-                    around = next();
+                    (around, braces) = frame();
                 }
-                if is_argument && around == Code::Braces {
-                    Context::Callback
-                } else {
-                    Context::Prefix
+                match called {
+                    Code::Call(open) if around == Code::Braces => {
+                        Context::Callback(open.map(|open| Passed {
+                            braces: braces.start,
+                            call,
+                            open,
+                            start: function.start,
+                        }))
+                    }
+                    _ => Context::Prefix,
                 }
             }
             _ => Context::Other,
@@ -1455,7 +1500,7 @@ impl<'a> Visit<'a> for Reader<'_> {
             AstKind::JSXExpressionContainer(_) | AstKind::JSXSpreadChild(_) => Code::Braces,
             AstKind::ParenthesizedExpression(_) => Code::Parentheses,
             AstKind::ArrayExpression(_) => Code::List,
-            AstKind::CallExpression(_) => Code::Call,
+            AstKind::CallExpression(it) => Code::Call(opening(it)),
             AstKind::ChainExpression(_) => Code::Chain,
             AstKind::ReturnStatement(_) => Code::Return,
             AstKind::VariableDeclarator(_)

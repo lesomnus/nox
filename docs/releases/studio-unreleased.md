@@ -31,5 +31,6 @@ What comes after the last tag. Move it into the notes of the next version.
 - A property that "Make a property…" gives your own component has its choices and tokens at once, also in a draft of the assistant. Before, the assistant could only set one with a text until you had saved.
 - An edit that could not be saved is named, and stays on the screen until you dismiss it, make the same change again, or the file has it anyway. That is also so for a choice or an action whose layer is gone by the time that another window is done. Before, the next edit of something else took the notice away.
 - While another window has the file, a choice from a menu or a switch waits as long as it takes, like a value that you type. The field and the status bar say what waits, with a way to cancel it, and the browser asks before you close the window. Before, Studio dropped it after four seconds. Delete, Duplicate, Wrap and the like wait in the same way.
+- An element in `orders.map(…)` and a value in braces keep the layout of Prettier when an edit leaves them without room on their line, or gives it back.
 - "Take back" on an element whose classes a draft changed takes back those classes only.
 - A component of the same file takes something inside as soon as its source has `children`. Before, it could land next to the component while Studio still read the types of the app.
