@@ -21,7 +21,7 @@ export function flowChildren(parent: FrameNode) {
 }
 export function flowAxis(node: FrameNode): Axis {
   const { display, direction } = node.look;
-  if (display.includes("grid")) return "x";
+  if (display.includes("grid") || display === "table-row") return "x";
   if (display.includes("flex")) return direction.startsWith("row") ? "x" : "y";
   // An element on the line of a text.
   const isBeside = (child: FrameNode, text: Box) =>

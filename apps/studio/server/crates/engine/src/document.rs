@@ -792,7 +792,13 @@ impl<'a> Document<'a> {
         let prop = held.and_then(|(parent, held)| parent.attributes[held.attribute].name());
         let is_removable = place.is_none() && held.is_none() && self.branch(element).is_some();
         let container = match component {
-            Some(component) => component.container,
+            // A line of text has places as soon as something stands among the text.
+            Some(component) => {
+                component.container
+                    || (matches!(origin, Origin::Html(_))
+                        && component.text
+                        && element.elements().next().is_some())
+            }
             None => {
                 !is_drawing
                     && (is_fragment
