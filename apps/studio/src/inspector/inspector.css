@@ -672,13 +672,14 @@
   font-size: 11px;
   line-height: 15px;
 }
-.field-waits > span {
+.field-waits > span:first-child {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.field-waits > button {
+.field-waits > [role="button"] {
   flex: none;
+  cursor: pointer;
   padding: 0 4px;
   border: 0;
   border-radius: 3px;
@@ -687,8 +688,13 @@
   font: inherit;
   text-decoration: underline;
 }
-.inspector-fields[data-locked]:enabled .field[data-waiting] {
+.inspector-fields[data-locked]:enabled .field[data-waiting],
+.inspector-fields:disabled:has(.field[data-waiting]) {
   opacity: 1;
+}
+.inspector-fields:disabled .field[data-waiting] ~ .field:not([data-waiting]),
+.inspector-fields:disabled .field:not([data-waiting]):has(~ [data-waiting]) {
+  opacity: 0.6;
 }
 .inspector-fields[data-locked] label {
   pointer-events: none;

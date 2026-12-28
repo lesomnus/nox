@@ -43,7 +43,6 @@ import {
   isLocked,
   cancelChoice,
   holderOf,
-  isHeldByAgent,
   isWaiting,
   notify,
   setEach,
@@ -164,14 +163,22 @@ export function Row({
       {waiting && (
         <p className="field-waits" title="It is saved once the file is free.">
           <span>Waiting for {waiting.on}…</span>
-          <button
-            type="button"
+          {/* Not a button element, which would be disabled with the fields around it. */}
+          <span
+            role="button"
+            tabIndex={0}
             data-nox-focus-ring=""
             aria-label={`Cancel the change of ${label}`}
             onClick={waiting.cancel}
+            onKeyDown={(e) => {
+              if (e.key !== "Enter" && e.key !== " ") return;
+              e.preventDefault();
+              e.stopPropagation();
+              waiting.cancel();
+            }}
           >
             Cancel
-          </button>
+          </span>
         </p>
       )}
     </div>
@@ -351,7 +358,7 @@ export function useLeaving(finish: () => void) {
 }
 
 /**
- * Properties that nobody can change while an agent has the file. The field that has the focus
+ * Properties that nobody can change while somebody else has the file. The field that has the focus
  * stays as it is, because a disabled one would lose it, and the next keys would be shortcuts.
  */
 export function Editable({
@@ -361,15 +368,17 @@ export function Editable({
   className?: string;
   children: ReactNode;
 }) {
-  // For another window everything waits, and one that waits already can still be cancelled.
-  const closed = useStudio((s) => isHeldByAgent(s) && !s.choices.length);
+  const closed = useStudio((s) => s.heldLong);
   const [inside, setInside] = useState(false);
   return (
     <fieldset
       className={className}
       disabled={closed && !inside}
       data-locked={closed || undefined}
-      onFocus={() => setInside(true)}
+      onFocus={(e) => {
+        // Cancelling what waits opens nothing.
+        if (!e.target.closest(".field-waits")) setInside(true);
+      }}
       onBlur={(e) => {
         // The window can lose the focus as well, and the field gets it back with it.
         if (document.activeElement !== e.target) setInside(false);

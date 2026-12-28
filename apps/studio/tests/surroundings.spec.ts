@@ -108,6 +108,7 @@ test("a message about another window ends when that is done", async ({
   await page.locator(".viewport").focus();
   await page.keyboard.press("Delete");
   await expect(status(studio)).toContainText("is editing this file");
+  await expect(status(studio)).toContainText("waits until that is done");
   await second.keyboard.press("Escape");
   await second.mouse.up();
   await expect(status(studio)).toHaveText("", { timeout: 2000 });

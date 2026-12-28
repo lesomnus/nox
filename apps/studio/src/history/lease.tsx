@@ -27,6 +27,7 @@ export function EditorBadge() {
   const holder = useStudio(holderOf);
   const reviewing = useStudio(isReviewing);
   const why = useStudio(lockedBy);
+  const views = useStudio((s) => s.heldLong);
   const lost = useDisconnected();
   if (lost)
     return (
@@ -43,7 +44,10 @@ export function EditorBadge() {
         ? holder.task?.state === "submitted"
           ? "Waits for review"
           : `${holder.label} is editing`
-        : "View only";
+        : views
+          ? "View only"
+          : // What is done now waits for its turn.
+            `${holder.label} is editing`;
   return (
     <span
       className="editor-badge"

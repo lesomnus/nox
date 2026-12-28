@@ -87,7 +87,7 @@ export function StatusBar() {
           : reading
             ? "Reading the project’s components…"
             : actions.length && other
-              ? `Waiting for ${other}: ${actions.map((w) => w.said).join(", ")}`
+              ? `${other} is editing this file. ${actions.map((w) => w.said).join(", ")} ${actions.length > 1 ? "wait" : "waits"} until that is done.`
               : ""}
       </p>
       {actions.length > 0 && (

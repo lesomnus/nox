@@ -305,6 +305,8 @@ export type StudioState = Focus & {
   agentStopping?: boolean;
   /** Choices that are saved once nobody else has the file, oldest first. */
   choices: readonly Choice[];
+  /** Somebody else has the file for so long that this window is only for viewing. */
+  heldLong: boolean;
   /** Everything that waits for the file, in the order that it was done. */
   waits: readonly Wait[];
   /** Where the app wanted to go. The canvas stays. */
@@ -643,7 +645,7 @@ export function holderOf({ edit }: StudioState): Holder | undefined {
  * Whether an agent works on the open file. That can take minutes, and somebody has to decide about
  * what it wrote, while an edit in another window is done soon.
  */
-export const isHeldByAgent = (s: StudioState) => {
+const isHeldByAgent = (s: StudioState) => {
   const holder = isLocked(s) ? holderOf(s) : undefined;
   return holder?.kind === "ai" && !!holder.task;
 };
@@ -721,13 +723,13 @@ const back = () =>
     const stop = subscribe(() => state.edit.connected && end());
     const late = setTimeout(end, (lost ?? Date.now()) + BLIP_MS - Date.now());
   });
-/** Whether another window has the file. Nobody knows that without the server. */
+/** Whether another window has the file for a moment. Nobody knows that without the server. */
 const comesFree = () =>
-  isLocked(state) && !isHeldByAgent(state) && state.edit.connected;
+  isLocked(state) && !state.heldLong && state.edit.connected;
 /**
- * Does something to layers once another window is done, however long that takes, or once a lost
- * connection is back. `act` gets their IDs of then, and `said` names it. Undefined if there is
- * nothing to wait for.
+ * Does something to layers once another window is done, or once a lost connection is back. What was
+ * done before this window became view only waits for as long as it takes. `act` gets their IDs of
+ * then, and `said` names it. Undefined if there is nothing to wait for.
  */
 function onceFree(
   ids: readonly string[],
@@ -887,6 +889,24 @@ export function leaveWaiting(text?: () => unknown) {
   return isHeld();
 }
 
+/** Somebody who has the file for longer than this is not done in a moment. */
+const LONG_MS = 4000;
+let long: ReturnType<typeof setTimeout> | undefined;
+/** Finds out who will not be done in a moment. What waits already is kept. */
+function followHolder() {
+  if (!state) return;
+  const held = isLocked(state);
+  if (!held || isHeldByAgent(state)) {
+    clearTimeout(long);
+    long = undefined;
+    if (state.heldLong !== held) setState({ heldLong: held });
+  } else
+    long ??= setTimeout(() => {
+      if (isLocked(state)) setState({ heldLong: true });
+    }, LONG_MS);
+}
+listeners.add(followHolder);
+
 /** Runs commands once nobody else has the file. Several that wait are one step. */
 function choose(next: Choice): Promise<boolean> {
   const { choices } = state;
@@ -958,9 +978,9 @@ export function runChoice(
 ) {
   const { at = state.model.revision } = options;
   if (!isLocked(state) || leaving) return run(command, options);
-  if (!isHeldByAgent(state) || state.choices.length)
+  if (!state.heldLong)
     return choose({ commands: [command].flat(), at, options });
-  // The menu was opened before the agent began. A message that goes away would not be enough.
+  // The menu was opened before this window became view only. A message that goes away would not be enough.
   session.refuse(flat(command), at, lockedBy(state)!);
   return Promise.resolve(false);
 }
@@ -1336,7 +1356,7 @@ export function replaceScreen(
   picks++;
   // The same file goes on, with what is still on its way to it.
   const same = state.model.file === shown.file;
-  const { choices } = state;
+  const { choices, heldLong } = state;
   state = {
     ...state,
     ...stateOf(viewed(shown, { component }), source, component),
@@ -1356,6 +1376,7 @@ export function replaceScreen(
     staged: undefined,
     notice: undefined,
     choices: same ? choices : [],
+    heldLong: same && heldLong,
     away: undefined,
     blocked: same ? state.blocked : [],
   };
@@ -1394,6 +1415,7 @@ export function showScreen({ model: shown, source }: ScreenVersion) {
       trail: [],
       pick: 0,
       choices: [],
+      heldLong: false,
       waits: [],
       blocked: [],
       previewStates: {},
@@ -2413,6 +2435,7 @@ export function startRename(id: string, canvas = false) {
     return notify(
       `A use of ${layer.name} is called like its component. Its own properties tell it from others.`,
     );
+  if (state.heldLong && denied()) return;
   if (nameField(layer)?.locked)
     return notify("Code decides this layer's properties, so it has no name.");
   const { left } = state.panels;

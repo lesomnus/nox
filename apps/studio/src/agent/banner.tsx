@@ -25,6 +25,7 @@ const who = ({ label }: Holder) => label;
 export function HolderBanner() {
   const holder = useStudio(holderOf);
   const lockedBy = useStudio(whyLocked);
+  const views = useStudio((s) => s.heldLong);
   const connected = useStudio((s) => s.edit.connected);
   const aside = useStudio((s) => s.panels.aside.open);
   const agentTask = useStudio((s) => s.agentTask);
@@ -53,7 +54,7 @@ export function HolderBanner() {
           ? `${who(holder)} waits for your permission`
           : mine
             ? `${who(holder)} is working. You can edit when it is done.`
-            : `${who(holder)} is editing. View only.`;
+            : `${who(holder)} is editing.${views ? " View only." : ""}`;
   if (phase === "review" && mine && task)
     return (
       <div

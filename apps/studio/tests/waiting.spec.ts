@@ -94,6 +94,7 @@ test("a choice waits as long as it takes, unless it is cancelled", async ({
   await studio.choose("align", "center");
   await studio.choose("justify", "end");
   await expect(state(page)).toContainText("2 changes wait");
+  await expect(page.locator(".editor-badge")).toHaveText("Window 2 is editing");
   await page.clock.fastForward("10:00");
   const field = page.locator(".field[data-waiting]");
   await expect(field).toHaveCount(2);
@@ -102,9 +103,15 @@ test("a choice waits as long as it takes, unless it is cancelled", async ({
   await expect(field).toHaveCount(1);
   await expect(field).toContainText("center");
   await expect(state(page)).toContainText("1 change waits");
-  // Everything else is still open for the next one.
+  // This window is only for viewing by now, so nothing new can be chosen.
+  await expect(page.locator(".editor-badge")).toHaveText("View only");
   await studio.selectLayer(5);
-  await expect(studio.field("width")).toBeEnabled();
+  await expect(studio.field("width")).toBeDisabled();
+  await page.keyboard.press("Control+d");
+  await expect(page.locator(".studio-status > p[role=status]")).toContainText(
+    "You can edit when that is done",
+  );
+  await expect(state(page)).toContainText("1 change waits");
   expect(studio.read()).toBe(source);
   await other.page.mouse.up();
   await expect.poll(studio.read).toContain('align="center"');
@@ -124,7 +131,9 @@ test("what waits for a layer that is gone by then is named", async ({
   await studio.selectLayer(1);
   await page.keyboard.press("Control+d");
   const status = page.locator(".studio-status > p[role=status]");
-  await expect(status).toContainText("Waiting for Window 2: Duplicate Stack");
+  await expect(status).toContainText(
+    "Window 2 is editing this file. Duplicate Stack waits",
+  );
   const stack = source.slice(
     source.indexOf("      <Stack"),
     source.indexOf("      <Box"),
@@ -155,7 +164,9 @@ test("an action that waits can be cancelled, and the browser asks before it is l
   const other = await dragging(studio);
   await page.keyboard.press("Control+d");
   const status = page.locator(".studio-status > p[role=status]");
-  await expect(status).toContainText("Waiting for Window 2: Duplicate Text");
+  await expect(status).toContainText(
+    "Window 2 is editing this file. Duplicate Text waits",
+  );
   await expect(state(page)).toContainText("1 change waits");
   const asked = page.waitForEvent("dialog");
   await page.close({ runBeforeUnload: true });
@@ -266,7 +277,7 @@ test("Delete and undo wait for another window as well", async ({
   // A second press is about the same element.
   await page.keyboard.press("Delete");
   await expect(page.locator(".studio-status > p[role=status]")).toContainText(
-    "Waiting for Window 2: Remove Text",
+    "Window 2 is editing this file. Remove Text waits",
   );
   expect(studio.read()).toBe(source);
   await other.page.mouse.up();
