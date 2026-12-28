@@ -170,6 +170,43 @@ export function nested(r: Random, depth: number): string {
     `<>${code}</>`,
   ]);
 }
+/** Lists in lists and names in text, whose braces have no room behind their name after a while. */
+export function lists(r: Random, depth: number): string {
+  const name = r.pick(["Stack", "Grid", "div", "Text"]);
+  if (depth > 2 + r.below(4))
+    return r.pick([
+      () => "<Text>{order.name}</Text>",
+      () => `<Text>{${r.pick(["name", "!open", "12", '"Total"'])}}</Text>`,
+      () => `<Text>Total {order.total} ${r.pick(words)}{" "}{name}</Text>`,
+      () => `<Text>${prose(r)}</Text>`,
+      () => element(r, 4),
+    ])();
+  const child = lists(r, depth + 1);
+  const called = r.pick([
+    "orders.map",
+    "all.map",
+    "user.orders.of.the.month.map",
+    "orders?.map",
+    "each",
+  ]);
+  const sign = r.pick([
+    "(order)",
+    "(order, index)",
+    "()",
+    "({ id, name })",
+    "(order: Order)",
+    "async (order)",
+  ]);
+  const call = `{${called}(${sign} => ${child})}`;
+  const code = r.pick([call, call, child]);
+  const beside = r.pick(["", "", "", "{name}", "Some text ", element(r, 4)]);
+  const attribute = r.pick(["", ` ${r.pick(attributes[name])}`]);
+  return r.pick([
+    `<${name}${attribute}>${code}${beside}</${name}>`,
+    `<${name}${attribute}>${beside}${code}</${name}>`,
+    `<>${code}</>`,
+  ]);
+}
 /** The start of a new screen, whose `return` is a line of its own. */
 export function blank(r: Random) {
   const name = r.pick(["Stack", "Stack", "Grid", "div"]);

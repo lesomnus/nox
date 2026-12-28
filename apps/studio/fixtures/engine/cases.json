@@ -5817,6 +5817,294 @@
     "expect": { "error": true, "code": "invalid_value" }
   },
   {
+    "name": "call: the start of a function has no room behind the name any more",
+    "source": "import {\n  Stack,\n  Text,\n} from \"@lesomnus/nox\";\nexport default function Page() {\n  return (\n    <Stack>\n      <Stack>\n        {orders.map((order) => (\n          <Text>\n            {order.name}\n          </Text>\n        ))}\n      </Stack>\n    </Stack>\n  );\n}\n",
+    "options": { "file": "screen.tsx", "format": { "printWidth": 33 } },
+    "command": { "type": "wrap", "id": "n1", "name": "Box" },
+    "expect": {
+      "output": "import {\n  Stack,\n  Text,\n  Box,\n} from \"@lesomnus/nox\";\nexport default function Page() {\n  return (\n    <Stack>\n      <Box padding=\"md\">\n        <Stack>\n          {orders.map(\n            (order) => (\n              <Text>\n                {order.name}\n              </Text>\n            ),\n          )}\n        </Stack>\n      </Box>\n    </Stack>\n  );\n}\n"
+    }
+  },
+  {
+    "name": "call: the start of a function has just enough room",
+    "source": "import {\n  Stack,\n  Text,\n} from \"@lesomnus/nox\";\nexport default function Page() {\n  return (\n    <Stack>\n      <Stack>\n        {orders.map((order) => (\n          <Text>\n            {order.name}\n          </Text>\n        ))}\n      </Stack>\n    </Stack>\n  );\n}\n",
+    "options": { "file": "screen.tsx", "format": { "printWidth": 34 } },
+    "command": { "type": "wrap", "id": "n1", "name": "Box" },
+    "expect": {
+      "output": "import {\n  Stack,\n  Text,\n  Box,\n} from \"@lesomnus/nox\";\nexport default function Page() {\n  return (\n    <Stack>\n      <Box padding=\"md\">\n        <Stack>\n          {orders.map((order) => (\n            <Text>\n              {order.name}\n            </Text>\n          ))}\n        </Stack>\n      </Box>\n    </Stack>\n  );\n}\n"
+    }
+  },
+  {
+    "name": "call: the start of a function has room behind the name again",
+    "source": "import {\n  Stack,\n  Text,\n} from \"@lesomnus/nox\";\nexport default function Page() {\n  return (\n    <Stack>\n      <Stack>\n        <Stack>\n          {orders.map(\n            (order) => (\n              <Text>\n                {order.name}\n              </Text>\n            ),\n          )}\n        </Stack>\n      </Stack>\n    </Stack>\n  );\n}\n",
+    "options": { "file": "screen.tsx", "format": { "printWidth": 33 } },
+    "command": { "type": "unwrap", "id": "n1" },
+    "expect": {
+      "output": "import {\n  Stack,\n  Text,\n} from \"@lesomnus/nox\";\nexport default function Page() {\n  return (\n    <Stack>\n      <Stack>\n        {orders.map((order) => (\n          <Text>\n            {order.name}\n          </Text>\n        ))}\n      </Stack>\n    </Stack>\n  );\n}\n"
+    }
+  },
+  {
+    "name": "call: a function with two parameters",
+    "source": "import {\n  Stack,\n  Text,\n} from \"@lesomnus/nox\";\nexport default function Page() {\n  return (\n    <Stack>\n      <Stack>\n        {orders.map((order, index) => (\n          <Text>{order.name}</Text>\n        ))}\n      </Stack>\n    </Stack>\n  );\n}\n",
+    "options": { "file": "screen.tsx", "format": { "printWidth": 40 } },
+    "command": { "type": "wrap", "id": "n1", "name": "Box" },
+    "expect": {
+      "output": "import {\n  Stack,\n  Text,\n  Box,\n} from \"@lesomnus/nox\";\nexport default function Page() {\n  return (\n    <Stack>\n      <Box padding=\"md\">\n        <Stack>\n          {orders.map(\n            (order, index) => (\n              <Text>{order.name}</Text>\n            ),\n          )}\n        </Stack>\n      </Box>\n    </Stack>\n  );\n}\n"
+    }
+  },
+  {
+    "name": "call: a long name of what is called",
+    "source": "import { Stack, Text } from \"@lesomnus/nox\";\nexport default function Page() {\n  return (\n    <Stack>\n      <Stack>\n        {user.orders.of.this.month.map((order) => (\n          <Text>{order.name}</Text>\n        ))}\n      </Stack>\n    </Stack>\n  );\n}\n",
+    "options": { "file": "screen.tsx", "format": { "printWidth": 52 } },
+    "command": { "type": "wrap", "id": "n1", "name": "Box" },
+    "expect": {
+      "output": "import { Stack, Text, Box } from \"@lesomnus/nox\";\nexport default function Page() {\n  return (\n    <Stack>\n      <Box padding=\"md\">\n        <Stack>\n          {user.orders.of.this.month.map(\n            (order) => (\n              <Text>{order.name}</Text>\n            ),\n          )}\n        </Stack>\n      </Box>\n    </Stack>\n  );\n}\n"
+    }
+  },
+  {
+    "name": "call: a list that can be missing",
+    "source": "import {\n  Stack,\n  Text,\n} from \"@lesomnus/nox\";\nexport default function Page() {\n  return (\n    <Stack>\n      <Stack>\n        {orders?.map((order) => (\n          <Text>\n            {order.name}\n          </Text>\n        ))}\n      </Stack>\n    </Stack>\n  );\n}\n",
+    "options": { "file": "screen.tsx", "format": { "printWidth": 34 } },
+    "command": { "type": "wrap", "id": "n1", "name": "Box" },
+    "expect": {
+      "output": "import {\n  Stack,\n  Text,\n  Box,\n} from \"@lesomnus/nox\";\nexport default function Page() {\n  return (\n    <Stack>\n      <Box padding=\"md\">\n        <Stack>\n          {orders?.map(\n            (order) => (\n              <Text>\n                {order.name}\n              </Text>\n            ),\n          )}\n        </Stack>\n      </Box>\n    </Stack>\n  );\n}\n"
+    }
+  },
+  {
+    "name": "call: a name without a point",
+    "source": "import {\n  Stack,\n  Text,\n} from \"@lesomnus/nox\";\nexport default function Page() {\n  return (\n    <Stack>\n      <Stack>\n        {eachOfTheOrders((order) => (\n          <Text>{order.name}</Text>\n        ))}\n      </Stack>\n    </Stack>\n  );\n}\n",
+    "options": { "file": "screen.tsx", "format": { "printWidth": 38 } },
+    "command": { "type": "wrap", "id": "n1", "name": "Box" },
+    "expect": {
+      "output": "import {\n  Stack,\n  Text,\n  Box,\n} from \"@lesomnus/nox\";\nexport default function Page() {\n  return (\n    <Stack>\n      <Box padding=\"md\">\n        <Stack>\n          {eachOfTheOrders(\n            (order) => (\n              <Text>\n                {order.name}\n              </Text>\n            ),\n          )}\n        </Stack>\n      </Box>\n    </Stack>\n  );\n}\n"
+    }
+  },
+  {
+    "name": "call: no comma after the last argument",
+    "source": "import {\n  Stack,\n  Text,\n} from \"@lesomnus/nox\";\nexport default function Page() {\n  return (\n    <Stack>\n      <Stack>\n        {orders.map((order) => (\n          <Text>\n            {order.name}\n          </Text>\n        ))}\n      </Stack>\n    </Stack>\n  );\n}\n",
+    "options": {
+      "file": "screen.tsx",
+      "format": { "printWidth": 33, "trailingComma": "es5" }
+    },
+    "command": { "type": "wrap", "id": "n1", "name": "Box" },
+    "expect": {
+      "output": "import {\n  Stack,\n  Text,\n  Box,\n} from \"@lesomnus/nox\";\nexport default function Page() {\n  return (\n    <Stack>\n      <Box padding=\"md\">\n        <Stack>\n          {orders.map(\n            (order) => (\n              <Text>\n                {order.name}\n              </Text>\n            )\n          )}\n        </Stack>\n      </Box>\n    </Stack>\n  );\n}\n"
+    }
+  },
+  {
+    "name": "call: one parameter without parentheses",
+    "source": "import {\n  Stack,\n  Text,\n} from \"@lesomnus/nox\";\nexport default function Page() {\n  return (\n    <Stack>\n      <Stack>\n        {orders.map(order => (\n          <Text>\n            {order.name}\n          </Text>\n        ))}\n      </Stack>\n    </Stack>\n  );\n}\n",
+    "options": {
+      "file": "screen.tsx",
+      "format": { "printWidth": 31, "arrowParens": "avoid" }
+    },
+    "command": { "type": "wrap", "id": "n1", "name": "Box" },
+    "expect": {
+      "output": "import {\n  Stack,\n  Text,\n  Box,\n} from \"@lesomnus/nox\";\nexport default function Page() {\n  return (\n    <Stack>\n      <Box padding=\"md\">\n        <Stack>\n          {orders.map(\n            order => (\n              <Text>\n                {order.name}\n              </Text>\n            ),\n          )}\n        </Stack>\n      </Box>\n    </Stack>\n  );\n}\n"
+    }
+  },
+  {
+    "name": "call: tabs",
+    "source": "import {\n\tStack,\n\tText,\n} from \"@lesomnus/nox\";\nexport default function Page() {\n\treturn (\n\t\t<Stack>\n\t\t\t<Stack>\n\t\t\t\t{orders.map((order) => (\n\t\t\t\t\t<Text>\n\t\t\t\t\t\t{order.name}\n\t\t\t\t\t</Text>\n\t\t\t\t))}\n\t\t\t</Stack>\n\t\t</Stack>\n\t);\n}\n",
+    "options": {
+      "file": "screen.tsx",
+      "format": { "printWidth": 43, "useTabs": true, "tabWidth": 4 }
+    },
+    "command": { "type": "wrap", "id": "n1", "name": "Box" },
+    "expect": {
+      "output": "import {\n\tStack,\n\tText,\n\tBox,\n} from \"@lesomnus/nox\";\nexport default function Page() {\n\treturn (\n\t\t<Stack>\n\t\t\t<Box padding=\"md\">\n\t\t\t\t<Stack>\n\t\t\t\t\t{orders.map(\n\t\t\t\t\t\t(order) => (\n\t\t\t\t\t\t\t<Text>\n\t\t\t\t\t\t\t\t{\n\t\t\t\t\t\t\t\t\torder.name\n\t\t\t\t\t\t\t\t}\n\t\t\t\t\t\t\t</Text>\n\t\t\t\t\t\t),\n\t\t\t\t\t)}\n\t\t\t\t</Stack>\n\t\t\t</Box>\n\t\t</Stack>\n\t);\n}\n"
+    }
+  },
+  {
+    "name": "call: a type and async",
+    "source": "import { Stack, Text } from \"@lesomnus/nox\";\nexport default function Page() {\n  return (\n    <Stack>\n      <Stack>\n        {orders.map(async (order: Order) => (\n          <Text>{order.name}</Text>\n        ))}\n      </Stack>\n    </Stack>\n  );\n}\n",
+    "options": { "file": "screen.tsx", "format": { "printWidth": 46 } },
+    "command": { "type": "wrap", "id": "n1", "name": "Box" },
+    "expect": {
+      "output": "import {\n  Stack,\n  Text,\n  Box,\n} from \"@lesomnus/nox\";\nexport default function Page() {\n  return (\n    <Stack>\n      <Box padding=\"md\">\n        <Stack>\n          {orders.map(\n            async (order: Order) => (\n              <Text>{order.name}</Text>\n            ),\n          )}\n        </Stack>\n      </Box>\n    </Stack>\n  );\n}\n"
+    }
+  },
+  {
+    "name": "call: an object of names",
+    "source": "import {\n  Stack,\n  Text,\n} from \"@lesomnus/nox\";\nexport default function Page() {\n  return (\n    <Stack>\n      <Stack>\n        {orders.map(({ id, name }) => (\n          <Text>{order.name}</Text>\n        ))}\n      </Stack>\n    </Stack>\n  );\n}\n",
+    "options": { "file": "screen.tsx", "format": { "printWidth": 40 } },
+    "command": { "type": "wrap", "id": "n1", "name": "Box" },
+    "expect": {
+      "output": "import {\n  Stack,\n  Text,\n  Box,\n} from \"@lesomnus/nox\";\nexport default function Page() {\n  return (\n    <Stack>\n      <Box padding=\"md\">\n        <Stack>\n          {orders.map(\n            ({ id, name }) => (\n              <Text>{order.name}</Text>\n            ),\n          )}\n        </Stack>\n      </Box>\n    </Stack>\n  );\n}\n"
+    }
+  },
+  {
+    "name": "call: parameters on lines of their own",
+    "source": "import {\n  Stack,\n  Text,\n} from \"@lesomnus/nox\";\nexport default function Page() {\n  return (\n    <Stack>\n      <Stack>\n        {orders.map(\n          (order, indexOfTheOrder) => (\n            <Text>{order.name}</Text>\n          ),\n        )}\n      </Stack>\n    </Stack>\n  );\n}\n",
+    "options": { "file": "screen.tsx", "format": { "printWidth": 40 } },
+    "command": { "type": "wrap", "id": "n1", "name": "Box" },
+    "expect": {
+      "output": "import {\n  Stack,\n  Text,\n  Box,\n} from \"@lesomnus/nox\";\nexport default function Page() {\n  return (\n    <Stack>\n      <Box padding=\"md\">\n        <Stack>\n          {orders.map(\n            (\n              order,\n              indexOfTheOrder,\n            ) => (\n              <Text>{order.name}</Text>\n            ),\n          )}\n        </Stack>\n      </Box>\n    </Stack>\n  );\n}\n"
+    }
+  },
+  {
+    "name": "call: an object of names on lines of their own",
+    "source": "import { Stack, Text } from \"@lesomnus/nox\";\nexport default function Page() {\n  return (\n    <Stack>\n      <Stack>\n        {orders.map(\n          ({ order, indexOfTheOrder }) => (\n            <Text>{order.name}</Text>\n          )\n        )}\n      </Stack>\n    </Stack>\n  );\n}\n",
+    "options": {
+      "file": "screen.tsx",
+      "format": { "printWidth": 44, "trailingComma": "es5" }
+    },
+    "command": { "type": "wrap", "id": "n1", "name": "Box" },
+    "expect": {
+      "output": "import {\n  Stack,\n  Text,\n  Box,\n} from \"@lesomnus/nox\";\nexport default function Page() {\n  return (\n    <Stack>\n      <Box padding=\"md\">\n        <Stack>\n          {orders.map(\n            ({\n              order,\n              indexOfTheOrder,\n            }) => (\n              <Text>{order.name}</Text>\n            )\n          )}\n        </Stack>\n      </Box>\n    </Stack>\n  );\n}\n"
+    }
+  },
+  {
+    "name": "call: a list in a list",
+    "source": "import {\n  Stack,\n  Text,\n} from \"@lesomnus/nox\";\nexport default function Page() {\n  return (\n    <Stack>\n      {orders.map((order) => (\n        <Stack>\n          {order.items.map((item) => (\n            <Text>{item.name}</Text>\n          ))}\n        </Stack>\n      ))}\n    </Stack>\n  );\n}\n",
+    "options": { "file": "screen.tsx", "format": { "printWidth": 39 } },
+    "command": { "type": "wrap", "id": "n0", "name": "Box" },
+    "expect": {
+      "output": "import {\n  Stack,\n  Text,\n  Box,\n} from \"@lesomnus/nox\";\nexport default function Page() {\n  return (\n    <Box padding=\"md\">\n      <Stack>\n        {orders.map((order) => (\n          <Stack>\n            {order.items.map(\n              (item) => (\n                <Text>\n                  {item.name}\n                </Text>\n              ),\n            )}\n          </Stack>\n        ))}\n      </Stack>\n    </Box>\n  );\n}\n"
+    }
+  },
+  {
+    "name": "call: next to text",
+    "source": "import {\n  Stack,\n  Text,\n} from \"@lesomnus/nox\";\nexport default function Page() {\n  return (\n    <Stack>\n      <Stack>\n        Orders:{\" \"}\n        {orders.map((order) => (\n          <Text>\n            {order.name}\n          </Text>\n        ))}\n      </Stack>\n    </Stack>\n  );\n}\n",
+    "options": { "file": "screen.tsx", "format": { "printWidth": 33 } },
+    "command": { "type": "wrap", "id": "n1", "name": "Box" },
+    "expect": {
+      "output": "import {\n  Stack,\n  Text,\n  Box,\n} from \"@lesomnus/nox\";\nexport default function Page() {\n  return (\n    <Stack>\n      <Box padding=\"md\">\n        <Stack>\n          Orders:{\" \"}\n          {orders.map(\n            (order) => (\n              <Text>\n                {order.name}\n              </Text>\n            ),\n          )}\n        </Stack>\n      </Box>\n    </Stack>\n  );\n}\n"
+    }
+  },
+  {
+    "name": "call: an element that is added next to a list",
+    "source": "import {\n  Stack,\n  Text,\n} from \"@lesomnus/nox\";\nexport default function Page() {\n  return (\n    <Stack>\n      <Stack>\n        <Stack>\n          {orders.map(\n            (order) => (\n              <Stack>\n                <Text>\n                  {order.name}\n                </Text>\n              </Stack>\n            ),\n          )}\n        </Stack>\n      </Stack>\n    </Stack>\n  );\n}\n",
+    "options": { "file": "screen.tsx", "format": { "printWidth": 33 } },
+    "command": { "type": "insert", "id": "n2", "name": "Text" },
+    "expect": {
+      "output": "import {\n  Stack,\n  Text,\n} from \"@lesomnus/nox\";\nexport default function Page() {\n  return (\n    <Stack>\n      <Stack>\n        <Stack>\n          {orders.map(\n            (order) => (\n              <Stack>\n                <Text>\n                  {order.name}\n                </Text>\n              </Stack>\n            ),\n          )}\n          <Text>Text</Text>\n        </Stack>\n      </Stack>\n    </Stack>\n  );\n}\n"
+    }
+  },
+  {
+    "name": "call: a second argument keeps its place",
+    "source": "import {\n  Stack,\n  Text,\n} from \"@lesomnus/nox\";\nexport default function Page() {\n  return (\n    <Stack>\n      <Stack>\n        {orders.map(\n          (order) => (\n            <Text>{order.name}</Text>\n          ),\n          12,\n        )}\n      </Stack>\n    </Stack>\n  );\n}\n",
+    "options": { "file": "screen.tsx", "format": { "printWidth": 40 } },
+    "command": { "type": "wrap", "id": "n1", "name": "Box" },
+    "expect": {
+      "output": "import {\n  Stack,\n  Text,\n  Box,\n} from \"@lesomnus/nox\";\nexport default function Page() {\n  return (\n    <Stack>\n      <Box padding=\"md\">\n        <Stack>\n          {orders.map(\n            (order) => (\n              <Text>{order.name}</Text>\n            ),\n            12,\n          )}\n        </Stack>\n      </Box>\n    </Stack>\n  );\n}\n"
+    }
+  },
+  {
+    "name": "call: a name in braces has no room any more",
+    "source": "import {\n  Stack,\n  Text,\n} from \"@lesomnus/nox\";\nexport default function Page() {\n  return (\n    <Stack>\n      <Stack>\n        <Text>\n          {nameOfTheFirstOrder}\n        </Text>\n      </Stack>\n    </Stack>\n  );\n}\n",
+    "options": { "file": "screen.tsx", "format": { "printWidth": 32 } },
+    "command": { "type": "wrap", "id": "n1", "name": "Box" },
+    "expect": {
+      "output": "import {\n  Stack,\n  Text,\n  Box,\n} from \"@lesomnus/nox\";\nexport default function Page() {\n  return (\n    <Stack>\n      <Box padding=\"md\">\n        <Stack>\n          <Text>\n            {\n              nameOfTheFirstOrder\n            }\n          </Text>\n        </Stack>\n      </Box>\n    </Stack>\n  );\n}\n"
+    }
+  },
+  {
+    "name": "call: a name in braces has room again",
+    "source": "import {\n  Stack,\n  Text,\n} from \"@lesomnus/nox\";\nexport default function Page() {\n  return (\n    <Stack>\n      <Stack>\n        <Stack>\n          <Text>\n            {\n              nameOfTheFirstOrder\n            }\n          </Text>\n        </Stack>\n      </Stack>\n    </Stack>\n  );\n}\n",
+    "options": { "file": "screen.tsx", "format": { "printWidth": 32 } },
+    "command": { "type": "unwrap", "id": "n1" },
+    "expect": {
+      "output": "import {\n  Stack,\n  Text,\n} from \"@lesomnus/nox\";\nexport default function Page() {\n  return (\n    <Stack>\n      <Stack>\n        <Text>\n          {nameOfTheFirstOrder}\n        </Text>\n      </Stack>\n    </Stack>\n  );\n}\n"
+    }
+  },
+  {
+    "name": "call: a name in braces between words",
+    "source": "import {\n  Stack,\n  Text,\n} from \"@lesomnus/nox\";\nexport default function Page() {\n  return (\n    <Stack>\n      <Stack>\n        <Text>\n          Total{\" \"}\n          {nameOfTheOrder}{\" \"}\n          of all\n        </Text>\n      </Stack>\n    </Stack>\n  );\n}\n",
+    "options": { "file": "screen.tsx", "format": { "printWidth": 27 } },
+    "command": { "type": "wrap", "id": "n1", "name": "Box" },
+    "expect": {
+      "output": "import {\n  Stack,\n  Text,\n  Box,\n} from \"@lesomnus/nox\";\nexport default function Page() {\n  return (\n    <Stack>\n      <Box padding=\"md\">\n        <Stack>\n          <Text>\n            Total{\" \"}\n            {\n              nameOfTheOrder\n            }{\" \"}\n            of all\n          </Text>\n        </Stack>\n      </Box>\n    </Stack>\n  );\n}\n"
+    }
+  },
+  {
+    "name": "call: a type on lines of its own",
+    "source": "import {\n  Stack,\n  Text,\n} from \"@lesomnus/nox\";\nexport default function Page() {\n  return (\n    <Stack>\n      <Stack>\n        {orders.map(\n          (order: OrderOfTheMonth) => (\n            <Text>{order.name}</Text>\n          ),\n        )}\n      </Stack>\n    </Stack>\n  );\n}\n",
+    "options": { "file": "screen.tsx", "format": { "printWidth": 40 } },
+    "command": { "type": "wrap", "id": "n1", "name": "Box" },
+    "expect": {
+      "output": "import {\n  Stack,\n  Text,\n  Box,\n} from \"@lesomnus/nox\";\nexport default function Page() {\n  return (\n    <Stack>\n      <Box padding=\"md\">\n        <Stack>\n          {orders.map(\n            (\n              order: OrderOfTheMonth,\n            ) => (\n              <Text>{order.name}</Text>\n            ),\n          )}\n        </Stack>\n      </Box>\n    </Stack>\n  );\n}\n"
+    }
+  },
+  {
+    "name": "call: a name without parentheses never breaks",
+    "source": "import {\n  Stack,\n  Text,\n} from \"@lesomnus/nox\";\nexport default function Page() {\n  return (\n    <Stack>\n      <Stack>\n        {orders.map(\n          async order => (\n            <Text>\n              {order.name}\n            </Text>\n          ),\n        )}\n      </Stack>\n    </Stack>\n  );\n}\n",
+    "options": {
+      "file": "screen.tsx",
+      "format": { "printWidth": 27, "arrowParens": "avoid" }
+    },
+    "command": { "type": "wrap", "id": "n1", "name": "Box" },
+    "expect": {
+      "output": "import {\n  Stack,\n  Text,\n  Box,\n} from \"@lesomnus/nox\";\nexport default function Page() {\n  return (\n    <Stack>\n      <Box padding=\"md\">\n        <Stack>\n          {orders.map(\n            async order => (\n              <Text>\n                {\n                  order.name\n                }\n              </Text>\n            ),\n          )}\n        </Stack>\n      </Box>\n    </Stack>\n  );\n}\n"
+    }
+  },
+  {
+    "name": "call: lists in lists in lists",
+    "source": "import {\n  Stack,\n  Text,\n} from \"@lesomnus/nox\";\nexport default function Page() {\n  return (\n    <Stack>\n      {orders.map((order) => (\n        <Stack>\n          {orders.map((order) => (\n            <Stack>\n              {orders.map((order) => (\n                <Stack>\n                  {orders.map(\n                    (order) => (\n                      <Text>\n                        {order.name}\n                      </Text>\n                    ),\n                  )}\n                </Stack>\n              ))}\n            </Stack>\n          ))}\n        </Stack>\n      ))}\n    </Stack>\n  );\n}\n",
+    "options": { "file": "screen.tsx", "format": { "printWidth": 38 } },
+    "command": { "type": "wrap", "id": "n0", "name": "Box" },
+    "expect": {
+      "output": "import {\n  Stack,\n  Text,\n  Box,\n} from \"@lesomnus/nox\";\nexport default function Page() {\n  return (\n    <Box padding=\"md\">\n      <Stack>\n        {orders.map((order) => (\n          <Stack>\n            {orders.map((order) => (\n              <Stack>\n                {orders.map(\n                  (order) => (\n                    <Stack>\n                      {orders.map(\n                        (order) => (\n                          <Text>\n                            {\n                              order.name\n                            }\n                          </Text>\n                        ),\n                      )}\n                    </Stack>\n                  ),\n                )}\n              </Stack>\n            ))}\n          </Stack>\n        ))}\n      </Stack>\n    </Box>\n  );\n}\n"
+    }
+  },
+  {
+    "name": "call: an element that moves behind the space next to it",
+    "source": "import { Stack, Text } from \"@lesomnus/nox\";\nexport default function Page() {\n  return (\n    <Stack>\n      <Text>\n        read, two .\n        <br />{\" \"}\n      </Text>\n    </Stack>\n  );\n}\n",
+    "options": { "file": "screen.tsx" },
+    "command": { "type": "reparent", "id": "h0", "parent": "n1" },
+    "expect": {
+      "output": "import { Stack, Text } from \"@lesomnus/nox\";\nexport default function Page() {\n  return (\n    <Stack>\n      <Text>\n        read, two . <br />\n      </Text>\n    </Stack>\n  );\n}\n"
+    }
+  },
+  {
+    "name": "call: a last value without a comma has just enough room",
+    "source": "import {\n  Stack,\n  Text\n} from \"@lesomnus/nox\";\nexport default function Page() {\n  return (\n    <Stack>\n      <Stack>\n        <Stack>\n          <div\n            style={{\n              gap: 4,\n              color:\n                \"red\"\n            }}\n          />\n        </Stack>\n      </Stack>\n    </Stack>\n  );\n}\n",
+    "options": {
+      "file": "screen.tsx",
+      "format": { "printWidth": 24, "trailingComma": "none" }
+    },
+    "command": { "type": "unwrap", "id": "n1" },
+    "expect": {
+      "output": "import {\n  Stack,\n  Text\n} from \"@lesomnus/nox\";\nexport default function Page() {\n  return (\n    <Stack>\n      <Stack>\n        <div\n          style={{\n            gap: 4,\n            color: \"red\"\n          }}\n        />\n      </Stack>\n    </Stack>\n  );\n}\n"
+    }
+  },
+  {
+    "name": "call: a long path in braces",
+    "source": "import {\n  Stack,\n  Text,\n} from \"@lesomnus/nox\";\nexport default function Page() {\n  return (\n    <Stack>\n      <Stack>\n        <Text>\n          {\n            orders.current\n              .customer\n          }\n        </Text>\n      </Stack>\n    </Stack>\n  );\n}\n",
+    "options": { "file": "screen.tsx", "format": { "printWidth": 33 } },
+    "command": { "type": "wrap", "id": "n1", "name": "Box" },
+    "expect": {
+      "output": "import {\n  Stack,\n  Text,\n  Box,\n} from \"@lesomnus/nox\";\nexport default function Page() {\n  return (\n    <Stack>\n      <Box padding=\"md\">\n        <Stack>\n          <Text>\n            {\n              orders.current\n                .customer\n            }\n          </Text>\n        </Stack>\n      </Box>\n    </Stack>\n  );\n}\n"
+    }
+  },
+  {
+    "name": "call: a long path as a property",
+    "source": "import {\n  Stack,\n  Text,\n} from \"@lesomnus/nox\";\nexport default function Page() {\n  return (\n    <Stack>\n      <Stack>\n        <Text\n          title={\n            orders.current\n              .customer\n          }\n        >\n          One\n        </Text>\n      </Stack>\n    </Stack>\n  );\n}\n",
+    "options": { "file": "screen.tsx", "format": { "printWidth": 33 } },
+    "command": { "type": "wrap", "id": "n1", "name": "Box" },
+    "expect": {
+      "output": "import {\n  Stack,\n  Text,\n  Box,\n} from \"@lesomnus/nox\";\nexport default function Page() {\n  return (\n    <Stack>\n      <Box padding=\"md\">\n        <Stack>\n          <Text\n            title={\n              orders.current\n                .customer\n            }\n          >\n            One\n          </Text>\n        </Stack>\n      </Box>\n    </Stack>\n  );\n}\n"
+    }
+  },
+  {
+    "name": "call: a long path as an argument",
+    "source": "import {\n  Stack,\n  Text,\n} from \"@lesomnus/nox\";\nexport default function Page() {\n  return (\n    <Stack>\n      <Stack>\n        <Text\n          onClick={() =>\n            rename(\n              orders.current\n                .customer,\n              12,\n            )\n          }\n        >\n          One\n        </Text>\n      </Stack>\n    </Stack>\n  );\n}\n",
+    "options": { "file": "screen.tsx", "format": { "printWidth": 36 } },
+    "command": { "type": "wrap", "id": "n1", "name": "Box" },
+    "expect": {
+      "output": "import {\n  Stack,\n  Text,\n  Box,\n} from \"@lesomnus/nox\";\nexport default function Page() {\n  return (\n    <Stack>\n      <Box padding=\"md\">\n        <Stack>\n          <Text\n            onClick={() =>\n              rename(\n                orders.current\n                  .customer,\n                12,\n              )\n            }\n          >\n            One\n          </Text>\n        </Stack>\n      </Box>\n    </Stack>\n  );\n}\n"
+    }
+  },
+  {
+    "name": "call: an item of a list or something else as a property",
+    "source": "import {\n  Stack,\n  Text,\n} from \"@lesomnus/nox\";\nexport default function Page() {\n  return (\n    <Stack>\n      <Stack>\n        <Text\n          title={\n            names[0] ?? \"Nobody\"\n          }\n        >\n          One\n        </Text>\n      </Stack>\n    </Stack>\n  );\n}\n",
+    "options": { "file": "screen.tsx", "format": { "printWidth": 33 } },
+    "command": { "type": "wrap", "id": "n1", "name": "Box" },
+    "expect": {
+      "output": "import {\n  Stack,\n  Text,\n  Box,\n} from \"@lesomnus/nox\";\nexport default function Page() {\n  return (\n    <Stack>\n      <Box padding=\"md\">\n        <Stack>\n          <Text\n            title={\n              names[0] ??\n              \"Nobody\"\n            }\n          >\n            One\n          </Text>\n        </Stack>\n      </Box>\n    </Stack>\n  );\n}\n"
+    }
+  },
+  {
     "name": "duplicate: on its own lines",
     "source": "import { Box, Grid, Stack, Text } from \"@lesomnus/nox\";\n\nexport default function Page() {\n  return (\n    <Stack gap={8}>\n      <Box padding={12}>\n        <Text>One</Text>\n        <Text\n          variant=\"muted\"\n          title={`first\n  second`}\n        >\n          Two\n        </Text>\n      </Box>\n      <Text>Three</Text>\n      <Grid columns={2}></Grid>\n    </Stack>\n  );\n}\n",
     "command": { "type": "duplicate", "id": "n1" },

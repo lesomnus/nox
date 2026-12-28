@@ -9,7 +9,7 @@ use crate::edit::{
 };
 use crate::parse::{
     Attribute, Branch, Child, Conditional, Context, Element, Handler, Held, Initializer, Literal,
-    Member, Parsed, Range,
+    Member, Parsed, Passed, Range,
 };
 use crate::print::is_space;
 use crate::style::Style;
@@ -178,6 +178,59 @@ impl<'t> Tidy<'t> {
         (is_tight && !has_break(name)).then(|| (name, right.of(self.source)))
     }
 
+    /// A property of a property, which has lines for the names that have no room next to the others.
+    fn chained(&self, text: &str, indent: &str, end: &str) -> String {
+        let is_letter = |c: char| c.is_alphanumeric() || matches!(c, '_' | '$');
+        let names: Vec<&str> = text.split('.').collect();
+        let is_name = |name: &&str| !name.is_empty() && name.chars().all(is_letter);
+        if names.len() < 3 || !names.iter().all(is_name) {
+            return text.into();
+        }
+        let style = &self.style;
+        let below = format!("{indent}{}", style.step(indent));
+        let mut result = names[0].to_string();
+        let mut line = format!("{indent}{}", names[0]);
+        for (i, name) in names.iter().enumerate().skip(1) {
+            let after = if i + 1 == names.len() { end } else { "" };
+            if style.columns(&format!("{line}.{name}{after}")) > style.width {
+                result += newline(self.source);
+                result += &below;
+                line.clone_from(&below);
+            }
+            result += &format!(".{name}");
+            line += &format!(".{name}");
+        }
+        result
+    }
+
+    /// A name or another short value that braces between tags have nothing else than.
+    fn short(&self, node: &Element, child: usize) -> Option<&'t str> {
+        let Child::Expression(_, inner, literal) = &node.children[child] else {
+            return None;
+        };
+        let is_short = match literal {
+            Literal::Number(_) | Literal::Boolean(_) | Literal::Short => true,
+            Literal::Text(text) => !is_blank(text),
+            _ => false,
+        };
+        let outer = node.places[child];
+        let text = |start, end| Range { start, end }.of(self.source);
+        let short = inner.of(self.source);
+        (is_short
+            && is_blank(text(outer.start + 1, inner.start))
+            && is_blank(text(inner.end, outer.end - 1))
+            && !has_break(short))
+        .then_some(short)
+    }
+
+    /// A child as it would be on a line, if it has room there.
+    fn on_line(&self, node: &Element, child: usize) -> String {
+        match self.short(node, child) {
+            Some(short) => format!("{{{short}}}"),
+            None => node.places[child].of(self.source).into(),
+        }
+    }
+
     /// Braces between tags that start at the column `used`.
     fn braced(
         &self,
@@ -188,6 +241,16 @@ impl<'t> Tidy<'t> {
         after: usize,
     ) -> String {
         let range = node.places[child];
+        if let Some(short) = self.short(node, child) {
+            let (newline, style) = (newline(self.source), &self.style);
+            return if used + style.columns(short) + 2 + after <= style.width {
+                format!("{{{short}}}")
+            } else {
+                let inner = format!("{indent}{}", style.step(indent));
+                let short = self.chained(short, &inner, "");
+                format!("{{{newline}{inner}{short}{newline}{indent}}}")
+            };
+        }
         let found = match &node.children[child] {
             Child::Expression(_, _, literal) => self.fallback(range, literal),
             _ => None,
@@ -285,7 +348,9 @@ impl<'t> Tidy<'t> {
         let broken = move |indent: &str| {
             let inner = format!("{indent}{}", self.style.step(indent));
             let mut lines: Vec<String> = Vec::new();
-            for part in &parts {
+            for (i, part) in parts.iter().enumerate() {
+                let is_last = i + 1 == parts.len();
+                let comma = if is_last { self.style.comma } else { "," };
                 let flat = part.flat.as_deref();
                 if let Some(flat) = flat
                     && is_numbers
@@ -297,7 +362,8 @@ impl<'t> Tidy<'t> {
                 }
                 let fits = flat.filter(|flat| {
                     is_numbers
-                        || self.style.columns(&inner) + self.style.columns(flat) < self.style.width
+                        || self.style.columns(&inner) + self.style.columns(flat) + comma.len()
+                            <= self.style.width
                 });
                 let text = fits.map_or_else(|| (part.broken)(&inner), Into::into);
                 lines.push(format!("{inner}{text},"));
@@ -457,8 +523,9 @@ impl<'t> Tidy<'t> {
                 return Printed {
                     flat: Some(format!("{name}{value}}}")),
                     broken: Box::new(move |indent| {
-                        let step = self.style.step(indent);
-                        format!("{name}{newline}{indent}{step}{value}{newline}{indent}}}")
+                        let inner = format!("{indent}{}", self.style.step(indent));
+                        let value = self.chained(value, &inner, "");
+                        format!("{name}{newline}{inner}{value}{newline}{indent}}}")
                     }),
                 };
             }
@@ -574,12 +641,12 @@ impl<'t> Tidy<'t> {
                 let is_last = index + 1 == parts.len();
                 let end = if is_last { style.last } else { "," };
                 let line = format!("{deeper}{part}{end}");
-                let Some((sign, body)) = function else {
-                    return line;
-                };
                 if style.columns(&line) <= style.width {
                     return line;
                 }
+                let Some((sign, body)) = function else {
+                    return format!("{deeper}{}{end}", self.chained(part, &deeper, end));
+                };
                 let flat = format!("{deeper}{}", sign.flat);
                 if sign.names.is_empty() || style.columns(&flat) <= style.width {
                     return format!("{flat}{below}{body}{end}");
@@ -1102,17 +1169,21 @@ impl<'t> Tidy<'t> {
             Content::Flow(pieces, gaps) => {
                 let gaps = gaps.iter().map(|gap| gap.flat()).chain([""]);
                 let text = |piece: &Piece| match piece {
-                    Piece::Nothing => "",
-                    Piece::Word(range) => range.of(source),
-                    Piece::Child(child) => node.places[*child].of(source),
+                    Piece::Nothing => String::new(),
+                    Piece::Word(range) => range.of(source).into(),
+                    Piece::Child(child) => self.on_line(node, *child),
                 };
                 let parts = pieces.iter().zip(gaps);
-                Some(parts.flat_map(|(piece, gap)| [text(piece), gap]).collect())
+                Some(
+                    parts
+                        .flat_map(|(piece, gap)| [text(piece), gap.to_string()])
+                        .collect(),
+                )
             }
             Content::Mixed(flat) => flat.clone(),
             Content::Items(items) => Some(
                 (items.iter())
-                    .map(|(child, _)| node.places[*child].of(source))
+                    .map(|(child, _)| self.on_line(node, *child))
                     .collect(),
             ),
         };
@@ -1237,6 +1308,113 @@ impl<'t> Tidy<'t> {
         change(format!("{test} ? {} : {}", part(yes)?, part(no)?))
     }
 
+    /// The arguments of a call in braces that are a function with an element, whose parentheses are
+    /// at `body`, with the indentation of the element and what goes around it. The function goes on
+    /// lines of its own if its start has no room behind the name.
+    fn passing(
+        &self,
+        passed: &Passed,
+        body: Range,
+    ) -> Option<(Range, String, impl Fn(String) -> String + use<'_, 't>)> {
+        let (source, style) = (self.source, &self.style);
+        let text = |start, end| Range { start, end }.of(source);
+        let Passed {
+            braces,
+            call,
+            open,
+            start,
+        } = *passed;
+        let head = text(start, body.start).trim_end_matches(is_space);
+        // Names, which can have a type that is a name. They can be on one line or on their own.
+        let is_word = |word: &str| {
+            let is_letter = |c: char| c.is_alphanumeric() || matches!(c, '_' | '$');
+            !word.is_empty() && word.chars().all(is_letter)
+        };
+        let is_name = |name: &&str| match name.split_once(": ") {
+            Some((name, kind)) => is_word(name) && is_word(kind),
+            None => is_word(name),
+        };
+        let named = (head.strip_suffix("=>"))
+            .and_then(|head| head.trim_end_matches(SPACES).strip_suffix(')'))
+            .and_then(|head| head.split_once('('))
+            .and_then(|(before, list)| {
+                let list = list.trim_matches(SPACES);
+                let list = list.strip_suffix(',').unwrap_or(list);
+                let names: Vec<&str> = list.split(',').map(|n| n.trim_matches(SPACES)).collect();
+                names.iter().all(is_name).then_some((before, names))
+            });
+        let sign = named.as_ref().map_or_else(
+            || head.to_string(),
+            |(before, names)| format!("{before}({}) =>", names.join(", ")),
+        );
+        let end = text(body.end, call.end).strip_suffix(')')?;
+        if !head.ends_with("=>")
+            || sign.contains("//")
+            || sign.contains("/*")
+            || has_break(&sign)
+            || braces + 1 != call.start
+            || has_break(text(braces, open))
+            || text(open, start).trim_matches(SPACES) != "("
+            || !end.chars().all(|c| is_space(c) || c == ',')
+        {
+            return None;
+        }
+        let newline = newline(source);
+        let before = before_on_line(source, braces);
+        let indent = indent_of(source, braces);
+        let inner = format!("{indent}{}", style.step(indent));
+        let head = format!("{before}{}({sign} (", text(braces, open));
+        let is_beside = style.columns(&head) <= style.width;
+        let is_short = style.columns(&format!("{inner}{sign} (")) <= style.width;
+        // A single object with nothing but names breaks inside of its braces.
+        let is_member = |c: char| c.is_alphanumeric() || matches!(c, '_' | '$' | ',' | ' ');
+        let members = (sign.rsplit_once("({"))
+            .and_then(|(before, rest)| Some((before, rest.strip_suffix("}) =>")?)))
+            .filter(|(_, names)| !names.is_empty() && names.chars().all(is_member));
+        // Nothing can break in a name without parentheses, or in empty ones.
+        let is_fixed = (sign.strip_suffix(" =>"))
+            .is_some_and(|name| !name.strip_suffix("()").unwrap_or(name).contains(['(', ')']));
+        if !is_beside && !is_short && named.is_none() && members.is_none() && !is_fixed {
+            return None;
+        }
+        let deeper = if is_beside {
+            inner.clone()
+        } else {
+            format!("{inner}{}", style.step(&inner))
+        };
+        let range = Range {
+            start: open,
+            end: call.end,
+        };
+        // The start on lines of its own, where the parameters can need theirs as well.
+        let next = format!(",{newline}{deeper}");
+        let sign = match (&named, members) {
+            _ if is_beside || is_short || is_fixed => sign,
+            (Some((before, names)), _) => {
+                let (names, last) = (names.join(&next), style.last);
+                format!("{before}({newline}{deeper}{names}{last}{newline}{inner}) =>")
+            }
+            (None, Some((before, names))) => {
+                let names: Vec<&str> = names.split(',').map(str::trim).collect();
+                let (names, comma) = (names.join(&next), style.comma);
+                format!("{before}({{{newline}{deeper}{names}{comma}{newline}{inner}}}) =>")
+            }
+            (None, None) => return None,
+        };
+        let place = deeper.clone();
+        let around = move |text: String| {
+            if is_beside {
+                format!("({sign} ({newline}{inner}{text}{newline}{indent}))")
+            } else {
+                let last = style.last;
+                format!(
+                    "({newline}{inner}{sign} ({newline}{deeper}{text}{newline}{inner}){last}{newline}{indent})"
+                )
+            }
+        };
+        Some((range, place, around))
+    }
+
     /// Lays out an element where it is in the code around it.
     fn lay(&self, index: usize, visits: Visits) -> Option<Change> {
         let source = self.source;
@@ -1258,7 +1436,7 @@ impl<'t> Tidy<'t> {
             let text = self.element(index, indent, self.style.columns(indent), after, visits)?;
             return Some(change(own, text));
         }
-        if !matches!(node.context, Context::Prefix | Context::Callback) {
+        if !matches!(node.context, Context::Prefix | Context::Callback(_)) {
             if let Context::Condition(condition) = node.context
                 && let Some(both) = self.branches(&self.parsed.conditionals[condition], visits)
             {
@@ -1285,7 +1463,7 @@ impl<'t> Tidy<'t> {
             return None;
         }
         // A callback in braces always has its element on lines of its own.
-        if node.context != Context::Callback
+        if !matches!(node.context, Context::Callback(_))
             && let Some(flat) =
                 self.element(index, indent, self.style.columns(before), after, visits)
             && !has_break(&flat)
@@ -1293,6 +1471,12 @@ impl<'t> Tidy<'t> {
             && self.style.columns(before) + self.style.columns(&flat) + after <= self.style.width
         {
             return Some(change(region, flat));
+        }
+        if let Context::Callback(Some(passed)) = node.context
+            && let Some((range, deeper, around)) = self.passing(&passed, region)
+        {
+            let text = self.element(index, &deeper, self.style.columns(&deeper), 0, visits)?;
+            return Some(change(range, around(text)));
         }
         let newline = newline(source);
         let inner = format!("{indent}{}", self.style.step(indent));
