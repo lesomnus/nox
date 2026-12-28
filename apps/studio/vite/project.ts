@@ -172,16 +172,15 @@ export async function projectConfig(
 
   const nox = await checkNox(root, await uiNames());
   const patterns = [config.screens ?? "**/*.tsx"].flat();
-  const first =
-    (options.screen && resolve(options.directory, options.screen)) ??
-    (config.screen && resolve(directory, config.screen)) ??
-    findScreens(root, patterns)
-      .map((path) => join(root, path))
-      .at(0);
-  if (!first)
-    throw new Error(`No TSX file in ${root} matches ${patterns.join(", ")}.`);
-  if (!existsSync(first)) throw new Error(`${first} does not exist.`);
-  const screen = inside(realpathSync(first));
+  // Whoever typed a wrong name sees it in the same terminal.
+  const typed = options.screen && resolve(options.directory, options.screen);
+  if (typed && !existsSync(typed)) throw new Error(`${typed} does not exist.`);
+  const first = typed ?? (config.screen && resolve(directory, config.screen));
+  // The one of the configuration can be on another branch. The page tells about it. Without
+  // either, the edit server finds the first file with a component.
+  const screen =
+    first && inside(existsSync(first) ? realpathSync(first) : first);
+  const own = screen ? [relative(root, screen).split(sep).join("/")] : [];
 
   let app: UserConfig = {};
   let appDirectory = directory;
@@ -199,12 +198,7 @@ export async function projectConfig(
   if (setup && !existsSync(setup)) throw new Error(`${setup} does not exist.`);
   // Away from the cache of the app, whose own server may be running.
   const cacheDir = join(root, "node_modules/.vite-nox-studio");
-  const screens = () => [
-    ...new Set([
-      relative(root, screen).split(sep).join("/"),
-      ...findScreens(root, patterns),
-    ]),
-  ];
+  const screens = () => [...new Set([...own, ...findScreens(root, patterns)])];
   const about = await LiveApp.open({
     screen,
     screens,
@@ -255,8 +249,7 @@ export async function projectConfig(
         entries: [
           join(studioRoot, "index.html"),
           join(studioRoot, "src/frame/frame.html"),
-          screen,
-          ...findScreens(root, patterns).map((path) => join(root, path)),
+          ...screens().map((path) => join(root, path)),
           ...(setup ? [setup] : []),
         ],
       },

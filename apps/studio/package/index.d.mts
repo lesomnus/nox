@@ -7,7 +7,7 @@ export type StudioConfig = {
   root?: string;
   /** Files to offer in the menu of screens. Default: every TSX file. */
   screens?: string | readonly string[];
-  /** The screen to start with. Default: the first of `screens`. */
+  /** The screen to start with. Default: the first of `screens` that exports a component. */
   screen?: string;
   /** A module that default-exports `defineSetup({ … })`. It runs in the browser, around each screen. */
   setup?: string;

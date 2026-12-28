@@ -1003,6 +1003,11 @@ impl Core {
         for (index, edit) in params.edits.iter().enumerate() {
             self.permit(task, edit, params.from_base)
                 .map_err(|f| at(f, index))?;
+            if caller.kind == SessionKind::Ai {
+                // Its work could never be saved, so it hears of that before it does the rest.
+                self.expect_writable(&edit.document, caller)
+                    .map_err(|f| at(f, index))?;
+            }
             let (indices, commands) = grouped.entry(&edit.document).or_default();
             indices.push(index);
             commands.push(edit.command.clone());
@@ -1497,7 +1502,7 @@ impl Core {
                 .cloned()
                 .collect(),
         );
-        let written = self.write(changes, origin)?;
+        let written = self.write(changes, origin, &actor)?;
         if let Some(task) = self.tasks.get_mut(id) {
             task.allow_execution();
         }

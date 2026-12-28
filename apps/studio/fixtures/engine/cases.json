@@ -36440,7 +36440,13 @@
     "commands": [
       { "type": "expose", "id": "n0", "name": "lines", "as": "lines" }
     ],
-    "expect": { "error": true, "code": "invalid_path" }
+    "expect": {
+      "output": "import { Button, Stack, Text } from \"@lesomnus/nox\";\nexport function Card({\n  lines,\n}: {\n  lines?: React.ComponentProps<typeof Text>[\"lines\"];\n}) {\n  return (\n    <main>\n      <Text weight=\"bold\" lines={lines}>\n        Hello\n      </Text>\n    </main>\n  );\n}\n",
+      "nodes": [
+        { "from": "h0", "to": "h0" },
+        { "from": "n0", "to": "n0" }
+      ]
+    }
   },
   {
     "name": "expose an empty text",
@@ -36527,7 +36533,11 @@
     "commands": [
       { "type": "expose", "id": "n0", "name": "below", "as": "below" }
     ],
-    "expect": { "error": true, "code": "invalid_path" }
+    "expect": {
+      "error": true,
+      "code": "needs_scope",
+      "message": "Only a text, a number, a choice or a switch can become a property, and below has several parts. Add the property in the source."
+    }
   },
   {
     "name": "expose with the name \"Label\"",
@@ -50702,6 +50712,217 @@
     },
     "expect": {
       "output": "import { Stack, FormField, ValueMenu } from \"@lesomnus/nox\";\n\nexport default () => (\n  <Stack>\n    <p>One</p>\n    <FormField label=\"Option\">\n      <ValueMenu\n        label=\"Option\"\n        value=\"one\"\n        options={[\n          { value: \"one\", label: \"One\" },\n          { value: \"two\", label: \"Two\" },\n        ]}\n        choose={() => {}}\n      />\n    </FormField>\n  </Stack>\n);\n"
+    }
+  },
+  {
+    "name": "expose what is not set",
+    "source": "import { Button, Grid, Stack, Text } from \"@lesomnus/nox\";\nexport function Card() {\n  return (\n    <main>\n      <Text size=\"sm\">Hello</Text>\n    </main>\n  );\n}\n",
+    "commands": [
+      { "type": "expose", "id": "n0", "name": "weight", "as": "weight" }
+    ],
+    "expect": {
+      "output": "import { Button, Grid, Stack, Text } from \"@lesomnus/nox\";\nexport function Card({\n  weight,\n}: {\n  weight?: React.ComponentProps<typeof Text>[\"weight\"];\n}) {\n  return (\n    <main>\n      <Text size=\"sm\" weight={weight}>\n        Hello\n      </Text>\n    </main>\n  );\n}\n",
+      "nodes": [
+        { "from": "h0", "to": "h0" },
+        { "from": "n0", "to": "n0" }
+      ]
+    }
+  },
+  {
+    "name": "expose what is not set and has a default",
+    "source": "import { Button, Grid, Stack, Text } from \"@lesomnus/nox\";\nexport function Card() {\n  return (\n    <main>\n      <Text size=\"sm\">Hello</Text>\n    </main>\n  );\n}\n",
+    "commands": [
+      { "type": "expose", "id": "n0", "name": "variant", "as": "look" }
+    ],
+    "expect": {
+      "output": "import { Button, Grid, Stack, Text } from \"@lesomnus/nox\";\nexport function Card({\n  look = \"body\",\n}: {\n  look?: React.ComponentProps<typeof Text>[\"variant\"];\n}) {\n  return (\n    <main>\n      <Text variant={look} size=\"sm\">\n        Hello\n      </Text>\n    </main>\n  );\n}\n",
+      "nodes": [
+        { "from": "h0", "to": "h0" },
+        { "from": "n0", "to": "n0" }
+      ]
+    }
+  },
+  {
+    "name": "expose what is not set and is a number by default",
+    "source": "import { Button, Grid, Stack, Text } from \"@lesomnus/nox\";\nexport function Card() {\n  return (\n    <main>\n      <Stack>\n        <b>One</b>\n      </Stack>\n    </main>\n  );\n}\n",
+    "commands": [{ "type": "expose", "id": "n0", "name": "gap", "as": "gap" }],
+    "expect": {
+      "output": "import { Button, Grid, Stack, Text } from \"@lesomnus/nox\";\nexport function Card({\n  gap = 0,\n}: {\n  gap?: React.ComponentProps<typeof Stack>[\"gap\"];\n}) {\n  return (\n    <main>\n      <Stack gap={gap}>\n        <b>One</b>\n      </Stack>\n    </main>\n  );\n}\n",
+      "nodes": [
+        { "from": "h0", "to": "h0" },
+        { "from": "n0", "to": "n0" },
+        { "from": "h1", "to": "h1" }
+      ]
+    }
+  },
+  {
+    "name": "expose what is not set and is off by default",
+    "source": "import { Button, Grid, Stack, Text } from \"@lesomnus/nox\";\nexport function Card() {\n  return (\n    <main>\n      <Button variant=\"solid\">Go</Button>\n    </main>\n  );\n}\n",
+    "commands": [
+      { "type": "expose", "id": "n0", "name": "disabled", "as": "disabled" }
+    ],
+    "expect": {
+      "output": "import { Button, Grid, Stack, Text } from \"@lesomnus/nox\";\nexport function Card({\n  disabled = false,\n}: {\n  disabled?: React.ComponentProps<typeof Button>[\"disabled\"];\n}) {\n  return (\n    <main>\n      <Button variant=\"solid\" disabled={disabled}>\n        Go\n      </Button>\n    </main>\n  );\n}\n",
+      "nodes": [
+        { "from": "h0", "to": "h0" },
+        { "from": "n0", "to": "n0" }
+      ]
+    }
+  },
+  {
+    "name": "expose what is not set with props as a whole",
+    "source": "import { Button, Grid, Stack, Text } from \"@lesomnus/nox\";\nexport function Card(props: { note: string }) {\n  return (\n    <main>\n      <Text size=\"sm\">Hello</Text>\n    </main>\n  );\n}\n",
+    "commands": [
+      { "type": "expose", "id": "n0", "name": "weight", "as": "weight" }
+    ],
+    "expect": {
+      "output": "import { Button, Grid, Stack, Text } from \"@lesomnus/nox\";\nexport function Card(props: {\n  note: string;\n  weight?: React.ComponentProps<typeof Text>[\"weight\"];\n}) {\n  return (\n    <main>\n      <Text size=\"sm\" weight={props.weight}>\n        Hello\n      </Text>\n    </main>\n  );\n}\n",
+      "nodes": [
+        { "from": "h0", "to": "h0" },
+        { "from": "n0", "to": "n0" }
+      ]
+    }
+  },
+  {
+    "name": "expose what is not set and has a default with props as a whole",
+    "source": "import { Button, Grid, Stack, Text } from \"@lesomnus/nox\";\nexport function Card(props: { note: string }) {\n  return (\n    <main>\n      <Text size=\"sm\">Hello</Text>\n    </main>\n  );\n}\n",
+    "commands": [
+      { "type": "expose", "id": "n0", "name": "variant", "as": "look" }
+    ],
+    "expect": {
+      "output": "import { Button, Grid, Stack, Text } from \"@lesomnus/nox\";\nexport function Card(props: {\n  note: string;\n  look?: React.ComponentProps<typeof Text>[\"variant\"];\n}) {\n  return (\n    <main>\n      <Text variant={props.look ?? \"body\"} size=\"sm\">\n        Hello\n      </Text>\n    </main>\n  );\n}\n",
+      "nodes": [
+        { "from": "h0", "to": "h0" },
+        { "from": "n0", "to": "n0" }
+      ]
+    }
+  },
+  {
+    "name": "expose what is not set on lines of their own",
+    "source": "import { Button, Grid, Stack, Text } from \"@lesomnus/nox\";\nexport function Card() {\n  return (\n    <main>\n      <Text\n        size=\"sm\" // Small\n        color=\"muted\"\n      >\n        Hello, this is a text that is as long as it can be\n      </Text>\n    </main>\n  );\n}\n",
+    "commands": [
+      { "type": "expose", "id": "n0", "name": "weight", "as": "weight" }
+    ],
+    "expect": {
+      "output": "import { Button, Grid, Stack, Text } from \"@lesomnus/nox\";\nexport function Card({\n  weight,\n}: {\n  weight?: React.ComponentProps<typeof Text>[\"weight\"];\n}) {\n  return (\n    <main>\n      <Text\n        size=\"sm\" // Small\n        color=\"muted\"\n        weight={weight}\n      >\n        Hello, this is a text that is as long as it can be\n      </Text>\n    </main>\n  );\n}\n",
+      "nodes": [
+        { "from": "h0", "to": "h0" },
+        { "from": "n0", "to": "n0" }
+      ]
+    }
+  },
+  {
+    "name": "expose what is not set next to a spread",
+    "source": "import { Button, Grid, Stack, Text } from \"@lesomnus/nox\";\nexport function Card({ ...rest }: { id?: string }) {\n  return (\n    <main>\n      <Text {...rest}>Hello</Text>\n    </main>\n  );\n}\n",
+    "commands": [
+      { "type": "expose", "id": "n0", "name": "weight", "as": "weight" }
+    ],
+    "expect": { "error": true, "code": "locked_property" }
+  },
+  {
+    "name": "expose an attribute of HTML that is not set",
+    "source": "import { Button, Grid, Stack, Text } from \"@lesomnus/nox\";\nexport function Card() {\n  return (\n    <main>\n      <p>Hello</p>\n    </main>\n  );\n}\n",
+    "commands": [
+      { "type": "expose", "id": "h1", "name": "title", "as": "title" }
+    ],
+    "expect": {
+      "output": "import { Button, Grid, Stack, Text } from \"@lesomnus/nox\";\nexport function Card({ title }: { title?: string }) {\n  return (\n    <main>\n      <p title={title}>Hello</p>\n    </main>\n  );\n}\n",
+      "nodes": [
+        { "from": "h0", "to": "h0" },
+        { "from": "h1", "to": "h1" }
+      ]
+    }
+  },
+  {
+    "name": "expose a style that is not set",
+    "source": "import { Button, Grid, Stack, Text } from \"@lesomnus/nox\";\nexport function Card() {\n  return (\n    <main>\n      <p>Hello</p>\n    </main>\n  );\n}\n",
+    "commands": [
+      { "type": "expose", "id": "h1", "name": "style", "as": "look" }
+    ],
+    "expect": {
+      "output": "import { Button, Grid, Stack, Text } from \"@lesomnus/nox\";\nexport function Card({ look }: { look?: React.ComponentProps<\"p\">[\"style\"] }) {\n  return (\n    <main>\n      <p style={look}>Hello</p>\n    </main>\n  );\n}\n",
+      "nodes": [
+        { "from": "h0", "to": "h0" },
+        { "from": "h1", "to": "h1" }
+      ]
+    }
+  },
+  {
+    "name": "expose a style with several parts",
+    "source": "import { Button, Grid, Stack, Text } from \"@lesomnus/nox\";\nexport function Card() {\n  return (\n    <main>\n      <p style={{ margin: 0 }}>Hello</p>\n    </main>\n  );\n}\n",
+    "commands": [
+      { "type": "expose", "id": "h1", "name": "style", "as": "look" }
+    ],
+    "expect": {
+      "error": true,
+      "code": "needs_scope",
+      "message": "Only a text, a number, a choice or a switch can become a property, and style has several parts. Add the property in the source."
+    }
+  },
+  {
+    "name": "expose what a component needs and does not have",
+    "source": "import { Avatar, Button, Grid, Stack, Text } from \"@lesomnus/nox\";\nexport function Card() {\n  return (\n    <main>\n      <Avatar />\n    </main>\n  );\n}\n",
+    "commands": [
+      { "type": "expose", "id": "n0", "name": "name", "as": "person" }
+    ],
+    "expect": {
+      "error": true,
+      "code": "needs_scope",
+      "message": "This component needs name and does not have it. Set it first."
+    }
+  },
+  {
+    "name": "html: a child aligns itself",
+    "source": "export default () => (\n  <div style={{ display: \"grid\" }}>\n    <p>One</p>\n  </div>\n);\n",
+    "command": {
+      "type": "set",
+      "id": "h1",
+      "name": "style",
+      "path": ["alignSelf"],
+      "value": "end"
+    },
+    "expect": {
+      "output": "export default () => (\n  <div style={{ display: \"grid\" }}>\n    <p style={{ alignSelf: \"end\" }}>One</p>\n  </div>\n);\n"
+    }
+  },
+  {
+    "name": "html: a grid aligns what is in its cells",
+    "source": "export default () => (\n  <div style={{ display: \"grid\" }}>\n    <p>One</p>\n  </div>\n);\n",
+    "command": {
+      "type": "set",
+      "id": "h0",
+      "name": "style",
+      "path": ["justifyItems"],
+      "value": "center"
+    },
+    "expect": {
+      "output": "export default () => (\n  <div style={{ display: \"grid\", justifyItems: \"center\" }}>\n    <p>One</p>\n  </div>\n);\n"
+    }
+  },
+  {
+    "name": "html: a child has no such place",
+    "source": "export default () => (\n  <div style={{ display: \"grid\" }}>\n    <p>One</p>\n  </div>\n);\n",
+    "command": {
+      "type": "set",
+      "id": "h1",
+      "name": "style",
+      "path": ["justifySelf"],
+      "value": "left"
+    },
+    "expect": { "error": true, "code": "invalid_value" }
+  },
+  {
+    "name": "primitive: a style can align it too",
+    "source": "import { Stack, Text } from \"@lesomnus/nox\";\nexport default () => (\n  <Stack>\n    <Text>One</Text>\n  </Stack>\n);\n",
+    "command": {
+      "type": "set",
+      "id": "n1",
+      "name": "style",
+      "path": ["alignSelf"],
+      "value": "center"
+    },
+    "expect": {
+      "output": "import { Stack, Text } from \"@lesomnus/nox\";\nexport default () => (\n  <Stack>\n    <Text style={{ alignSelf: \"center\" }}>One</Text>\n  </Stack>\n);\n"
     }
   }
 ]

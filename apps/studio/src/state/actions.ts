@@ -14,8 +14,19 @@ import {
   pasteFromMenu,
   writeClipboard,
 } from "./clipboard";
+import { align } from "../canvas/align";
+import { alignments, nameOfAlign } from "./align";
 import { canBecome, componentOf, kindsFor, refusal } from "./nesting";
+import {
+  isAllHidden,
+  isAllLocked,
+  isDialog,
+  isLockedLayer,
+  toggleHidden,
+  toggleLocked,
+} from "./aside";
 import { canExpose } from "./expose";
+import { copyProperties, hasLook, pasteProperties } from "./properties";
 import { editComponent, isEditable } from "./screens";
 import {
   consented,
@@ -155,7 +166,9 @@ export function selectSiblings() {
     const all = selected
       ? siblingsOf(layers, selected)
       : layers.filter((l) => !l.depth);
-    const others = all.map((l) => l.id).filter((id) => id !== selected);
+    const others = all
+      .map((l) => l.id)
+      .filter((id) => id !== selected && !isLockedLayer(id));
     // The last one leads.
     selectAll(selected ? [...others, selected] : others);
   });
@@ -172,6 +185,8 @@ export function selectParent() {
 export type Action = ActionMenuItem & {
   /** Why it does nothing now, which it says when somebody runs it. */
   problem?: string;
+  /** Only for the quick actions, because a menu would get too long. */
+  searched?: true;
 };
 const apart = "Select elements that are next to each other.";
 
@@ -231,6 +246,18 @@ export function selectionActions(): { label: string; items: Action[] }[] {
           shortcut: [mod, "V"],
           disabled: locked,
           run: () => void pasteFromMenu(),
+        },
+        {
+          label: "Copy properties",
+          shortcut: [mod, "Alt", "C"],
+          disabled: !layer,
+          run: copyProperties,
+        },
+        {
+          label: "Paste properties",
+          shortcut: [mod, "Alt", "V"],
+          disabled: locked || !layer || !hasLook(),
+          run: () => void pasteProperties(),
         },
         {
           label: "Duplicate",
@@ -371,6 +398,25 @@ export function selectionActions(): { label: string; items: Action[] }[] {
           disabled: !layer,
           run: () => reveal(state.selected),
         },
+        {
+          label: isAllLocked(ids) && layer ? "Unlock" : "Lock on the canvas",
+          shortcut: [mod, "Shift", "L"],
+          disabled: !layer,
+          run: () => toggleLocked(ids),
+        },
+        ...(single && isDialog(layer)
+          ? []
+          : [
+              {
+                label:
+                  isAllHidden(ids) && layer
+                    ? "Stop hiding"
+                    : "Hide while designing",
+                shortcut: [mod, "Shift", "H"],
+                disabled: !layer,
+                run: () => toggleHidden(ids),
+              },
+            ]),
         ...(single && openable.includes(layer.name) && !isExpanded(layer)
           ? [
               {
@@ -382,6 +428,16 @@ export function selectionActions(): { label: string; items: Action[] }[] {
             ]
           : []),
       ],
+    },
+    {
+      label: "",
+      items: alignments.map(({ keys, ...alignment }) => ({
+        label: nameOfAlign(alignment),
+        shortcut: keys,
+        searched: true,
+        disabled: locked || !layer,
+        run: () => void align(alignment),
+      })),
     },
     {
       label: "",
@@ -399,19 +455,24 @@ export function selectionActions(): { label: string; items: Action[] }[] {
 
 /** The same for a menu. What cannot be done now is disabled there, with the reason right below. */
 export const menuActions = () =>
-  selectionActions().map(({ label, items }) => ({
-    label,
-    items: items.flatMap(({ problem, ...item }): ActionMenuItem[] =>
-      problem
-        ? [
-            { ...item, disabled: true },
-            {
-              label: problem,
-              className: "menu-reason",
-              disabled: true,
-              run: () => {},
-            },
-          ]
-        : [item],
-    ),
-  }));
+  selectionActions()
+    .map(({ label, items }) => ({
+      label,
+      items: items.flatMap(
+        ({ problem, searched, ...item }): ActionMenuItem[] =>
+          searched
+            ? []
+            : problem
+              ? [
+                  { ...item, disabled: true },
+                  {
+                    label: problem,
+                    className: "menu-reason",
+                    disabled: true,
+                    run: () => {},
+                  },
+                ]
+              : [item],
+      ),
+    }))
+    .filter(({ items }) => items.length > 0);

@@ -7,6 +7,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@lesomnus/nox";
+import type { StudioClient } from "../client";
 import { Glyph } from "../icons";
 import {
   componentIn,
@@ -56,6 +57,40 @@ async function formatted(path: string, source: string): Promise<string> {
 /** Creates a TSX file from a template and opens it. */
 export function NewScreenDialog() {
   const open = useStudio((s) => s.dialog === "new");
+  return (
+    <NewScreenForm
+      open={open}
+      client={getSession().client}
+      near={() => {
+        const { model, source } = getState();
+        return { file: model.file, source };
+      }}
+      openScreen={async (path) => {
+        await openScreen(path);
+        // What is added next goes into it.
+        const [root] = getState().model.layers;
+        if (getState().model.file === path && root) select(root.id);
+      }}
+      onClose={() => setState({ dialog: undefined })}
+    />
+  );
+}
+
+/** The same without an open screen. */
+export function NewScreenForm({
+  open,
+  client,
+  near,
+  openScreen,
+  onClose: close,
+}: {
+  open: boolean;
+  client: StudioClient;
+  /** A file whose folder and style the new one gets. */
+  near: () => { file: string; source: string };
+  openScreen: (path: string) => Promise<unknown>;
+  onClose: () => void;
+}) {
   const [name, setName] = useState("");
   const [folder, setFolder] = useState("");
   const [template, setTemplate] = useState(templates[0].id);
@@ -68,17 +103,17 @@ export function NewScreenDialog() {
     if (!open) return;
     let active = true;
     setName("");
-    setFolder(folderOf(getState().model.file));
+    setFolder(folderOf(near().file));
     setTemplate(templates[0].id);
     setRefused(undefined);
-    getSession()
-      .client.call("workspace.list", {})
+    client
+      .call("workspace.list", {})
       .then((next) => active && setFiles(next.files.map((f) => f.path)))
       .catch(() => {});
     return () => void (active = false);
-  }, [open]);
+    // `near` counts at the moment that this opens.
+  }, [open, client]);
 
-  const close = () => setState({ dialog: undefined });
   const place = folder.trim().replace(/^\.?\/+|\/+$/g, "");
   const file = fileNameFor(name);
   const wrongName = problemWith(name.trim(), file, place, files);
@@ -95,20 +130,17 @@ export function NewScreenDialog() {
     const { jsx } = templates.find((t) => t.id === template)!;
     const path = [...(place ? [place] : []), `${file}.tsx`].join("/");
     try {
-      await getSession().client.call("document.create", {
+      await client.call("document.create", {
         path,
         source: await formatted(
           path,
-          sourceOf(jsx, componentIn(file), getState().source),
+          sourceOf(jsx, componentIn(file), near().source),
         ),
       });
       await openScreen(path);
       close();
       // The name was typed for this screen.
       forgetField();
-      // What is added next goes into it.
-      const [root] = getState().model.layers;
-      if (getState().model.file === path && root) select(root.id);
     } catch (e) {
       setRefused(e instanceof Error ? e.message : String(e));
     } finally {

@@ -19,6 +19,7 @@ import {
   nameOf,
   notify,
   setPanel,
+  saveAnyway,
   setState,
   undoAnyway,
   useStudio,
@@ -229,7 +230,10 @@ export function ErrorNotice() {
   // A dialog asks about that.
   if (!text || refused?.changed) return null;
   const { title } = notice ?? {};
-  const travel = refused?.code.startsWith("history_");
+  // An edit says what it was going to do.
+  const travel =
+    refused?.code.startsWith("history_") ||
+    (refused?.overwrites && !lost.length);
   const anyway = refused?.anyway;
   return (
     <div className="error-notice" role="alert">
@@ -250,6 +254,17 @@ export function ErrorNotice() {
               <li key={i}>{what}</li>
             ))}
           </ul>
+        )}
+        {refused?.overwrites && (
+          <>
+            <p>
+              Studio can replace it and keep it read-only. It then does not ask
+              again for this file.
+            </p>
+            <Button type="button" onClick={() => void saveAnyway()}>
+              Save anyway
+            </Button>
+          </>
         )}
         {anyway && (
           <Button type="button" onClick={() => void undoAnyway()}>

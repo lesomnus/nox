@@ -1888,6 +1888,8 @@ export function undoAnyway() {
   const agreed = { force: true, changed: anyway.changed };
   return finish(session[anyway.op](entry, agreed), here());
 }
+/** Makes the edits that were refused because their file is read-only. */
+export const saveAnyway = () => session.overwrite();
 /** Undoes a step whose new file was changed since, once somebody said what becomes of that. */
 export async function undoChanged(changed: "bring_back" | "keep") {
   const { entry: id } = state.edit.error?.changed ?? {};

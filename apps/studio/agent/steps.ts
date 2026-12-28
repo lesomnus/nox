@@ -70,6 +70,8 @@ type Known = {
   depth: number;
   /** Its place among its siblings and the texts between them, if that was told. */
   index?: number;
+  /** Has the texts between its children as `content.0`, by their place. */
+  fields?: readonly { name: string; value?: unknown; locked?: string }[];
 };
 type Read = { revision: string; model: WireModel };
 
@@ -205,6 +207,39 @@ function insideOf(layers: readonly Known[], layer: Known) {
 }
 const childrenOf = (layers: readonly Known[], parent: Known) =>
   insideOf(layers, parent).filter((l) => l.depth === parent.depth + 1);
+
+/** The place of a layer that moves among its siblings, by what comes after it there. */
+function placeIn(
+  layers: readonly Known[],
+  parent: Known,
+  layer: Known,
+  index: unknown,
+) {
+  const { name } = parent;
+  if (typeof index !== "number") return `to the end of ${name}`;
+  const texts = (parent.fields ?? []).flatMap((field) => {
+    const { value, locked } = field;
+    const [, at] = /^content\.(\d+)$/.exec(field.name) ?? [];
+    const text = String(value ?? locked ?? "").trim();
+    return at && text
+      ? [{ at: Number(at), what: `the text “${cut(text, 32)}”` }]
+      : [];
+  });
+  const others = childrenOf(layers, parent).flatMap((l) =>
+    l.index === undefined || l === layer
+      ? []
+      : [
+          {
+            at: l.index,
+            what: l.label ? `${l.name} “${cut(l.label, 32)}”` : l.name,
+          },
+        ],
+  );
+  const [next] = [...texts, ...others]
+    .filter(({ at }) => at >= index)
+    .sort((a, b) => a.at - b.at);
+  return next ? `before ${next.what}` : `to another place in ${name}`;
+}
 
 type Command = Record<string, unknown> & { type?: string };
 /** A step, and what it has in common with others that can be told together. */
@@ -359,6 +394,12 @@ function stepOf(c: Command, layers: readonly Known[]): Step {
     case "move":
       return whole((what) => `Moved ${what}`);
     case "reparent": {
+      const [layer, around] = [find(c.id), find(c.parent)];
+      // It is there already, and only its place changes.
+      if (layer && around && childrenOf(layers, around).includes(layer)) {
+        const place = placeIn(layers, around, layer, c.index);
+        return { text: `Moved ${called(c.id)} ${place}` };
+      }
       const parent = called(c.parent);
       return whole((what) => `Moved ${what} into ${parent}`);
     }

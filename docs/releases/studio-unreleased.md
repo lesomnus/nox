@@ -8,6 +8,12 @@ What comes after the last tag. Move it into the notes of the next version.
 - **Columns of sections** — A section group takes columns, the width where they stack and their order then, and `/` finds Section columns, Section column, Avatar and Page transition. The arrangement of an image that was called Avatar is Round image.
 - **Properties that take any names** — A property of your own component such as `Record<string, number>` gets members in the inspector. Type a name to add one.
 - **Marks for changes in other files** — A draft that changes something inside of a component, or a rule of a style sheet, has marks on the layers that look different by it. A click opens the component at the change, or shows the rule. What no layer can show is told in words.
+- **Copy and paste properties** — `Ctrl+Alt+C` copies how a layer looks and is laid out, and `Ctrl+Alt+V` gives that to every selected layer in one step, also on another screen. The status bar says what a layer has no property for.
+- **Align and distribute with the keyboard** — `Alt+A`, `H` and `D`, `Alt+W`, `V` and `S`, and `Alt+Shift+H` and `V`, as in Figma. Studio changes the alignment of the container, or of a single child, and never writes a position. Where a container cannot do it, the status bar says why.
+- **Guides from the rulers** — Drag a line out of a ruler, and edges that you drag stop at it. Guides stay in your browser, for each screen.
+- **Opacity with the number keys** — `5` is 50 %, `0` is 100 % and `2` `5` is 25 %, for everything that is selected.
+- **`alignSelf`, `justifySelf` and `justifyItems`** in the `style` of an element can be edited in the inspector.
+- **Lock and hide layers** — `Ctrl+Shift+L` lets clicks on the canvas go through a layer, and `Ctrl+Shift+H` leaves it out while you design. Both are in Layers and in the menu of a right click. They stay in your browser, and the file does not change.
 - The canvas brings the layer into view that a request changed, if it is a single one.
 - **Avatar and name** — An arrangement for the first cell of a members table. `/` finds it as "avatar" and "member".
 - **Ask before a screen reaches another host** — The first request that is blocked, also of a worker, shows a notice with **Allow this host** and **Keep blocked**. Studio writes your answer to `nox-studio.config.ts`, or shows the lines to paste if the file computes its options. The frames follow without a restart.
@@ -19,7 +25,12 @@ What comes after the last tag. Move it into the notes of the next version.
 ## Changed
 
 - **Changed default: screens stay with their own app** — The code of a screen reaches only the server of Studio, with the proxies of your Vite configuration, until you allow another host. Before, it could go anywhere. If your screens load fonts, pictures or data from elsewhere, or from an API on another port, Studio asks about these hosts once and writes them to `nox-studio.config.ts`. A project that sets `frameNetwork` is as before. One with only `frameHosts` keeps to that list now. To have the old behavior, set `frameNetwork: "open"`, or start Studio with `NOX_STUDIO_FRAME_NETWORK=open`.
-- To make a new component, the assistant asks for the whole file by itself, in one step.
+- To make a new component, the assistant asks for the whole file by itself, in one step. To give one a new property, it asks for that component in the same way.
+- The assistant can make a property of something that an element does not have yet, such as the weight of a text. Every use looks as before until one sets it.
+- If you go on in a conversation with another file open, the assistant is told which file the earlier messages were about.
+- The draft of another conversation stands above the messages, so that it does not hide the newest answer.
+- An arrow key that cannot move the selected layer says why.
+- In Layers, a layer that code decides something about is marked with `< >`. The lock is for layers that you lock.
 - A request for more permissions lists only what is new.
 - The time of a message is the time that the assistant has worked. The wait for you stands apart.
 - The assistant takes no picture while its code may not run, since that would show the version without it.
@@ -55,3 +66,6 @@ What comes after the last tag. Move it into the notes of the next version.
 - A component of the same file takes something inside as soon as its source has `children`. Before, it could land next to the component while Studio still read the types of the app.
 - A mark says so if a layer is in another place and different too, and every mark of a removed layer opens its change. A layer with another tag, such as `h4` for `h3`, has one mark that takes back all of it. Imports that nothing needs any more go too.
 - A class that the assistant uses has its Tailwind CSS on the canvas and in the assistant's pictures also when the frame was still loading at that moment (experimental setting).
+- Studio opens although the file that was open last was deleted, moved or cannot be shown. It says why once and shows another screen. A project without a component gets a start page with its files and "New screen", and without a configuration the first file that exports a component is the first screen.
+- After a file is deleted, the header and undo say so, and no longer that you can edit it or that it was saved outside Studio.
+- A read-only file is no longer replaced without a word. Studio refuses, and "Save anyway" is there for you and never for an agent. The file stays read-only.

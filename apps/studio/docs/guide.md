@@ -78,7 +78,11 @@ Studio writes the file and opens it with its outermost Stack selected, so that `
 - `Shift+Click` adds an element or takes it out. Dragging a rectangle from an empty part of the canvas selects what it touches.
 - `Tab` goes to the next element beside this one, and `Shift+Tab` back. After the last one, `Tab` leaves the canvas and goes on to the controls of Studio.
 - In **Layers**, click a row. You can search there by name, too.
+- `Ctrl+Shift+L` locks what is selected. Clicks and rectangles on the canvas then go to what is behind it, the arrow keys leave it where it is, and it has no handles. In Layers you can still select it and change its properties. The lock in its row does the same.
+- `Ctrl+Shift+H` hides what is selected while you design, with everything in it, and shows it again. The eye in its row does the same. A dialog or a drawer, which is hidden until something opens it, is shown and closed instead.
 - Hold `Alt` and point at another element to see how far apart the two are.
+
+Locked and hidden layers are only so in your browser. The file does not change, and **Preview** shows the screen as it is.
 
 Double-click a row in Layers or press `F2` to give a layer a name. It appears in Layers, in History and for the assistant.
 
@@ -90,6 +94,8 @@ Select an element. Its properties are on the right.
 - **Tokens** — `sm`, `md` and the others are sizes of the design system. Keep them where you can, because they stay the same on every screen. The unit at the end of a field switches between a token and pixels.
 - **Size** — The three buttons beside **Width** and **Height** are Fixed, Hug and Fill. Fixed keeps the size. Hug follows the content. Fill takes the space that is left.
 - **On the canvas** — Drag the handles of the selection to resize it, and the hatched areas to change padding and gaps. Red lines show what a size is equal to. Hold `Ctrl` to turn snapping off, and Shift to write the nearest token. The padding or the gap can come from a [style sheet](#style-sheets), which is changed then. A component of your app has no handles here, because its size belongs to the component.
+- **Guides** — Drag from a ruler onto the canvas to make a line (`Shift+R` shows the rulers). An edge that you resize and an item of a Layer that you move stop at it. Drag a line to move it, and back onto the ruler to remove it. **Clear guides** in the menu of a right click removes all of them. They are only in your browser, for each screen.
+- **Opacity** — Press a number on the canvas or in Layers: 5 is 50 %, 0 is 100 %, and 2 and 5 quickly after one another are 25 %. A component without an opacity, such as Button, stays as it is.
 - **Padding** — The buttons beside **Sides** choose one value for all sides, one for each axis, or one for each side. The components of Nox have no margin. Use the gap of the container to put space between them. Elements of HTML also have a **Margin**.
 - **Round corners** — Drag one of the round handles inside the corners. Hold `Alt` for that corner only. The change goes to where the radius comes from, which can be a [style sheet](#style-sheets). An element has them when it has a radius, a background, a border or a shadow, and when its shorter side is at least 24 pixels long on the screen. Zoom in for a smaller one. Corners that are ellipses, such as `40px / 20px`, have none.
 - **Remove a property** — Click the × next to its label. The element then has its default again.
@@ -98,6 +104,26 @@ Select an element. Its properties are on the right.
 A drag is saved when you release it. `Esc` cancels it. A field that is grey and shows code is decided by a developer, and Studio says on which line. **Set in code** in an empty field means that the component has a value of its own there, which only its code knows.
 
 With several elements selected, you change all of them. **Mixed** marks what differs.
+
+### Align
+
+Select elements and press `Alt+A`, `Alt+H` or `Alt+D` to align them left, in the middle or right, and `Alt+W`, `Alt+V` or `Alt+S` for the top, the middle or the bottom. `Alt+Shift+H` and `Alt+Shift+V` distribute them.
+
+A container decides where the elements in it are, so Studio changes what the container says and writes no positions:
+
+- **Everything in a Stack, a Grid or a flex or grid element** — Its **Align** or **Justify** changes, which is what the control **Alignment** in Properties does.
+- **Some of it** — Those elements get an **Align self** or, in a grid, a **Justify self**. Along the direction of a Stack there is no such thing. Studio then says so.
+- **In anything else**, such as a Box, nothing is aligned. Press `Shift+A` to put a Stack around it first.
+
+Distributing puts the free space between the elements, so it needs all of them, and a container that is larger than they are.
+
+### Give another element the same look
+
+`Ctrl+Alt+C` copies the properties of an element, and `Ctrl+Alt+V` gives them to everything that is selected, in one step. Both are in the menu of a right click, too. It works from one screen to another.
+
+- **Copied** are the layout, the size, the spacing, the typography and the appearance that the element has of its own, with the `style` and the classes of HTML. Its text, what is in it, its name, its handlers and its place in a Grid or a Layer stay behind.
+- **Pasted** is what the other element has a property for. What it has besides stays as it is. The status bar tells what was left out, such as “Pasted 5 properties; Button has no gap.”
+- A property that code decides is neither copied nor replaced.
 
 ### How it looks
 
@@ -146,7 +172,7 @@ It does not read Sass and Less.
 - **Tables** — A new Table has a header and rows to start with. Select it or a cell, and use **Table** on the right or in the menu of a right click to add and remove rows and columns. A cell from `/` adds a whole column, so that all rows stay equally long.
 - **Text** — `T` inserts a text, and you can type at once.
 - **Containers** — `F` and then a drag on the canvas makes a Stack, and `R` a Box. A Stack puts its children in a row or a column. A Box is one area with a background or padding.
-- **Reorder** — Drag an element, or press the arrow keys. A line shows where it will be. Text between elements counts as one of them.
+- **Reorder** — Drag an element, or press the arrow keys. A line shows where it will be. An arrow key that cannot move it says why. Text between elements counts as one of them.
 - **Move into a container** — Drag onto the container and hold still until the bar in the label is full, or hold `Ctrl`. Moving across a container never goes inside.
 - **Group** — `Shift+A` or `Ctrl+G` puts a Stack around the selection. `Ctrl+Shift+G` takes it away again.
 - **Settings** — A Switch does not show its label. **Setting row** is a text with a Switch that has the same label, and when you change one of them, the other follows.
@@ -462,6 +488,19 @@ While the keyboard is on a control in Properties, shortcuts do not change or sel
 | `Ctrl+Shift+G`   | Ungroup                                                           |
 | `Ctrl+⌫`         | Unwrap a container                                                |
 | `Ctrl+C / X / V` | Copy, cut and paste                                               |
+| `Ctrl+Alt+C`     | Copy the properties of a layer                                    |
+| `Ctrl+Alt+V`     | Paste them on the selection                                       |
+| `Alt+A`          | Align left                                                        |
+| `Alt+H`          | Align horizontal centers                                          |
+| `Alt+D`          | Align right                                                       |
+| `Alt+W`          | Align top                                                         |
+| `Alt+V`          | Align vertical centers                                            |
+| `Alt+S`          | Align bottom                                                      |
+| `Alt+Shift+H`    | Distribute horizontally                                           |
+| `Alt+Shift+V`    | Distribute vertically                                             |
+| `0 – 9`          | Opacity: 5 is 50%, 0 is 100%, 2 and 5 are 25%                     |
+| `Ctrl+Shift+L`   | Lock on the canvas, or unlock                                     |
+| `Ctrl+Shift+H`   | Hide while designing, or show                                     |
 | `Ctrl+D`         | Duplicate                                                         |
 | `F2`             | Rename                                                            |
 | `Ctrl+R`         | Rename                                                            |
