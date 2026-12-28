@@ -535,6 +535,27 @@ async fn a_property_from_the_draft_of_another_file_can_be_set() {
 }
 
 #[tokio::test]
+async fn something_goes_into_a_component_that_takes_it_only_in_the_draft() {
+    let card = "import { Stack, Text } from \"@lesomnus/nox\";\nexport function Card() {\n  return (\n    <Stack>\n      <Text>A</Text>\n    </Stack>\n  );\n}\n";
+    let page = "import { Card } from \"./card\";\nexport default function Page() {\n  return <Card />;\n}\n";
+    let server = Server::tsx(&[("a/page.tsx", page), ("a/card.tsx", card)]).await;
+    let (human, ai) = (server.client("human").await, server.client("ai").await);
+    let (page, card) = (
+        human.open("a/page.tsx").await,
+        human.open("a/card.tsx").await,
+    );
+    let task = begin(&human, &ai, &[&page, &card]).await;
+    let expose = json!({ "type": "expose", "id": "n0", "name": "children", "as": "children" });
+    let insert = json!({ "type": "insert", "id": "x0", "name": "Divider", "index": 0 });
+    let made = ai
+        .batch(&task, json!([edit(&page, insert), edit(&card, expose)]))
+        .await;
+    let page = made.iter().find(|d| d.id == page.id).unwrap();
+    assert!(page.source.contains("<Card>\n"), "{}", page.source);
+    assert!(page.source.contains("<Divider />"), "{}", page.source);
+}
+
+#[tokio::test]
 async fn a_css_module_is_edited_and_undone_like_a_screen() {
     const CSS: &str = ".card {\n  gap: 4px; /* ink */\n}\n\n.card:hover {\n  gap: 8px;\n}\n";
     let server = Server::tsx(&[("card.module.css", CSS), ("card.scss", CSS)]).await;
