@@ -171,5 +171,8 @@ export default () => <Stack><Button><Icon name="add" /></Button></Stack>;`,
       page.getByRole("button", { name: /icon-only button/ }),
     ).toHaveCount(0);
     await expect(page.getByText("Box is imported but not used.")).toBeVisible();
+    // One is no plural, in the bar below as well as in the panel.
+    await expect(page.getByRole("tab", { name: /Issue/ })).toHaveText("1Issue");
+    await expect(page.getByRole("button", { name: "1 Issue" })).toBeVisible();
   });
 });

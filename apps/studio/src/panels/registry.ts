@@ -10,6 +10,8 @@ export type PanelSlot = "left" | "right" | "bottom" | "aside";
 export type StudioPanel = {
   id: string;
   title: string;
+  /** What its tab shows after the icon, if the title changes with what is in it. */
+  word?: ReactNode;
   slot: PanelSlot;
   icon?: ReactNode;
   /** Lower numbers come first. Built-in panels use 0 to 90. */

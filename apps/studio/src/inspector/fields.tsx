@@ -717,8 +717,16 @@ export const NumberField = memo(function NumberField({
       (typeof fallback === "number" ? fallback : integer ? 1 : 0)
     );
   };
-  const round = (number: number) =>
-    Math.min(max, Math.max(min, Math.round(number / small) * small));
+  /** A step from a number. One that was only measured becomes a round one. */
+  const moved = (from: number, by: number) => {
+    const isMeasured =
+      typeof parse(shown) !== "number" &&
+      pixels === undefined &&
+      measured !== undefined;
+    const steps = (number: number) => Math.round(number / small) * small;
+    const next = integer || isMeasured ? steps(from + by) : from + steps(by);
+    return Math.min(max, Math.max(min, next));
+  };
   const tidy = (number: number) => Number(number.toFixed(2));
   const change = (text: string) => {
     start(text);
@@ -772,7 +780,7 @@ export const NumberField = memo(function NumberField({
       return change(shifted(direction * small * (large ? 10 : 1)));
     change(
       inPercent(
-        String(tidy(round(origin() + direction * small * (large ? 10 : 1)))),
+        String(tidy(moved(origin(), direction * small * (large ? 10 : 1)))),
       ),
     );
   }
@@ -788,7 +796,7 @@ export const NumberField = memo(function NumberField({
           next = shifted(Math.round(by));
           return drag(next, next);
         }
-        const number = tidy(round(from + (integer ? dx / 8 : by)));
+        const number = tidy(moved(from, integer ? dx / 8 : by));
         next = token ? nearestToken(number, tokens!) : number;
         drag(inPercent(String(token ? toPixels(next, tokens) : next)), next);
       },
