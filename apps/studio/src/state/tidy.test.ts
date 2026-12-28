@@ -30,9 +30,10 @@ const colors: Record<string, string> = {
   ...{ field: "#111111", selected: "#303030" },
   ...{ line: "#303030", "line-strong": "#484848" },
 };
+const named: Record<string, string> = { red: "#ff0000", gray: "#808080" };
 const context: Context = {
   px: (kind, token) => px[kind][token],
-  color: (value) => readColor(colors[value] ?? value),
+  color: (value) => readColor(colors[value] ?? named[value] ?? value),
 };
 const read = (source: string) =>
   readModel(inspect(source).wire, source).layers as Layer[];
@@ -235,6 +236,144 @@ describe("what does nothing", () => {
   });
 });
 
+describe("what a component brings", () => {
+  it("removes a style that says it again", () => {
+    expect(
+      lines(
+        `<Stack gap="sm" style={{ display: "flex", flexDirection: "column", alignItems: "stretch", justifyContent: "flex-end" }}><Text variant="title" style={{ fontWeight: 600 }}>A</Text></Stack>`,
+      ),
+    ).toEqual([
+      'n0 default style/display: "flex" -> nothing, Stack does it anyway exact',
+      'n0 default style/flexDirection: "column" -> nothing, it is the default exact',
+      'n0 default style/alignItems: "stretch" -> nothing, it is the default exact',
+      'n0 property style/justifyContent: "flex-end" -> justify="end" exact',
+      "n1 default style/fontWeight: 600 -> nothing, the variant title has it exact",
+    ]);
+    const source = screen(`<Stack gap="sm" style={{ gap: 0 }} />`);
+    expect(apply(source, find(source))).toContain("<Stack />");
+  });
+  it("names a style against it, which only somebody can judge", () => {
+    const found = find(
+      screen(
+        `<Stack><Button style={{ marginTop: 10, padding: "12px" }}>A</Button><Text style={{ marginTop: 8 }}>B</Text><Card style={{ padding: 20, borderRadius: 12, margin: 0 }} /></Stack>`,
+      ).replace("Box,", "Box, Card,"),
+    );
+    expect(found.map((f) => `${f.kind} ${f.property} ${f.note}`)).toEqual([
+      "override style/marginTop The gap of the Stack around it makes the distances.",
+      "override style/padding Button brings its own, so that all of them look alike.",
+      "override style/marginTop The gap of the Stack around it makes the distances.",
+      "override style/padding Card brings its own. Its bodyPadding is for what is inside.",
+      "override style/borderRadius Card brings its own, so that all of them look alike.",
+    ]);
+    expect(found.flatMap((f) => f.commands)).toEqual([]);
+    expect(lines(`<Button style={{ padding: size, margin: 0 }} />`)).toEqual(
+      [],
+    );
+  });
+});
+
+describe("colors and sizes that are there anyway", () => {
+  it("removes one instead of writing it again", () => {
+    expect(
+      lines(
+        `<Stack><Text style={{ color: "#f0f0f0" }}>A</Text><Text color="#ededed">B</Text><Text variant="muted" color="#a0a0a0">C</Text><p style={{ color: "#ededed" }}>D</p></Stack>`,
+      ),
+    ).toEqual([
+      'n1 default style/color: "#f0f0f0" -> nothing (#f0f0f0 → #ededed)',
+      'n2 default color: "#ededed" -> nothing, it has this color anyway exact',
+      'n3 default color: "#a0a0a0" -> nothing, it has this color anyway exact',
+      'h0 default color: "#ededed" -> nothing, it has this color anyway exact',
+    ]);
+  });
+  it("keeps it where something else can be around", () => {
+    const muted = `<Stack color="muted"><Text color="#ededed">A</Text></Stack>`;
+    expect(lines(muted)).toEqual(['n1 token color: "#ededed" -> "text" exact']);
+    const button = `<Button><Text color="#ededed">A</Text></Button>`;
+    expect(lines(button)).toEqual([
+      'n1 token color: "#ededed" -> "text" exact',
+    ]);
+    // What the frame says counts.
+    const [found] = find(screen(muted), {
+      around: () => ({ color: readColor("#ededed") }),
+    });
+    expect(found).toMatchObject({ kind: "default", look: "same" });
+  });
+  it("knows the size of a title", () => {
+    const at = (fontSize: number, size: number) =>
+      find(
+        screen(`<Text variant="title" style={{ fontSize: ${size} }}>A</Text>`),
+        {
+          around: () => ({ fontSize }),
+        },
+      ).map(line);
+    expect(at(14, 21)).toEqual([
+      "n0 default style/fontSize: 21 -> nothing, it has this size anyway exact",
+    ]);
+    expect(at(14, 22)).toEqual([
+      "n0 default style/fontSize: 22 -> nothing (1 px less)",
+    ]);
+    expect(at(10, 22)).toEqual([
+      "n0 property style/fontSize: 22 -> size=22 exact",
+      'n0 token size: 22 -> "2xl" (2 px more)',
+    ]);
+  });
+});
+
+it("takes a color by its name for the one of the theme that is meant", () => {
+  const [, found] = find(screen(`<Text style={{ color: "red" }}>A</Text>`));
+  expect(found).toMatchObject({
+    ...{ to: '"danger"', worth: "#d06060" },
+    look: { from: "#ff0000", to: "#d06060" },
+  });
+  expect(lines(`<Box color="inherit" background="transparent" />`)).toEqual([]);
+});
+
+it("splits a padding for the height and the width", () => {
+  expect(lines(`<Box style={{ padding: "8px 16px" }} />`)).toEqual([
+    'n0 property style/padding: "8px 16px" -> paddingY="sm" paddingX="lg" exact',
+  ]);
+  const source = screen(`<Box padding="9px 40px" />`);
+  const found = find(source);
+  expect(found.map(line)).toEqual([
+    'n0 property padding: "9px 40px" -> paddingY=9 paddingX=40 exact',
+    'n0 token padding: "9px 40px" -> paddingY="sm" paddingX=40 (1 px less)',
+  ]);
+  expect(apply(source, found)).toMatch(
+    /<Box paddingX=\{40\} paddingY="sm" \/>/,
+  );
+  expect(lines(`<Box padding="1px 2px 3px 4px" />`)).toEqual([]);
+});
+
+it("says that values which differ become the same", () => {
+  const found = find(
+    screen(
+      `<Stack><Box background="#222222" /><Box background="#262626" /><Box background="#262626" /></Stack>`,
+    ),
+  );
+  expect(found.map((f) => f.note)).toEqual([
+    "Also #262626 would be raised then.",
+    "Also #222222 would be raised then.",
+    "Also #222222 would be raised then.",
+  ]);
+  expect(found.some(isExact)).toBe(false);
+});
+
+it("finds a color that several have, wherever they say it", () => {
+  const found = find(
+    screen(
+      `<Stack><Text style={{ color: "#7c5cff" }}>A</Text><Text color="#7c5cff">B</Text><p style={{ color: "#7c5cff" }}>C</p><Button style={{ color: "#7c5cff" }}>D</Button></Stack>`,
+    ),
+  );
+  expect(found.filter((f) => f.kind === "repeat")).toMatchObject([
+    { layers: ["n1", "n2", "h0", "n3"], property: "color", has: '"#7c5cff"' },
+  ]);
+});
+
+it("has nothing against a token that several have", () => {
+  const box = `<Box background="raised" />`;
+  expect(lines(`<Stack>${box}${box}${box}</Stack>`)).toEqual([]);
+});
+
 it("tells about what is there several times", () => {
   const p = `<p style={{ color: "#123456", fontSize: 30 }}>A</p>`;
   const found = find(
@@ -274,6 +413,101 @@ const screens = [
     .filter((name) => name.endsWith(".tsx"))
     .map((name) => `${dir}/${name}`),
 );
+const rough = readFileSync("apps/studio/src/state/tidy.rough.txt", "utf8");
+it("never writes what it would call a default", () => {
+  const scoped = (source: string, findings: readonly Finding[]) => {
+    const layers = read(source);
+    const commands = commandsOf(findings).map((c) => {
+      const scope = layers.find((l) => "id" in c && l.id === c.id)?.scope;
+      return scope ? { ...c, scope } : c;
+    });
+    return commands.length
+      ? applyCommand(source, { type: "batch", commands })
+      : source;
+  };
+  const bodies = [
+    `<Stack style={{ flexDirection: "column", flexWrap: "nowrap", gap: 0, justifyContent: "flex-start" }} />`,
+    `<Grid style={{ alignItems: "stretch", gap: 0 }} />`,
+    `<Stack direction="row" style={{ flexDirection: "column" }}><Text style={{ color: "#ededed", fontWeight: 400 }}>A</Text></Stack>`,
+  ];
+  for (const source of [
+    ...[rough, ...bodies.map(screen)],
+    ...screens.map((path) => readFileSync(path, "utf8")),
+  ])
+    for (const choose of [isExact, () => true]) {
+      const next = scoped(source, find(source).filter(choose));
+      const again = find(next).filter((f) => f.kind === "default");
+      expect(again.filter(isExact).map(line)).toEqual([]);
+      if (choose !== isExact) expect(again.map(line)).toEqual([]);
+    }
+}, 60_000);
+it("finds what is rough on a screen that somebody made by hand", () => {
+  expect(find(rough).map(line)).toMatchInlineSnapshot(`
+    [
+      "n1 default direction: "column" -> nothing, it is the default exact",
+      "n1 token gap: 16 -> "lg" exact",
+      "n1 token padding: 24 -> "xl" exact",
+      "n2 property style/color: "#f0f0f0" -> color="#f0f0f0" exact",
+      "n2 token color: "#f0f0f0" -> "text" (#f0f0f0 → #ededed)",
+      "n2 property style/fontSize: 22 -> size=22 exact",
+      "n2 token size: 22 -> "2xl" (2 px more)",
+      "n3 default style/display: "flex" -> nothing, Stack does it anyway exact",
+      "n3 property style/gap: 13 -> gap=13 exact",
+      "n3 token gap: 13 -> "md" (1 px less)",
+      "n3 property style/padding: 15 -> padding=15 exact",
+      "n3 token padding: 15 -> "lg" (1 px more)",
+      "n3 property style/backgroundColor: "#1a1a1a" -> background="#1a1a1a" exact",
+      "n3 token background: "#1a1a1a" -> "surface" (#1a1a1a → #181818)",
+      "n3 property style/borderRadius: 8 -> radius=8 exact",
+      "n3 token radius: 8 -> "lg" (2 px more)",
+      "n4 property style/color: "#7c5cff" -> color="#7c5cff" exact",
+      "n4,n5,n6,n7,h0 repeat color: "#7c5cff" (it depends on what they become)",
+      "n5 property style/color: "#7c5cff" -> color="#7c5cff" exact",
+      "n7 default as: "span" -> nothing, it is the default exact",
+      "n7 property style/color: "#7c5cff" -> color="#7c5cff" exact",
+      "n8 wrapper : <Box> -> only what is inside exact",
+      "n10 token gap: 7 -> "sm" (1 px more)",
+      "n11 override style/marginTop: 10 (it looks different without)",
+      "n11 override style/padding: 12 (it looks different without)",
+      "n13 token gap: 11 -> "md" (1 px more)",
+      "n13 property style/alignItems: "center" -> align="center" exact",
+      "n14 wrapper : <Box> -> only what is inside (what is inside is laid out by the parent then)",
+      "n15 token gap: 4 -> "xs" exact",
+      "n15 token padding: 9 -> "sm" (1 px less)",
+      "n15 token background: "#222222" -> "raised" (#222222 → #282828)",
+      "n16 property style/fontWeight: 600 -> weight="semibold" exact",
+      "n17 default variant: "body" -> nothing, it is the default exact",
+      "n17 property style/fontSize: 12 -> size="sm" exact",
+      "n18 property style/width: 120 -> width=120 (a fixed size does not shrink)",
+      "n18 property style/height: 40 -> height=40 exact",
+      "n18 property style/background: "#262626" -> background="#262626" exact",
+      "n18 token background: "#262626" -> "raised" (#262626 → #282828)",
+      "n19 token padding: 8 -> "sm" exact",
+      "n19 property style/flexGrow: 1 -> grow=1 exact",
+      "n19 property style/padding: 16 -> padding="lg" exact",
+      "n19 property style/border: "1px solid #333333" -> border="1px solid #333333" exact",
+      "n19 token border: "1px solid #333333" -> "line" (#333333 → #303030)",
+      "n20 property style/textAlign: "right" -> align="end" (a Text with this property is a block)",
+      "n21 default gap: 0 -> nothing, it is the default exact",
+      "n22 wrapper : <Box> -> only what is inside exact",
+      "x1 override style/padding: 20 (it looks different without)",
+      "x1 override style/borderRadius: 12 (it looks different without)",
+      "n29 token gap: 12 -> "md" exact",
+      "n29 property style/padding: "8px 16px" -> paddingY="sm" paddingX="lg" exact",
+      "n30 property style/width: "100%" -> width="100%" (a Text with this property is a block)",
+      "n30 property style/color: "#9a9a9a" -> color="#9a9a9a" exact",
+      "n30 token color: "#9a9a9a" -> "muted" (#9a9a9a → #a0a0a0)",
+      "n31 property style/width: "100%" -> width="100%" (a Text with this property is a block)",
+      "n31 property style/color: "#9a9a9a" -> color="#9a9a9a" exact",
+      "n31 token color: "#9a9a9a" -> "muted" (#9a9a9a → #a0a0a0)",
+      "n32 override style/padding: 16 (it looks different without)",
+      "n34 token gap: 12 -> "md" exact",
+      "n34 override style/marginTop: 16 (it looks different without)",
+      "n35 property style/color: "red" -> color="red" exact",
+      "n35 token color: "red" -> "danger" (#ff0000 → #d06060)",
+    ]
+  `);
+});
 it("has little to say about the examples, and what is exact applies as it is", () => {
   const all = screens.map((path) => {
     const source = readFileSync(path, "utf8");

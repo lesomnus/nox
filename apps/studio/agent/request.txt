@@ -303,7 +303,7 @@ show: {"type":"string","description":"Node ID of a closed Dialog, Drawer, menu o
 mcp__nox-studio__studio_selection: Returns what people have selected in Studio: the file, node ID, component name, the component it is in, and the line. `others` are the elements that are selected with it. Use it when a request says "this", "here" or "the button".
 {"type":"object","additionalProperties":false}
 
-mcp__nox-studio__studio_task: Shows the task a person delegated to you: the request, the files and parts you may change, the kinds of change and imports you may use, whether your code may run in the preview yet, and any open question to the person. Call it first. Reading a task accepts it.
+mcp__nox-studio__studio_task: Shows the task a person delegated to you: the request, the files and parts you may change, the kinds of change and imports you may use, whether your code may run in the preview yet, and any open question to the person. `context` is what Studio found for the request and how to use it, such as the values that a request to tidy up is about. Call it first. Reading a task accepts it.
 task: {"type":"string","description":"Task ID, such as t-3. Only needed if you have several open tasks."}
 wait_seconds: {"type":"integer","minimum":0,"maximum":50,"description":"Wait up to this many seconds for a person to delegate a task, or to ask for more on the one they review."}
 {"type":"object","additionalProperties":false}

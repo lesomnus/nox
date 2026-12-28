@@ -24,8 +24,8 @@ use crate::model::{
 };
 use crate::nesting::Placed;
 use crate::parse::{
-    Around, Attribute, Child, Context, Element, Fields, Held, Initializer, Like, Literal, Parsed,
-    Place, Props, Range, Slot, Tag, is_reserved, parse,
+    Around, Attribute, Child, Context, Element, Held, Initializer, Inside, Like, Literal, Parsed,
+    Place, PropType, Props, Range, Slot, Tag, is_reserved, parse,
 };
 use crate::print;
 use crate::project::{Drafted, DraftedProp, ProjectComponent, module_of_file};
@@ -273,14 +273,42 @@ impl<'a> Document<'a> {
     }
 
     /// What the source says about the props of a component.
-    fn declared(&self, index: usize) -> &Fields {
-        static NONE: Fields = Vec::new();
+    fn declared(&self, index: usize) -> impl Iterator<Item = &PropType> {
+        let members = self.members(index).iter();
+        members.filter(|it| !is_reserved(&it.name))
+    }
+
+    fn members(&self, index: usize) -> &[PropType] {
         let members = match &self.parsed.declarations[index].props {
             Some(Props::Members(members)) => Some(members),
-            Some(Props::Named(name)) => self.parsed.types.get(name).and_then(Option::as_ref),
+            Some(Props::Named(name, _)) => self.parsed.types.get(name).and_then(Option::as_ref),
             None => None,
         };
-        members.unwrap_or(&NONE)
+        members.map_or(&[], Vec::as_slice)
+    }
+
+    /// What the source says about what goes between the tags of a component.
+    fn takes(&self, index: usize) -> Option<Inside> {
+        match &self.parsed.declarations[index].props {
+            Some(Props::Named(_, true)) => Some(Inside::Any),
+            _ => Inside::of(self.members(index)),
+        }
+    }
+
+    /// What goes between the tags of a component of the app. The types of the app are read some
+    /// time after the source, which can take more by now.
+    fn taken(&self, origin: &Origin) -> Option<Inside> {
+        let known = self.own(origin).and_then(|c| match &c.component {
+            it if it.container => Some(Inside::Any),
+            it => it.text.then_some(Inside::Text),
+        });
+        known.or_else(|| match origin {
+            Origin::Local(index) => self.takes(*index),
+            Origin::External { drafted, .. } => {
+                self.catalog.project.drafts.get((*drafted)?)?.inside
+            }
+            _ => None,
+        })
     }
 
     /// The components that the file exports, for the files that use them.
@@ -291,7 +319,7 @@ impl<'a> Document<'a> {
                 continue;
             }
             let props = || {
-                let props = self.declared(index).iter().map(|it| {
+                let props = self.declared(index).map(|it| {
                     let given = declared.defaults.iter().rev().find(|(n, _)| *n == it.name);
                     let mut spec = it.spec.clone();
                     if let Some((_, value)) = given {
@@ -312,6 +340,7 @@ impl<'a> Document<'a> {
                     module: module_of_file(&self.model.file),
                     export: export.clone(),
                     props: props(),
+                    inside: self.takes(index),
                 });
             }
         }
@@ -560,7 +589,7 @@ impl<'a> Document<'a> {
     fn like_of(&self, origin: &Origin, name: &str) -> Option<&String> {
         match origin {
             Origin::Local(index) => {
-                let mut declared = self.declared(*index).iter();
+                let mut declared = self.declared(*index);
                 declared.find(|it| it.name == name)?.like.as_ref()
             }
             _ => {
@@ -602,7 +631,7 @@ impl<'a> Document<'a> {
                 let fields = own.unwrap_or_default().iter();
                 let mut specs: Specs = fields.map(|f| (f.name.as_str(), &f.spec)).collect();
                 if let Origin::Local(index) = origin {
-                    let declared = self.declared(*index).iter();
+                    let declared = self.declared(*index);
                     learn(
                         &mut specs,
                         declared.map(|it| (it.name.as_str(), &it.spec, it.like.as_deref())),
@@ -656,6 +685,7 @@ impl<'a> Document<'a> {
         let start = element.range.start;
         let component = self.component(origin);
         let own = self.own(origin).map(|c| &c.component);
+        let inside = self.taken(origin);
         let is_fragment = matches!(origin, Origin::Fragment);
         let spread = element.has_spread();
         let shared = scopes.shared_at(start);
@@ -689,9 +719,7 @@ impl<'a> Document<'a> {
         };
         let content = match component {
             Some(component) => component.text.then_some(!component.open),
-            None => {
-                (!is_fragment && !is_drawing).then_some(own.is_some_and(|c| c.text && !c.container))
-            }
+            None => (!is_fragment && !is_drawing).then_some(inside == Some(Inside::Text)),
         };
         let content = content.map(|only| {
             let is_layer = |range: Range| {
@@ -765,7 +793,7 @@ impl<'a> Document<'a> {
             None => {
                 !is_drawing
                     && (is_fragment
-                        || own.is_some_and(|c| c.container)
+                        || inside == Some(Inside::Any)
                         || element.elements().next().is_some())
             }
         } && !(element.attributes.iter())

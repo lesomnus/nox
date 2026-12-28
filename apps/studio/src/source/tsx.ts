@@ -46,6 +46,7 @@ import {
   isHidden,
   type Like,
   type SourceField,
+  insideOf,
 } from "./component";
 import { changeContent, contentOf, soleText } from "./content";
 import { EditError } from "./error";
@@ -458,7 +459,13 @@ export function inspect(
         ? node.openingElement
         : node;
     const start = node.getStart(ast);
-    const { declaration: _, own, name, ...flags } = kind;
+    const { declaration, own, name, ...flags } = kind;
+    // The types of the app are read some time after the source, which can take more by now.
+    const inside = own?.container
+      ? "any"
+      : own?.text
+        ? "text"
+        : declaration && insideOf(ast, declaration);
     const foreign = !!(kind.local || kind.external || kind.fragment);
     const html = kind.html && !kind.drawing ? htmlInfo(name) : undefined;
     const attrs = tag?.attributes.properties ?? [];
@@ -504,7 +511,7 @@ export function inspect(
             source,
             node,
             foreign
-              ? !!own?.text && !own.container
+              ? inside === "text"
               : !html && infoOf(name)?.slots.children?.accepts !== "any",
             (child) => !!kindOf(child),
             lineOf,
@@ -530,7 +537,7 @@ export function inspect(
     const container =
       (!!kind.fragment ||
         (foreign
-          ? !!own?.container || children.some(isElement)
+          ? inside === "any" || children.some(isElement)
           : html
             ? html.container
             : kind.drawing

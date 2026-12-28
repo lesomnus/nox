@@ -362,6 +362,7 @@ impl Core {
                 "What is asked for after the request must have 1 to 64000 bytes together.",
             ));
         }
+        super::check_context(params.context.as_deref())?;
         let stays = task.actor.id == next.id;
         let is_there = self.sessions.get(&task.actor.id).is_some();
         if task.state != State::Submitted || (is_there && !stays) {
@@ -375,6 +376,7 @@ impl Core {
         }
         if let (Some(request), Some(task)) = (request, self.tasks.get_mut(&params.task)) {
             task.follow_ups.push(request.to_owned());
+            task.context.clone_from(&params.context);
             task.asked = true;
             // What was refused can be meant now.
             let decisions = &task.decisions;
