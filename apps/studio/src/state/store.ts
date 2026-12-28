@@ -689,7 +689,8 @@ function onceFree(
     )) !== false;
   // `act` looks again, and says why nothing happens if the connection is still lost.
   if (comesBack()) return back().then(() => session === screen && go());
-  return whenFree(go, undefined, { what: "Your change", limit: LONG_MS });
+  const end = Date.now() + LONG_MS;
+  return whenFree(go, undefined, { what: "Your change", until: () => end });
 }
 
 const QUICK_MS = 300;
@@ -702,14 +703,18 @@ let leaving: (() => Promise<void>) | undefined;
 /**
  * Does something that a person did as soon as nobody else has the file. An edit of another
  * window takes a moment, and that of an agent can take minutes. `wanted` tells whether it still
- * makes sense then, and `limit` for how long.
+ * makes sense then, and `until` for how long. `refuse` tells that this was too long, and why.
  */
 export async function whenFree(
   act: () => Promise<boolean>,
   wanted: () => boolean = () => true,
-  { what = "What you typed", limit = Infinity } = {},
+  {
+    what = "What you typed",
+    until = () => Infinity,
+    refuse = (reason: string) =>
+      notify(`${reason} ${what} was not saved.`, "error"),
+  } = {},
 ): Promise<boolean> {
-  const end = Date.now() + limit;
   const screen = session;
   for (;;) {
     const reason = lockedBy(state);
@@ -733,17 +738,22 @@ export async function whenFree(
           if (!isLocked(state)) wake();
         };
         const stop = subscribe(look);
-        const late =
-          limit === Infinity
-            ? undefined
-            : setTimeout(() => wake(), end - Date.now());
+        let late: ReturnType<typeof setTimeout> | undefined;
+        const wait = () => {
+          const rest = until() - Date.now();
+          if (rest <= 0) wake();
+          else if (rest < Infinity) late = setTimeout(wait, rest);
+        };
         wake = () => {
           stop();
           clearTimeout(late);
           resolve();
         };
+        wait();
       });
       clearTimeout(tell);
+      // On a busy machine the other one can be done already, and this page has not heard of it.
+      if (isLocked(state) && !left) await screen.refresh().catch(() => {});
       const held = isLocked(state);
       // The canvas can still show a draft, whose layers may not be those of the file.
       const shown = () =>
@@ -754,7 +764,8 @@ export async function whenFree(
       if (left) return left;
       if (!wanted()) return false;
       if (held) {
-        notify(`${reason} ${what} was not saved.`, "error");
+        if (state.notice?.held) setState({ notice: undefined });
+        refuse(reason);
         return false;
       }
       // `leaveWaiting` leaves nothing behind, so this is for what came after it.
@@ -814,6 +825,7 @@ listeners.add(followHolder);
 
 /** Runs commands once nobody else has the file. Several that wait are one step. */
 function choose(next: Choice): Promise<boolean> {
+  chosenAt = Date.now();
   const { choices } = state;
   const last = choices.at(-1);
   const joins =
@@ -834,6 +846,8 @@ function choose(next: Choice): Promise<boolean> {
   return (choosing ??= saveChoices().finally(() => (choosing = undefined)));
 }
 let choosing: Promise<boolean> | undefined;
+/** When the last one came. All of them wait as long as that one. */
+let chosenAt = 0;
 async function saveChoices() {
   const act = async () => {
     const { choices } = state;
@@ -845,7 +859,11 @@ async function saveChoices() {
   };
   const saved = await whenFree(act, () => state.choices.length > 0, {
     what: "Your change",
-    limit: LONG_MS,
+    until: () => chosenAt + LONG_MS,
+    refuse: (reason) => {
+      for (const { commands, at } of state.choices)
+        session.refuse(flat(commands), at, reason);
+    },
   });
   // After a refusal the inspector shows what the file has.
   if (state.choices.length) setState({ choices: [] });
@@ -857,9 +875,14 @@ export function runChoice(
   options: RunOptions = {},
 ) {
   const { at = state.model.revision } = options;
-  return isLocked(state) && !state.heldLong && !leaving
-    ? choose({ commands: [command].flat(), at, options })
-    : run(command, options);
+  if (!isLocked(state) || leaving) return run(command, options);
+  if (!state.heldLong || state.choices.length)
+    return choose({ commands: [command].flat(), at, options });
+  // The menu was opened before it took so long. An agent has its own words on the canvas.
+  const reason = lockedBy(state);
+  if (!reason || holderOf(state)?.kind === "ai") return run(command, options);
+  session.refuse(flat(command), at, reason);
+  return Promise.resolve(false);
 }
 
 let session: EditSession;

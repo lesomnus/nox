@@ -1,4 +1,4 @@
-import { board } from "./board";
+import { alpha, board } from "./board";
 import { rmSync } from "node:fs";
 import { expect, test } from "./studio";
 
@@ -58,7 +58,10 @@ test("a server that crashes twice can be started again", async ({
   await expect.poll(studio.read, { timeout: 15_000 }).not.toContain("Beta");
 });
 
-test("a refusal goes away with the next save", async ({ studio, page }) => {
+test("a refusal stays until the file has what was refused", async ({
+  studio,
+  page,
+}) => {
   let refuse = true;
   await page.route("**/__nox/server/v1/rpc", async (route) => {
     const { op, requestId } = route.request().postDataJSON();
@@ -78,9 +81,16 @@ test("a refusal goes away with the next save", async ({ studio, page }) => {
   await page.keyboard.press("Delete");
   const alert = page.getByRole("alert");
   await expect(alert).toContainText("Not today.");
-  await page.waitForTimeout(1200);
-  studio.write(board().replace("Gamma", "Later"));
+  // The layer is still there after a save of something else, by whomever.
+  const later = board().replace("Gamma", "Later");
+  studio.write(later);
   await expect(studio.node(4)).toHaveText("Later");
+  await studio.selectLayer(4);
+  await page.keyboard.press("Delete");
+  await expect.poll(studio.read).not.toContain("Later");
+  await expect(alert).toContainText("Not today.");
+  // Now it is gone, and nobody has to do it again.
+  studio.write(board(alpha));
   await expect(alert).toHaveCount(0);
 });
 

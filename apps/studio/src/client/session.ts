@@ -1870,6 +1870,17 @@ export class EditSession {
     this.notify();
   }
 
+  /** Says that an edit was not made because somebody else has the file, which `reason` tells. */
+  refuse(commands: readonly NodeCommand[], base: string, reason: string) {
+    this.begin(commands, base);
+    const said = this.describe(commands, this.modelOf(base)?.layers);
+    this.fail(new StudioError("lease_held", reason), {
+      ...{ base, commands, said },
+      dragged: false,
+    });
+    this.notify();
+  }
+
   /** Saves an edit of a style sheet as one step in the history. */
   editSheet(
     document: string,
@@ -2075,8 +2086,24 @@ export class EditSession {
     if (current && !this.models.has(current.revision)) void this.fetch();
     if (current) this.arrive(current.revision);
     this.followSaved();
+    // That an edit was not made is not true any more if the file has it now, from whomever.
+    if (this.refusals.last) {
+      const saved = this.client.state!.documents[this.document]?.revision;
+      this.refusals.settle((r) => this.isMade(r, saved));
+    }
     this.prune();
     this.notify();
+  }
+
+  /** Whether the saved content has what an edit was going to do. */
+  private isMade({ base, commands }: Refusal, saved: string | undefined) {
+    if (!saved || saved === base || !commands.length) return false;
+    if (!commands.every((c) => c.type === "remove"))
+      return this.holds(commands, base, saved);
+    const way =
+      this.modelOf(saved) &&
+      (this.way(base, saved) ?? this.links.trace(base, saved));
+    return !!way && commands.every((c) => way(c.id) === null);
   }
 
   private async fetch(impatient = false) {
