@@ -2097,6 +2097,106 @@
       }
     },
     {
+      "name": "import: adds react last without an order of the packages",
+      "source": "import { z } from \"zod\";\nimport { Stack } from \"@lesomnus/nox\";\nimport { a } from \"./a\";\n\nexport default () => <p />;\n",
+      "scope": "card",
+      "commands": [
+        {
+          "type": "add_import",
+          "module": "react",
+          "name": "useState"
+        }
+      ],
+      "expect": {
+        "output": "import { z } from \"zod\";\nimport { Stack } from \"@lesomnus/nox\";\nimport { a } from \"./a\";\nimport { useState } from \"react\";\n\nexport default () => <p />;\n",
+        "summary": {
+          "importsAdded": [
+            {
+              "module": "react",
+              "name": "useState",
+              "local": "useState"
+            }
+          ],
+          "bytesChanged": 34
+        }
+      }
+    },
+    {
+      "name": "import: adds react at the top where React is",
+      "source": "import { createRoot } from \"react-dom/client\";\nimport { Stack } from \"@lesomnus/nox\";\nimport { a } from \"./a\";\n\nexport default () => <p />;\n",
+      "scope": "card",
+      "commands": [
+        {
+          "type": "add_import",
+          "module": "react",
+          "name": "useState"
+        }
+      ],
+      "expect": {
+        "output": "import { useState } from \"react\";\nimport { createRoot } from \"react-dom/client\";\nimport { Stack } from \"@lesomnus/nox\";\nimport { a } from \"./a\";\n\nexport default () => <p />;\n",
+        "summary": {
+          "importsAdded": [
+            {
+              "module": "react",
+              "name": "useState",
+              "local": "useState"
+            }
+          ],
+          "bytesChanged": 34
+        }
+      }
+    },
+    {
+      "name": "import: adds react below the last package before it, above the own files",
+      "source": "import { Stack } from \"@lesomnus/nox\";\nimport { useQuery } from \"@tanstack/react-query\";\nimport { a } from \"./a\";\n\nexport default () => <p />;\n",
+      "scope": "card",
+      "commands": [
+        {
+          "type": "add_import",
+          "module": "react",
+          "name": "useState"
+        }
+      ],
+      "expect": {
+        "output": "import { Stack } from \"@lesomnus/nox\";\nimport { useQuery } from \"@tanstack/react-query\";\nimport { useState } from \"react\";\nimport { a } from \"./a\";\n\nexport default () => <p />;\n",
+        "summary": {
+          "importsAdded": [
+            {
+              "module": "react",
+              "name": "useState",
+              "local": "useState"
+            }
+          ],
+          "bytesChanged": 34
+        }
+      }
+    },
+    {
+      "name": "import: adds react above a single package, whatever own files come first",
+      "source": "import { a } from \"@/lib/a\";\nimport { Stack } from \"@lesomnus/nox\";\n\nexport default () => <p />;\n",
+      "scope": "card",
+      "commands": [
+        {
+          "type": "add_import",
+          "module": "react",
+          "name": "useState"
+        }
+      ],
+      "expect": {
+        "output": "import { a } from \"@/lib/a\";\nimport { useState } from \"react\";\nimport { Stack } from \"@lesomnus/nox\";\n\nexport default () => <p />;\n",
+        "summary": {
+          "importsAdded": [
+            {
+              "module": "react",
+              "name": "useState",
+              "local": "useState"
+            }
+          ],
+          "bytesChanged": 34
+        }
+      }
+    },
+    {
       "name": "import: leaves a comment with the import that it is about",
       "source": "// @ts-expect-error it has no types\nimport { a } from \"a\";\nimport { z } from \"./z\";\n\nexport default () => <p />;\n",
       "scope": "card",

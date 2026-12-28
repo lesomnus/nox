@@ -15,8 +15,8 @@ export default function ProfileCard() {
   );
 }
 `;
-const withFollow = `import { Stack, Text, Button } from "@lesomnus/nox";
-import { useState } from "react";
+const withFollow = `import { useState } from "react";
+import { Stack, Text, Button } from "@lesomnus/nox";
 
 export default function ProfileCard() {
   const [following, setFollowing] = useState(false);
