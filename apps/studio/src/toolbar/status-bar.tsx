@@ -22,6 +22,7 @@ import {
   setState,
   undoAnyway,
   useStudio,
+  waitingCount,
 } from "../state/store";
 
 /** Save state, messages about the file, and the panels docked at the bottom. */
@@ -43,6 +44,10 @@ export function StatusBar() {
     return holder?.label;
   });
   const reviewing = useStudio(isReviewing);
+  const waits = useStudio((s) => s.waits);
+  const actions = waits.filter((w) => w.said && w.told);
+  const other = useStudio((s) => holderOf(s)?.label);
+  const count = useStudio(waitingCount);
   const deleted = useStudio((s) => s.edit.deleted);
   const shown = useStudio((s) => s.model.revision);
   const saved = useStudio((s) => s.edit.savedRevision);
@@ -82,8 +87,21 @@ export function StatusBar() {
           ? notice.text
           : reading
             ? "Reading the project’s components…"
-            : ""}
+            : actions.length && other
+              ? `Waiting for ${other}: ${actions.map((w) => w.said).join(", ")}`
+              : ""}
       </p>
+      {actions.length > 0 && (
+        <Button
+          type="button"
+          aria-label={`Cancel ${actions.map((w) => w.said).join(", ")}`}
+          onClick={() => {
+            for (const action of actions) action.cancel();
+          }}
+        >
+          Cancel
+        </Button>
+      )}
       {notice?.way && !problems.length && (
         <Button
           type="button"
@@ -126,7 +144,7 @@ export function StatusBar() {
                       : holder === "asks"
                         ? "The agent waits for your permission"
                         : holder
-                          ? `${holder} is changing ${file}`
+                          ? `${holder} is changing ${file}${count ? `, ${count === 1 ? "1 change waits" : `${count} changes wait`}` : ""}`
                           : dragging
                             ? "Release to save, Esc to cancel"
                             : busy

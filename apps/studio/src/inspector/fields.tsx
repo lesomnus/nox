@@ -41,6 +41,9 @@ import {
   getState,
   idsOf,
   isLocked,
+  cancelChoice,
+  holderOf,
+  isHeldByAgent,
   isWaiting,
   notify,
   setEach,
@@ -91,7 +94,7 @@ const sameField = (a: Shown, b: Shown) =>
 const About = createContext<
   Pick<Property, "description" | "deprecated"> & {
     /** It is saved once somebody else is done with the file. */
-    waiting?: boolean;
+    waiting?: { on: string; cancel: () => void };
   }
 >({});
 
@@ -131,11 +134,6 @@ export function Row({
         ) : (
           <span title={description}>{label}</span>
         )}
-        {waiting && (
-          <span className="field-waits" title="Saved once the file is free">
-            Waits
-          </span>
-        )}
         {(description || deprecated) && (
           <button
             type="button"
@@ -162,6 +160,19 @@ export function Row({
         )}
       </div>
       <div className="field-control">{children}</div>
+      {waiting && (
+        <p className="field-waits" title="It is saved once the file is free.">
+          <span>Waiting for {waiting.on}…</span>
+          <button
+            type="button"
+            data-nox-focus-ring=""
+            aria-label={`Cancel the change of ${label}`}
+            onClick={waiting.cancel}
+          >
+            Cancel
+          </button>
+        </p>
+      )}
     </div>
   );
   if (!description && !deprecated) return row;
@@ -339,7 +350,7 @@ export function useLeaving(finish: () => void) {
 }
 
 /**
- * Properties that nobody can change while somebody else has the file. The field that has the focus
+ * Properties that nobody can change while an agent has the file. The field that has the focus
  * stays as it is, because a disabled one would lose it, and the next keys would be shortcuts.
  */
 export function Editable({
@@ -349,14 +360,14 @@ export function Editable({
   className?: string;
   children: ReactNode;
 }) {
-  // A choice waits for somebody who is done in a moment.
-  const long = useStudio((s) => s.heldLong);
+  // For another window everything waits, and one that waits already can still be cancelled.
+  const closed = useStudio((s) => isHeldByAgent(s) && !s.choices.length);
   const [inside, setInside] = useState(false);
   return (
     <fieldset
       className={className}
-      disabled={long && !inside}
-      data-locked={long || undefined}
+      disabled={closed && !inside}
+      data-locked={closed || undefined}
       onFocus={() => setInside(true)}
       onBlur={(e) => {
         // The window can lose the focus as well, and the field gets it back with it.
@@ -965,10 +976,21 @@ const describeToken = (name: string, kind: Property["tokens"]) => {
 export const Field = memo(function Field(props: Omit<Shown, "prefix">) {
   const { layer, field } = props;
   const { description, deprecated } = field;
-  const waiting = useStudio((s) => isWaiting(s, layer.id, field.name));
+  const on = useStudio((s) =>
+    isWaiting(s, layer.id, field.name)
+      ? (holderOf(s)?.label ?? "the file")
+      : undefined,
+  );
   const about = useMemo(
-    () => ({ description, deprecated, waiting }),
-    [description, deprecated, waiting],
+    () => ({
+      description,
+      deprecated,
+      waiting:
+        on === undefined
+          ? undefined
+          : { on, cancel: () => cancelChoice(layer.id, field.name) },
+    }),
+    [description, deprecated, on, layer.id, field.name],
   );
   return (
     <About value={about}>

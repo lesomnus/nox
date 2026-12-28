@@ -143,7 +143,7 @@ test("what is typed waits while another window drags", async ({
   await other.dragBy(other.button("Resize right"), -30, 0);
   await expect(page.locator(".save-state")).toContainText("Window 2 is");
 
-  // The field stays, and the others are closed.
+  // The field stays.
   await expect(gap).toBeFocused();
   await expect(gap).toBeEnabled();
   await page.keyboard.type("4");
@@ -158,7 +158,7 @@ test("what is typed waits while another window drags", async ({
   await page.keyboard.press("Enter");
   // It is still saved after somebody goes on with another layer.
   await studio.selectLayer(5);
-  await expect(studio.field("width")).toBeDisabled();
+  await expect(studio.field("width")).toBeVisible();
   expect(studio.read()).toBe(source);
   await other.page.mouse.up();
   await expect.poll(studio.read).toContain("gap={32}");
