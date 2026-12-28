@@ -37,7 +37,14 @@ export function askedFor(input: unknown) {
   return list(wanted) || "more changes";
 }
 
-type Known = { id: string; name: string; label?: string; depth: number };
+type Known = {
+  id: string;
+  name: string;
+  label?: string;
+  depth: number;
+  /** Its place among its siblings and the texts between them, if that was told. */
+  index?: number;
+};
 type Read = { revision: string; model: WireModel };
 
 const order = ({ id }: Known) => Number(id.slice(1));
@@ -226,8 +233,8 @@ function stepOf(c: Command, layers: readonly Known[]): Step {
     const parent = find(c.id);
     const children = parent ? childrenOf(layers, parent) : [];
     const before =
-      typeof c.index === "number" && c.index > 0
-        ? children[c.index - 1]
+      typeof c.index === "number"
+        ? children.filter((l, i) => (l.index ?? i) < Number(c.index)).at(-1)
         : undefined;
     const place = before ?? parent;
     const word = before ? "after" : "to";

@@ -10,7 +10,7 @@ use oxc::syntax::operator::UnaryOperator;
 use oxc::syntax::scope::ScopeFlags;
 
 use crate::catalog::{Kind, Spec};
-use crate::defaults::{Constants, Defaults, constants, defaults};
+use crate::defaults::{Body, Constants, Defaults, constants, defaults};
 use crate::imports::{Head, Used};
 use crate::root::{Root, exports, is_function, root};
 use crate::scope::{Declaration, Reference};
@@ -987,7 +987,7 @@ fn variable_props(it: &VariableDeclarator) -> Option<Props> {
 /// The parameters and the body of a component in a variable.
 fn variable_function<'b, 'a>(
     it: &'b VariableDeclarator<'a>,
-) -> Option<(&'b FormalParameters<'a>, Option<&'b FunctionBody<'a>>)> {
+) -> Option<(&'b FormalParameters<'a>, Option<Body<'b, 'a>>)> {
     let mut value = it.init.as_ref()?;
     // memo(function Card(props: Props) {})
     while let Expression::CallExpression(call) = value
@@ -998,12 +998,14 @@ fn variable_function<'b, 'a>(
     match value {
         Expression::ArrowFunctionExpression(it) => {
             let body = match &it.body {
-                ArrowFunctionBody::FunctionBody(it) => Some(&**it),
-                _ => None,
+                ArrowFunctionBody::FunctionBody(it) => Some(Body::Block(it)),
+                it => it.as_expression().map(Body::Value),
             };
             Some((&it.params, body))
         }
-        Expression::FunctionExpression(it) => Some((&it.params, it.body.as_deref())),
+        Expression::FunctionExpression(it) => {
+            Some((&it.params, it.body.as_deref().map(Body::Block)))
+        }
         _ => None,
     }
 }
@@ -1535,7 +1537,11 @@ impl<'a> Visit<'a> for Reader<'_> {
             && it.body.is_some()
             && let Some(id) = &it.id
         {
-            let given = defaults(&it.params, it.body.as_deref(), &self.constants);
+            let given = defaults(
+                &it.params,
+                it.body.as_deref().map(Body::Block),
+                &self.constants,
+            );
             self.declare(id, it.span, (parameter(&it.params), given), true);
         }
         self.parsed.regions.push(it.span.into());

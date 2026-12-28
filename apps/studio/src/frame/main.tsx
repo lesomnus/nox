@@ -59,6 +59,7 @@ import { showStyles, someHidden } from "./sheets";
 import { Traces } from "./traces";
 import {
   addressFor,
+  IMPORT_EVENT,
   SCREEN_MODULE,
   SCREEN_QUERY,
   type Alone,
@@ -175,7 +176,8 @@ function letGo() {
 /** What Vite could not turn into a module last. */
 let refused: { message: string; loc?: { file?: string; line: number } } | void;
 import.meta.hot?.on("vite:beforeUpdate", () => (refused = undefined));
-import.meta.hot?.on("vite:error", ({ err }) => (refused = err));
+for (const event of ["vite:error", IMPORT_EVENT])
+  import.meta.hot?.on(event, ({ err }) => (refused = err));
 /** The browser says of a module that it could not be fetched, and Vite knows why. */
 async function reasonFor(error: unknown) {
   const message = error instanceof Error ? error.message : String(error);

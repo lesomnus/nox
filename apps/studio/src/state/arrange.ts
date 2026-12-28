@@ -2,13 +2,28 @@ import type { Layer, NodeCommand } from "../../../../tooling/catalog";
 import { childrenOf, indexOf, outermost, parentOf } from "./tree";
 
 type Layers = readonly Layer[];
-/** `index` counts the JSX elements of the parent before the edit. The end when omitted. */
+/** `index` counts the elements and texts of the parent before the edit. The end when omitted. */
 export type Place = {
   parent: string;
   index?: number;
   /** A property that takes one element, such as `icon`. */
   slot?: string;
 };
+
+/**
+ * The places of the texts that stand among elements in a container, if nothing else is there. They
+ * are no layers, and `index` counts them all the same.
+ */
+export function textPlaces(layers: Layers, parent: Layer): number[] {
+  const isOrdered = childrenOf(layers, parent.id).some(
+    (l) => (l.reorderGroup ?? l.scoped?.reorderGroup) === parent.id,
+  );
+  if (!isOrdered) return [];
+  return parent.fields.flatMap(({ name, value }) => {
+    const place = /^content\.(\d+)$/.exec(name)?.[1];
+    return place !== undefined && value !== undefined ? [Number(place)] : [];
+  });
+}
 
 const byId = (layers: Layers, id: string) => layers[indexOf(layers, id)];
 /** The places of these layers in one parent, or undefined if they have different ones. */
@@ -129,9 +144,8 @@ export function shiftCommands(
   const own = placesIn(layers, outermost(layers, given));
   if (!own) return [];
   const end = Math.max(
-    ...layers
-      .filter((l) => parentOf(layers, l.id)?.id === own.parent)
-      .map((l) => l.index ?? 0),
+    ...childrenOf(layers, own.parent).map((l) => l.index ?? 0),
+    ...textPlaces(layers, byId(layers, own.parent)),
   );
   const last = own.places.at(-1)!;
   if (by < 0 ? !own.places[0] : last >= end) return [];

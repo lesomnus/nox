@@ -1,5 +1,5 @@
 import type { Layer, NodeCommand } from "../../../../tooling/catalog";
-import { copyCommands, moveCommands } from "../state/arrange";
+import { copyCommands, moveCommands, textPlaces } from "../state/arrange";
 import { shift } from "../state/shift";
 import { appInfo } from "../state/app";
 import { isUtility } from "../state/html";
@@ -434,27 +434,56 @@ const orderable = (layer: Layer) =>
     (l) => l.reorderGroup && l.reorderGroup === layer.reorderGroup,
   );
 
-/** Turn a position among DOM children into one among the JSX elements. */
+/** An element in a container, or a text among them, which has a place and no element. */
+export type FlowItem = { node?: FrameNode; place?: number; rect: Rect };
+const placeOf = (
+  node: FrameNode | undefined,
+  parent: Layer,
+  layers: readonly Layer[],
+) => {
+  const layer = node?.id ? layers.find((l) => l.id === node.id) : undefined;
+  return layer && parentOf(layers, layer.id)?.id === parent.id
+    ? layer.index
+    : undefined;
+};
+/** Everything in a container that something can go in front of. `node` holds its children. */
+export function itemsIn(
+  parent: Layer,
+  node: FrameNode,
+  /** The version that the node was measured in. */
+  layers: readonly Layer[] = getState().model.layers,
+): FlowItem[] {
+  const children = flowChildren(node);
+  const texts = textPlaces(layers, parent);
+  // The app can show a text in parts, or somewhere else.
+  if (texts.length !== node.spots.length) return children;
+  const { frame, spots } = node;
+  const left = texts.map((place, i): FlowItem & { place: number } => ({
+    place,
+    rect: rectOf({ frame, box: spots[i] }),
+  }));
+  const items = children.flatMap((child): FlowItem[] => {
+    const place = placeOf(child.node, parent, layers) ?? -1;
+    const before = left.filter((text) => text.place < place).length;
+    return [...left.splice(0, before), child];
+  });
+  return [...items, ...left];
+}
+/** Turn a position among the items of a container into one that `index` of a command means. */
 export function slotAt(
   parent: Layer,
-  nodes: readonly FrameNode[],
+  items: readonly FlowItem[],
   position: number,
-  /** The version that the nodes were measured in. */
   layers: readonly Layer[] = getState().model.layers,
 ) {
-  const placeOf = (node: FrameNode | undefined) => {
-    const id = node?.id;
-    const layer = id ? layers.find((l) => l.id === id) : undefined;
-    return layer && parentOf(layers, layer.id)?.id === parent.id
-      ? layer.index
-      : undefined;
-  };
-  if (position === nodes.length) return undefined;
-  const next = placeOf(nodes[position]);
+  const at = (item: FlowItem | undefined) =>
+    item?.place ?? placeOf(item?.node, parent, layers);
+  if (position === items.length) return undefined;
+  const next = at(items[position]);
   if (next !== undefined) return next;
   // The neighbor is a plain element or comes from an expression.
   for (let i = position - 1; i >= 0; i--) {
-    const before = placeOf(nodes[i]);
+    const before = at(items[i]);
     if (before !== undefined) return before + 1;
   }
   return position ? undefined : 0;
@@ -462,16 +491,12 @@ export function slotAt(
 /** Where a point falls inside a container, for a line and an insertion. */
 function locateSlot(press: Press, parent: Layer, node: FrameNode) {
   node = holderIn(node);
-  const children = flowChildren(node);
-  const rects = children.map((c) => c.rect);
+  const items = itemsIn(parent, node);
+  const rects = items.map((c) => c.rect);
   const axis = flowAxis(node);
   const position = flowIndex(rects, axis, pointIn(press));
   return {
-    index: slotAt(
-      parent,
-      children.map((c) => c.node),
-      position,
-    ),
+    index: slotAt(parent, items, position),
     line: rects.length ? flowLine(node, rects, axis, position) : undefined,
   };
 }
@@ -483,7 +508,7 @@ type Target = {
   clips: Rect[];
   node: FrameNode;
   axis: Axis;
-  children: { node: FrameNode; rect: Rect }[];
+  items: FlowItem[];
   /** It can hold what is dragged. */
   takes: boolean;
   /** So can the container around it, so there is a place next to it. */
@@ -516,23 +541,22 @@ function containersNow(
         clips: clipsOf(node),
         rect: rectOf(node),
         axis: flowAxis(holder),
-        children: flowChildren(holder),
+        items: itemsIn(layer, holder, layers),
       },
     ];
   });
 }
 /** Where a point falls among the children a container had, without those being dragged. */
 function slotIn(
-  { layer, children, axis }: Target,
+  { layer, items, axis }: Target,
   point: Point,
   skip: readonly string[],
   layers: readonly Layer[],
 ) {
-  const rest = children.filter((c) => !skip.includes(c.node.id ?? ""));
+  const rest = items.filter((c) => !skip.includes(c.node?.id ?? ""));
   const rects = rest.map((c) => c.rect);
   const position = flowIndex(rects, axis, point);
-  const nodes = rest.map((c) => c.node);
-  return { position, index: slotAt(layer, nodes, position, layers) };
+  return { position, index: slotAt(layer, rest, position, layers) };
 }
 
 /** How much of a container at its edges means next to it, on each side. */
@@ -608,7 +632,7 @@ class Aim {
         middles.add(id);
         if (
           !this.entered.has(id) &&
-          target.children.length &&
+          target.items.length &&
           !atOnce &&
           now - since < HOLD_MS
         ) {
@@ -664,8 +688,13 @@ function move(press: Press, layer: Layer) {
     const node = nodeOf(id, single ? instance : 0);
     return node ? rectOf(node) : { x: 0, y: 0, width: 0, height: 0 };
   });
-  const home = parentOf(layers, layer.id)?.id;
-  const siblings = single ? orderable(layer) : [];
+  const around = parentOf(layers, layer.id);
+  // Those between texts have more places than siblings.
+  const siblings =
+    single && !(around && textPlaces(layers, around).length)
+      ? orderable(layer)
+      : [];
+  const home = around?.id;
   // Positions from before the drag, so that the siblings that make room do not move the targets.
   const rects = siblings.flatMap((l) => {
     const sibling = l.id === layer.id ? undefined : nodeOf(l.id, instance);

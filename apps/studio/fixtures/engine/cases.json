@@ -1594,9 +1594,7 @@
     "source": "import { Stack, Text } from \"@lesomnus/nox\";\nexport default () => <Stack><Text>A</Text> and <Text>C</Text></Stack>;\n",
     "command": { "type": "move", "id": "n1", "to": "n2" },
     "expect": {
-      "error": true,
-      "code": "not_siblings",
-      "message": "Only direct siblings in a container can be reordered."
+      "output": "import { Stack, Text } from \"@lesomnus/nox\";\nexport default () => <Stack>and <Text>C</Text> <Text>A</Text></Stack>;\n"
     }
   },
   {
@@ -4397,10 +4395,11 @@
           "end": 87,
           "openingEnd": 82,
           "depth": 1,
-          "index": 0,
+          "index": 1,
           "container": false,
           "label": "x",
-          "fields": [{ "kind": "text", "name": "content", "value": "x" }]
+          "fields": [{ "kind": "text", "name": "content", "value": "x" }],
+          "reorderGroup": "n0"
         },
         {
           "id": "n1",
@@ -4410,10 +4409,11 @@
           "end": 101,
           "openingEnd": 93,
           "depth": 1,
-          "index": 1,
+          "index": 2,
           "container": true,
           "label": "A",
-          "fields": [{ "kind": "text", "name": "content", "value": "A" }]
+          "fields": [{ "kind": "text", "name": "content", "value": "A" }],
+          "reorderGroup": "n0"
         },
         {
           "id": "n2",
@@ -4423,7 +4423,7 @@
           "end": 122,
           "openingEnd": 114,
           "depth": 1,
-          "index": 2,
+          "index": 3,
           "placement": {
             "by": "condition",
             "reason": "Inside a condition (line 2)",
@@ -4431,7 +4431,8 @@
           },
           "container": true,
           "label": "B",
-          "fields": [{ "kind": "text", "name": "content", "value": "B" }]
+          "fields": [{ "kind": "text", "name": "content", "value": "B" }],
+          "reorderGroup": "n0"
         },
         {
           "id": "x0",
@@ -4442,9 +4443,10 @@
           "end": 142,
           "openingEnd": 125,
           "depth": 1,
-          "index": 3,
+          "index": 4,
           "container": true,
-          "fields": []
+          "fields": [],
+          "reorderGroup": "n0"
         },
         {
           "id": "n3",
@@ -4468,9 +4470,10 @@
           "end": 163,
           "openingEnd": 145,
           "depth": 1,
-          "index": 4,
+          "index": 5,
           "container": false,
-          "fields": []
+          "fields": [],
+          "reorderGroup": "n0"
         },
         {
           "id": "n4",
@@ -4504,9 +4507,10 @@
           "repeated": true,
           "scoped": {
             "scope": "template",
-            "index": 5,
+            "index": 6,
             "container": true,
-            "list": true
+            "list": true,
+            "reorderGroup": "n0"
           },
           "fields": []
         },
@@ -5084,7 +5088,7 @@
     "source": "import { Button } from \"@lesomnus/nox\";\nexport default () => <Button>Add</Button>;\n",
     "command": { "type": "insert", "id": "n0", "name": "Icon", "index": 0 },
     "expect": {
-      "output": "import { Button, Icon } from \"@lesomnus/nox\";\nexport default () => (\n  <Button>\n    Add\n    <Icon name=\"add\" />\n  </Button>\n);\n"
+      "output": "import { Button, Icon } from \"@lesomnus/nox\";\nexport default () => (\n  <Button>\n    <Icon name=\"add\" />\n    Add\n  </Button>\n);\n"
     }
   },
   {
@@ -6525,13 +6529,14 @@
           "end": 141,
           "openingEnd": 129,
           "depth": 1,
-          "index": 0,
+          "index": 1,
           "container": true,
           "label": "the docs",
           "fields": [
             { "kind": "text", "name": "content", "value": "the docs" },
             { "name": "href", "value": "/x" }
-          ]
+          ],
+          "reorderGroup": "n0"
         }
       ]
     }
@@ -9399,10 +9404,11 @@
           "end": 132,
           "openingEnd": 124,
           "depth": 1,
-          "index": 0,
+          "index": 1,
           "container": true,
           "label": "A",
-          "fields": [{ "kind": "text", "name": "content", "value": "A" }]
+          "fields": [{ "kind": "text", "name": "content", "value": "A" }],
+          "reorderGroup": "n0"
         }
       ]
     }
@@ -12503,7 +12509,7 @@
           "end": 148,
           "openingEnd": 136,
           "depth": 1,
-          "index": 0,
+          "index": 1,
           "container": false,
           "label": "big",
           "fields": [{ "kind": "text", "name": "content", "value": "big" }]
@@ -13191,7 +13197,7 @@
           "end": 323,
           "openingEnd": 309,
           "depth": 2,
-          "index": 0,
+          "index": 1,
           "container": false,
           "label": "there",
           "fields": [{ "kind": "text", "name": "content", "value": "there" }]
@@ -23354,7 +23360,7 @@
           "end": 374,
           "openingEnd": 353,
           "depth": 2,
-          "index": 0,
+          "index": 1,
           "container": false,
           "fields": []
         },
@@ -23697,7 +23703,7 @@
           "end": 525,
           "openingEnd": 525,
           "depth": 3,
-          "index": 0,
+          "index": 1,
           "container": false,
           "fields": []
         },
@@ -23710,7 +23716,7 @@
           "end": 583,
           "openingEnd": 572,
           "depth": 3,
-          "index": 1,
+          "index": 3,
           "container": false,
           "label": "word",
           "fields": [
@@ -49707,5 +49713,472 @@
       { "type": "set", "id": "x0", "name": "other", "value": "bold" }
     ],
     "expect": { "error": true, "code": "unknown_property" }
+  },
+  {
+    "name": "components: what applies because of ?? and ||",
+    "source": "import { memo } from \"react\";\nconst SEATS = 12;\nlet loose = \"changes\";\n\nfunction Nullish(props: { label?: string; seats?: number; open?: boolean; tone?: string; mode?: string; twice?: string; same?: number; nil?: string; busy?: boolean; off?: boolean; used?: string }) {\n  const wait = props.busy || loose === \"x\";\n  return (\n    <section hidden={!(props.open ?? true)}>\n      {props.label ?? \"From nullish\"} {props.seats || SEATS} {props?.tone ?? \"calm\"}\n      {props.mode ?? loose} {props.twice ?? \"a\"} {props.twice ?? \"b\"}\n      {(props.same ?? 1) + (props.same || 1)} {props.nil ?? null} {wait || props.off ? props.used : \"\"}\n    </section>\n  );\n}\nconst Taken = memo(({ first, second: other = \"of the pattern\", third: renamed = undefined, item, ...rest }: { first?: string; second?: string; third?: string; item?: string; fourth?: string; fifth?: string }) => (\n  <p title={first || \"One\"}>\n    {other ?? \"never\"} {renamed ?? \"Three\"} {rest.fourth ?? `${\"Fo\"}ur`} {[1].map((item) => item ?? 2)} {item ?? \"shadowed\"}\n  </p>\n));\nfunction Inside(props: { size?: string; name?: string }) {\n  const { size } = props;\n  const NAME = \"own\";\n  return <b>{size ?? \"md\"} {props.name ?? NAME}</b>;\n}\n\nexport default function Page() {\n  return (\n    <main>\n      <Nullish />\n      <Taken />\n      <Inside />\n    </main>\n  );\n}\n",
+    "expectModel": {
+      "layers": [
+        {
+          "id": "h0",
+          "name": "section",
+          "html": true,
+          "line": 8,
+          "start": 330,
+          "end": 644,
+          "openingEnd": 370,
+          "depth": 0,
+          "placement": {
+            "by": "root",
+            "reason": "The outermost layer of its component (line 8)",
+            "line": 8
+          },
+          "container": true,
+          "label": "{props.label ?? \"From nullish\"} {props.…",
+          "fields": [
+            {
+              "kind": "text",
+              "name": "content",
+              "locked": "{props.label ?? \"From nullish\"} {props.seats || SEATS} {props?.tone ?? \"calm\"} {props.mode ?? loose} {props.twice ?? \"a\"} {props.twice ?? \"b\"} {(props.same ?? 1) + (props.same || 1)} {props.nil ?? nu…",
+              "line": 9
+            },
+            { "name": "hidden", "locked": "{!(props.open ?? true)}", "line": 8 }
+          ]
+        },
+        {
+          "id": "h1",
+          "name": "p",
+          "html": true,
+          "line": 16,
+          "start": 868,
+          "end": 1026,
+          "openingEnd": 894,
+          "depth": 0,
+          "placement": {
+            "by": "call",
+            "reason": "Passed to memo() (line 15)",
+            "line": 15
+          },
+          "container": false,
+          "label": "{other ?? \"never\"} {renamed ?? \"Three\"}…",
+          "locked": "Shared expression",
+          "scope": "template",
+          "repeated": true,
+          "fields": [
+            {
+              "kind": "text",
+              "name": "content",
+              "locked": "{other ?? \"never\"} {renamed ?? \"Three\"} {rest.fourth ?? `${\"Fo\"}ur`} {[1].map((item) => item ?? 2)} {item ?? \"shadowed\"}",
+              "line": 17
+            },
+            { "name": "title", "locked": "{first || \"One\"}", "line": 16 }
+          ]
+        },
+        {
+          "id": "h2",
+          "name": "b",
+          "html": true,
+          "line": 23,
+          "start": 1147,
+          "end": 1189,
+          "openingEnd": 1150,
+          "depth": 0,
+          "placement": {
+            "by": "root",
+            "reason": "The outermost layer of its component (line 23)",
+            "line": 23
+          },
+          "container": false,
+          "label": "{size ?? \"md\"} {props.name ?? NAME}",
+          "fields": [
+            {
+              "kind": "text",
+              "name": "content",
+              "locked": "{size ?? \"md\"} {props.name ?? NAME}",
+              "line": 23
+            }
+          ]
+        },
+        {
+          "id": "h3",
+          "name": "main",
+          "html": true,
+          "line": 28,
+          "start": 1242,
+          "end": 1311,
+          "openingEnd": 1248,
+          "depth": 0,
+          "placement": {
+            "by": "root",
+            "reason": "The outermost layer of its component (line 28)",
+            "line": 28
+          },
+          "container": true,
+          "fields": []
+        },
+        {
+          "id": "x0",
+          "name": "Nullish",
+          "local": true,
+          "definition": { "line": 5, "start": 81 },
+          "line": 29,
+          "start": 1255,
+          "end": 1266,
+          "openingEnd": 1266,
+          "depth": 1,
+          "index": 0,
+          "container": false,
+          "fields": [
+            { "kind": "text", "default": "From nullish", "name": "label" },
+            {
+              "kind": "number",
+              "signed": true,
+              "default": 12,
+              "name": "seats"
+            },
+            { "kind": "boolean", "default": true, "name": "open" },
+            { "kind": "text", "default": "calm", "name": "tone" },
+            { "kind": "text", "coded": true, "name": "mode" },
+            { "kind": "text", "coded": true, "name": "twice" },
+            { "kind": "number", "signed": true, "default": 1, "name": "same" },
+            { "kind": "text", "name": "nil" },
+            { "kind": "boolean", "name": "busy" },
+            { "kind": "boolean", "name": "off" },
+            { "kind": "text", "name": "used" }
+          ],
+          "reorderGroup": "h3"
+        },
+        {
+          "id": "x1",
+          "name": "Taken",
+          "local": true,
+          "definition": { "line": 15, "start": 658 },
+          "line": 30,
+          "start": 1273,
+          "end": 1282,
+          "openingEnd": 1282,
+          "depth": 1,
+          "index": 1,
+          "container": false,
+          "fields": [
+            { "kind": "text", "default": "One", "name": "first" },
+            { "kind": "text", "default": "of the pattern", "name": "second" },
+            { "kind": "text", "default": "Three", "name": "third" },
+            { "kind": "text", "name": "item" },
+            { "kind": "text", "default": "Four", "name": "fourth" },
+            { "kind": "text", "name": "fifth" }
+          ],
+          "reorderGroup": "h3"
+        },
+        {
+          "id": "x2",
+          "name": "Inside",
+          "local": true,
+          "definition": { "line": 20, "start": 1040 },
+          "line": 31,
+          "start": 1289,
+          "end": 1299,
+          "openingEnd": 1299,
+          "depth": 1,
+          "index": 2,
+          "container": false,
+          "fields": [
+            { "kind": "text", "default": "md", "name": "size" },
+            { "kind": "text", "coded": true, "name": "name" }
+          ],
+          "reorderGroup": "h3"
+        }
+      ]
+    }
+  },
+  {
+    "name": "text among elements: it has a place like they do",
+    "source": "import { Avatar, Table, TableBody, TableCell, TableRow } from \"@lesomnus/nox\";\n\nexport default () => (\n  <Table>\n    <TableBody>\n      <TableRow>\n        <TableCell>\n          Atlas\n          <Avatar name=\"Mina\" />\n        </TableCell>\n        <TableCell>Lead</TableCell>\n        <TableCell>One <Avatar name=\"Ada\" /> two{\" \"}{\"three\"} &amp; four</TableCell>\n        <TableCell>{name} five <Avatar name=\"Bo\" /></TableCell>\n      </TableRow>\n    </TableBody>\n  </Table>\n);\n",
+    "expectModel": {
+      "layers": [
+        {
+          "id": "n0",
+          "name": "Table",
+          "line": 4,
+          "start": 105,
+          "end": 467,
+          "openingEnd": 112,
+          "depth": 0,
+          "placement": {
+            "by": "root",
+            "reason": "The outermost layer of its component (line 4)",
+            "line": 4
+          },
+          "container": true,
+          "fields": []
+        },
+        {
+          "id": "n1",
+          "name": "TableBody",
+          "line": 5,
+          "start": 117,
+          "end": 456,
+          "openingEnd": 128,
+          "depth": 1,
+          "index": 0,
+          "container": true,
+          "fields": []
+        },
+        {
+          "id": "n2",
+          "name": "TableRow",
+          "line": 6,
+          "start": 135,
+          "end": 439,
+          "openingEnd": 145,
+          "depth": 2,
+          "index": 0,
+          "container": true,
+          "fields": []
+        },
+        {
+          "id": "n3",
+          "name": "TableCell",
+          "line": 7,
+          "start": 154,
+          "end": 235,
+          "openingEnd": 165,
+          "depth": 3,
+          "index": 0,
+          "container": true,
+          "label": "Atlas",
+          "fields": [
+            {
+              "kind": "text",
+              "name": "content",
+              "locked": "Atlas <Avatar name=\"Mina\" />",
+              "line": 8
+            },
+            { "kind": "text", "name": "content.0", "value": "Atlas" },
+            {
+              "kind": "text",
+              "name": "content.1",
+              "locked": "<Avatar name=\"Mina\" />",
+              "line": 9
+            }
+          ],
+          "reorderGroup": "n2"
+        },
+        {
+          "id": "n4",
+          "name": "Avatar",
+          "line": 9,
+          "start": 192,
+          "end": 214,
+          "openingEnd": 214,
+          "depth": 4,
+          "index": 1,
+          "container": false,
+          "label": "Mina",
+          "fields": [{ "name": "name", "value": "Mina" }],
+          "reorderGroup": "n3"
+        },
+        {
+          "id": "n5",
+          "name": "TableCell",
+          "line": 11,
+          "start": 244,
+          "end": 271,
+          "openingEnd": 255,
+          "depth": 3,
+          "index": 1,
+          "container": true,
+          "label": "Lead",
+          "fields": [{ "kind": "text", "name": "content", "value": "Lead" }],
+          "reorderGroup": "n2"
+        },
+        {
+          "id": "n6",
+          "name": "TableCell",
+          "line": 12,
+          "start": 280,
+          "end": 357,
+          "openingEnd": 291,
+          "depth": 3,
+          "index": 2,
+          "container": true,
+          "label": "One",
+          "fields": [
+            {
+              "kind": "text",
+              "name": "content",
+              "locked": "One <Avatar name=\"Ada\" /> two{\" \"}{\"three\"} &amp; four",
+              "line": 12
+            },
+            { "kind": "text", "name": "content.0", "value": "One " },
+            {
+              "kind": "text",
+              "name": "content.1",
+              "locked": "<Avatar name=\"Ada\" />",
+              "line": 12
+            },
+            { "kind": "text", "name": "content.2", "value": " two" },
+            { "kind": "text", "name": "content.4", "value": "three" },
+            { "kind": "text", "name": "content.5", "value": " & four" }
+          ],
+          "reorderGroup": "n2"
+        },
+        {
+          "id": "n7",
+          "name": "Avatar",
+          "line": 12,
+          "start": 295,
+          "end": 316,
+          "openingEnd": 316,
+          "depth": 4,
+          "index": 1,
+          "container": false,
+          "label": "Ada",
+          "fields": [{ "name": "name", "value": "Ada" }],
+          "reorderGroup": "n6"
+        },
+        {
+          "id": "n8",
+          "name": "TableCell",
+          "line": 13,
+          "start": 366,
+          "end": 421,
+          "openingEnd": 377,
+          "depth": 3,
+          "index": 3,
+          "container": true,
+          "label": "five",
+          "fields": [
+            {
+              "kind": "text",
+              "name": "content",
+              "locked": "{name} five <Avatar name=\"Bo\" />",
+              "line": 13
+            },
+            {
+              "kind": "text",
+              "name": "content.0",
+              "locked": "{name}",
+              "line": 13
+            },
+            { "kind": "text", "name": "content.1", "value": " five " },
+            {
+              "kind": "text",
+              "name": "content.2",
+              "locked": "<Avatar name=\"Bo\" />",
+              "line": 13
+            }
+          ],
+          "reorderGroup": "n2"
+        },
+        {
+          "id": "n9",
+          "name": "Avatar",
+          "line": 13,
+          "start": 389,
+          "end": 409,
+          "openingEnd": 409,
+          "depth": 4,
+          "index": 1,
+          "container": false,
+          "label": "Bo",
+          "fields": [{ "name": "name", "value": "Bo" }]
+        }
+      ]
+    }
+  },
+  {
+    "name": "text among elements: an element goes in front of it",
+    "source": "import { Avatar, Table, TableBody, TableCell, TableRow } from \"@lesomnus/nox\";\n\nexport default () => (\n  <Table>\n    <TableBody>\n      <TableRow>\n        <TableCell>\n          Atlas\n          <Avatar name=\"Mina\" />\n        </TableCell>\n        <TableCell>Lead</TableCell>\n        <TableCell>One <Avatar name=\"Ada\" /> two{\" \"}{\"three\"} &amp; four</TableCell>\n        <TableCell>{name} five <Avatar name=\"Bo\" /></TableCell>\n      </TableRow>\n    </TableBody>\n  </Table>\n);\n",
+    "command": { "type": "reparent", "id": "n4", "parent": "n3", "index": 0 },
+    "expect": {
+      "output": "import { Avatar, Table, TableBody, TableCell, TableRow } from \"@lesomnus/nox\";\n\nexport default () => (\n  <Table>\n    <TableBody>\n      <TableRow>\n        <TableCell>\n          <Avatar name=\"Mina\" />\n          Atlas\n        </TableCell>\n        <TableCell>Lead</TableCell>\n        <TableCell>One <Avatar name=\"Ada\" /> two{\" \"}{\"three\"} &amp; four</TableCell>\n        <TableCell>{name} five <Avatar name=\"Bo\" /></TableCell>\n      </TableRow>\n    </TableBody>\n  </Table>\n);\n"
+    }
+  },
+  {
+    "name": "text among elements: an element goes behind it on its line",
+    "source": "import { Avatar, Table, TableBody, TableCell, TableRow } from \"@lesomnus/nox\";\n\nexport default () => (\n  <Table>\n    <TableBody>\n      <TableRow>\n        <TableCell>\n          Atlas\n          <Avatar name=\"Mina\" />\n        </TableCell>\n        <TableCell>Lead</TableCell>\n        <TableCell>One <Avatar name=\"Ada\" /> two{\" \"}{\"three\"} &amp; four</TableCell>\n        <TableCell>{name} five <Avatar name=\"Bo\" /></TableCell>\n      </TableRow>\n    </TableBody>\n  </Table>\n);\n",
+    "command": { "type": "reparent", "id": "n7", "parent": "n6", "index": 2 },
+    "expect": {
+      "output": "import { Avatar, Table, TableBody, TableCell, TableRow } from \"@lesomnus/nox\";\n\nexport default () => (\n  <Table>\n    <TableBody>\n      <TableRow>\n        <TableCell>\n          Atlas\n          <Avatar name=\"Mina\" />\n        </TableCell>\n        <TableCell>Lead</TableCell>\n        <TableCell>One <Avatar name=\"Ada\" /> two{\" \"}{\"three\"} &amp; four</TableCell>\n        <TableCell>{name} five <Avatar name=\"Bo\" /></TableCell>\n      </TableRow>\n    </TableBody>\n  </Table>\n);\n"
+    }
+  },
+  {
+    "name": "text among elements: an element goes to the end of its line",
+    "source": "import { Avatar, Table, TableBody, TableCell, TableRow } from \"@lesomnus/nox\";\n\nexport default () => (\n  <Table>\n    <TableBody>\n      <TableRow>\n        <TableCell>\n          Atlas\n          <Avatar name=\"Mina\" />\n        </TableCell>\n        <TableCell>Lead</TableCell>\n        <TableCell>One <Avatar name=\"Ada\" /> two{\" \"}{\"three\"} &amp; four</TableCell>\n        <TableCell>{name} five <Avatar name=\"Bo\" /></TableCell>\n      </TableRow>\n    </TableBody>\n  </Table>\n);\n",
+    "command": { "type": "reparent", "id": "n7", "parent": "n6", "index": 5 },
+    "expect": {
+      "output": "import { Avatar, Table, TableBody, TableCell, TableRow } from \"@lesomnus/nox\";\n\nexport default () => (\n  <Table>\n    <TableBody>\n      <TableRow>\n        <TableCell>\n          Atlas\n          <Avatar name=\"Mina\" />\n        </TableCell>\n        <TableCell>Lead</TableCell>\n        <TableCell>One two {\" \"}{\"three\"}<Avatar name=\"Ada\" /> &amp; four</TableCell>\n        <TableCell>{name} five <Avatar name=\"Bo\" /></TableCell>\n      </TableRow>\n    </TableBody>\n  </Table>\n);\n"
+    }
+  },
+  {
+    "name": "text among elements: an element goes in front of it on its line",
+    "source": "import { Avatar, Table, TableBody, TableCell, TableRow } from \"@lesomnus/nox\";\n\nexport default () => (\n  <Table>\n    <TableBody>\n      <TableRow>\n        <TableCell>\n          Atlas\n          <Avatar name=\"Mina\" />\n        </TableCell>\n        <TableCell>Lead</TableCell>\n        <TableCell>One <Avatar name=\"Ada\" /> two{\" \"}{\"three\"} &amp; four</TableCell>\n        <TableCell>{name} five <Avatar name=\"Bo\" /></TableCell>\n      </TableRow>\n    </TableBody>\n  </Table>\n);\n",
+    "command": { "type": "reparent", "id": "n7", "parent": "n6", "index": 0 },
+    "expect": {
+      "output": "import { Avatar, Table, TableBody, TableCell, TableRow } from \"@lesomnus/nox\";\n\nexport default () => (\n  <Table>\n    <TableBody>\n      <TableRow>\n        <TableCell>\n          Atlas\n          <Avatar name=\"Mina\" />\n        </TableCell>\n        <TableCell>Lead</TableCell>\n        <TableCell><Avatar name=\"Ada\" /> One two{\" \"}{\"three\"} &amp; four</TableCell>\n        <TableCell>{name} five <Avatar name=\"Bo\" /></TableCell>\n      </TableRow>\n    </TableBody>\n  </Table>\n);\n"
+    }
+  },
+  {
+    "name": "text among elements: the place next to it is the same",
+    "source": "import { Avatar, Table, TableBody, TableCell, TableRow } from \"@lesomnus/nox\";\n\nexport default () => (\n  <Table>\n    <TableBody>\n      <TableRow>\n        <TableCell>\n          Atlas\n          <Avatar name=\"Mina\" />\n        </TableCell>\n        <TableCell>Lead</TableCell>\n        <TableCell>One <Avatar name=\"Ada\" /> two{\" \"}{\"three\"} &amp; four</TableCell>\n        <TableCell>{name} five <Avatar name=\"Bo\" /></TableCell>\n      </TableRow>\n    </TableBody>\n  </Table>\n);\n",
+    "command": { "type": "reparent", "id": "n4", "parent": "n3", "index": 1 },
+    "expect": {
+      "output": "import { Avatar, Table, TableBody, TableCell, TableRow } from \"@lesomnus/nox\";\n\nexport default () => (\n  <Table>\n    <TableBody>\n      <TableRow>\n        <TableCell>\n          Atlas\n          <Avatar name=\"Mina\" />\n        </TableCell>\n        <TableCell>Lead</TableCell>\n        <TableCell>One <Avatar name=\"Ada\" /> two{\" \"}{\"three\"} &amp; four</TableCell>\n        <TableCell>{name} five <Avatar name=\"Bo\" /></TableCell>\n      </TableRow>\n    </TableBody>\n  </Table>\n);\n"
+    }
+  },
+  {
+    "name": "text among elements: there is no place after the last",
+    "source": "import { Avatar, Table, TableBody, TableCell, TableRow } from \"@lesomnus/nox\";\n\nexport default () => (\n  <Table>\n    <TableBody>\n      <TableRow>\n        <TableCell>\n          Atlas\n          <Avatar name=\"Mina\" />\n        </TableCell>\n        <TableCell>Lead</TableCell>\n        <TableCell>One <Avatar name=\"Ada\" /> two{\" \"}{\"three\"} &amp; four</TableCell>\n        <TableCell>{name} five <Avatar name=\"Bo\" /></TableCell>\n      </TableRow>\n    </TableBody>\n  </Table>\n);\n",
+    "command": { "type": "reparent", "id": "n4", "parent": "n3", "index": 3 },
+    "expect": { "error": true, "code": "invalid_index" }
+  },
+  {
+    "name": "text among elements: an element of another container goes between",
+    "source": "import { Avatar, Table, TableBody, TableCell, TableRow } from \"@lesomnus/nox\";\n\nexport default () => (\n  <Table>\n    <TableBody>\n      <TableRow>\n        <TableCell>\n          Atlas\n          <Avatar name=\"Mina\" />\n        </TableCell>\n        <TableCell>Lead</TableCell>\n        <TableCell>One <Avatar name=\"Ada\" /> two{\" \"}{\"three\"} &amp; four</TableCell>\n        <TableCell>{name} five <Avatar name=\"Bo\" /></TableCell>\n      </TableRow>\n    </TableBody>\n  </Table>\n);\n",
+    "command": { "type": "reparent", "id": "n7", "parent": "n3", "index": 1 },
+    "expect": {
+      "output": "import { Avatar, Table, TableBody, TableCell, TableRow } from \"@lesomnus/nox\";\n\nexport default () => (\n  <Table>\n    <TableBody>\n      <TableRow>\n        <TableCell>\n          Atlas\n          <Avatar name=\"Ada\" />\n          <Avatar name=\"Mina\" />\n        </TableCell>\n        <TableCell>Lead</TableCell>\n        <TableCell>One two{\" \"}{\"three\"} &amp; four</TableCell>\n        <TableCell>{name} five <Avatar name=\"Bo\" /></TableCell>\n      </TableRow>\n    </TableBody>\n  </Table>\n);\n"
+    }
+  },
+  {
+    "name": "text among elements: a new one goes in front of it",
+    "source": "import { Avatar, Table, TableBody, TableCell, TableRow } from \"@lesomnus/nox\";\n\nexport default () => (\n  <Table>\n    <TableBody>\n      <TableRow>\n        <TableCell>\n          Atlas\n          <Avatar name=\"Mina\" />\n        </TableCell>\n        <TableCell>Lead</TableCell>\n        <TableCell>One <Avatar name=\"Ada\" /> two{\" \"}{\"three\"} &amp; four</TableCell>\n        <TableCell>{name} five <Avatar name=\"Bo\" /></TableCell>\n      </TableRow>\n    </TableBody>\n  </Table>\n);\n",
+    "command": { "type": "insert", "id": "n3", "name": "Avatar", "index": 0 },
+    "expect": {
+      "output": "import { Avatar, Table, TableBody, TableCell, TableRow } from \"@lesomnus/nox\";\n\nexport default () => (\n  <Table>\n    <TableBody>\n      <TableRow>\n        <TableCell>\n          <Avatar name=\"Mina\" />\n          Atlas\n          <Avatar name=\"Mina\" />\n        </TableCell>\n        <TableCell>Lead</TableCell>\n        <TableCell>One <Avatar name=\"Ada\" /> two{\" \"}{\"three\"} &amp; four</TableCell>\n        <TableCell>{name} five <Avatar name=\"Bo\" /></TableCell>\n      </TableRow>\n    </TableBody>\n  </Table>\n);\n"
+    }
+  },
+  {
+    "name": "text among elements: a new one goes in front of all there is",
+    "source": "import { Avatar, Table, TableBody, TableCell, TableRow } from \"@lesomnus/nox\";\n\nexport default () => (\n  <Table>\n    <TableBody>\n      <TableRow>\n        <TableCell>\n          Atlas\n          <Avatar name=\"Mina\" />\n        </TableCell>\n        <TableCell>Lead</TableCell>\n        <TableCell>One <Avatar name=\"Ada\" /> two{\" \"}{\"three\"} &amp; four</TableCell>\n        <TableCell>{name} five <Avatar name=\"Bo\" /></TableCell>\n      </TableRow>\n    </TableBody>\n  </Table>\n);\n",
+    "command": { "type": "insert", "id": "n5", "name": "Avatar", "index": 0 },
+    "expect": {
+      "output": "import { Avatar, Table, TableBody, TableCell, TableRow } from \"@lesomnus/nox\";\n\nexport default () => (\n  <Table>\n    <TableBody>\n      <TableRow>\n        <TableCell>\n          Atlas\n          <Avatar name=\"Mina\" />\n        </TableCell>\n        <TableCell>\n          <Avatar name=\"Mina\" />\n          Lead\n        </TableCell>\n        <TableCell>One <Avatar name=\"Ada\" /> two{\" \"}{\"three\"} &amp; four</TableCell>\n        <TableCell>{name} five <Avatar name=\"Bo\" /></TableCell>\n      </TableRow>\n    </TableBody>\n  </Table>\n);\n"
+    }
+  },
+  {
+    "name": "text among elements: a new one goes behind it on its line",
+    "source": "import { Avatar, Table, TableBody, TableCell, TableRow } from \"@lesomnus/nox\";\n\nexport default () => (\n  <Table>\n    <TableBody>\n      <TableRow>\n        <TableCell>\n          Atlas\n          <Avatar name=\"Mina\" />\n        </TableCell>\n        <TableCell>Lead</TableCell>\n        <TableCell>One <Avatar name=\"Ada\" /> two{\" \"}{\"three\"} &amp; four</TableCell>\n        <TableCell>{name} five <Avatar name=\"Bo\" /></TableCell>\n      </TableRow>\n    </TableBody>\n  </Table>\n);\n",
+    "command": { "type": "insert", "id": "n6", "name": "Avatar", "index": 1 },
+    "expect": {
+      "output": "import { Avatar, Table, TableBody, TableCell, TableRow } from \"@lesomnus/nox\";\n\nexport default () => (\n  <Table>\n    <TableBody>\n      <TableRow>\n        <TableCell>\n          Atlas\n          <Avatar name=\"Mina\" />\n        </TableCell>\n        <TableCell>Lead</TableCell>\n        <TableCell>\n          One <Avatar name=\"Mina\" />\n          <Avatar name=\"Ada\" /> two {\"three\"} &amp; four\n        </TableCell>\n        <TableCell>{name} five <Avatar name=\"Bo\" /></TableCell>\n      </TableRow>\n    </TableBody>\n  </Table>\n);\n"
+    }
+  },
+  {
+    "name": "text among elements: a new one goes behind all there is",
+    "source": "import { Avatar, Table, TableBody, TableCell, TableRow } from \"@lesomnus/nox\";\n\nexport default () => (\n  <Table>\n    <TableBody>\n      <TableRow>\n        <TableCell>\n          Atlas\n          <Avatar name=\"Mina\" />\n        </TableCell>\n        <TableCell>Lead</TableCell>\n        <TableCell>One <Avatar name=\"Ada\" /> two{\" \"}{\"three\"} &amp; four</TableCell>\n        <TableCell>{name} five <Avatar name=\"Bo\" /></TableCell>\n      </TableRow>\n    </TableBody>\n  </Table>\n);\n",
+    "command": { "type": "insert", "id": "n5", "name": "Avatar", "index": 1 },
+    "expect": {
+      "output": "import { Avatar, Table, TableBody, TableCell, TableRow } from \"@lesomnus/nox\";\n\nexport default () => (\n  <Table>\n    <TableBody>\n      <TableRow>\n        <TableCell>\n          Atlas\n          <Avatar name=\"Mina\" />\n        </TableCell>\n        <TableCell>\n          Lead\n          <Avatar name=\"Mina\" />\n        </TableCell>\n        <TableCell>One <Avatar name=\"Ada\" /> two{\" \"}{\"three\"} &amp; four</TableCell>\n        <TableCell>{name} five <Avatar name=\"Bo\" /></TableCell>\n      </TableRow>\n    </TableBody>\n  </Table>\n);\n"
+    }
+  },
+  {
+    "name": "text among elements: code next to it keeps its place",
+    "source": "import { Avatar, Table, TableBody, TableCell, TableRow } from \"@lesomnus/nox\";\n\nexport default () => (\n  <Table>\n    <TableBody>\n      <TableRow>\n        <TableCell>\n          Atlas\n          <Avatar name=\"Mina\" />\n        </TableCell>\n        <TableCell>Lead</TableCell>\n        <TableCell>One <Avatar name=\"Ada\" /> two{\" \"}{\"three\"} &amp; four</TableCell>\n        <TableCell>{name} five <Avatar name=\"Bo\" /></TableCell>\n      </TableRow>\n    </TableBody>\n  </Table>\n);\n",
+    "command": { "type": "reparent", "id": "n9", "parent": "n8", "index": 0 },
+    "expect": {
+      "output": "import { Avatar, Table, TableBody, TableCell, TableRow } from \"@lesomnus/nox\";\n\nexport default () => (\n  <Table>\n    <TableBody>\n      <TableRow>\n        <TableCell>\n          Atlas\n          <Avatar name=\"Mina\" />\n        </TableCell>\n        <TableCell>Lead</TableCell>\n        <TableCell>One <Avatar name=\"Ada\" /> two{\" \"}{\"three\"} &amp; four</TableCell>\n        <TableCell>{name} <Avatar name=\"Bo\" />five </TableCell>\n      </TableRow>\n    </TableBody>\n  </Table>\n);\n"
+    }
   }
 ]

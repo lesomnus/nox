@@ -293,7 +293,7 @@ fn command() -> Value {
             "slot": text("insert, reparent, paste: the property that gets the element, such as icon, in place of an index. reparent needs an empty one."),
             "as": text("expose: the name of the new property of the component."),
             "parent": text("reparent: node ID of the new container."),
-            "index": { "type": "integer", "minimum": 0, "description": "insert, reparent, paste, insert_jsx: the place among the children. The end if omitted. list: the place of the item, which remove and move need." },
+            "index": { "type": "integer", "minimum": 0, "description": "insert, reparent, paste, insert_jsx: the place among the children, where texts count too. The end if omitted. list: the place of the item, which remove and move need." },
             "source": text("paste: elements as JSX. Only catalog components under their own names, with literal properties."),
             "component": text("add_state, add_function, add_const: the component that gets it. Without one, add_function and add_const go to the top level of the file."),
             "symbol": text("replace_body, replace_declaration, remove_declaration: a name from the outline."),
