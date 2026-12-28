@@ -10,17 +10,29 @@ const isLine = (value: unknown): value is string =>
   typeof value === "string" && value.length <= LINE_MAX;
 const isObject = (value: unknown): value is Record<string, unknown> =>
   !!value && typeof value === "object" && !Array.isArray(value);
+const areCommands = (value: unknown) =>
+  Array.isArray(value) && value.length < 1000 && value.every(isObject);
+const isChoice = (value: unknown) =>
+  isObject(value) &&
+  [value.to, value.worth, value.by].every(isLine) &&
+  areCommands(value.commands);
 function isItem(value: unknown): value is TidyItem {
   if (!isObject(value)) return false;
-  const { kind, layers, property, has, to, look, by, note, worth, commands } =
+  const { kind, layers, property, has, to, look, by, note, worth, choices } =
     value;
+  const { commands } = value;
   return (
     [kind, property, has].every(isLine) &&
     [to, by, note, worth].every((v) => v === undefined || isLine(v)) &&
     looks.includes(look as string) &&
-    [layers, commands].every((v) => Array.isArray(v) && v.length < 1000) &&
-    (layers as unknown[]).every(isLine) &&
-    (commands as unknown[]).every(isObject)
+    Array.isArray(layers) &&
+    layers.length < 1000 &&
+    layers.every(isLine) &&
+    areCommands(commands) &&
+    (choices === undefined ||
+      (Array.isArray(choices) &&
+        choices.length <= 2 &&
+        choices.every(isChoice)))
   );
 }
 /** What a page sent. */
@@ -46,6 +58,8 @@ Studio looked for untidy values without a model. In \`<tidy>\` each line is one 
 - \`exact\`: the screen looks the same afterwards. Apply all of them.
 - \`changes\`: the screen changes by what \`by\` says. Prefer the token over the raw value and apply it. If \`note\` names another one that is as near, take the one that its neighbours use. Leave a value only if it is clearly meant as it is, and say why.
 - \`unsure\`: it looks the same unless what \`by\` says is the case. Find out in the source, or apply it and look once with \`studio_screenshot\`. If it is not the same, take it back.
+- \`choices\` are the tokens on both sides of a value that none comes near. The screen changes by what \`by\` of each says. Take the one that fits what is around it and send its commands, or leave the value if it is clearly meant as it is. Say which one you took.
+- \`unused\` is a component of the file that nothing uses any more. Remove its code, and the imports that only it needed, if you may write code. Otherwise leave it and say so.
 - \`note\` can say that other values become the same token. They may be meant to differ: look at the places, and leave one of them if they are.
 - \`override\` is a style against the look that a component brings, or a margin next to the gap of a Stack. Take it away if the component looks right without it, or use the property of the component or the gap around it. If it is clearly meant, leave it and say so.
 - \`condition\` is a value that wins over a rule for some widths, for hover and the like, such as the class \`md:p-8\` or a rule in \`@media\`. That rule then does nothing. If the value is meant for the rest only, write it where the rule still wins: as a class next to the others, or in the rule of the class. If it is meant everywhere, take the rule or the class away if nothing else uses it. If you cannot tell, change nothing and say so.

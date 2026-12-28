@@ -82,12 +82,65 @@ describe("tokens", () => {
       'n0 token gap: 16 -> "lg" exact',
       'n0 token padding: 14 -> "lg" (2 px more)',
       'n0 token radius: 9999 -> "full" exact',
+      "n0 token rowGap: 20 (it looks different with a token)",
     ]);
-    // 2 px are half of it.
-    expect(lines(`<Stack gap={2} padding={32} rowGap={0} />`)).toEqual([]);
+    // On small values, 2 px are near although they are a large share.
+    expect(
+      lines(`<Stack gap={3} padding={2} rowGap={0} columnGap={1} />`),
+    ).toEqual([
+      'n0 token gap: 3 -> "xs" (1 px more)',
+      'n0 token padding: 2 -> "xs" (2 px more)',
+      "n0 token columnGap: 1 (it looks different with a token)",
+    ]);
+    expect(lines(`<Box radius={1} />`)).toEqual([
+      'n0 token radius: 1 -> "xs" (1 px more)',
+    ]);
     expect(lines(`<Text size={13}>A</Text>`)).toEqual([
       'n0 token size: 13 -> "md" (1 px more)',
     ]);
+  });
+  it("names the tokens on both sides of a value that none comes near", () => {
+    const source = screen(
+      `<Stack gap={20} padding={41} radius={30}><Text size={40}>B</Text></Stack>`,
+    );
+    const found = find(source, {
+      px: (kind, token) =>
+        token === "xl" && kind === "space" ? 48 : px[kind][token],
+    });
+    expect(found.map((f) => `${f.property}: ${f.note}`)).toEqual([
+      "gap: 20 is between lg (16) and xl (48).",
+      "padding: 41 is between lg (16) and xl (48).",
+      "radius: 30 is more than xl (12), the largest one.",
+      "size: 40 is more than 2xl (24), the largest one.",
+    ]);
+    // Nobody but the assistant or the person chooses.
+    expect(found.some(isExact)).toBe(false);
+    expect(commandsOf(found)).toEqual([]);
+    expect(found[1].choices).toEqual([
+      {
+        ...{ to: '"lg"', worth: "16", px: -25 },
+        commands: [{ type: "set", id: "n0", name: "padding", value: "lg" }],
+      },
+      {
+        ...{ to: '"xl"', worth: "48", px: 7 },
+        commands: [{ type: "set", id: "n0", name: "padding", value: "xl" }],
+      },
+    ]);
+  });
+  it("chooses for a style too, and once for a value that several have", () => {
+    const source = screen(
+      `<Stack style={{ gap: 41 }}><Box padding={50} /><Box padding={50} /><Box padding={50} /></Stack>`,
+    );
+    const found = find(source).filter((f) => f.choices);
+    expect(found.map((f) => [f.kind, f.layers.length])).toEqual([
+      ["token", 1],
+      ["repeat", 3],
+    ]);
+    const [{ commands }] = found[0].choices!;
+    expect(applyCommand(source, { type: "batch", commands })).toContain(
+      '<Stack gap="xl">',
+    );
+    expect(found[1].choices![0].commands).toHaveLength(3);
   });
   it("takes what the file uses, if two are as near, and names the other one", () => {
     const [found] = find(
@@ -591,4 +644,52 @@ it("has nothing to say about what Studio inserts itself", () => {
   });
   expect(inserted).toBeGreaterThan(40);
   expect(untidy).toEqual([]);
+});
+
+describe("components", () => {
+  const file = (
+    body: string,
+    rest = "",
+  ) => `import { Stack, Text } from "@lesomnus/nox";
+
+function Price() {
+  return <Text>12</Text>;
+}
+function PlanCard() {
+  return (
+    <Stack>
+      <Price />
+    </Stack>
+  );
+}
+${rest}
+export default function Plans() {
+  return <Stack>${body}</Stack>;
+}
+`;
+  const unused = (source: string) => {
+    const model = readModel(inspect(source).wire, source);
+    const { layers, components } = model;
+    return findUntidy(source, layers, context, components).filter(
+      (f) => f.kind === "unused",
+    );
+  };
+  it("names those that nothing uses any more, and applies nothing", () => {
+    const found = unused(file("<Text>A</Text>"));
+    // Price is only in the other one.
+    expect(found.map((f) => f.note)).toEqual([
+      "Price is no longer used.",
+      "PlanCard is no longer used.",
+    ]);
+    expect(found.some(isExact)).toBe(false);
+    expect(commandsOf(found)).toEqual([]);
+    expect(unused(file("<Text>A</Text>", "// The old PlanCard"))).toHaveLength(
+      2,
+    );
+  });
+  it("leaves those that something uses, also by its name in code", () => {
+    expect(unused(file("<PlanCard />"))).toEqual([]);
+    expect(unused(file("", "const cards = { plan: PlanCard };"))).toEqual([]);
+    expect(unused(file("", "export { PlanCard };"))).toEqual([]);
+  });
 });
