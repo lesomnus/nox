@@ -559,3 +559,37 @@ export const card = Card;
   expect(found.map((e) => e.line)).toEqual([6]);
   expect(check(base)).toEqual([]);
 });
+
+it("checks every file of a draft, and is not stopped by one without types", () => {
+  const file = (name: string, base: string, source: string) => ({
+    path: join(root, "src", name),
+    base,
+    source,
+  });
+  const scanner = new Scanner(root);
+  const check = (...files: ReturnType<typeof file>[]) =>
+    scanner
+      .check({ root, screens: [] }, files)!
+      .map((e) => `${e.path.split("/").at(-1)}:${e.line} ${e.message}`);
+  const size = file(
+    "size.tsx",
+    `export const size = (n: number) => n;\n`,
+    `export const size = (n: string) => n;\nexport const more: number = "a";\n`,
+  );
+  const use = file(
+    "use.tsx",
+    `export const one = 1;\n`,
+    `import { size } from "./size";\nexport const one = size(1);\n`,
+  );
+  const sheet = file("use.module.css", ".a { gap: 4px }", ".a { gap: 9px }");
+  // The other one is new in the draft.
+  for (const { path, base } of [size, sheet]) writeFileSync(path, base);
+  const words = [
+    "size.tsx:2 Type 'string' is not assignable to type 'number'.",
+    "use.tsx:2 Argument of type 'number' is not assignable to parameter of type 'string'.",
+  ];
+  expect(check(size, use)).toEqual(words);
+  expect(check(sheet, size, use)).toEqual(words);
+  expect(check(use, sheet, size)).toEqual([...words].reverse());
+  expect(check(sheet)).toEqual([]);
+});

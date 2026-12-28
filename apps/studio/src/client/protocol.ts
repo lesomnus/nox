@@ -239,10 +239,10 @@ export type Task = Permissions & {
 };
 export type TypeCheck = {
   /**
-   * `checking` still has the errors of the version before. It is `unknown` if nothing could tell,
-   * such as an app without TypeScript.
+   * `checking` still has the errors of the version before. It is `unknown` if there is nothing to
+   * check with, such as in an app without TypeScript, and `failed` if there is and it gave no answer.
    */
-  state: "unknown" | "checking" | "done";
+  state: "unknown" | "checking" | "failed" | "done";
   /** How many there are. `errors` has the first 20. */
   count: number;
   errors: { document: string; line: number; message: string }[];
@@ -793,6 +793,8 @@ export type Operations = {
       /** What the draft has and its base had not. */
       errors?: { document: string; line: number; message: string }[];
       problem?: string;
+      /** There is nothing to check with. */
+      unavailable?: boolean;
     };
     result: None;
   };

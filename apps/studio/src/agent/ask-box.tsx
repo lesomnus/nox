@@ -67,7 +67,7 @@ import {
 import { actionsFor, suggestionsFor } from "./suggestions";
 import { useTidySuggestion } from "./tidy";
 import { TICK_FIRST, useUnanswered } from "./reach";
-import { errorsIn, SaveButton, TypeErrors } from "./type-errors";
+import { asksToSave, SaveButton, TypeErrors } from "./type-errors";
 import {
   Actions,
   countOf,
@@ -625,8 +625,8 @@ function Field({
               !works &&
               !text.trim()
             ) {
-              // The button asks whether it should be saved with them.
-              if (errorsIn(task) && !isAsking(task))
+              // The button asks whether it should be saved like this.
+              if (asksToSave(task) && !isAsking(task))
                 return e.currentTarget
                   .closest(".ask")
                   ?.querySelector<HTMLElement>("[data-save]")

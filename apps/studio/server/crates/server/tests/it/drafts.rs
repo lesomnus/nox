@@ -685,7 +685,19 @@ async fn a_draft_is_looked_at_once_somebody_can() {
 
     // One that gives no answer leaves the question open.
     human.ok("task.amend.undo", json!({ "task": task })).await;
+    events.wait("check.requested").await;
     server.clock.advance(60_000);
     server.studio.refresh();
-    assert_eq!(human.task(&task).await["types"]["state"], "unknown");
+    assert_eq!(human.task(&task).await["types"]["state"], "failed");
+
+    // It could not check, which is not the same as nothing to check with.
+    for (unavailable, state) in [(false, "failed"), (true, "unknown")] {
+        let way = if unavailable { "undo" } else { "redo" };
+        let edit = format!("task.amend.{way}");
+        human.ok(&edit, json!({ "task": task })).await;
+        let check = events.wait("check.requested").await["check"].clone();
+        let params = json!({ "check": check, "problem": "No.", "unavailable": unavailable });
+        tool.ok("check.resolve", params).await;
+        assert_eq!(human.task(&task).await["types"]["state"], state);
+    }
 }

@@ -1828,11 +1828,13 @@ async fn commit(studio: &Studio, given: &Arguments<'_>) -> Outcome<Value> {
         }));
     }
     let mut left = None;
+    let mut unchecked = false;
     let step = &task["step"];
     if task["execution"] != "not_needed" {
         let asked = studio.call("check.request", json!({ "task": id })).await;
         let check = asked.map(|a| a["check"].clone()).unwrap_or_default();
         left = types(studio, &state, &check).await;
+        unchecked = check.is_string() && left.is_none();
         // A new request can bring the same errors.
         let key = format!("{id} {}", items(&task["followUps"]).len());
         if let Some(problems) = left.as_ref().filter(|p| p.hold(studio, &key)) {
@@ -1867,6 +1869,9 @@ async fn commit(studio: &Studio, given: &Arguments<'_>) -> Outcome<Value> {
     let mut view = submitted(WAITS);
     if let Some(left) = left {
         left.tell(&mut view);
+    }
+    if unchecked {
+        view["types"] = json!("not checked");
     }
     Ok(view)
 }

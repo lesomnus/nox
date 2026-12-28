@@ -24,8 +24,15 @@ export function followChecks(
 ) {
   const answer = async (id: string) => {
     let timer: ReturnType<typeof setTimeout> | undefined;
+    // There is nothing to check with, which is no failure.
+    const giveUp = (problem: string, unavailable: boolean) =>
+      client
+        .call("check.resolve", { check: id, problem, unavailable })
+        // Whoever asked may have stopped waiting.
+        .catch(() => {});
     try {
-      if (!check) throw new Error("The types of this app are not read.");
+      if (!check)
+        return void (await giveUp("The types of this app are not read.", true));
       const { files } = await client.call("check.files", { check: id });
       const pathOf = (path: string) => resolve(workspace, path);
       const documents = new Map(files.map((f) => [pathOf(f.path), f.document]));
@@ -38,7 +45,8 @@ export function followChecks(
           );
         }),
       ]);
-      if (!found) throw new Error("There is no compiler for this app.");
+      if (!found)
+        return void (await giveUp("There is no compiler for this app.", true));
       await client.call("check.resolve", {
         check: id,
         errors: found.map(({ path, line, message }) => ({
@@ -48,11 +56,7 @@ export function followChecks(
         })),
       });
     } catch (e) {
-      const problem = (e as Error).message;
-      // Whoever asked may have stopped waiting.
-      await client
-        .call("check.resolve", { check: id, problem })
-        .catch(() => {});
+      await giveUp((e as Error).message, false);
     } finally {
       clearTimeout(timer);
     }

@@ -138,3 +138,72 @@ test.describe("in a long screen", () => {
     await expect(shown).toHaveCount(0);
   });
 });
+
+test.describe("with a style sheet", () => {
+  test.use({
+    source: `import { Button } from "@lesomnus/nox";
+import styles from "./card.module.css";
+
+export default function Screen() {
+  return (
+    <main className={styles.card}>
+      <Button>Go</Button>
+    </main>
+  );
+}
+`,
+    files: { "card.module.css": ".card {\n  gap: 4px;\n}\n" },
+  });
+  for (const first of ["the sheet", "the code"])
+    test(`errors stay when a draft changes both, ${first} first`, async ({
+      page,
+      outside,
+    }) => {
+      const path = await outside.ask("Make it work");
+      const sheet = path.replace(/[^/]*$/, "card.module.css");
+      const asked = outside.use("studio_request_scope", {
+        reason: "It is there.",
+        targets: [{ path: sheet }],
+      });
+      await page.getByRole("button", { name: "Allow", exact: true }).click();
+      expect((await asked).answer).toBe("approved");
+
+      const edits = [
+        () =>
+          outside.edit(sheet, () => [
+            { type: "set", id: "r0", name: "gap", value: 18 },
+          ]),
+        () =>
+          outside.edit(path, (id) => [
+            {
+              type: "set_attribute",
+              id: id("Button"),
+              name: "onClick",
+              code: "(n: number) => n",
+            },
+          ]),
+      ];
+      if (first === "the code") edits.reverse();
+      for (const edit of edits) await edit();
+      // It is told of them once, and hands the draft over all the same.
+      expect(
+        await outside.refused("studio_commit", { note: "Done" }),
+      ).toContain("type errors");
+      await outside.use("studio_commit", { note: "Done" });
+
+      const review = page.getByRole("region", {
+        name: "Ready for you to review",
+      });
+      const errors = review.getByRole("group", {
+        name: "Errors in this draft",
+      });
+      await expect(errors).toContainText("1 error in this draft");
+      await expect(errors).toContainText("is not assignable to type");
+      await expect(
+        review.getByRole("button", { name: "Save with 1 error" }),
+      ).toBeVisible();
+      await expect(
+        review.getByRole("button", { name: "Save", exact: true }),
+      ).toHaveCount(0);
+    });
+});

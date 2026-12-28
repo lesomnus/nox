@@ -36,7 +36,7 @@ import { Changes, useTexts } from "./changes";
 import { Markdown } from "./markdown";
 import { isLost, LostActions } from "./lost";
 import { agreedTo, asksFor, Reach, TICK_FIRST, useUnanswered } from "./reach";
-import { errorsIn, SaveButton, TypeErrors } from "./type-errors";
+import { asksToSave, SaveButton, TypeErrors } from "./type-errors";
 import { beyond, endOf, kindsOf, placesOf } from "./words";
 
 export const useServer = () => useServerState(getSession().client);
@@ -283,7 +283,7 @@ function Decision({ task }: { task: TaskWithDrafts }) {
           <TypeErrors task={task} read={() => textsOf(task)} />
           <div className="review-what">
             <strong>
-              <Glyph name={errorsIn(task) ? "pencil" : "check"} size={14} />
+              <Glyph name={asksToSave(task) ? "pencil" : "check"} size={14} />
               {countOf(task)}
             </strong>
             <small>

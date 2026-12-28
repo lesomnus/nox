@@ -19,6 +19,16 @@ import { goTo } from "./state";
 const SHOWN = 5;
 
 export const errorsIn = ({ types }: TaskWithDrafts) => types.count;
+/** Why nobody knows yet whether there are errors. */
+const uncheckedIn = ({ types }: TaskWithDrafts) =>
+  types.state === "checking"
+    ? "The types are still being checked."
+    : types.state === "failed"
+      ? "The types could not be checked."
+      : undefined;
+/** Whether saving asks once more. */
+export const asksToSave = (task: TaskWithDrafts) =>
+  errorsIn(task) > 0 || !!uncheckedIn(task);
 const inWords = (count: number) =>
   `${count} ${count === 1 ? "error" : "errors"}`;
 
@@ -53,7 +63,14 @@ export function TypeErrors({
   const [reading, setReading] = useState<{ path: string; line: number }>();
   const code = useTexts(!!reading, task.step, read);
   const { count, errors, state } = task.types;
-  if (!count) return null;
+  if (!count) {
+    const unchecked = uncheckedIn(task);
+    return unchecked ? (
+      <p className="card-hint" role="status">
+        {unchecked}
+      </p>
+    ) : null;
+  }
   const pathOf = (document: string) =>
     getSession().client.state?.documents[document]?.path ?? "";
   // The canvas has an earlier version until the code may run.
@@ -101,7 +118,10 @@ export function TypeErrors({
   );
 }
 
-/** Saves a draft. One with errors asks once more, since it can break the screen. */
+/**
+ * Saves a draft. One that has errors, or may have some that nobody knows yet, asks once more, since
+ * it can break the screen.
+ */
 export function SaveButton({
   task,
   save,
@@ -119,12 +139,15 @@ export function SaveButton({
   // Another version is another question.
   const [sure, setSure] = useState<number>();
   const count = errorsIn(task);
-  if (!count || disabled)
+  const unchecked = count ? undefined : uncheckedIn(task);
+  const how = count ? `with ${inWords(count)}` : "unchecked";
+  const asks = asksToSave(task);
+  if (!asks || disabled)
     return (
       <Button
         type="button"
         variant="solid"
-        className={primary && !count ? "primary" : undefined}
+        className={primary && !asks ? "primary" : undefined}
         disabled={disabled}
         title={title}
         onClick={save}
@@ -140,13 +163,13 @@ export function SaveButton({
         title={title}
         onClick={() => setSure(task.step)}
       >
-        Save with {inWords(count)}
+        Save {how}
       </Button>
     );
   return (
     <>
       <span className="save-sure" role="alert">
-        Save with {inWords(count)}? The screen may not work.
+        Save {how}? The screen may not work.
       </span>
       <Button type="button" variant="solid" autoFocus onClick={save}>
         Save anyway

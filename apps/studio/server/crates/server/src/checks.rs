@@ -46,15 +46,25 @@ pub(crate) struct Types {
 #[derive(Default, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 enum Known {
-    /// Nobody could tell.
+    /// There is nobody to ask, or nothing to check with.
     #[default]
     Unknown,
+    /// Somebody was asked and gave no answer.
+    Failed,
     /// The errors are those of the version before.
     Checking,
     Done,
 }
 
 impl Types {
+    fn without(of: &str, state: Known) -> Self {
+        Self {
+            of: of.to_owned(),
+            state,
+            ..Self::default()
+        }
+    }
+
     pub fn view(&self) -> Value {
         json!({ "state": self.state, "count": self.count, "errors": self.errors })
     }
@@ -200,7 +210,7 @@ impl Core {
             return;
         };
         let known = match types.state {
-            Known::Done => true,
+            Known::Done | Known::Failed => true,
             Known::Checking => asked,
             Known::Unknown => false,
         };
@@ -208,11 +218,7 @@ impl Core {
             return;
         }
         if files.iter().all(|f| f.source == f.base) {
-            *types = Types {
-                of,
-                state: Known::Done,
-                ..Types::default()
-            };
+            *types = Types::without(&of, Known::Done);
             return;
         }
         let task = Some((id.to_owned(), of.clone()));
@@ -229,6 +235,11 @@ impl Core {
     /// A development server is there, perhaps again.
     pub(crate) fn look_at_all_types(&mut self) {
         for id in self.tasks.foreign() {
+            if let Some(types) = self.tasks.types_of(&id)
+                && types.state == Known::Failed
+            {
+                types.state = Known::Unknown;
+            }
             self.look_at_types(&id);
         }
     }
@@ -236,7 +247,7 @@ impl Core {
     pub(crate) fn expire_checks(&mut self) {
         let now = self.clock.now();
         for (id, of) in self.checks.expire(now) {
-            self.keep_types(&id, &of, Types::default());
+            self.keep_types(&id, &of, Types::without(&of, Known::Failed));
         }
     }
 
@@ -269,6 +280,11 @@ impl Core {
         is_tool(actor)?;
         let (number, check) = self.checks.get(&params.check, |_| true)?;
         let count = params.errors.as_ref().map(Vec::len);
+        let none = if params.unavailable {
+            Known::Unknown
+        } else {
+            Known::Failed
+        };
         let errors = params.errors.unwrap_or_default().into_iter();
         let errors: Vec<_> = errors
             .take(PROBLEM_LIMIT)
@@ -289,12 +305,15 @@ impl Core {
             self.checks.open.remove(&number);
         }
         if let Some((id, of)) = task {
-            let found = count.map_or_else(Types::default, |count| Types {
-                of: of.clone(),
-                state: Known::Done,
-                count,
-                errors,
-            });
+            let found = match count {
+                Some(count) => Types {
+                    of: of.clone(),
+                    state: Known::Done,
+                    count,
+                    errors,
+                },
+                None => Types::without(&of, none),
+            };
             self.keep_types(&id, &of, found);
         }
         Ok(json!({}))

@@ -224,18 +224,25 @@ export class Scanner {
     const ts = typescript(root);
     if (!ts) return;
     const own = files.map(({ path }) => slashes(path));
-    const service = this.open(ts, request, own);
+    // A style sheet or data is nothing to check, but the others can import it.
+    const code = own.filter((path) => /\.[cm]?[jt]sx?$/.test(path));
+    if (!code.length) return [];
+    const service = this.open(ts, request, code);
     for (const path of service.stamps.keys())
       if (!isInstalled(path)) service.stamps.delete(path);
     service.roots = [
       ...new Set([
         ...(service.roots.length ? service.roots : service.ambient),
-        ...own,
+        ...code,
       ]),
     ];
     const errorsOf = (version: "source" | "base") => {
       service.drafts = new Map(files.map((f, i) => [own[i], f[version]]));
+      const program = service.languages.getProgram();
       return files.map(({ path }, i) => {
+        // The app may leave out some of them, such as JavaScript.
+        if (!code.includes(own[i]) || !program?.getSourceFile(own[i]))
+          return [];
         const found = [
           ...service.languages.getSyntacticDiagnostics(own[i]),
           ...service.languages.getSemanticDiagnostics(own[i]),
@@ -354,7 +361,8 @@ export class Scanner {
       hasInvalidatedResolutions: (path) => next.moved && !isInstalled(path),
       getCurrentDirectory: () => root,
       getDefaultLibFileName: (options) => ts.getDefaultLibFilePath(options),
-      fileExists: (path) => path === extra.path || sys.fileExists(path),
+      fileExists: (path) =>
+        path === extra.path || next.drafts.has(path) || sys.fileExists(path),
       readFile: textOf,
       readDirectory: sys.readDirectory,
       directoryExists: sys.directoryExists,

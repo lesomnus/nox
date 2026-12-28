@@ -360,6 +360,9 @@ pub struct CheckResolve {
     pub errors: Option<Vec<TypeProblem>>,
     /// Why there is no answer.
     pub problem: Option<String>,
+    /// There is nothing to check with.
+    #[serde(default)]
+    pub unavailable: bool,
 }
 
 #[derive(Debug, Serialize, Deserialize)]
