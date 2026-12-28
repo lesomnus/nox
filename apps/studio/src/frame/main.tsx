@@ -42,6 +42,7 @@ import { keepProps, propsOf, unpack } from "./given";
 import { propsAt, ROOTS } from "./instances";
 import { forwardInput, holdFocus, holdNavigation } from "./input";
 import {
+  checkAgain,
   checkLooks,
   forgetLook,
   forgetLooks,
@@ -362,6 +363,7 @@ let checking = 0;
  */
 function check() {
   const mine = ++checking;
+  checkAgain();
   const go = (deadline: IdleDeadline) => {
     if (mine !== checking || isLive()) return;
     // A little even if there is no time at all.
