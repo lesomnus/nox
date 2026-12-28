@@ -76,10 +76,11 @@ impl Engine for TsxEngine {
         file: &str,
         name: &str,
         range: (&str, Option<&str>),
+        module: Option<&str>,
         scope: Option<LayerScope>,
     ) -> Result<String, EditError> {
         self.engine
-            .extract_file(source, file, name, range, scope)
+            .extract_file(source, file, name, range, module, scope)
             .map_err(|e| EditError::with_code(e.code(), e.to_string()))
     }
 

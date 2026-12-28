@@ -36,6 +36,7 @@ function applyAll(findings: readonly Finding[]) {
   return consented(
     ids,
     findings.some((f) => f.kind === "wrapper"),
+    summary,
     () => run(commandsOf(findings), { at, summary }),
   );
 }

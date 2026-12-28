@@ -22,6 +22,7 @@ import {
   duplicateLayers,
   getState,
   isStill,
+  summaryOf,
   isLoose,
   isRemovable,
   potentialLayers,
@@ -339,13 +340,19 @@ export function selectionActions(): { label: string; items: Action[] }[] {
           label: "Move up",
           shortcut: [mod, "["],
           disabled: !movable(-1),
-          run: () => void consented(ids, true, () => shiftSelection(-1)),
+          run: () =>
+            void consented(ids, true, summaryOf("Move", ids), (ids) =>
+              shiftSelection(-1, ids),
+            ),
         },
         {
           label: "Move down",
           shortcut: [mod, "]"],
           disabled: !movable(1),
-          run: () => void consented(ids, true, () => shiftSelection(1)),
+          run: () =>
+            void consented(ids, true, summaryOf("Move", ids), (ids) =>
+              shiftSelection(1, ids),
+            ),
         },
         {
           label: "Select parent",

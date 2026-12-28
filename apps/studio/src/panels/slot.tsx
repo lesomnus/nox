@@ -40,9 +40,9 @@ function Area({
             panelId={`panel-${name}`}
             value={active.id}
             onValueChange={(id) => choose(panels.find((p) => p.id === id)!)}
-            items={panels.map(({ id, title, icon }) => ({
+            items={panels.map(({ id, title, word = title, icon }) => ({
               id,
-              label: title,
+              label: word,
               icon,
             }))}
           />

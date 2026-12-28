@@ -55,7 +55,7 @@ export function classesOfTag(
 }
 
 /** A file of plain CSS that the screen uses, with the classes that it has rules for. */
-type PlainSheet = { path: string; classes: string[] };
+export type PlainSheet = { path: string; classes: string[] };
 /** Those of one screen, in the order in which they count. */
 let plain: { screen: string; sheets: PlainSheet[] } | undefined;
 let asked = "";
@@ -78,7 +78,7 @@ async function readPlainSheets(screen: string) {
   return answer?.ok ? ((await answer.json()) as PlainSheet[]) : [];
 }
 /** Undefined until the dev server has told which ones there are. */
-function usePlainSheets() {
+export function usePlainSheets(wanted = true) {
   const screen = useStudio((s) => s.model.file);
   const saved = useStudio((s) => s.edit.savedRevision);
   // The dev server only knows what a screen imports once a frame has loaded it.
@@ -86,6 +86,7 @@ function usePlainSheets() {
   const count = useSyncExternalStore(watch, () => changes);
   const now = useSyncExternalStore(watch, () => plain);
   useEffect(() => {
+    if (!wanted) return;
     const question = [screen, saved, shown, count].join(" ");
     if (question === asked) return;
     asked = question;
@@ -96,11 +97,11 @@ function usePlainSheets() {
       plain = { screen, sheets };
       tell();
     });
-  }, [screen, saved, shown, count]);
+  }, [wanted, screen, saved, shown, count]);
   return now?.screen === screen ? now.sheets : undefined;
 }
 /** The classes that an element has as a text, without those that code decides about. */
-function literalClasses(layer: Layer) {
+export function literalClasses(layer: Layer) {
   const field = layer.fields.find((f) => f.name === "className");
   if (!field || (field.locked && !field.unlock)) return [];
   if (typeof field.value !== "string") return [];

@@ -1047,9 +1047,9 @@ export function nudge(layer: Layer, dx: number, dy: number, large: boolean) {
   const along = nudged === "x" ? dx : dy;
   if (along) shiftSelection(along < 0 ? -1 : 1);
 }
-/** Move the selected siblings one place towards the start or the end of their container. */
-export function shiftSelection(by: 1 | -1) {
-  const { selection, model } = getState();
+/** Move siblings one place towards the start or the end of their container: the selected ones. */
+export function shiftSelection(by: 1 | -1, selection = getState().selection) {
+  const { model } = getState();
   if (selection.length) shift(selection, model.revision, by);
 }
 

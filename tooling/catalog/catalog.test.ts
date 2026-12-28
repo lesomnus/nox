@@ -253,6 +253,38 @@ function mismatches(key: string, field: PropField, prop: PropType) {
   return problems;
 }
 
+it("writes no default at an insert", () => {
+  const written: string[] = [];
+  for (const { id, component, snippet, starter = "" } of palette) {
+    const code = `<>${snippet(component)}${starter}</>`;
+    const source = ts.createSourceFile(
+      "a.tsx",
+      code,
+      ts.ScriptTarget.ES2022,
+      true,
+      ts.ScriptKind.TSX,
+    );
+    const visit = (node: ts.Node) => {
+      if (ts.isJsxOpeningElement(node) || ts.isJsxSelfClosingElement(node)) {
+        const tag = node.tagName.getText();
+        const props: Record<string, { default?: unknown }> =
+          components[tag as keyof typeof components]?.props ?? {};
+        for (const attribute of node.attributes.properties) {
+          if (!ts.isJsxAttribute(attribute)) continue;
+          const name = attribute.name.getText();
+          const usual = props[name]?.default;
+          const text = attribute.initializer?.getText() ?? "true";
+          const value = text.replace(/^\{(.*)\}$/s, "$1");
+          if (usual !== undefined && value === JSON.stringify(usual))
+            written.push(`${id}: ${tag} ${name}`);
+        }
+      }
+      ts.forEachChild(node, visit);
+    };
+    visit(source);
+  }
+  expect(written).toEqual([]);
+});
 it("offers snippets that compile with the public API", () => {
   expect(snippetErrors).toEqual([]);
 });

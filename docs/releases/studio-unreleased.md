@@ -7,7 +7,11 @@ What comes after the last tag. Move it into the notes of the next version.
 - **Tidy** — Put values in the quick way and tidy up afterwards. Studio finds raw values that equal a token or come near one, `style` that a component has a property for, defaults, containers that do nothing, and values that several layers repeat. The list groups them, names each layer with its text and shows it on the canvas. It applies what leaves the screen as it is in one step, without a model. The assistant, or an agent that is connected over MCP, does the rest in a draft that says what changed and by how much. See [Tidy](../../apps/studio/docs/guide.md#tidy) in the guide.
 - **Columns of sections** — A section group takes columns, the width where they stack and their order then, and `/` finds Section columns, Section column, Avatar and Page transition. The arrangement of an image that was called Avatar is Round image.
 - **Properties that take any names** — A property of your own component such as `Record<string, number>` gets members in the inspector. Type a name to add one.
+- **Marks for changes in other files** — A draft that changes something inside of a component, or a rule of a style sheet, has marks on the layers that look different by it. A click opens the component at the change, or shows the rule. What no layer can show is told in words.
+- The canvas brings the layer into view that a request changed, if it is a single one.
 - **Avatar and name** — An arrangement for the first cell of a members table. `/` finds it as "avatar" and "member".
+- **Checkbox field and Menu field** — Arrangements of a checkbox and of a menu with a label that everybody sees.
+- **New components go to the others** — "Create component…" puts the file in the folder that most components of your app are in, shows its path, and offers the folder of the screen too.
 - **Broken layouts are noticed** — After an edit, the assistant hears from the page if a word breaks in the middle, something is larger than the room around it, or something is cut off, without taking a picture.
 
 ## Changed
@@ -25,11 +29,23 @@ What comes after the last tag. Move it into the notes of the next version.
 - Undo is no longer offered for a step in a file that was deleted since. Studio says so instead.
 - "Make a property…" on a use of your own component says why it has nothing to offer.
 - A handler that Interaction shows is no longer listed a second time under Behavior.
-- The bottom bar says "1 Issue", and the "network" tag has space before it.
+- The bottom bar and its panel say "1 Issue", and the "network" and "project" tags have space before them.
+- Esc closes a change that you opened with its mark.
+- An error of a draft leads to its line, which is marked, also before the code runs and where no layer starts.
+- `react` is imported above the others, or in its place among packages in the order of their names.
+- A Form is inserted without the number of columns that it has anyway, and the name of a Setting row does not break in a narrow column.
+- Sections next to each other keep their content at the top in "Section columns".
+- The arrow keys keep the fraction of a number, such as a default of 0.5.
+- A member such as `ünï` is written without quotes, as Prettier does.
+- History shows the whole reason why a step cannot be undone.
+- An agent that misspells the name of an arrangement, such as `Bage`, is told which one it may have meant.
 - The inspector shows the properties of your own components also when Studio reads their types while a screen opens. They could stay missing or locked until a reload.
 - The window no longer goes white when you restart Studio. It keeps what it shows, with what is not saved yet, and loads again by itself once Studio answers.
 - Two edits of the classes of an element right after each other, also from two windows, no longer undo one another. Studio and the agents now say which classes come and go instead of sending the whole list.
 - A property that "Make a property…" gives your own component has its choices and tokens at once, also in a draft of the assistant. Before, the assistant could only set one with a text until you had saved.
-- An edit that could not be saved is named, and stays on the screen until you dismiss it, make the same change again, or the file has it anyway. That is also so for a choice that waited too long for another window. Before, the next edit of something else took the notice away.
+- An edit that could not be saved is named, and stays on the screen until you dismiss it, make the same change again, or the file has it anyway. That is also so for a choice or an action whose layer is gone by the time that another window is done. Before, the next edit of something else took the notice away.
+- While another window has the file, a choice from a menu or a switch waits as long as it takes, like a value that you type. The field and the status bar say what waits, with a way to cancel it, and the browser asks before you close the window. Before, Studio dropped it after four seconds. Delete, Duplicate, Wrap and the like wait in the same way.
 - "Take back" on an element whose classes a draft changed takes back those classes only.
 - A component of the same file takes something inside as soon as its source has `children`. Before, it could land next to the component while Studio still read the types of the app.
+- A mark says so if a layer is in another place and different too, and every mark of a removed layer opens its change. A layer with another tag, such as `h4` for `h3`, has one mark that takes back all of it. Imports that nothing needs any more go too.
+- A class that the assistant uses has its Tailwind CSS on the canvas and in the assistant's pictures also when the frame was still loading at that moment (experimental setting).

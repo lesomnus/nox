@@ -79,17 +79,27 @@ export async function outsideAgent(
       const { may_change } = await use("studio_task", { wait_seconds: 20 });
       return may_change.targets[0].path;
     },
-    /** Changes a file in its latest version. */
-    async edit(path: string, commands: (ids: Ids) => object[]) {
+    /** Changes a file, or one of its components, in the latest version. */
+    async edit(
+      path: string,
+      commands: (ids: Ids) => object[],
+      component?: string,
+    ) {
       const { revision, layers } = await use("studio_read", {
         path,
+        component,
         include: ["layers"],
       });
       const id = (name: string, index = 0) =>
         (layers as { id: string; name: string }[]).filter(
           (l) => l.name === name,
         )[index].id;
-      return use("studio_edit", { path, revision, commands: commands(id) });
+      return use("studio_edit", {
+        path,
+        component,
+        revision,
+        commands: commands(id),
+      });
     },
     async look(args: Record<string, unknown> = {}): Promise<Seen> {
       const parts = await call("studio_screenshot", args);

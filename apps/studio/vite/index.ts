@@ -34,6 +34,7 @@ import {
   loaderCode,
   plainSheets,
   stylesOf,
+  versionsOfStyles,
 } from "./screen-module";
 import { classesOfSheet } from "../src/source/sheet-names";
 import { handleFormat, Screens } from "./screens";
@@ -392,11 +393,16 @@ export function noxStudio({
         const left = searchParams.get("left");
         const path = searchParams.get("path") ?? left ?? screens.latest;
         const setupId = normalizePath(setup ?? noSetup);
+        const ids = [frame, setupId, files.screenIdOf(path)];
         res.writeHead(200, { "content-type": "application/json" }).end(
           JSON.stringify({
             path,
             revision: files.revisionOf(path),
-            styles: stylesOf(vite, [frame, setupId, files.screenIdOf(path)]),
+            styles: stylesOf(vite, ids),
+            // For a frame that makes sure that it has the latest ones.
+            ...(searchParams.has("sums") && {
+              sums: await versionsOfStyles(vite, ids),
+            }),
             // For a frame that is about to leave a screen.
             ...(left !== null && {
               traces: await hasTraces(

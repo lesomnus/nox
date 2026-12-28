@@ -52,7 +52,7 @@ test.describe("controls without a state", () => {
     await apply(page);
     // Too long for one line, so it is what Prettier makes of it.
     const joined = before
-      .replace('nox";\n', 'nox";\nimport { useState } from "react";\n')
+      .replace(/^/, 'import { useState } from "react";\n')
       .replace(
         "Settings() {\n",
         "Settings() {\n  const [weeklyDigest, setWeeklyDigest] = useState(false);\n",

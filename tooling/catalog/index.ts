@@ -26,6 +26,8 @@ export {
   moduleOf,
   moduleOfFile,
   noProject,
+  pathFrom,
+  relativeTo,
   specifierOf,
   type Project,
   type ProjectComponent,

@@ -14,7 +14,7 @@ import {
 import "@lesomnus/nox/styles.css";
 import type { Layer } from "../../../../tooling/catalog";
 import { boot } from "../client/boot";
-import { keepFresh, screenNow } from "../client/fresh";
+import { connected, keepFresh, screenNow } from "../client/fresh";
 import { ScreenBoundary } from "../client/react";
 import {
   evaluatedModel,
@@ -55,7 +55,7 @@ import {
 import { holdMenus, keepOpen, openedNow } from "./opened";
 import { themeForPage } from "./page-theme";
 import { settle } from "./settle";
-import { showStyles, someHidden } from "./sheets";
+import { refreshStyles, showStyles, someHidden } from "./sheets";
 import { Traces } from "./traces";
 import {
   addressFor,
@@ -573,7 +573,11 @@ function receive(message: ToFrame) {
         shown = open;
         redraw();
       }
-      return void Promise.all([import("./capture"), settle(width, moves)])
+      // What Vite sent has to be there first, and what it brings changes the layout.
+      const settled = refreshStyles(() => file).then(() =>
+        settle(width, moves),
+      );
+      return void Promise.all([import("./capture"), settled])
         .then(async ([{ capture }]) => {
           // The page can have another version since it was asked.
           settleScreen();
@@ -674,9 +678,11 @@ const sheets = () =>
     () => {},
   );
 // An edit can bring back a style sheet that only the screen before had.
-import.meta.hot?.on("vite:afterUpdate", () => {
+import.meta.hot?.on("vite:afterUpdate", ({ updates }) => {
   traces.runs(file);
   if (someHidden()) void sheets();
+  if (updates.some((u) => /\.css(\?|$)/.test(u.path)))
+    void refreshStyles(() => file);
 });
 
 const traces = new Traces();
@@ -735,6 +741,9 @@ async function open(path: string) {
     createRoot(container).render(<Frame />);
     watch();
   }
+  void connected().then(() => {
+    if (latest === own) void refreshStyles(() => file);
+  });
   if (module)
     void keepFresh(
       () =>

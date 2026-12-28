@@ -263,11 +263,33 @@ impl Project {
                 return format!("{name}{rest}");
             }
         }
-        let shared = (from.iter().zip(&to[..to.len() - 1]))
-            .take_while(|(a, b)| a == b)
-            .count();
-        let up = "../".repeat(from.len() - shared);
-        let start = if up.is_empty() { "./" } else { &up };
-        format!("{start}{}", to[shared..].join("/"))
+        relative_to(file, path)
     }
+}
+
+/// The path that a relative one means in a file. Both are relative to the root.
+pub(crate) fn path_from(file: &str, relative: &str) -> String {
+    let mut steps: Vec<&str> = file.split('/').collect();
+    steps.pop();
+    for step in relative.split('/') {
+        match step {
+            ".." => drop(steps.pop()),
+            "" | "." => {}
+            _ => steps.push(step),
+        }
+    }
+    steps.join("/")
+}
+
+/// How a file names a path relative to itself.
+pub(crate) fn relative_to(file: &str, path: &str) -> String {
+    let mut from: Vec<&str> = file.split('/').collect();
+    from.pop();
+    let to: Vec<&str> = path.split('/').collect();
+    let shared = (from.iter().zip(&to[..to.len() - 1]))
+        .take_while(|(a, b)| a == b)
+        .count();
+    let up = "../".repeat(from.len() - shared);
+    let start = if up.is_empty() { "./" } else { &up };
+    format!("{start}{}", to[shared..].join("/"))
 }

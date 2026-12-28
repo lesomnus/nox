@@ -461,6 +461,17 @@ async function enterComponent(id: string) {
     say(e, "The component was not opened");
   }
 }
+/** Opens the component that a layer is one use of, at one of the layers inside. */
+export async function openInside(id: string, layer: string) {
+  const { model, component } = getState();
+  await editComponent(id);
+  const now = getState();
+  if (now.model.file === model.file && now.component === component)
+    return false;
+  if (!now.model.layers.some((l) => l.id === layer)) return false;
+  select(layer);
+  return true;
+}
 /** Goes back to one of the places that led here, or to the last one. */
 export async function leaveComponent(to = getState().trail.length - 1) {
   const { trail, model } = getState();

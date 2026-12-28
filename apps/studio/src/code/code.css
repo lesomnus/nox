@@ -20,6 +20,10 @@
   border-color: var(--studio-accent);
   background: color-mix(in srgb, var(--studio-accent) 14%, transparent);
 }
+.code pre > div[data-shown] {
+  border-color: var(--studio-accent);
+  background: color-mix(in srgb, var(--studio-accent) 22%, transparent);
+}
 .code pre > div[data-problem] {
   border-color: var(--ui-action-error-color);
   background: color-mix(in srgb, var(--ui-action-error-color) 16%, transparent);
@@ -150,10 +154,10 @@
   padding: 4px 8px;
   font: 12px/18px var(--ui-font-sans);
 }
-.issues [data-blocked] {
+.issues :is([data-notice], [data-blocked]) {
   gap: 4px 8px;
 }
-.issues [data-blocked] > span {
+.issues :is([data-notice], [data-blocked]) > span {
   flex: 0 1 auto;
   min-width: 0;
 }

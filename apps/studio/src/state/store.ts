@@ -24,6 +24,7 @@ import type {
   Session,
   Task,
   AnyCommand,
+  CodeCommand,
 } from "../client";
 import { matchLayers, type Matches } from "../client/match";
 import { knownVersion, type ScreenVersion } from "../client/version";
@@ -304,8 +305,8 @@ export type StudioState = Focus & {
   agentStopping?: boolean;
   /** Choices that are saved once nobody else has the file, oldest first. */
   choices: readonly Choice[];
-  /** Somebody else has the file, and for longer than a choice waits. */
-  heldLong: boolean;
+  /** Everything that waits for the file, in the order that it was done. */
+  waits: readonly Wait[];
   /** Where the app wanted to go. The canvas stays. */
   away?: { url: string; newTab: boolean };
   /** What the network policy kept the screen from. See `blocked.ts`. */
@@ -314,6 +315,24 @@ export type StudioState = Focus & {
 
 /** Commands for one version of the file. */
 type Choice = { commands: EditCommand[]; at: string; options: RunOptions };
+
+/** Something that a person did while somebody else has the file. */
+export type Wait = {
+  /** What an action does. A value and a choice wait at their field instead. */
+  said?: string;
+  /** The layers that it is about, in the version `at`. */
+  ids?: readonly string[];
+  at: string;
+  /** It is long enough to be told. */
+  told: boolean;
+  /** For `choices`, which tell more about it. */
+  choice: boolean;
+  /** Whether it still makes sense. */
+  wanted(): boolean;
+  /** Hands it to the session, because another screen opens. */
+  leave(): void;
+  cancel(): void;
+};
 
 /** What the app would pass to a screen in one situation. */
 export type PreviewState = {
@@ -469,13 +488,39 @@ export function unsaved(s: StudioState): readonly NodeCommand[] {
 }
 /** Whether a property of a layer, or of one in a group, waits for somebody else. */
 export const isWaiting = (s: StudioState, id: string, name: string) =>
-  s.choices.length > 0 &&
-  chosenNow(s).some(
-    (c) =>
-      idsOf(id).includes(c.id) &&
-      (c.type === "class" ? "className" : "name" in c && c.name) ===
-        nameInSource(layerById(s, c.id), splitName(name).name),
+  s.choices.length > 0 && chosenNow(s).some((c) => isAbout(c, id, name));
+const isAbout = (c: NodeCommand, id: string, name: string) =>
+  idsOf(id).includes(c.id) &&
+  (c.type === "class" ? "className" : "name" in c && c.name) ===
+    nameInSource(layerById(state, c.id), splitName(name).name);
+/** Takes back what waits for a property, so that the field shows what the file has. */
+export function cancelChoice(id: string, name: string) {
+  const { model } = state;
+  const isIt = (command: EditCommand, at: string) => {
+    if (!setsValues(command)) return false;
+    const [c] = flat(command);
+    const now = nameIn(c.id, at, model.revision, model);
+    return !!now && isAbout({ ...c, id: now }, id, name);
+  };
+  const choices = state.choices.flatMap((choice) => {
+    const commands = choice.commands.filter((c) => !isIt(c, choice.at));
+    return commands.length ? [{ ...choice, commands }] : [];
+  });
+  setState({ choices });
+  if (!choices.length) for (const w of state.waits) if (w.choice) w.cancel();
+}
+/** How many changes of this window are not in the file yet, because somebody else has it. */
+export function waitingCount(s: StudioState = state) {
+  const chosen = new Set(
+    s.choices.flatMap(({ commands }) =>
+      flat(commands).map((c) => `${c.id} ${"name" in c ? c.name : c.type}`),
+    ),
   );
+  const others = s.waits.filter((w) => !w.choice && w.wanted());
+  return chosen.size + others.length;
+}
+/** How many of them belong to a screen that is not open any more. */
+export const leftBehind = () => behind.size;
 /** The attribute that a command for a property is about. */
 const nameInSource = (layer: Layer | undefined, name: string) =>
   isUtility(layer, name) ? "className" : sourceName(layer, name);
@@ -594,6 +639,14 @@ export function holderOf({ edit }: StudioState): Holder | undefined {
   if (holder === undefined) holders.set(edit, (holder = findHolder(edit)));
   return holder ?? undefined;
 }
+/**
+ * Whether an agent works on the open file. That can take minutes, and somebody has to decide about
+ * what it wrote, while an edit in another window is done soon.
+ */
+export const isHeldByAgent = (s: StudioState) => {
+  const holder = isLocked(s) ? holderOf(s) : undefined;
+  return holder?.kind === "ai" && !!holder.task;
+};
 /** Whether this page may not change the open file now. */
 export function isLocked(s: StudioState) {
   const holder = holderOf(s);
@@ -668,106 +721,134 @@ const back = () =>
     const stop = subscribe(() => state.edit.connected && end());
     const late = setTimeout(end, (lost ?? Date.now()) + BLIP_MS - Date.now());
   });
-/** Whether another window has the file for a moment. Nobody knows that without the server. */
+/** Whether another window has the file. Nobody knows that without the server. */
 const comesFree = () =>
-  isLocked(state) && !state.heldLong && state.edit.connected;
+  isLocked(state) && !isHeldByAgent(state) && state.edit.connected;
 /**
- * Does something to layers once another window is done, whose drag takes a moment, or once a lost
- * connection is back. `act` gets their IDs of then. Undefined if there is nothing to wait for, or if
- * it would take too long.
+ * Does something to layers once another window is done, however long that takes, or once a lost
+ * connection is back. `act` gets their IDs of then, and `said` names it. Undefined if there is
+ * nothing to wait for.
  */
 function onceFree(
   ids: readonly string[],
+  said: string,
   act: (ids: string[]) => unknown,
 ): Promise<boolean> | undefined {
   if (leaving || !(comesFree() || comesBack())) return;
-  const { revision } = state.model;
+  const { revision: at } = state.model;
   const screen = session;
-  const go = async () =>
-    (await act(
-      ids.flatMap((id) => nameIn(id, revision, state.model.revision) || []),
-    )) !== false;
+  const go = async () => {
+    const now = ids.flatMap((id) => nameIn(id, at, state.model.revision) || []);
+    if (ids.length && !now.length) {
+      // Whoever wanted to remove it has nothing left to do.
+      if (!said.startsWith(REMOVE)) session.refuseAction(said, GONE);
+      return false;
+    }
+    return (await act(now)) !== false;
+  };
   // `act` looks again, and says why nothing happens if the connection is still lost.
   if (comesBack()) return back().then(() => session === screen && go());
-  const end = Date.now() + LONG_MS;
-  return whenFree(go, undefined, { what: "Your change", until: () => end });
+  return whenFree(go, undefined, { said, ids });
 }
+const REMOVE = "Remove";
+const GONE = "The layer is gone, because the file was changed meanwhile.";
 
 const QUICK_MS = 300;
-/** Somebody who has the file for longer than this is not done in a moment. */
-export const LONG_MS = 4000;
-/** What waits for the file, to be saved even if this window goes on with another screen. */
-const waiters = new Set<() => void>();
+/** What was handed to the session of a screen that is not open any more, and is not saved yet. */
+const behind = new Set<Promise<unknown>>();
 /** An edit of the screen that is about to be left. It waits by itself, whatever is open then. */
 let leaving: (() => Promise<void>) | undefined;
 /**
- * Does something that a person did as soon as nobody else has the file. An edit of another
- * window takes a moment, and that of an agent can take minutes. `wanted` tells whether it still
- * makes sense then, and `until` for how long. `refuse` tells that this was too long, and why.
+ * Does something that a person did as soon as nobody else has the file, however long that takes.
+ * `wanted` tells whether it still makes sense then. An action has a name, `said`, and the status
+ * bar shows it with a way to cancel it.
  */
 export async function whenFree(
   act: () => Promise<boolean>,
   wanted: () => boolean = () => true,
   {
-    what = "What you typed",
-    until = () => Infinity,
-    refuse = (reason: string) =>
-      notify(`${reason} ${what} was not saved.`, "error"),
-  } = {},
+    said,
+    ids,
+    choice = false,
+  }: { said?: string; ids?: readonly string[]; choice?: boolean } = {},
 ): Promise<boolean> {
   const screen = session;
   for (;;) {
     const reason = lockedBy(state);
     if (reason) {
+      const what = choice ? "Your change" : "What you typed";
       const text = `${reason} ${what} is saved then.`;
-      // The quick edit of another window is not worth a word.
-      const tell = setTimeout(
-        () => setState({ notice: { tone: "info", text, held: true } }),
-        QUICK_MS,
-      );
       /** Set if another screen is opened meanwhile. */
       let left: Promise<boolean> | undefined;
+      let cancelled = false;
       let wake = () => {};
-      const leave = () => {
-        left = wanted() ? act() : Promise.resolve(false);
-        wake();
+      let own: Wait;
+      const drop = () => {
+        const waits = state.waits.filter((w) => w !== own);
+        if (waits.length !== state.waits.length) setState({ waits });
       };
-      waiters.add(leave);
-      await new Promise<void>((resolve) => {
-        const look = () => {
-          if (!isLocked(state)) wake();
-        };
-        const stop = subscribe(look);
-        let late: ReturnType<typeof setTimeout> | undefined;
-        const wait = () => {
-          const rest = until() - Date.now();
-          if (rest <= 0) wake();
-          else if (rest < Infinity) late = setTimeout(wait, rest);
-        };
-        wake = () => {
-          stop();
-          clearTimeout(late);
-          resolve();
-        };
-        wait();
-      });
+      own = {
+        ...{ said, ids, choice, wanted, told: false },
+        at: state.model.revision,
+        leave() {
+          left = wanted() ? act() : Promise.resolve(false);
+          const saving = left.catch(() => {});
+          behind.add(saving);
+          void saving.then(() => behind.delete(saving));
+          drop();
+          wake();
+        },
+        cancel() {
+          cancelled = true;
+          drop();
+          wake();
+        },
+      };
+      setState({ waits: [...state.waits, own] });
+      // The quick edit of another window is not worth a word.
+      const tell = setTimeout(() => {
+        if (!said)
+          return setState({ notice: { tone: "info", text, held: true } });
+        const told = { ...own, told: true };
+        const waits = state.waits.map((w) => (w === own ? told : w));
+        own = told;
+        setState({ waits });
+      }, QUICK_MS);
+      while (!left && !cancelled) {
+        await new Promise<void>((resolve) => {
+          const look = () => {
+            if (!isLocked(state)) wake();
+          };
+          const stop = subscribe(look);
+          wake = () => {
+            stop();
+            resolve();
+          };
+          if (left || cancelled) wake();
+          else look();
+        });
+        // The canvas can still show a draft, whose layers may not be those of the file.
+        const shown = () =>
+          isReviewing(state) ||
+          state.model.revision === state.edit.savedRevision;
+        for (
+          let i = 0;
+          i < 100 && !left && !cancelled && !shown() && !isLocked(state);
+          i++
+        )
+          await new Promise((resolve) => setTimeout(resolve, 20));
+        // Somebody can have it again already.
+        if (!isLocked(state)) break;
+      }
       clearTimeout(tell);
-      // On a busy machine the other one can be done already, and this page has not heard of it.
-      if (isLocked(state) && !left) await screen.refresh().catch(() => {});
-      const held = isLocked(state);
-      // The canvas can still show a draft, whose layers may not be those of the file.
-      const shown = () =>
-        isReviewing(state) || state.model.revision === state.edit.savedRevision;
-      for (let i = 0; i < 100 && !left && !shown() && !isLocked(state); i++)
-        await new Promise((resolve) => setTimeout(resolve, 20));
-      waiters.delete(leave);
+      drop();
       if (left) return left;
-      if (!wanted()) return false;
-      if (held) {
-        if (state.notice?.held) setState({ notice: undefined });
-        refuse(reason);
+      if (cancelled) {
+        if (state.notice?.held && !state.waits.length)
+          setState({ notice: undefined });
         return false;
       }
+      if (!wanted()) return false;
       // `leaveWaiting` leaves nothing behind, so this is for what came after it.
       if (session !== screen) return false;
     }
@@ -799,33 +880,15 @@ export function leaveWaiting(text?: () => unknown) {
   };
   try {
     text?.();
-    for (const leave of [...waiters]) leave();
+    for (const wait of [...state.waits]) wait.leave();
   } finally {
     leaving = undefined;
   }
   return isHeld();
 }
 
-let long: ReturnType<typeof setTimeout> | undefined;
-/** Finds out who will not be done in a moment. */
-function followHolder() {
-  if (!state) return;
-  const holder = isLocked(state) ? holderOf(state) : undefined;
-  // An agent takes a while, and somebody has to decide about what it wrote.
-  if (!holder || (holder.kind === "ai" && holder.task)) {
-    clearTimeout(long);
-    long = undefined;
-    if (state.heldLong !== !!holder) setState({ heldLong: !!holder });
-  } else
-    long ??= setTimeout(() => {
-      if (isLocked(state)) setState({ heldLong: true });
-    }, LONG_MS);
-}
-listeners.add(followHolder);
-
 /** Runs commands once nobody else has the file. Several that wait are one step. */
 function choose(next: Choice): Promise<boolean> {
-  chosenAt = Date.now();
   const { choices } = state;
   const last = choices.at(-1);
   const joins =
@@ -846,42 +909,59 @@ function choose(next: Choice): Promise<boolean> {
   return (choosing ??= saveChoices().finally(() => (choosing = undefined)));
 }
 let choosing: Promise<boolean> | undefined;
-/** When the last one came. All of them wait as long as that one. */
-let chosenAt = 0;
 async function saveChoices() {
   const act = async () => {
     const { choices } = state;
     setState({ choices: [] });
-    const saving = choices.map(({ commands, at, options }) =>
-      runNow(commands, { ...options, at }),
-    );
+    const saving = choices.map(async ({ commands, at, options }) => {
+      const all = flat(commands);
+      const why = all.map((c) => (leaving ? undefined : isGone(c, at)));
+      // The others are still possible.
+      for (const reason of new Set(why))
+        if (reason)
+          session.refuse(
+            all.filter((_, i) => why[i] === reason),
+            at,
+            reason,
+          );
+      const rest = all.filter((_, i) => !why[i]);
+      if (rest.length === all.length)
+        return runNow(commands, { ...options, at });
+      if (rest.length) await runNow(rest, { ...options, at });
+      return false;
+    });
     return (await Promise.all(saving)).every(Boolean);
   };
   const saved = await whenFree(act, () => state.choices.length > 0, {
-    what: "Your change",
-    until: () => chosenAt + LONG_MS,
-    refuse: (reason) => {
-      for (const { commands, at } of state.choices)
-        session.refuse(flat(commands), at, reason);
-    },
+    choice: true,
   });
   // After a refusal the inspector shows what the file has.
   if (state.choices.length) setState({ choices: [] });
   return saved;
 }
-/** Like `run`, but waits for a moment if somebody else has the file. */
+/** Why a choice makes no sense any more, if what it is about is gone since the version `at`. */
+function isGone(command: NodeCommand, at: string): string | undefined {
+  const id = nameIn(command.id, at, state.model.revision);
+  if (!id) return GONE;
+  if (!("name" in command)) return;
+  const has = (layer: Layer | undefined) =>
+    layer?.fields.some((f) => nameInSource(layer, f.name) === command.name);
+  const before = modelAt(at)?.layers.find((l) => l.id === command.id);
+  const now = layerById(state, id);
+  if (before && now && has(before) && !has(now))
+    return `${nameOfLayer(now)} does not have this property any more.`;
+}
+/** Like `run`, but the field shows that the change waits if somebody else has the file. */
 export function runChoice(
   command: EditCommand | EditCommand[],
   options: RunOptions = {},
 ) {
   const { at = state.model.revision } = options;
   if (!isLocked(state) || leaving) return run(command, options);
-  if (!state.heldLong || state.choices.length)
+  if (!isHeldByAgent(state) || state.choices.length)
     return choose({ commands: [command].flat(), at, options });
-  // The menu was opened before it took so long. An agent has its own words on the canvas.
-  const reason = lockedBy(state);
-  if (!reason || holderOf(state)?.kind === "ai") return run(command, options);
-  session.refuse(flat(command), at, reason);
+  // The menu was opened before the agent began. A message that goes away would not be enough.
+  session.refuse(flat(command), at, lockedBy(state)!);
   return Promise.resolve(false);
 }
 
@@ -959,16 +1039,20 @@ export function consentTo(
 export async function consented(
   ids: readonly string[],
   place: boolean,
-  act: () => unknown,
+  /** Names it, as in the history. */
+  said: string,
+  act: (ids: readonly string[]) => unknown,
   remove = false,
 ): Promise<boolean> {
-  const later = onceFree(ids, (ids) => consented(ids, place, act, remove));
+  const later = onceFree(ids, said, (ids) =>
+    consented(ids, place, said, act, remove),
+  );
   if (later) return later;
   if (denied()) return false;
   // Without a question the edit starts at once, so that keys pressed in a row stay in order.
   const asked = consentTo(ids, place, remove);
   if (asked && !(await asked)) return false;
-  return (await act()) !== false;
+  return (await act(ids)) !== false;
 }
 
 const staging = (
@@ -1252,7 +1336,7 @@ export function replaceScreen(
   picks++;
   // The same file goes on, with what is still on its way to it.
   const same = state.model.file === shown.file;
-  const { choices, heldLong } = state;
+  const { choices } = state;
   state = {
     ...state,
     ...stateOf(viewed(shown, { component }), source, component),
@@ -1272,7 +1356,6 @@ export function replaceScreen(
     staged: undefined,
     notice: undefined,
     choices: same ? choices : [],
-    heldLong: same && heldLong,
     away: undefined,
     blocked: same ? state.blocked : [],
   };
@@ -1311,7 +1394,7 @@ export function showScreen({ model: shown, source }: ScreenVersion) {
       trail: [],
       pick: 0,
       choices: [],
-      heldLong: false,
+      waits: [],
       blocked: [],
       previewStates: {},
       mode: "design",
@@ -1594,7 +1677,7 @@ async function settleEdit(
   }
 }
 
-/** An edit waits for the drag of another window, and for nothing that takes longer. */
+/** An edit waits for another window, but not for an agent. */
 export function run(
   command: EditCommand | EditCommand[],
   options: RunOptions = {},
@@ -1604,10 +1687,13 @@ export function run(
   if (!state.edit.connected && setsValues(command))
     return runNow(command, options);
   return (
-    onceFree([], () => runNow(command, { ...options, at })) ??
-    runNow(command, options)
+    onceFree([], options.summary ?? named(command, at), () =>
+      runNow(command, { ...options, at }),
+    ) ?? runNow(command, options)
   );
 }
+const named = (command: EditCommand | EditCommand[], at: string) =>
+  session.describe(flat(command), (modelAt(at) ?? state.model).layers);
 const flat = (command: EditCommand | EditCommand[]) =>
   [command]
     .flat()
@@ -1657,7 +1743,9 @@ export function runCode(
   at = state.model.revision,
   options: Pick<RunOptions, "follow" | "extend" | "create"> = {},
 ): Promise<boolean> {
-  const later = onceFree([], () => runCode(commands, summary, at, options));
+  const later = onceFree([], summary, () =>
+    runCode(commands, summary, at, options),
+  );
   if (later) return later;
   const { follow, extend, create } = options;
   const { layers } = session.modelOf(at) ?? state.model;
@@ -1697,7 +1785,9 @@ type Travel = "undo" | "redo";
  * there is only offered.
  */
 async function takeStep(op: Travel): Promise<void> {
-  const later = onceFree([], () => takeStep(op));
+  const later = onceFree([], op === "undo" ? "Undo" : "Redo", () =>
+    takeStep(op),
+  );
   if (later) return void (await later);
   const reviewing = isReviewing(state);
   const { canUndo, canRedo, busy } = state.edit;
@@ -2182,7 +2272,8 @@ const calledLayer = (id: string) => {
   const layer = layerById(state, id);
   return layer ? short(nameOfLayer(layer)) : "a layer";
 };
-const summaryOf = (what: string, ids: readonly string[]) =>
+/** What an action does to layers, as a line in the history. */
+export const summaryOf = (what: string, ids: readonly string[]) =>
   `${what} ${ids.length > 1 ? `${ids.length} layers` : calledLayer(ids[0])}`;
 /** Move layers into a container. */
 export function moveInto(ids: readonly string[], place: Place) {
@@ -2359,6 +2450,13 @@ const isDoomed = (id: string) =>
   doomed.some(({ ids, revision }) =>
     ids.some((d) => nameIn(d, revision, state.model.revision) === id),
   );
+/** Whether a layer is going to be removed once somebody else is done with the file. */
+const isRemoved = (id: string) =>
+  state.waits.some(
+    (w) =>
+      w.said?.startsWith(REMOVE) &&
+      w.ids?.some((d) => nameIn(d, w.at, state.model.revision) === id),
+  );
 /**
  * Remove layers and select nothing, or `next`. The selection changes at once, so that pressing
  * Delete again does not reach the same layer, and never the container around it.
@@ -2366,23 +2464,27 @@ const isDoomed = (id: string) =>
 export const removeLayers = (
   given: readonly string[],
   next: readonly string[] = [],
+  /** What goes with them in the same step, such as an import. */
+  also: readonly CodeCommand[] = [],
 ) =>
   onOutermost(
-    given.filter((id) => !isDoomed(id)),
+    // Pressing Delete twice while another window has the file is about the same layers.
+    given.filter((id) => !isDoomed(id) && !isRemoved(id)),
     true,
+    REMOVE,
     async (all) => {
       const { revision } = state.model;
-      // Pressing Delete twice while another window had the file is about the same layers.
       const ids = all.filter((id) => !isDoomed(id));
       if (!ids.length || denied() || !areLoose(ids, isRemovable)) return false;
       const mine = { ids, revision };
       doomed.push(mine);
       selectAll(next);
       const chosen = picks;
-      const removed = await run(
-        ids.map((id) => ({ type: "remove", id })),
-        { at: revision, summary: summaryOf("Remove", ids) },
-      );
+      const commands = ids.map((id) => ({ type: "remove" as const, id }));
+      const summary = summaryOf("Remove", ids);
+      const removed = await (also.length
+        ? runCode([...commands, ...also], summary, revision)
+        : run(commands, { at: revision, summary }));
       doomed = doomed.filter((d) => d !== mine);
       if (!removed && chosen === picks)
         selectAll(
@@ -2492,10 +2594,16 @@ export async function saveText(edit: TextEdit, text: string) {
 function onOutermost(
   given: readonly string[],
   place: boolean,
+  /** What it does to them, such as “Duplicate”. */
+  what: string,
   act: (ids: string[], layers: Layer[]) => unknown,
   remove = false,
 ): Promise<boolean> | undefined {
-  const later = onceFree(given, (ids) => onOutermost(ids, place, act, remove));
+  if (!given.length) return;
+  const said = summaryOf(what, outermost(state.model.layers, given));
+  const later = onceFree(given, said, (ids) =>
+    onOutermost(ids, place, what, act, remove),
+  );
   if (later) return later;
   const ids = outermost(state.model.layers, given);
   const open = potentialLayers();
@@ -2508,11 +2616,17 @@ function onOutermost(
     explainFixed(layerById(state, fixed));
     return;
   }
-  return consented(ids, place, () => act(ids, state.model.layers), remove);
+  return consented(
+    ids,
+    place,
+    said,
+    () => act(ids, state.model.layers),
+    remove,
+  );
 }
 /** Copy layers next to themselves and select the copies. */
 export const duplicateLayers = (given: readonly string[]) =>
-  onOutermost(given, true, (ids, layers) => {
+  onOutermost(given, true, "Duplicate", (ids, layers) => {
     if (!areLoose(ids)) return;
     const places = ids.map((id) => layerById(state, id)!.index!);
     const parent = parentOf(layers, ids[0])?.id;
@@ -2538,7 +2652,7 @@ export const wrapLayers = (
   name: string,
   source?: string,
 ) =>
-  onOutermost(given, false, (ids, layers) => {
+  onOutermost(given, false, "Wrap", (ids, layers) => {
     const commands = wrapCommands(layers, ids, name, source);
     if (commands)
       return run(commands, {
@@ -2548,16 +2662,18 @@ export const wrapLayers = (
   });
 /** Ask for the name of a component that these layers become. */
 export const askComponent = (given: readonly string[]) =>
-  onOutermost(given, false, () => setState({ dialog: "component" }));
+  onOutermost(given, false, "Make a component of", () =>
+    setState({ dialog: "component" }),
+  );
 /** Ask which value of a layer becomes a property of the open component. */
 export const askProperty = (id: string) =>
-  consented([id], false, () => {
+  consented([id], false, summaryOf("Make a property of", [id]), ([id]) => {
     select(id);
     setState({ dialog: "property" });
   });
 /** Remove a container and leave its children in its place. */
 export const unwrapLayer = (id: string) =>
-  onOutermost([id], false, ([id], layers) =>
+  onOutermost([id], false, "Unwrap", ([id], layers) =>
     run(
       { type: "unwrap", id },
       {
@@ -2568,7 +2684,7 @@ export const unwrapLayer = (id: string) =>
   );
 /** Turn containers into another kind. Properties that both have stay. */
 export const retagLayers = (given: readonly string[], name: string) =>
-  onOutermost(given, false, (ids) =>
+  onOutermost(given, false, "Change", (ids) =>
     run(
       ids.map((id) => ({ type: "retag", id, name })),
       { summary: `${summaryOf("Change", ids)} to ${labelOfItem(name)}` },
