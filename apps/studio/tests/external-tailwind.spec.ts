@@ -212,7 +212,7 @@ test("a draft has the CSS of its classes before it is saved", async ({
   }
 });
 
-test("CSS that arrives late does not replace what is newer", async ({
+test("a frame that is still loading gets the CSS of an edit", async ({
   app,
   studio,
 }) => {
@@ -231,35 +231,41 @@ test("CSS that arrives late does not replace what is newer", async ({
           value: `${own} min-[1px]:p-[${size}px]`,
         },
       ]);
+    await pad("h1", "text-lg", 61);
+    const title = studio.screen().locator("h1");
+    await expect(title).toHaveCSS("padding-top", "61px");
+
+    // The frame has asked for the CSS as it was before the next edit.
     let release = () => {};
     const released = new Promise<void>((resolve) => (release = resolve));
-    let count = 0;
     let hold = () => {};
     const held = new Promise<void>((resolve) => (hold = resolve));
-    await page.route(/\/app\.css\?(.*&)?t=\d+/, async (route) => {
-      if (count++) return route.continue();
+    const css = /\/app\.css(\?|$)/;
+    await page.route(css, async (route) => {
       const response = await route.fetch();
       hold();
       await released;
       await route.fulfill({ response });
     });
-    await pad("h1", "text-lg", 61);
+    // Vite tells it of the change meanwhile, and only once.
+    const told = new Promise<void>((resolve) =>
+      page.on("websocket", (socket) =>
+        socket.on("framereceived", ({ payload }) => {
+          if (/"update".*app\.css/.test(String(payload))) resolve();
+        }),
+      ),
+    );
+    await page.reload();
     await held;
     await pad("div", "card", 62);
+    await told;
+    release();
+    await studio.loaded();
     const card = studio.screen().locator(".card");
     await expect(card).toHaveCSS("padding-top", "62px");
-    const late = page.waitForEvent("requestfinished", (r) =>
-      /\/app\.css\?/.test(r.url()),
-    );
-    release();
-    await late;
+    await expect(title).toHaveCSS("padding-top", "61px");
     const seen = await outside.look();
     expect(seen.classes_without_css).toBeUndefined();
-    await expect(card).toHaveCSS("padding-top", "62px");
-    await expect(studio.screen().locator("h1")).toHaveCSS(
-      "padding-top",
-      "61px",
-    );
     await outside.use("studio_cancel");
   } finally {
     await outside.close();

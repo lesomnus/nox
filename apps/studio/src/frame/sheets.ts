@@ -37,9 +37,9 @@ export function showStyles(needed: readonly string[]) {
 
 let running: Promise<void> | undefined;
 /**
- * Loads the style sheets again that the page has in an older version. Vite sends a change once: a
- * page that is still loading misses it, and of two that come right after each other, the first can
- * arrive last. Nothing would tell the page afterwards.
+ * Loads the style sheets again that the page has in an older version. Vite sends a change once, and
+ * a page that has asked for a sheet but does not have it yet passes over it. Nothing would tell the
+ * page afterwards.
  */
 export function refreshStyles(path: () => string): Promise<void> {
   // One that is under way can have asked before the last change.
