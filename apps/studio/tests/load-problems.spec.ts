@@ -174,6 +174,58 @@ test("a file that did not arrive is loaded by “Try again”", async ({
   await expect(notice).toHaveCount(0);
 });
 
+test("a file that is right again stays so if “Try again” answers late", async ({
+  studio,
+  page,
+}) => {
+  const words = join(dirname(studio.file), "words.tsx");
+  writeFileSync(words, `export const title = "Hello";\n`);
+  studio.write(good);
+  await expect(studio.node(1)).toHaveText("Hello");
+  studio.write(wrong);
+  const notice = page.locator(".problem-notice");
+  await expect(notice).toContainText("has no export “subtitle”");
+
+  // The wrong version arrives once more, but only after the right one.
+  let release = () => {};
+  const released = new Promise<void>((resolve) => (release = resolve));
+  let holds = () => {};
+  const held = new Promise<void>((resolve) => (holds = resolve));
+  await page.route(
+    /profile\.tsx\?.*\bt=/,
+    async (route) => {
+      const response = await route.fetch();
+      holds();
+      await released;
+      await route.fulfill({ response });
+    },
+    { times: 1 },
+  );
+  await notice.getByRole("button", { name: "Try again" }).click();
+  await held;
+  studio.write(good.replace("gap={8}", "gap={12}"));
+  await expect(studio.node(0)).toHaveCSS("gap", "12px");
+  await expect(notice).toHaveCount(0);
+
+  const reports: number[] = [];
+  page.on("request", (request) => {
+    const text = request.postData();
+    if (!text?.includes('"preview.report"')) return;
+    reports.push(JSON.parse(text).params.diagnostics.length);
+  });
+  const late = page.waitForEvent("requestfinished", (r) =>
+    /profile\.tsx\?.*\bt=/.test(r.url()),
+  );
+  release();
+  await late;
+  // The page answers in order, so it knew of the late one before it shows this.
+  studio.write(good.replace("gap={8}", "gap={16}"));
+  await expect(studio.node(0)).toHaveCSS("gap", "16px");
+  await expect.poll(() => reports).toContain(0);
+  expect(reports.filter(Boolean)).toEqual([]);
+  await expect(notice).toHaveCount(0);
+});
+
 test.describe("an agent", () => {
   test.use({
     agent: "scripted",

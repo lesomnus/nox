@@ -23,6 +23,7 @@ import {
 import { selectorOf } from "../client/overlay";
 import { ScreenBoundary } from "../client/react";
 import {
+  evaluated,
   evaluatedModel,
   followScreen,
   settleScreen,
@@ -139,6 +140,9 @@ const host: ScreenHost = {
   renderFailed(revision, error) {
     rendered = false;
     const path = file;
+    const run = evaluated()?.count;
+    // The next version can be there before the reason of this one is.
+    const over = () => !revision && evaluated()?.count !== run;
     void Promise.all([
       reasonFor(error),
       // Code that did not run cannot name its version. Studio may not have heard of it yet.
@@ -149,7 +153,7 @@ const host: ScreenHost = {
         ),
     ]).then(
       ([message, revision]) =>
-        path === file && post({ type: "failed", revision, message }),
+        path === file && !over() && post({ type: "failed", revision, message }),
     );
     touch();
   },

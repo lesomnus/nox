@@ -76,7 +76,10 @@ let arriving: (() => void) | undefined;
 export const settleScreen = () => arriving?.();
 
 export type Follower = {
-  /** Loads a version again that could not be loaded. Returns whether that worked. */
+  /**
+   * Loads a version again that could not be loaded. Returns whether that worked, or a later version
+   * came meanwhile.
+   */
   retry(): Promise<boolean>;
   /** For `import.meta.hot.accept("@screen", …)`, when the state cannot be kept. */
   replace(module: unknown): void;
@@ -207,6 +210,8 @@ export function followScreen(
     const same = { default: next };
     runtime.validateRefreshBoundaryAndEnqueueUpdate("screen", same, same);
   };
+  /** Counts what tries to load a version. An older try that fails late says nothing any more. */
+  let tries = 0;
   // Vite drops an update that comes before the module has subscribed, such as a save right after
   // the page opened. A module that threw throws again here.
   const catchUp = async (update: {
@@ -215,9 +220,11 @@ export function followScreen(
   }) => {
     const [path, query] = update.acceptedPath.split("?");
     const version = `t=${update.timestamp}${query ? `&${query}` : ""}`;
+    const own = ++tries;
     try {
       await import(/* @vite-ignore */ `${path}?${version}`);
     } catch (e) {
+      if (own !== tries) return true;
       if (!paused) threw(e);
       return false;
     }
@@ -236,6 +243,7 @@ export function followScreen(
     // Vite cannot update a module that never ran.
     if (!first) return location.reload();
     if (now && now.count > runs) {
+      tries++;
       runs++;
       void refresh();
     } else void catchUp(own ?? updates.at(-1)!);
@@ -244,7 +252,7 @@ export function followScreen(
     async retry() {
       const now = evaluated();
       if (!first || !now) return false;
-      const acceptedPath = addressOf(now.url);
+      const acceptedPath = encodeURI(addressOf(now.url));
       return catchUp({ acceptedPath, timestamp: Date.now() });
     },
     replace(module) {
