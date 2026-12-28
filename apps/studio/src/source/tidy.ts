@@ -59,6 +59,12 @@ const isPath = (node: ts.Expression): boolean =>
   (ts.isPropertyAccessExpression(node) &&
     !node.questionDotToken &&
     isPath(node.expression));
+/** One item of a list that has a name, by its number. */
+const isItem = (node: ts.Expression) =>
+  ts.isElementAccessExpression(node) &&
+  !node.questionDotToken &&
+  ts.isNumericLiteral(node.argumentExpression) &&
+  isPath(node.expression);
 /** Something that Prettier would never break. */
 const isShort = (node: ts.Expression): boolean =>
   isPath(node) ||
@@ -102,7 +108,7 @@ function fallbackOf(node: ts.Expression | undefined) {
     !node ||
     !ts.isBinaryExpression(node) ||
     node.operatorToken.kind !== ts.SyntaxKind.QuestionQuestionToken ||
-    !isPath(node.left) ||
+    !(isPath(node.left) || isItem(node.left)) ||
     !isShort(node.right)
   )
     return;

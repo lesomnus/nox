@@ -6069,6 +6069,42 @@
     }
   },
   {
+    "name": "call: a long path in braces",
+    "source": "import {\n  Stack,\n  Text,\n} from \"@lesomnus/nox\";\nexport default function Page() {\n  return (\n    <Stack>\n      <Stack>\n        <Text>\n          {\n            orders.current\n              .customer\n          }\n        </Text>\n      </Stack>\n    </Stack>\n  );\n}\n",
+    "options": { "file": "screen.tsx", "format": { "printWidth": 33 } },
+    "command": { "type": "wrap", "id": "n1", "name": "Box" },
+    "expect": {
+      "output": "import {\n  Stack,\n  Text,\n  Box,\n} from \"@lesomnus/nox\";\nexport default function Page() {\n  return (\n    <Stack>\n      <Box padding=\"md\">\n        <Stack>\n          <Text>\n            {\n              orders.current\n                .customer\n            }\n          </Text>\n        </Stack>\n      </Box>\n    </Stack>\n  );\n}\n"
+    }
+  },
+  {
+    "name": "call: a long path as a property",
+    "source": "import {\n  Stack,\n  Text,\n} from \"@lesomnus/nox\";\nexport default function Page() {\n  return (\n    <Stack>\n      <Stack>\n        <Text\n          title={\n            orders.current\n              .customer\n          }\n        >\n          One\n        </Text>\n      </Stack>\n    </Stack>\n  );\n}\n",
+    "options": { "file": "screen.tsx", "format": { "printWidth": 33 } },
+    "command": { "type": "wrap", "id": "n1", "name": "Box" },
+    "expect": {
+      "output": "import {\n  Stack,\n  Text,\n  Box,\n} from \"@lesomnus/nox\";\nexport default function Page() {\n  return (\n    <Stack>\n      <Box padding=\"md\">\n        <Stack>\n          <Text\n            title={\n              orders.current\n                .customer\n            }\n          >\n            One\n          </Text>\n        </Stack>\n      </Box>\n    </Stack>\n  );\n}\n"
+    }
+  },
+  {
+    "name": "call: a long path as an argument",
+    "source": "import {\n  Stack,\n  Text,\n} from \"@lesomnus/nox\";\nexport default function Page() {\n  return (\n    <Stack>\n      <Stack>\n        <Text\n          onClick={() =>\n            rename(\n              orders.current\n                .customer,\n              12,\n            )\n          }\n        >\n          One\n        </Text>\n      </Stack>\n    </Stack>\n  );\n}\n",
+    "options": { "file": "screen.tsx", "format": { "printWidth": 36 } },
+    "command": { "type": "wrap", "id": "n1", "name": "Box" },
+    "expect": {
+      "output": "import {\n  Stack,\n  Text,\n  Box,\n} from \"@lesomnus/nox\";\nexport default function Page() {\n  return (\n    <Stack>\n      <Box padding=\"md\">\n        <Stack>\n          <Text\n            onClick={() =>\n              rename(\n                orders.current\n                  .customer,\n                12,\n              )\n            }\n          >\n            One\n          </Text>\n        </Stack>\n      </Box>\n    </Stack>\n  );\n}\n"
+    }
+  },
+  {
+    "name": "call: an item of a list or something else as a property",
+    "source": "import {\n  Stack,\n  Text,\n} from \"@lesomnus/nox\";\nexport default function Page() {\n  return (\n    <Stack>\n      <Stack>\n        <Text\n          title={\n            names[0] ?? \"Nobody\"\n          }\n        >\n          One\n        </Text>\n      </Stack>\n    </Stack>\n  );\n}\n",
+    "options": { "file": "screen.tsx", "format": { "printWidth": 33 } },
+    "command": { "type": "wrap", "id": "n1", "name": "Box" },
+    "expect": {
+      "output": "import {\n  Stack,\n  Text,\n  Box,\n} from \"@lesomnus/nox\";\nexport default function Page() {\n  return (\n    <Stack>\n      <Box padding=\"md\">\n        <Stack>\n          <Text\n            title={\n              names[0] ??\n              \"Nobody\"\n            }\n          >\n            One\n          </Text>\n        </Stack>\n      </Box>\n    </Stack>\n  );\n}\n"
+    }
+  },
+  {
     "name": "duplicate: on its own lines",
     "source": "import { Box, Grid, Stack, Text } from \"@lesomnus/nox\";\n\nexport default function Page() {\n  return (\n    <Stack gap={8}>\n      <Box padding={12}>\n        <Text>One</Text>\n        <Text\n          variant=\"muted\"\n          title={`first\n  second`}\n        >\n          Two\n        </Text>\n      </Box>\n      <Text>Three</Text>\n      <Grid columns={2}></Grid>\n    </Stack>\n  );\n}\n",
     "command": { "type": "duplicate", "id": "n1" },

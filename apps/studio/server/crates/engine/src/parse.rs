@@ -1168,7 +1168,7 @@ fn literal(expression: &Expression) -> Literal {
         },
         Expression::LogicalExpression(it)
             if it.operator == LogicalOperator::Coalesce
-                && is_path(&it.left)
+                && (is_path(&it.left) || is_item(&it.left))
                 && is_short(&it.right) =>
         {
             Literal::Fallback(it.left.span().into(), it.right.span().into())
@@ -1236,6 +1236,14 @@ fn is_path(expression: &Expression) -> bool {
         Expression::StaticMemberExpression(it) => !it.optional && is_path(&it.object),
         _ => false,
     }
+}
+
+/// One item of a list that has a name, by its number.
+fn is_item(expression: &Expression) -> bool {
+    let Expression::ComputedMemberExpression(it) = expression else {
+        return false;
+    };
+    !it.optional && matches!(it.expression, Expression::NumericLiteral(_)) && is_path(&it.object)
 }
 
 /// Something that Prettier would never break.
