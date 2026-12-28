@@ -7,7 +7,7 @@ import { Glyph } from "../icons";
 import { Inspector } from "../inspector/inspector";
 import { ScreensAndLayers } from "../layers/pages";
 import { Palette } from "../palette/palette";
-import { IssueCount } from "../toolbar/issue-count";
+import { IssueCount, IssueWord } from "../toolbar/issue-count";
 import { registerPanel } from "./registry";
 
 registerPanel({
@@ -46,6 +46,7 @@ registerPanel({
   title: "Issues",
   slot: "bottom",
   order: 10,
+  word: <IssueWord />,
   icon: <IssueCount />,
   component: IssuesPanel,
   perScreen: true,

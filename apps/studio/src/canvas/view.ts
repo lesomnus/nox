@@ -218,10 +218,13 @@ export function zoomToSelection() {
   if (rect) show(rect, 4, 96);
 }
 
-let awaited: { id: string; revision: string } | undefined;
-/** Bring something into view as soon as the frame shows it, such as a dialog that opens. */
-export function revealWhenShown(id: string) {
-  awaited = { id, revision: getState().model.revision };
+let awaited: { id: string; revision: string; far?: boolean } | undefined;
+/**
+ * Bring something into view as soon as the frame shows it, such as a dialog that opens. With `far`,
+ * something that is partly in view stays where it is.
+ */
+export function revealWhenShown(id: string, far = false) {
+  awaited = { id, revision: getState().model.revision, far };
   revealAwaited();
 }
 function revealAwaited() {
@@ -231,7 +234,9 @@ function revealAwaited() {
   const node = nodeOf(awaited.id);
   const box = dom.viewport?.getBoundingClientRect();
   if (!node?.box.width || !box) return;
+  const { id, far } = awaited;
   awaited = undefined;
+  if (far) return reveal(id);
   const r = toClient(rectOf(node));
   const by = (start: number, end: number, min: number, max: number) =>
     start < min || end > max ? (min + max) / 2 - (start + end) / 2 : 0;

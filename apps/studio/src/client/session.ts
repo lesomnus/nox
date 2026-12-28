@@ -1870,7 +1870,7 @@ export class EditSession {
     this.notify();
   }
 
-  /** Says that an edit was not made because somebody else has the file, which `reason` tells. */
+  /** Says that an edit was not made, and why: somebody else has the file, or changed too much. */
   refuse(commands: readonly NodeCommand[], base: string, reason: string) {
     this.begin(commands, base);
     const said = this.describe(commands, this.modelOf(base)?.layers);
@@ -1878,6 +1878,13 @@ export class EditSession {
       ...{ base, commands, said },
       dragged: false,
     });
+    this.notify();
+  }
+
+  /** The same for what is more than commands, such as a duplicate of a layer that is gone. */
+  refuseAction(said: string, reason: string) {
+    const error = new StudioError("node_not_found", reason);
+    this.fail(error, { base: "", commands: [], said, dragged: false });
     this.notify();
   }
 

@@ -26,6 +26,16 @@ const test = base.extend<{ outside: OutsideAgent }>({
 // The screen does break, which is what the errors are about.
 test.use({ source, types: true, logs: /total is not defined/ });
 
+/** Hands the draft over, which is held back at first because of the errors. */
+async function finish(outside: OutsideAgent) {
+  while (true) {
+    const done = await outside
+      .use("studio_commit", { note: "Done" })
+      .catch(() => undefined);
+    if (done) break;
+  }
+}
+
 test("a draft with errors says so, and is not saved by one click", async ({
   studio,
   page,
@@ -39,12 +49,7 @@ test("a draft with errors says so, and is not saved by one click", async ({
   await outside.edit(path, (id) => [
     { type: "set", id: id("Stack"), name: "gap", value: 12 },
   ]);
-  while (true) {
-    const done = await outside
-      .use("studio_commit", { note: "Done" })
-      .catch(() => undefined);
-    if (done) break;
-  }
+  await finish(outside);
 
   const review = page.getByRole("region", { name: "Ready for you to review" });
   const errors = review.getByRole("group", { name: "Errors in this draft" });
@@ -86,4 +91,50 @@ test("a draft with errors says so, and is not saved by one click", async ({
   await save.click();
   await review.getByRole("button", { name: "Save anyway" }).click();
   await expect.poll(() => studio.read()).toContain("{total}");
+});
+
+test.describe("in a long screen", () => {
+  const lines = Array.from({ length: 60 }, (_, i) => `      <Text>${i}</Text>`);
+  test.use({
+    source: source.replace("      <Text>One</Text>", lines.join("\n")),
+  });
+  test("an error leads to its line, also before the code runs", async ({
+    page,
+    outside,
+  }) => {
+    const path = await outside.ask("Show the total");
+    // The text gets a line of its own, where no layer starts.
+    await outside.edit(path, (id) => [
+      {
+        type: "insert_jsx",
+        id: id("Stack"),
+        code: '<Text weight="semibold" size="lg" title="What all of it comes to in the end">{total}</Text>',
+      },
+    ]);
+    await finish(outside);
+    const error = page
+      .getByRole("group", { name: "Errors in this draft" })
+      .getByRole("button");
+    await expect(error).toContainText("Cannot find name 'total'.");
+    await error.click();
+    const changes = page.getByRole("dialog", { name: "Changes" });
+    const target = changes.locator("[data-target]");
+    await expect(target).toContainText("{total}");
+    await expect(target).toBeInViewport();
+    await changes.getByRole("button", { name: "Close changes" }).click();
+
+    await page.getByRole("button", { name: "Run code" }).click();
+    await error.click();
+    const shown = page
+      .getByRole("region", { name: "Source code" })
+      .locator("[data-shown]");
+    await expect(shown).toContainText("{total}");
+    await expect(shown).toBeInViewport();
+    // Another layer is about something else.
+    await page
+      .getByRole("treeitem", { name: /“0”|^Text 0|0/ })
+      .first()
+      .click();
+    await expect(shown).toHaveCount(0);
+  });
 });

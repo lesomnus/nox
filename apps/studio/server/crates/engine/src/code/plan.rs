@@ -625,6 +625,35 @@ impl<'a> File<'a> {
             None => self.semicolon(&self.syntax.items),
         };
         let code = format!("{keyword} {clause} from {quote}{module}{quote}{semicolon}");
+        if module == "react" {
+            // First, as most do, unless the packages are in the order of their names.
+            let packages: Vec<_> = imports()
+                .filter(|(_, i)| !i.module.starts_with(['.', '/']))
+                .collect();
+            let is_sorted = packages.len() > 1 && packages.is_sorted_by_key(|(_, i)| &i.module);
+            let next = if is_sorted {
+                packages
+                    .iter()
+                    .find(|(_, i)| i.module.as_str() > module)
+                    .copied()
+            } else {
+                imports().next()
+            };
+            // A comment for the next line stays with it.
+            let is_bound = |at: usize| {
+                let mut before = self.source[..at].lines().rev().map(str::trim);
+                before.next().is_some_and(|line| {
+                    line.starts_with("//") && line.contains('@') || line.contains("-next-line")
+                })
+            };
+            if let Some((next, _)) = next.filter(|(next, _)| !is_bound(next.range.start)) {
+                let newline = self.newline();
+                return Ok(Some(Change::insert(
+                    next.range.start,
+                    format!("{code}{newline}"),
+                )));
+            }
+        }
         Ok(Some(
             self.new_import(last.map(|(item, _)| item.range), code),
         ))

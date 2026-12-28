@@ -1274,9 +1274,10 @@ impl Core {
         }
         let path = &self.document(&params.document)?.relative;
         let range = (params.id.as_str(), params.to.as_deref());
+        let module = params.module.as_deref();
         let made = guarded(|| {
             self.engine
-                .extract(&source, path, &params.name, range, params.scope)
+                .extract(&source, path, &params.name, range, module, params.scope)
         })?;
         let source = made.map_err(|e| {
             Failure::new(Code::EditRejected, e.message)

@@ -66,7 +66,7 @@ test("a choice waits for another window, and shows that it does", async ({
   await studio.choose("align", "center");
   const field = page.locator(".field[data-waiting]");
   await expect(field).toHaveCount(1);
-  await expect(field).toContainText("Waits");
+  await expect(field).toContainText("Waiting for Window 2");
   await expect(field).toContainText("center");
   await studio.choose("justify", "end");
   await expect(field).toHaveCount(2);
@@ -84,7 +84,36 @@ test("a choice waits for another window, and shows that it does", async ({
   await other.page.context().close();
 });
 
-test("a choice is dropped with a word if the other window goes on", async ({
+test("a choice waits as long as it takes, unless it is cancelled", async ({
+  studio,
+  page,
+}) => {
+  await studio.selectLayer(1);
+  const other = await dragging(studio);
+  await page.clock.install();
+  await studio.choose("align", "center");
+  await studio.choose("justify", "end");
+  await expect(state(page)).toContainText("2 changes wait");
+  await page.clock.fastForward("10:00");
+  const field = page.locator(".field[data-waiting]");
+  await expect(field).toHaveCount(2);
+  await expect(page.getByRole("alert")).toHaveCount(0);
+  await studio.button("Cancel the change of Justify").click();
+  await expect(field).toHaveCount(1);
+  await expect(field).toContainText("center");
+  await expect(state(page)).toContainText("1 change waits");
+  // Everything else is still open for the next one.
+  await studio.selectLayer(5);
+  await expect(studio.field("width")).toBeEnabled();
+  expect(studio.read()).toBe(source);
+  await other.page.mouse.up();
+  await expect.poll(studio.read).toContain('align="center"');
+  expect(studio.read()).not.toContain("justify");
+  await expect(page.getByRole("alert")).toHaveCount(0);
+  await other.page.context().close();
+});
+
+test("what waits for a layer that is gone by then is named", async ({
   studio,
   page,
 }) => {
@@ -92,25 +121,54 @@ test("a choice is dropped with a word if the other window goes on", async ({
   const other = await dragging(studio);
   await studio.choose("align", "center");
   await expect(page.locator(".field[data-waiting]")).toHaveCount(1);
+  await studio.selectLayer(1);
+  await page.keyboard.press("Control+d");
+  const status = page.locator(".studio-status > p[role=status]");
+  await expect(status).toContainText("Waiting for Window 2: Duplicate Stack");
+  const stack = source.slice(
+    source.indexOf("      <Stack"),
+    source.indexOf("      <Box"),
+  );
+  writeFileSync(studio.file, source.replace(stack, ""));
+  await expect(studio.screen().getByText("Alpha")).toHaveCount(0);
+  await other.page.mouse.up();
   const alert = page.getByRole("alert");
-  await expect(alert).toContainText("Your change was not saved", {
-    timeout: 10_000,
-  });
+  await expect(alert).toContainText("2 of your changes were not saved");
   await expect(alert).toContainText("Set align on Stack");
+  await expect(alert).toContainText("Duplicate Stack");
+  await expect(alert).toContainText("The layer is gone");
   await expect(page.locator(".field[data-waiting]")).toHaveCount(0);
-  // The focus was in the menu. The fields close once it is elsewhere.
-  await studio.selectLayer(5);
-  await expect(studio.field("width")).toBeDisabled();
+  // It stays, whatever comes next.
+  await studio.selectLayer(0);
+  await type(studio, "24");
+  await page.keyboard.press("Enter");
+  await expect.poll(studio.read).toContain("gap={24}");
+  await expect(alert).toContainText("Duplicate Stack");
+  await other.page.context().close();
+});
+
+test("an action that waits can be cancelled, and the browser asks before it is lost", async ({
+  studio,
+  page,
+}) => {
+  await studio.selectLayer(3);
+  const other = await dragging(studio);
+  await page.keyboard.press("Control+d");
+  const status = page.locator(".studio-status > p[role=status]");
+  await expect(status).toContainText("Waiting for Window 2: Duplicate Text");
+  await expect(state(page)).toContainText("1 change waits");
+  const asked = page.waitForEvent("dialog");
+  await page.close({ runBeforeUnload: true });
+  const dialog = await asked;
+  expect(dialog.type()).toBe("beforeunload");
+  await dialog.dismiss();
+  await studio.button("Cancel Duplicate Text").click();
+  await expect(status).not.toContainText("Duplicate");
+  await expect(state(page)).not.toContainText("waits");
   await other.page.mouse.up();
   await expect.poll(studio.read).toMatch(/<Box [^>]*width=\{/);
-  expect(studio.read()).toContain('align="start"');
-  await expect(studio.field("width")).toBeEnabled();
-  // It is still to be done, until somebody does it.
-  await expect(alert).toContainText("Set align on Stack");
-  await studio.selectLayer(1);
-  await studio.choose("align", "center");
-  await expect.poll(studio.read).toContain('align="center"');
-  await expect(alert).toHaveCount(0);
+  expect(studio.read().split("Beta")).toHaveLength(2);
+  await expect(page.getByRole("alert")).toHaveCount(0);
   await other.page.context().close();
 });
 
@@ -141,6 +199,30 @@ test("a value that waits is saved to its file when another screen opens", async 
 
 test.describe("while an agent has the file", () => {
   test.use({ agent: "scripted" });
+  test("a choice from a menu that was open before is named", async ({
+    studio,
+    page,
+  }) => {
+    const other = await studio.another();
+    await studio.selectLayer(1);
+    await page.getByRole("combobox", { name: "Align", exact: true }).click();
+    const option = page.getByRole("option", { name: "center", exact: true });
+    await expect(option).toBeVisible();
+    await other.page.keyboard.press("Control+j");
+    const request = other.page.getByRole("textbox", {
+      name: "Request",
+      exact: true,
+    });
+    await request.fill("Add a follow button");
+    await request.press("Enter");
+    await expect(state(page)).toContainText("is changing");
+    await option.click();
+    const alert = page.getByRole("alert");
+    await expect(alert).toContainText("Set align on Stack");
+    await expect(alert).toContainText("You can edit when that is done");
+    await expect(page.locator(".field[data-waiting]")).toHaveCount(0);
+    await other.page.context().close();
+  });
   test("a value waits for the draft, also after another screen opened", async ({
     studio,
     page,
@@ -184,7 +266,7 @@ test("Delete and undo wait for another window as well", async ({
   // A second press is about the same element.
   await page.keyboard.press("Delete");
   await expect(page.locator(".studio-status > p[role=status]")).toContainText(
-    "Your change is saved then",
+    "Waiting for Window 2: Remove Text",
   );
   expect(studio.read()).toBe(source);
   await other.page.mouse.up();

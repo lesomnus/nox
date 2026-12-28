@@ -6,7 +6,12 @@ import { Glyph } from "../icons";
 import { nameOf } from "../state/store";
 import { DiffDialog, DiffTable } from "./diff-view";
 
-export type FileChange = { path: string; changes: ChangeSummary | null };
+export type FileChange = {
+  path: string;
+  changes: ChangeSummary | null;
+  /** What is different, for a file without parts that have a name. */
+  words?: readonly string[];
+};
 export type FileText = { path: string; before: string; after: string };
 
 const signs = { added: "+", modified: "~", removed: "−" };
@@ -36,7 +41,7 @@ export function Changes({
   return (
     <div className="changes">
       <ul>
-        {files.map(({ path, changes }) => {
+        {files.map(({ path, changes, words }) => {
           const select = show?.(path);
           const count = changes?.jsxNodesChanged;
           return (
@@ -70,7 +75,15 @@ export function Changes({
                     </li>
                   ),
                 )}
-                {!changes && <li>Changed the text of the file</li>}
+                {words?.map((text) => (
+                  <li key={text} data-kind="modified">
+                    <span aria-hidden="true">{signs.modified}</span>
+                    {text}
+                  </li>
+                ))}
+                {!changes && !words?.length && (
+                  <li>Changed the text of the file</li>
+                )}
               </ul>
             </li>
           );

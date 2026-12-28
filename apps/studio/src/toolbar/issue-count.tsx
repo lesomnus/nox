@@ -21,3 +21,5 @@ export function IssueCount() {
     </span>
   );
 }
+/** What the count in front of it is about. */
+export const IssueWord = () => (useIssueCount() === 1 ? "Issue" : "Issues");

@@ -48,6 +48,16 @@ function controlTakes(tag: string, name: string, value: unknown) {
   return false;
 }
 
+/** Lists and objects of nothing but fixed values. */
+const isData = (value: ts.Expression): boolean =>
+  ts.isObjectLiteralExpression(value)
+    ? value.properties.every(
+        (p) => ts.isPropertyAssignment(p) && isData(p.initializer),
+      )
+    : ts.isArrayLiteralExpression(value)
+      ? value.elements.every(isData)
+      : scalar(value) !== undefined;
+
 const invalid = () =>
   new EditError(
     "invalid_snippet",
@@ -74,8 +84,8 @@ export type Snippet = {
 export function readSnippet(
   given: string,
   /**
-   * What the catalog begins with can have handlers for the app to replace, and an element as the
-   * value of a property.
+   * What the catalog begins with can have handlers for the app to replace, a fixed style, and an
+   * element as the value of a property.
    */
   idle = false,
 ): Snippet {
@@ -161,7 +171,7 @@ export function readSnippet(
     if (!Object.hasOwn(components, name)) throw invalid();
     names.add(name);
     tags.push({ ...at(tagName), name });
-    const { props } = components[name];
+    const { props, bindings = {} } = components[name];
     attributesOf(node, (key, attr) => {
       const spec = Object.hasOwn(props, key) ? props[key] : undefined;
       const value = valueIn(attr);
@@ -169,9 +179,14 @@ export function readSnippet(
         return (
           !ts.isJsxFragment(value) && !nestingProblem(check(value), [name], key)
         );
+      if (idle && value && (key === "style" || (!spec && key in bindings)))
+        return isData(value);
       if (!spec)
         return (
-          idle && key.startsWith("on") && value?.getText(ast) === "() => {}"
+          idle &&
+          (key.startsWith("on") ||
+            Object.hasOwn(components[name].events ?? {}, key)) &&
+          value?.getText(ast) === "() => {}"
         );
       return isStructured(spec, value)
         ? !partsOf(spec, value).some(hasLock)

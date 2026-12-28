@@ -2,7 +2,7 @@ import { StudioError, type AnyCommand } from "../client";
 import type { EditCommand, Layer } from "../../../../tooling/catalog";
 import { classChanges, splitClassList } from "../source/classes";
 import { moveCommands } from "../state/arrange";
-import type { LayerChange } from "../state/compare";
+import { isRetagged, type LayerChange } from "../state/compare";
 import {
   getSession,
   getState,
@@ -36,11 +36,6 @@ export function importsOf(source: string) {
 
 const contentOf = (layer: Layer) =>
   layer.fields.find((f) => f.name === "content")?.value;
-/** Whether a changed element is about more than its tag, since it has only text inside. */
-export const isWhole = ({ before, after }: LayerChange) =>
-  !after!.container ||
-  (contentOf(before!) !== undefined && contentOf(after!) !== undefined);
-
 /** The classes of an element before and after, or nothing where code chooses them. */
 function classesOf({ before, after }: LayerChange) {
   if (!before || !after) return undefined;
@@ -96,7 +91,7 @@ export function oldClasses(change: LayerChange): EditCommand[] | undefined {
 export const isTagOnly = (change: LayerChange) =>
   change.kind === "wrapped" ||
   !!change.open ||
-  (change.kind === "changed" && !isWhole(change));
+  (change.kind === "changed" && !change.whole);
 
 const nameIn = (tag: string) => /^<([\w$.-]*)/.exec(tag)![1];
 /** An element with the opening tag it had before and with the children it has now. */
@@ -113,13 +108,15 @@ export function withOldTag(change: LayerChange, old: string, now: string) {
       (_, end: string) => `</${nameIn(tag)}${end}`,
     );
   // Without children there is no closing tag that could stay.
-  return isWhole(change) || tag.endsWith("/>") || !inside
+  return change.whole || tag.endsWith("/>") || !inside
     ? old.slice(before!.start, before!.end)
     : tag + inside;
 }
 
 /** Sets the properties of a layer to what they were, or nothing if one is more than a value. */
-export function oldProperties({ node, before, after }: LayerChange) {
+export function oldProperties(change: LayerChange) {
+  const { node, before, after } = change;
+  if (isRetagged(change)) return undefined;
   const commands: EditCommand[] = [];
   const was = new Map(before!.fields.map((f) => [f.name, f]));
   for (const { name, value, locked, source } of after!.fields) {
@@ -149,29 +146,67 @@ export function oldProperties({ node, before, after }: LayerChange) {
   return commands.length ? commands : undefined;
 }
 
+const isText = (name: string) => /^content(\.|$)/.test(name);
+const cut = (text: string) =>
+  text.length > 40 ? `${text.slice(0, 39).trimEnd()}…` : text;
+/** The text of an element as a person knows it, or the code for it. */
+function textOf({ fields }: Layer) {
+  const text = fields.find((f) => f.name === "content");
+  if (text?.locked) return cut(text.locked);
+  const words = String(text?.value ?? "").trim();
+  return words && `“${cut(words)}”`;
+}
 /** The properties that are not what they were, with the text among them. */
 function changedIn({ before, after }: LayerChange) {
   const [was, is] = [before!, after!].map(
     (l) => new Map(l.fields.map((f) => [f.name, f])),
   );
-  return [...new Set([...was.keys(), ...is.keys()])]
-    .filter((name) => {
-      const [a, b] = [was.get(name), is.get(name)];
-      return a?.value !== b?.value || a?.source !== b?.source;
-    })
-    .map((name) => (name === "content" ? "the text" : name));
+  const names = [...new Set([...was.keys(), ...is.keys()])].filter((name) => {
+    const [a, b] = [was.get(name), is.get(name)];
+    return (
+      a?.value !== b?.value ||
+      a?.source !== b?.source ||
+      (isText(name) && a?.locked !== b?.locked)
+    );
+  });
+  return [...new Set(names.map((name) => (isText(name) ? "the text" : name)))];
 }
+const listed = (names: readonly string[]) =>
+  names.join(", ").replace(/, ([^,]*)$/, " and $1");
+/** What else is different in a layer that moved. */
+export const besideMove = (
+  change: LayerChange,
+  changes: readonly LayerChange[],
+) =>
+  change.kind === "moved" &&
+  changes.find((c) => c.kind === "changed" && c.node === change.node);
+
 /**
  * What the button does. A draft can have come from several requests, and only knows what an
  * element was before all of them.
  */
-export function whatItTakes(change: LayerChange, requests = 1) {
-  const { kind } = change;
+export function whatItTakes(
+  change: LayerChange,
+  requests = 1,
+  changes: readonly LayerChange[] = [],
+) {
+  const { kind, before } = change;
   if (kind === "added") return "Removes it with all that is inside.";
   if (kind === "wrapped") return "Removes it. What is inside stays.";
   if (kind === "removed") return "Puts it back as it was before this draft.";
-  if (kind === "moved") return "Moves it back. What changed in it stays.";
+  if (kind === "moved") {
+    const other = besideMove(change, changes);
+    const names = other ? changedIn(other) : [];
+    return names.length
+      ? `Moves it back. What changed in it stays: ${listed(names)}.`
+      : "Moves it back. What changed in it stays.";
+  }
   const all = requests > 1 ? ", also from earlier requests" : "";
+  const stays = changes.some(
+    (c) => c.kind === "moved" && c.node === change.node,
+  )
+    ? " It stays where it is now."
+    : "";
   if (oldClasses(change)) {
     const { came, went } = classDiff(change);
     const does = [
@@ -181,13 +216,23 @@ export function whatItTakes(change: LayerChange, requests = 1) {
     const what = does
       ? `${does[0].toUpperCase()}${does.slice(1)}`
       : "Puts the classes back in order";
-    return `${what}: all that this draft changed on this element${all}.`;
+    return `${what}: all that this draft changed on this element${all}.${stays}`;
   }
   const names = changedIn(change);
+  const old = names.includes("the text") && textOf(before!);
   const what = names.length
-    ? names.join(", ").replace(/, ([^,]*)$/, " and $1")
+    ? // The text is the last one, because its words follow.
+      listed([
+        ...names.filter((n) => n !== "the text"),
+        ...(names.includes("the text")
+          ? [old ? `the text to ${old}` : "the text"]
+          : []),
+      ])
     : "its code";
-  return `Resets ${what}: all that this draft changed on this element${all}.`;
+  const does = isRetagged(change)
+    ? `Changes it back to ${before!.name}${names.length ? ` and resets ${what}` : ""}`
+    : `Resets ${what}`;
+  return `${does}: all that this draft changed on this element${all}.${stays}`;
 }
 
 /** Whether one change can be taken back while the others stay. */
@@ -198,6 +243,28 @@ export const canTakeBack = ({ kind, after, home, open }: LayerChange) =>
     : kind === "moved"
       ? !!home && isMovable(after)
       : !(kind === "added" || kind === "wrapped") || isRemovable(after);
+
+const IMPORT = /import\s[^;"']*?from\s*["'][^"']+["'];?/g;
+/** What to import no longer when a draft gets another text, if only the draft had it. */
+export function leftOver(
+  old: string,
+  now: string,
+  next: string,
+): (AnyCommand & { type: "remove_import" })[] {
+  const had = importsOf(old);
+  const uses = (source: string, name: string) =>
+    new RegExp(`(?<![\\w$])${name.replaceAll("$", "\\$")}(?![\\w$])`).test(
+      source.replace(IMPORT, ""),
+    );
+  return [...importsOf(now)]
+    .filter(([name]) => !had.has(name) && uses(now, name) && !uses(next, name))
+    .map(([local, { module, name }]) => ({
+      type: "remove_import",
+      module,
+      name,
+      ...(name !== local && { alias: local }),
+    }));
+}
 
 /**
  * Takes one change out of a draft that waits for review. It is an edit by hand in that draft, so
@@ -211,16 +278,28 @@ export async function takeBack(change: LayerChange, old: string) {
   // The person did not select anything else. See `removeLayers`.
   const inside = (id: string) =>
     pathTo(model.layers, id).some((l) => l.id === node);
+  /** Imports that nothing needs any more with another text in place of the element. */
+  const without = (code: string) => {
+    const { start, end } = change.after!;
+    return leftOver(old, now, now.slice(0, start) + code + now.slice(end));
+  };
   if (kind === "added")
     return removeLayers(
       [node],
       selection.filter((id) => !inside(id)),
+      without(""),
     );
-  if (kind === "wrapped")
-    return run([{ type: "unwrap", id: node }], {
-      at: model.revision,
-      summary: `Take back ${nameOfLayer(change.after!)}`,
-    });
+  if (kind === "wrapped") {
+    const { openingEnd, end } = change.after!;
+    const summary = `Take back ${nameOfLayer(change.after!)}`;
+    const unwrap = { type: "unwrap", id: node } as const;
+    const unused = without(
+      now.slice(openingEnd, end).replace(/<\/[^<>]*>$/, ""),
+    );
+    return unused.length
+      ? runCode([unwrap, ...unused], summary, model.revision)
+      : run([unwrap], { at: model.revision, summary });
+  }
   const summary = `Take back a change of ${nameOfLayer(before!)}`;
   if (kind === "moved") {
     const { home } = change;
@@ -267,6 +346,7 @@ export async function takeBack(change: LayerChange, old: string) {
     const code = withOldTag(change, old, now);
     importFor(code);
     commands.push({ type: "replace_range", range: range.id, code });
+    commands.push(...without(code));
   }
   return runCode(commands, summary, model.revision, {
     // The next request is about something again.

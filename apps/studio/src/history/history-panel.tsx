@@ -127,6 +127,7 @@ function Entry({
       className="history-entry"
       data-undone={undone || undefined}
       data-gone={gone || undefined}
+      data-stuck={gone || lost || undefined}
     >
       <div>
         <button

@@ -176,10 +176,11 @@ impl Engine {
         file: &str,
         name: &str,
         (id, to): (&str, Option<&str>),
+        module: Option<&str>,
         scope: Option<LayerScope>,
     ) -> Result<String, EditError> {
         let document = self.document(source, file);
-        document.extract_file(id, name, to.unwrap_or(id), scope)
+        document.extract_file(id, name, to.unwrap_or(id), module, scope)
     }
 }
 

@@ -7,14 +7,26 @@ import type { Style } from "./style";
 import { signature, type Prop } from "./types";
 
 /** Refuses a name that no new component can have. */
-export function checkName(ast: ts.SourceFile, name: string, module?: string) {
+export function checkName(
+  ast: ts.SourceFile,
+  name: string,
+  file: string,
+  module?: string,
+) {
   if (!/^[A-Z][A-Za-z0-9]*$/.test(name))
     throw new EditError(
       "invalid_name",
       "Start with a capital letter, and use only letters and digits.",
     );
-  if (module !== undefined && !/^\.\/[\w$.-]+$/.test(module))
-    throw new EditError("invalid_name", "Choose a file next to this one.");
+  if (
+    module !== undefined &&
+    (!/^(\.\/|(\.\.\/)+)((?!\.\.?\/)[\w$.-]+\/)*[\w$.-]+$/.test(module) ||
+      module.split("../").length > file.split("/").length)
+  )
+    throw new EditError(
+      "invalid_name",
+      "Choose a file by its path from this one, such as ./card.",
+    );
   if (isNameTaken(ast, name))
     throw new EditError(
       "name_taken",

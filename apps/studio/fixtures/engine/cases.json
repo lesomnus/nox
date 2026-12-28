@@ -4697,7 +4697,7 @@
       "name": "nox.preset.setting-row"
     },
     "expect": {
-      "output": "import { Stack, Text, Switch } from \"@lesomnus/nox\";\nexport default () => (\n  <Stack>\n    <Stack direction=\"row\" align=\"center\" justify=\"space-between\" gap=\"md\">\n      <Text>Setting</Text>\n      <Switch label=\"Setting\" checked={false} onChange={() => {}} />\n    </Stack>\n  </Stack>\n);\n"
+      "output": "import { Stack, Text, Switch } from \"@lesomnus/nox\";\nexport default () => (\n  <Stack>\n    <Stack direction=\"row\" align=\"center\" justify=\"space-between\" gap=\"md\" wrap>\n      <Text width=\"fill\" minWidth={80}>\n        Setting\n      </Text>\n      <Switch label=\"Setting\" checked={false} onChange={() => {}} />\n    </Stack>\n  </Stack>\n);\n"
     }
   },
   {
@@ -11302,7 +11302,7 @@
       "name": "nox.preset.section-columns"
     },
     "expect": {
-      "output": "import {\n  Stack,\n  Text,\n  SectionGroup,\n  SectionColumn,\n  Section,\n  SectionHeading,\n} from \"@lesomnus/nox\";\n\nexport default function Page() {\n  return (\n    <Stack gap={8}>\n      <Text>Hi</Text>\n      <SectionGroup columns=\"2fr 3fr\" collapseAt={400}>\n        <SectionColumn>\n          <Section aria-label=\"Profile\">\n            <SectionHeading title=\"Profile\" />\n            <Text>Say who this is about.</Text>\n          </Section>\n          <Section aria-label=\"Contact\">\n            <SectionHeading title=\"Contact\" />\n            <Text>Say where they are.</Text>\n          </Section>\n        </SectionColumn>\n        <SectionColumn>\n          <Section aria-label=\"Activity\">\n            <SectionHeading title=\"Activity\" />\n            <Text>Say what happened last.</Text>\n          </Section>\n          <Section aria-label=\"Notes\">\n            <SectionHeading title=\"Notes\" />\n            <Text>Say what else to know.</Text>\n          </Section>\n        </SectionColumn>\n      </SectionGroup>\n    </Stack>\n  );\n}\n"
+      "output": "import {\n  Stack,\n  Text,\n  SectionGroup,\n  SectionColumn,\n  Section,\n  SectionHeading,\n} from \"@lesomnus/nox\";\n\nexport default function Page() {\n  return (\n    <Stack gap={8}>\n      <Text>Hi</Text>\n      <SectionGroup columns=\"2fr 3fr\" collapseAt={400}>\n        <SectionColumn>\n          <Section aria-label=\"Profile\" style={{ alignContent: \"start\" }}>\n            <SectionHeading title=\"Profile\" />\n            <Text>Say who this is about.</Text>\n          </Section>\n          <Section aria-label=\"Contact\" style={{ alignContent: \"start\" }}>\n            <SectionHeading title=\"Contact\" />\n            <Text>Say where they are.</Text>\n          </Section>\n        </SectionColumn>\n        <SectionColumn>\n          <Section aria-label=\"Activity\" style={{ alignContent: \"start\" }}>\n            <SectionHeading title=\"Activity\" />\n            <Text>Say what happened last.</Text>\n          </Section>\n          <Section aria-label=\"Notes\" style={{ alignContent: \"start\" }}>\n            <SectionHeading title=\"Notes\" />\n            <Text>Say what else to know.</Text>\n          </Section>\n        </SectionColumn>\n      </SectionGroup>\n    </Stack>\n  );\n}\n"
     }
   },
   {
@@ -11328,7 +11328,7 @@
     "source": "import { Avatar, PageTransition, Section, SectionColumn, SectionGroup } from \"@lesomnus/nox\";\n\nexport default function Page() {\n  return (\n    <PageTransition name=\"people\">\n      <SectionGroup columns=\"2fr 3fr\" collapseAt={640} reverseOnCollapse>\n        <SectionColumn>\n          <Section>\n            <Avatar name=\"Mina\" src=\"/mina.png\" size={48} />\n          </Section>\n        </SectionColumn>\n        <Section>B</Section>\n      </SectionGroup>\n    </PageTransition>\n  );\n}\n",
     "command": { "type": "insert", "id": "n1", "name": "SectionColumn" },
     "expect": {
-      "output": "import { Avatar, PageTransition, Section, SectionColumn, SectionGroup, SectionHeading, Text } from \"@lesomnus/nox\";\n\nexport default function Page() {\n  return (\n    <PageTransition name=\"people\">\n      <SectionGroup columns=\"2fr 3fr\" collapseAt={640} reverseOnCollapse>\n        <SectionColumn>\n          <Section>\n            <Avatar name=\"Mina\" src=\"/mina.png\" size={48} />\n          </Section>\n        </SectionColumn>\n        <Section>B</Section>\n        <SectionColumn>\n          <Section aria-label=\"Section\">\n            <SectionHeading title=\"Section\" />\n            <Text>Say what this section is about.</Text>\n          </Section>\n        </SectionColumn>\n      </SectionGroup>\n    </PageTransition>\n  );\n}\n"
+      "output": "import { Avatar, PageTransition, Section, SectionColumn, SectionGroup, SectionHeading, Text } from \"@lesomnus/nox\";\n\nexport default function Page() {\n  return (\n    <PageTransition name=\"people\">\n      <SectionGroup columns=\"2fr 3fr\" collapseAt={640} reverseOnCollapse>\n        <SectionColumn>\n          <Section>\n            <Avatar name=\"Mina\" src=\"/mina.png\" size={48} />\n          </Section>\n        </SectionColumn>\n        <Section>B</Section>\n        <SectionColumn>\n          <Section aria-label=\"Section\" style={{ alignContent: \"start\" }}>\n            <SectionHeading title=\"Section\" />\n            <Text>Say what this section is about.</Text>\n          </Section>\n        </SectionColumn>\n      </SectionGroup>\n    </PageTransition>\n  );\n}\n"
     }
   },
   {
@@ -35848,7 +35848,7 @@
     "expect": {
       "error": true,
       "code": "invalid_name",
-      "message": "Choose a file next to this one."
+      "message": "Choose a file by its path from this one, such as ./card."
     }
   },
   {
@@ -50179,6 +50179,241 @@
     "command": { "type": "reparent", "id": "n9", "parent": "n8", "index": 0 },
     "expect": {
       "output": "import { Avatar, Table, TableBody, TableCell, TableRow } from \"@lesomnus/nox\";\n\nexport default () => (\n  <Table>\n    <TableBody>\n      <TableRow>\n        <TableCell>\n          Atlas\n          <Avatar name=\"Mina\" />\n        </TableCell>\n        <TableCell>Lead</TableCell>\n        <TableCell>One <Avatar name=\"Ada\" /> two{\" \"}{\"three\"} &amp; four</TableCell>\n        <TableCell>{name} <Avatar name=\"Bo\" />five </TableCell>\n      </TableRow>\n    </TableBody>\n  </Table>\n);\n"
+    }
+  },
+  {
+    "name": "extract: a file in another folder",
+    "source": "import { useState } from \"react\";\nimport { Card } from \"./card\";\nimport { star } from \"../lib/star\";\nimport { Dot } from \"../components/dot\";\nexport type Tone = \"calm\" | \"loud\";\nexport default function Screen({ tone }: { tone: Tone }) {\n  const [open] = useState(false);\n  return (\n    <main>\n      <section>\n        <Card />\n        <Dot />\n        {star}\n        {tone}\n      </section>\n      {open}\n    </main>\n  );\n}\n",
+    "options": { "file": "src/screens/home.tsx" },
+    "command": {
+      "type": "extract",
+      "id": "h1",
+      "name": "HintCard",
+      "module": "../components/hint-card"
+    },
+    "expect": {
+      "output": "import { useState } from \"react\";\nimport { HintCard } from \"../components/hint-card\";\nexport type Tone = \"calm\" | \"loud\";\nexport default function Screen({ tone }: { tone: Tone }) {\n  const [open] = useState(false);\n  return (\n    <main>\n      <HintCard tone={tone} />\n      {open}\n    </main>\n  );\n}\n"
+    }
+  },
+  {
+    "name": "extract: a file in another folder, the new file",
+    "source": "import { useState } from \"react\";\nimport { Card } from \"./card\";\nimport { star } from \"../lib/star\";\nimport { Dot } from \"../components/dot\";\nexport type Tone = \"calm\" | \"loud\";\nexport default function Screen({ tone }: { tone: Tone }) {\n  const [open] = useState(false);\n  return (\n    <main>\n      <section>\n        <Card />\n        <Dot />\n        {star}\n        {tone}\n      </section>\n      {open}\n    </main>\n  );\n}\n",
+    "options": { "file": "src/screens/home.tsx" },
+    "command": {
+      "type": "extract",
+      "id": "h1",
+      "name": "HintCard",
+      "module": "../components/hint-card"
+    },
+    "expectFile": {
+      "output": "import { Card } from \"../screens/card\";\nimport { star } from \"../lib/star\";\nimport { Dot } from \"./dot\";\nimport type { Tone } from \"../screens/home\";\n\nexport function HintCard({ tone }: { tone: Tone }) {\n  return (\n    <section>\n      <Card />\n      <Dot />\n      {star}\n      {tone}\n    </section>\n  );\n}\n"
+    }
+  },
+  {
+    "name": "extract: a file in a folder below",
+    "source": "import { useState } from \"react\";\nimport { Card } from \"./card\";\nimport { star } from \"../lib/star\";\nimport { Dot } from \"../components/dot\";\nexport type Tone = \"calm\" | \"loud\";\nexport default function Screen({ tone }: { tone: Tone }) {\n  const [open] = useState(false);\n  return (\n    <main>\n      <section>\n        <Card />\n        <Dot />\n        {star}\n        {tone}\n      </section>\n      {open}\n    </main>\n  );\n}\n",
+    "options": { "file": "src/screens/home.tsx" },
+    "command": {
+      "type": "extract",
+      "id": "h1",
+      "name": "HintCard",
+      "module": "./parts/hint-card"
+    },
+    "expect": {
+      "output": "import { useState } from \"react\";\nimport { HintCard } from \"./parts/hint-card\";\nexport type Tone = \"calm\" | \"loud\";\nexport default function Screen({ tone }: { tone: Tone }) {\n  const [open] = useState(false);\n  return (\n    <main>\n      <HintCard tone={tone} />\n      {open}\n    </main>\n  );\n}\n"
+    }
+  },
+  {
+    "name": "extract: a file in a folder below, the new file",
+    "source": "import { useState } from \"react\";\nimport { Card } from \"./card\";\nimport { star } from \"../lib/star\";\nimport { Dot } from \"../components/dot\";\nexport type Tone = \"calm\" | \"loud\";\nexport default function Screen({ tone }: { tone: Tone }) {\n  const [open] = useState(false);\n  return (\n    <main>\n      <section>\n        <Card />\n        <Dot />\n        {star}\n        {tone}\n      </section>\n      {open}\n    </main>\n  );\n}\n",
+    "options": { "file": "src/screens/home.tsx" },
+    "command": {
+      "type": "extract",
+      "id": "h1",
+      "name": "HintCard",
+      "module": "./parts/hint-card"
+    },
+    "expectFile": {
+      "output": "import { Card } from \"../card\";\nimport { star } from \"../../lib/star\";\nimport { Dot } from \"../../components/dot\";\nimport type { Tone } from \"../home\";\n\nexport function HintCard({ tone }: { tone: Tone }) {\n  return (\n    <section>\n      <Card />\n      <Dot />\n      {star}\n      {tone}\n    </section>\n  );\n}\n"
+    }
+  },
+  {
+    "name": "extract: refuses a module with no path",
+    "source": "import { useState } from \"react\";\nimport { Card } from \"./card\";\nimport { star } from \"../lib/star\";\nimport { Dot } from \"../components/dot\";\nexport type Tone = \"calm\" | \"loud\";\nexport default function Screen({ tone }: { tone: Tone }) {\n  const [open] = useState(false);\n  return (\n    <main>\n      <section>\n        <Card />\n        <Dot />\n        {star}\n        {tone}\n      </section>\n      {open}\n    </main>\n  );\n}\n",
+    "options": { "file": "src/screens/home.tsx" },
+    "command": {
+      "type": "extract",
+      "id": "h1",
+      "name": "HintCard",
+      "module": "card"
+    },
+    "expect": {
+      "error": true,
+      "code": "invalid_name",
+      "message": "Choose a file by its path from this one, such as ./card."
+    }
+  },
+  {
+    "name": "extract: refuses a module with a way back",
+    "source": "import { useState } from \"react\";\nimport { Card } from \"./card\";\nimport { star } from \"../lib/star\";\nimport { Dot } from \"../components/dot\";\nexport type Tone = \"calm\" | \"loud\";\nexport default function Screen({ tone }: { tone: Tone }) {\n  const [open] = useState(false);\n  return (\n    <main>\n      <section>\n        <Card />\n        <Dot />\n        {star}\n        {tone}\n      </section>\n      {open}\n    </main>\n  );\n}\n",
+    "options": { "file": "src/screens/home.tsx" },
+    "command": {
+      "type": "extract",
+      "id": "h1",
+      "name": "HintCard",
+      "module": "../a/../card"
+    },
+    "expect": {
+      "error": true,
+      "code": "invalid_name",
+      "message": "Choose a file by its path from this one, such as ./card."
+    }
+  },
+  {
+    "name": "typed value: a member with letters of any language",
+    "source": "import { Bars } from \"./bars\";\nexport default () => <Bars values={{ mon: 3, \"x-y\": a }} />;\n",
+    "options": {
+      "file": "src/page.tsx",
+      "project": {
+        "aliases": [],
+        "components": [
+          {
+            "id": "/src/bars#Bars",
+            "name": "Bars",
+            "export": "Bars",
+            "modules": ["/src/bars"],
+            "from": "/src/bars",
+            "container": false,
+            "text": false,
+            "fields": [
+              {
+                "name": "values",
+                "kind": "object",
+                "fields": {},
+                "rest": { "kind": "number", "signed": true },
+                "required": true
+              }
+            ],
+            "template": "<{tag} values={{}} />"
+          }
+        ]
+      }
+    },
+    "command": {
+      "type": "set",
+      "id": "x0",
+      "name": "values",
+      "path": ["ünï"],
+      "value": 5
+    },
+    "expect": {
+      "output": "import { Bars } from \"./bars\";\nexport default () => <Bars values={{ mon: 3, \"x-y\": a, ünï: 5 }} />;\n"
+    }
+  },
+  {
+    "name": "typed value: a member with a letter of a rare script",
+    "source": "import { Bars } from \"./bars\";\nexport default () => <Bars values={{ mon: 3, \"x-y\": a }} />;\n",
+    "options": {
+      "file": "src/page.tsx",
+      "project": {
+        "aliases": [],
+        "components": [
+          {
+            "id": "/src/bars#Bars",
+            "name": "Bars",
+            "export": "Bars",
+            "modules": ["/src/bars"],
+            "from": "/src/bars",
+            "container": false,
+            "text": false,
+            "fields": [
+              {
+                "name": "values",
+                "kind": "object",
+                "fields": {},
+                "rest": { "kind": "number", "signed": true },
+                "required": true
+              }
+            ],
+            "template": "<{tag} values={{}} />"
+          }
+        ]
+      }
+    },
+    "command": {
+      "type": "set",
+      "id": "x0",
+      "name": "values",
+      "path": ["𠮷"],
+      "value": 5
+    },
+    "expect": {
+      "output": "import { Bars } from \"./bars\";\nexport default () => <Bars values={{ mon: 3, \"x-y\": a, \"𠮷\": 5 }} />;\n"
+    }
+  },
+  {
+    "name": "typed value: a member with a sign in it",
+    "source": "import { Bars } from \"./bars\";\nexport default () => <Bars values={{ mon: 3, \"x-y\": a }} />;\n",
+    "options": {
+      "file": "src/page.tsx",
+      "project": {
+        "aliases": [],
+        "components": [
+          {
+            "id": "/src/bars#Bars",
+            "name": "Bars",
+            "export": "Bars",
+            "modules": ["/src/bars"],
+            "from": "/src/bars",
+            "container": false,
+            "text": false,
+            "fields": [
+              {
+                "name": "values",
+                "kind": "object",
+                "fields": {},
+                "rest": { "kind": "number", "signed": true },
+                "required": true
+              }
+            ],
+            "template": "<{tag} values={{}} />"
+          }
+        ]
+      }
+    },
+    "command": {
+      "type": "set",
+      "id": "x0",
+      "name": "values",
+      "path": ["tue-1"],
+      "value": 5
+    },
+    "expect": {
+      "output": "import { Bars } from \"./bars\";\nexport default () => <Bars values={{ mon: 3, \"x-y\": a, \"tue-1\": 5 }} />;\n"
+    }
+  },
+  {
+    "name": "insert: the arrangement checkbox-field",
+    "source": "import { Stack } from \"@lesomnus/nox\";\n\nexport default () => (\n  <Stack>\n    <p>One</p>\n  </Stack>\n);\n",
+    "command": {
+      "type": "insert",
+      "id": "n0",
+      "name": "nox.preset.checkbox-field"
+    },
+    "expect": {
+      "output": "import { Stack, FormField, Checkbox } from \"@lesomnus/nox\";\n\nexport default () => (\n  <Stack>\n    <p>One</p>\n    <FormField label=\"Option\">\n      <Checkbox aria-label=\"Option\" />\n    </FormField>\n  </Stack>\n);\n"
+    }
+  },
+  {
+    "name": "insert: the arrangement menu-field",
+    "source": "import { Stack } from \"@lesomnus/nox\";\n\nexport default () => (\n  <Stack>\n    <p>One</p>\n  </Stack>\n);\n",
+    "command": {
+      "type": "insert",
+      "id": "n0",
+      "name": "nox.preset.menu-field"
+    },
+    "expect": {
+      "output": "import { Stack, FormField, ValueMenu } from \"@lesomnus/nox\";\n\nexport default () => (\n  <Stack>\n    <p>One</p>\n    <FormField label=\"Option\">\n      <ValueMenu\n        label=\"Option\"\n        value=\"one\"\n        options={[\n          { value: \"one\", label: \"One\" },\n          { value: \"two\", label: \"Two\" },\n        ]}\n        choose={() => {}}\n      />\n    </FormField>\n  </Stack>\n);\n"
     }
   }
 ]

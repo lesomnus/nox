@@ -50,16 +50,30 @@ export type Project = {
 };
 export const noProject: Project = { components: [], aliases: [] };
 
+/** The path that a relative one means in a file. Both are relative to the root. */
+export function pathFrom(file: string, relative: string) {
+  const steps = file.split("/").slice(0, -1);
+  for (const step of relative.split("/"))
+    if (step === "..") steps.pop();
+    else if (step && step !== ".") steps.push(step);
+  return steps.join("/");
+}
+/** How a file names a path relative to itself. */
+export function relativeTo(file: string, path: string) {
+  const from = file.split("/").slice(0, -1);
+  const to = path.split("/");
+  while (from.length && to.length > 1 && from[0] === to[0]) {
+    from.shift();
+    to.shift();
+  }
+  return (from.length ? "../".repeat(from.length) : "./") + to.join("/");
+}
+
 /** The module that an import in a file of the app means. `file` is relative to the root. */
 export function moduleOf(project: Project, file: string, specifier: string) {
   let path: string | undefined;
-  if (/^\.\.?(\/|$)/.test(specifier)) {
-    const steps = file.split("/").slice(0, -1);
-    for (const step of specifier.split("/"))
-      if (step === "..") steps.pop();
-      else if (step && step !== ".") steps.push(step);
-    path = "/" + steps.join("/");
-  } else
+  if (/^\.\.?(\/|$)/.test(specifier)) path = "/" + pathFrom(file, specifier);
+  else
     for (const [name, target] of project.aliases)
       if (specifier.startsWith(name)) {
         path = target + specifier.slice(name.length);
@@ -129,9 +143,8 @@ export function specifierOf(
 ) {
   if (!module.startsWith("/")) return module;
   module = ending(module, project.aliases, used);
-  const from = file.split("/").slice(0, -1);
-  const to = module.slice(1).split("/");
-  const isNear = from.join("/") === to.slice(0, -1).join("/");
+  const folder = (path: string) => path.split("/").slice(0, -1).join("/");
+  const isNear = folder(file) === folder(module.slice(1));
   const isFirst = !ownOf(project.aliases, used).length;
   if (!isNear || !used.some((u) => u.startsWith("./")))
     for (const [name, target] of project.aliases)
@@ -141,9 +154,5 @@ export function specifierOf(
           (isFirst && !isNear && project.imports?.alias))
       )
         return name + module.slice(target.length);
-  while (from.length && to.length > 1 && from[0] === to[0]) {
-    from.shift();
-    to.shift();
-  }
-  return (from.length ? "../".repeat(from.length) : "./") + to.join("/");
+  return relativeTo(file, module.slice(1));
 }

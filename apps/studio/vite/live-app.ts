@@ -273,7 +273,7 @@ export class LiveApp {
     const { components } = next.project;
     if (before.reading && components.length)
       this.log.info(
-        `Read the types of ${components.length} components in ${(this.lastTook / 1000).toFixed(1)} s.`,
+        `Read the types of ${components.length} ${components.length === 1 ? "component" : "components"} in ${(this.lastTook / 1000).toFixed(1)} s.`,
       );
     await writeCatalog(next, this.options.directory);
     await this.tell(next);

@@ -107,14 +107,14 @@ fn matches_the_typescript_engine() {
                     name,
                     to,
                     scope,
-                    ..
+                    module,
                 } = &command.action
                 else {
                     panic!("{} is about no file", case.name);
                 };
                 let range = (id.as_str(), to.as_deref());
                 let actual = engine
-                    .extract_file(source, file, name, range, *scope)
+                    .extract_file(source, file, name, range, module.as_deref(), *scope)
                     .map(|output| json!({ "output": output }));
                 (actual.unwrap_or_else(error), expected.clone())
             }

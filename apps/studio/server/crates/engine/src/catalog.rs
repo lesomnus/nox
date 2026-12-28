@@ -128,6 +128,16 @@ pub fn nearest<'n>(name: &str, names: impl Iterator<Item = &'n str>) -> Vec<&'n 
 }
 
 impl Component {
+    /// Whether it calls a function by this name.
+    pub(crate) fn has_event(&self, name: &str) -> bool {
+        name.starts_with("on") || self.events.contains_key(name)
+    }
+
+    /// Whether it takes a value by this name that is no property of the design.
+    pub(crate) fn has_binding(&self, name: &str) -> bool {
+        self.bindings.contains_key(name)
+    }
+
     fn names(&self) -> impl Iterator<Item = &str> {
         let fields = self.fields.iter().map(|f| &f.name);
         let others = self.slots.iter().chain(self.bindings.keys());
@@ -620,6 +630,17 @@ impl Catalog {
         self.html(Some(tag))?.content.template.as_deref()
     }
 
+    /// The arrangements by what somebody would call them as a component, such as `Badge`, with what
+    /// an `insert` calls them.
+    pub(crate) fn arrangements(&self) -> impl Iterator<Item = (String, &str)> {
+        let names = self.presets.iter().map(|preset| preset.name.as_str());
+        names.filter_map(|name| {
+            let parts = name.strip_prefix("nox.preset.")?.split('-');
+            let capital = |part: &str| part[..1].to_uppercase() + &part[1..];
+            Some((parts.map(capital).collect(), name))
+        })
+    }
+
     /// Why a command cannot add what it names: there is no such thing, unlike one that has no place
     /// there.
     pub(crate) fn unavailable(&self, name: &str) -> EditError {
@@ -628,8 +649,18 @@ impl Catalog {
             || self.tag(name).is_some();
         EditError::UnavailableComponent((!is_known).then(|| {
             let own = self.project.components.iter().map(|c| c.id.as_str());
-            let presets = self.presets.iter().map(|p| p.name.as_str());
-            match nearest(name, presets.chain(own)).as_slice() {
+            let components = self.components.iter().map(|c| c.name.as_str());
+            let arrangements: Vec<_> = self.arrangements().collect();
+            let short = arrangements.iter().map(|(short, _)| short.as_str());
+            let near = nearest(name, short.chain(components).chain(own));
+            let near: Vec<_> = near
+                .into_iter()
+                .map(|near| {
+                    let found = arrangements.iter().find(|(short, _)| short == near);
+                    found.map_or(near, |(_, id)| *id)
+                })
+                .collect();
+            match near.as_slice() {
                 [] => format!("There is no component called {name}."),
                 near => format!(
                     "There is no component called {name}. Did you mean {}?",

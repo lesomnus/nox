@@ -121,6 +121,7 @@ pub trait Engine: Send + Sync {
         _file: &str,
         _name: &str,
         _range: (&str, Option<&str>),
+        _module: Option<&str>,
         _scope: Option<LayerScope>,
     ) -> Result<String, EditError> {
         Err(EditError::new("This engine makes no components."))

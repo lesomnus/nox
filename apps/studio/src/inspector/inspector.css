@@ -644,9 +644,30 @@
 }
 /* A choice that is saved in a moment. */
 .field-waits {
-  margin-left: 6px;
+  display: flex;
+  grid-column: 2;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  margin: 0 0 4px;
   color: var(--studio-accent-text);
-  font-size: 10px;
+  font-size: 11px;
+  line-height: 15px;
+}
+.field-waits > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.field-waits > button {
+  flex: none;
+  padding: 0 4px;
+  border: 0;
+  border-radius: 3px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-decoration: underline;
 }
 .inspector-fields[data-locked]:enabled .field[data-waiting] {
   opacity: 1;

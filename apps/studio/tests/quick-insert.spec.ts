@@ -282,6 +282,24 @@ test.describe("inside of a control", () => {
   });
 });
 
+test("a checkbox and a menu come with a label to see", async ({
+  studio,
+  page,
+}) => {
+  await studio.selectLayer(0);
+  for (const name of ["Checkbox field", "Menu field"]) {
+    await find(page, name);
+    await expect(first(page)).toHaveAttribute("aria-label", name);
+    await page.keyboard.press("Enter");
+    await expect(
+      studio.screen().getByText("Option", { exact: true }),
+    ).toHaveCount(name === "Menu field" ? 2 : 1);
+    await studio.selectLayer(0);
+  }
+  await expect(studio.screen().getByRole("checkbox")).toBeVisible();
+  await expect.poll(studio.read).toContain("choose={() => {}}");
+});
+
 test.describe("a setting row", () => {
   const source = screen("<Text>Below</Text>");
   test.use({ source });
@@ -303,10 +321,10 @@ test.describe("a setting row", () => {
     await text.fill("Dark mode");
     await text.press("Enter");
     await expect.poll(studio.read).toContain('<Switch label="Dark mode"');
-    expect(studio.read()).toContain("<Text>Dark mode</Text>");
+    expect(studio.read()).toMatch(/<Text [^>]*>\s*Dark mode\s*<\/Text>/);
     await page.keyboard.press("Control+z");
     await expect.poll(studio.read).toContain('<Switch label="Setting"');
-    expect(studio.read()).toContain("<Text>Setting</Text>");
+    expect(studio.read()).toMatch(/<Text [^>]*>\s*Setting\s*<\/Text>/);
   });
 });
 

@@ -134,7 +134,20 @@ function ScreenCode() {
     pane.setAttribute("role", "region");
     pane.setAttribute("aria-label", "Source code");
   }, []);
-  useEffect(() => onShowCode((line) => scrollTo(line, true)), []);
+  // The line that somebody asked for, until they go on to other code.
+  const [asked, setAsked] = useState(0);
+  useEffect(() => setAsked(0), [source]);
+  useEffect(() => {
+    if (first) setAsked((line) => (line < first || line > last ? 0 : line));
+  }, [first, last]);
+  useEffect(
+    () =>
+      onShowCode((line) => {
+        setAsked(line);
+        scrollTo(line, true);
+      }),
+    [],
+  );
   /** The innermost element that covers a line. */
   const layerAt = (line: number) =>
     ranges.filter((r) => r.first <= line && r.last >= line).at(-1)?.id ?? "";
@@ -155,11 +168,13 @@ function ScreenCode() {
               key={index}
               data-line={line}
               data-selected={line >= first && line <= last}
+              data-shown={line === asked || undefined}
               data-problem={problems.some((p) => p.line === line) || undefined}
               title={problems.find((p) => p.line === line)?.message}
               onClick={() => {
-                if (getSelection()?.isCollapsed !== false)
-                  select(layerAt(line));
+                if (getSelection()?.isCollapsed === false) return;
+                setAsked(0);
+                select(layerAt(line));
               }}
             >
               <Line number={line} tokens={tokens} />

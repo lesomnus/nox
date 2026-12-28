@@ -876,6 +876,10 @@ p.card-hint.card-hint {
   color: var(--ui-muted);
 }
 
+.diff-table [data-target] {
+  outline: 1px solid var(--ui-action-error-color);
+  outline-offset: -1px;
+}
 .diff-table [data-change][data-current] {
   box-shadow: inset 3px 0 var(--studio-accent);
 }
@@ -1664,6 +1668,11 @@ p.card-hint.card-hint {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: 6px;
+}
+.change-lines {
+  margin: 0;
+  padding: 0 4px 0 18px;
+  overflow-wrap: anywhere;
 }
 .ask > .change {
   padding-top: 4px;

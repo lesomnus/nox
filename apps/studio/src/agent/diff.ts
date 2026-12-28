@@ -62,11 +62,15 @@ export function diffLines(before: string, after: string): DiffLine[] {
   return lines;
 }
 
-/** Keeps a few lines around each change. */
-export function hunksOf(lines: DiffLine[], context = 2): Hunk[] {
+/** Keeps a few lines around each change, and around a line of the new version. */
+export function hunksOf(
+  lines: DiffLine[],
+  context = 2,
+  around?: number,
+): Hunk[] {
   const near = lines.map(() => false);
   lines.forEach((line, index) => {
-    if (line.kind === "same") return;
+    if (line.kind === "same" && (!around || line.after !== around)) return;
     const end = Math.min(lines.length - 1, index + context);
     for (let i = Math.max(0, index - context); i <= end; i++) near[i] = true;
   });

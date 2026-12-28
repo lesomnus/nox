@@ -1,5 +1,6 @@
 import type { Page } from "@playwright/test";
 import { existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { relative } from "node:path";
 import { expect, test, type Studio } from "./studio";
 
 const source = `import { useState } from "react";
@@ -51,7 +52,7 @@ test("a part of a screen becomes a component in a file of its own", async ({
     await page.keyboard.press("Enter");
     await dialog(page).getByLabel("Name").fill("order count");
     await expect(dialog(page)).toContainText(
-      "Creates OrderCount in order-count.tsx.",
+      `Creates OrderCount in ${relative(".", file)}.`,
     );
     await submit(page);
     await expect(dialog(page)).toHaveCount(0);
@@ -277,7 +278,11 @@ test("a step in a file that somebody else put back is not offered", async ({
   const entry = window
     .getByRole("listitem")
     .filter({ hasText: "Set padding on Box" });
-  await expect(entry).toContainText("Cannot be undone: its file was deleted");
+  const reason = entry.getByText("Cannot be undone: its file was deleted");
+  await window.setViewportSize({ width: 700, height: 600 });
+  await expect(reason).toBeVisible();
+  // All of it can be read.
+  expect(await reason.evaluate((e) => e.scrollWidth - e.clientWidth)).toBe(0);
   await expect(
     entry.getByRole("button", { name: "Undo", exact: true }),
   ).toHaveCount(0);
@@ -498,5 +503,87 @@ export default function Screen({ tone = 'calm' }: { tone?: Tone }) {
       "import { Card } from './card.js'\nimport type { Tone } from './profile.js'\n",
     );
     await expect(studio.screen().getByText("calm")).toBeVisible();
+  });
+});
+
+test.describe("in an app with a folder for its components", () => {
+  const part = (name: string) =>
+    `export function ${name}() {\n  return <p>${name}</p>;\n}\n`;
+  const screen = `import { Stack, Text } from "@lesomnus/nox";
+import { Note } from "./parts/note";
+import { Star } from "./parts/star";
+
+export default function Screen() {
+  return (
+    <Stack>
+      <Text>Orders</Text>
+      <Stack gap={8}>
+        <Note />
+        <Star />
+      </Stack>
+    </Stack>
+  );
+}
+`;
+  test.use({
+    types: true,
+    source: screen,
+    files: { "parts/note.tsx": part("Note"), "parts/star.tsx": part("Star") },
+  });
+  test("a new one goes there, or next to the screen", async ({
+    studio,
+    page,
+  }) => {
+    const folder = studio.file.replace("profile.tsx", "");
+    const own = `${relative(".", folder)}/`;
+    await studio.layers().filter({ hasText: "Stack" }).nth(1).click();
+    await page.keyboard.press("Control+/");
+    await page
+      .getByRole("combobox", { name: "Find an action" })
+      .fill("create component");
+    await page.keyboard.press("Enter");
+    await dialog(page).getByLabel("Name").fill("Marks");
+    await expect(dialog(page)).toContainText(
+      `Creates Marks in ${own}parts/marks.tsx.`,
+    );
+    await dialog(page).getByRole("radio", { name: "Next to this one" }).check();
+    await expect(dialog(page)).toContainText(
+      `Creates Marks in ${own}marks.tsx.`,
+    );
+    await dialog(page).getByRole("radio", { name: "With the others" }).check();
+    await submit(page);
+    await expect(dialog(page)).toHaveCount(0);
+    const saved = screen
+      .replace(
+        /import \{ Note[\s\S]*star";/,
+        'import { Marks } from "./parts/marks";',
+      )
+      .replace(/<Stack gap[\s\S]*?<\/Stack>/, "<Marks />");
+    await studio.saved(saved);
+    const file = `${folder}parts/marks.tsx`;
+    expect(readFileSync(file, "utf8"))
+      .toBe(`import { Stack } from "@lesomnus/nox";
+import { Note } from "./note";
+import { Star } from "./star";
+
+export function Marks() {
+  return (
+    <Stack gap={8}>
+      <Note />
+      <Star />
+    </Stack>
+  );
+}
+`);
+    await expect(studio.screen().getByText("Star")).toBeVisible();
+    // What was changed there since comes back with it.
+    const now = readFileSync(file, "utf8").replace("gap={8}", "gap={16}");
+    writeFileSync(file, now);
+    await page.keyboard.press("Control+z");
+    await page
+      .getByRole("button", { name: "Put it back into the screen" })
+      .click();
+    await studio.saved(screen.replace("gap={8}", "gap={16}"));
+    expect(existsSync(file)).toBe(false);
   });
 });

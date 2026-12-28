@@ -11,6 +11,7 @@ use crate::edit::{apply, indent_of, newline, reindent};
 use crate::model::LayerScope;
 use crate::parse::Range;
 use crate::print::is_space;
+use crate::project::{path_from, relative_to};
 
 /// Combines two texts that were made of the same one, or not if they changed the same place.
 pub type Merge<'m> = &'m dyn Fn(&str, &str, &str) -> Option<String>;
@@ -23,6 +24,8 @@ pub struct Extraction<'a> {
     pub id: &'a str,
     pub to: Option<&'a str>,
     pub scope: Option<LayerScope>,
+    /// The file of the component, by its path from the other one.
+    pub module: &'a str,
 }
 
 /// What a component returns, and the rest of its file without the layout.
@@ -109,9 +112,10 @@ impl Engine {
             id,
             to,
             scope,
+            module,
         } = of;
         let made_here = self
-            .extract_file(source, file, name, (id, to), scope)
+            .extract_file(source, file, name, (id, to), Some(module), scope)
             .ok()?;
         if made_here != made {
             return None;
@@ -131,6 +135,7 @@ impl Engine {
             &unindented(&self.document(now, file), last),
         )?;
 
+        let home = path_from(file, &format!("{module}.tsx"));
         let known = used(&was)?;
         let mut imports = Vec::new();
         for name in used(&merged)?.difference(&known) {
@@ -153,8 +158,13 @@ impl Engine {
         };
         for import in imports {
             let alias = import.local.filter(|local| *local != import.name);
+            let is_relative = import.module.starts_with("./") || import.module.starts_with("../");
             let add = CodeAction::AddImport {
-                module: import.module,
+                module: if is_relative {
+                    relative_to(file, &path_from(&home, &import.module))
+                } else {
+                    import.module
+                },
                 name: import.name,
                 alias,
                 type_only: import.type_only,

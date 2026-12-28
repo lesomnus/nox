@@ -1,4 +1,6 @@
 import { componentIn, fileNameFor } from "../palette/templates";
+import { relativeTo, type ProjectComponent } from "../../../../tooling/catalog";
+import { appProject } from "./app";
 import { runOf } from "./arrange";
 import { scopeOf } from "./shared";
 import type { NodeCommand } from "../client/protocol";
@@ -12,10 +14,48 @@ import {
   settleEdits,
 } from "./store";
 
-/** Where a component goes that is made of layers. */
-export type Home = "file" | "here";
+/** Where a component goes that is made of layers: with the others, next to the screen or into it. */
+export type Home = "file" | "near" | "here";
 
 const folderOf = (path: string) => path.slice(0, path.lastIndexOf("/") + 1);
+/**
+ * The folder that most files with components of the app are in, and one of those files. The screens
+ * next to the open one are components as well, but nobody takes them for one.
+ */
+function shelf(components: readonly ProjectComponent[], file: string) {
+  const own = folderOf(file);
+  const files = new Map<string, Set<string>>();
+  for (const { export: name, modules } of components) {
+    const [module] = modules;
+    if (!module?.startsWith("/")) continue;
+    const folder = folderOf(module.slice(1));
+    if (folder === own && name === "default") continue;
+    files.set(folder, (files.get(folder) ?? new Set()).add(module.slice(1)));
+  }
+  let best = { folder: own, like: file };
+  let most = 0;
+  for (const [folder, found] of files) {
+    // Of as many, those next to the screen are the nearest.
+    if (found.size < most || (found.size === most && folder !== own)) continue;
+    most = found.size;
+    best = { folder, like: folder === own ? file : [...found][0] };
+  }
+  return best;
+}
+/** The files that a component could get, the one with the others first. */
+export function placesFor(
+  name: string,
+  file: string,
+  components: readonly ProjectComponent[],
+) {
+  const { folder, like } = shelf(components, file);
+  const near = folderOf(file);
+  return {
+    file: folder + fileFor(name, like),
+    near: folder === near ? undefined : near + fileFor(name, file),
+    folder,
+  };
+}
 /** The name of a component that somebody gave these words, or what is wrong with them. */
 export function componentFor(words: string): {
   name?: string;
@@ -55,7 +95,8 @@ export async function createComponent(
   };
   const mark = getSession().refusalMark;
   const summary = `Create component ${name}`;
-  const own = fileFor(name, file);
+  const places = placesFor(name, file, appProject().components);
+  const path = (home === "near" && places.near) || places.file;
   let done: boolean;
   if (home === "here")
     done = await run(command, { at, follow: "new", summary });
@@ -63,15 +104,14 @@ export async function createComponent(
     // A draft is about files that are there.
     if (isReviewing(state))
       return "Save or discard the draft first, or put the component in this file.";
-    const path = folderOf(file) + own;
+    const module = relativeTo(file, path.replace(/\.tsx$/, ""));
     try {
       const { client, document } = getSession();
       const { source } = await client.call("document.extract", {
         document,
         revision: at,
-        ...{ id, to, name, scope },
+        ...{ id, to, name, module, scope },
       });
-      const module = `./${own.replace(/\.tsx$/, "")}`;
       done = await runCode([{ ...command, module }], summary, at, {
         follow: "new",
         create: { path, source },
@@ -84,6 +124,6 @@ export async function createComponent(
   const refused = getSession().takeRefusals(mark).at(-1);
   const error = refused?.outside ? undefined : refused?.problem;
   if (error?.code === "already_exists")
-    return `${own} exists already and is another one. Choose another name.`;
+    return `${path.slice(folderOf(path).length)} exists already and is another one. Choose another name.`;
   return error?.message ?? "The screen was changed meanwhile. Try again.";
 }
