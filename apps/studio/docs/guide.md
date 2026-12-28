@@ -144,7 +144,7 @@ It does not read Sass and Less.
 - **Tables** — A new Table has a header and rows to start with. Select it or a cell, and use **Table** on the right or in the menu of a right click to add and remove rows and columns. A cell from `/` adds a whole column, so that all rows stay equally long.
 - **Text** — `T` inserts a text, and you can type at once.
 - **Containers** — `F` and then a drag on the canvas makes a Stack, and `R` a Box. A Stack puts its children in a row or a column. A Box is one area with a background or padding.
-- **Reorder** — Drag an element, or press the arrow keys. A line shows where it will be.
+- **Reorder** — Drag an element, or press the arrow keys. A line shows where it will be. Text between elements counts as one of them.
 - **Move into a container** — Drag onto the container and hold still until the bar in the label is full, or hold `Ctrl`. Moving across a container never goes inside.
 - **Group** — `Shift+A` or `Ctrl+G` puts a Stack around the selection. `Ctrl+Shift+G` takes it away again.
 - **Settings** — A Switch does not show its label. **Setting row** is a text with a Switch that has the same label, and when you change one of them, the other follows.
@@ -282,7 +282,7 @@ Preview runs the code of the app. If the screen is connected to a real account, 
 New code runs in the screen, on your computer, and can do what the app can. So Studio reads it first and lists what it newly does, for example **Talks to example.com with fetch** or **Loads left-pad, which is not in package.json**. **Uses nothing new** means that Studio found nothing of that kind.
 
 - **A tick for each address** — If the code talks to a computer that the file did not call before, **Run code** and **Save** stay off until you tick **Let it talk to example.com**. Tick it only if you know why the screen needs that address.
-- **An address worked out at run time** — Studio cannot tell where the code sends something. Choose **Read it first**, or ask the assistant to write the address out.
+- **An address worked out at run time** — Studio cannot tell where the code sends something, or whether a style loads a picture from somewhere. Choose **Read it first**, or ask the assistant to write the address out.
 - **Code that this list cannot read** — A worker or a text runs as code. Studio lists the addresses that it finds in there, and there can be more.
 - **If you are not sure** — Choose **Don't run**, or **Discard**. Nothing has happened until then.
 

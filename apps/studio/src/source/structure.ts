@@ -7,6 +7,7 @@ import {
   isPair,
   type Edited,
   type Element,
+  type Pair,
   type Range,
 } from "./layout";
 import { isCondition } from "./placement";
@@ -119,14 +120,35 @@ export function slotsOf(parent: ts.Node): Slot[] {
   });
 }
 
+const visibleIn = (parent: Pair) =>
+  parent.children.filter((n) => !ts.isJsxText(n) || n.text.trim());
+/** A child that takes a place, and the slot that it is. Text and `{"text"}` are none. */
+export type Spot = Range & { slot?: Slot };
+/** The children that something can come before or after, in order. `Layer.index` counts them. */
+export function spotsOf(parent: ts.Node): Spot[] {
+  if (!isPair(parent)) return [];
+  const slots = new Map(slotsOf(parent).map((slot) => [slot.node, slot]));
+  return visibleIn(parent).flatMap((node): Spot[] => {
+    const slot = slots.get(node);
+    if (slot) return [{ start: slot.start, end: slot.end, slot }];
+    if (ts.isJsxText(node)) {
+      const text = node.getFullText();
+      const start = node.getFullStart() + text.length - text.trimStart().length;
+      return [{ start, end: start + text.trim().length }];
+    }
+    return ts.isJsxExpression(node) &&
+      node.expression &&
+      ts.isStringLiteral(node.expression)
+      ? [{ start: node.getStart(), end: node.end }]
+      : [];
+  });
+}
+
 // Never move a child through an expression or a comment whose ownership is unclear.
 export function reorderableChildren(parent: ts.Node) {
   if (!isPair(parent)) return [];
-  const slots = slotsOf(parent);
-  const visible = parent.children.filter(
-    (n) => !ts.isJsxText(n) || n.text.trim(),
-  );
-  return visible.length === slots.length ? slots : [];
+  const spots = spotsOf(parent);
+  return visibleIn(parent).length === spots.length ? spots : [];
 }
 
 /** The branch of a condition that an element is, with its parentheses, if the other one stays. */
@@ -146,13 +168,22 @@ export function move(
   to: Element,
 ): Edited {
   const group = reorderableChildren(parent);
-  const from = group.findIndex((slot) => slot.element === node);
-  const target = group.findIndex((slot) => slot.element === to);
+  const from = group.findIndex(({ slot }) => slot?.element === node);
+  const target = group.findIndex(({ slot }) => slot?.element === to);
   if (from < 0 || target < 0)
     throw new EditError(
       "not_siblings",
       "Only direct siblings in a container can be reordered.",
     );
+  return exchange(source, group, from, target);
+}
+/** Moves one of these to the place of another. */
+export function exchange(
+  source: string,
+  group: readonly Range[],
+  from: number,
+  target: number,
+): Edited {
   const ordered = [...group];
   ordered.splice(target, 0, ...ordered.splice(from, 1));
   // Whitespace between the siblings stays where it is.

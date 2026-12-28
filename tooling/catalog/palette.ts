@@ -342,6 +342,16 @@ export const layoutPresets: readonly PaletteItem[] = [
     "Media",
   ),
   item(
+    "person",
+    "Avatar and name",
+    "Stack",
+    "Who a row of a table or a list is about",
+    element('direction="row" align="center" gap="sm"'),
+    "Data",
+    `<Avatar name="Mina" />
+<Text>Mina</Text>`,
+  ),
+  item(
     "title",
     "Title",
     "Text",

@@ -98,8 +98,8 @@ export type WireLayer = {
   openingEnd: number;
   depth: number;
   /**
-   * Place among the children of the element around it. A child is an element, or
-   * the braces around code that shows one element or nothing, such as
+   * Place among the children of the element around it. A child is an element, a
+   * text, or the braces around code that shows one element or nothing, such as
    * `{open && <Text />}`, which moves together with its condition. Absent when
    * code decides where the element appears, so it cannot be moved.
    */

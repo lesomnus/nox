@@ -146,7 +146,10 @@ export function artAt(
   );
 }
 /** Element bounds in unscaled CSS pixels from the first frame's top-left corner. */
-export const rectOf = ({ frame, box }: FrameNode): Rect => ({
+export const rectOf = ({
+  frame,
+  box,
+}: Pick<FrameNode, "frame" | "box">): Rect => ({
   ...box,
   x: box.x + frameStart(frame),
 });

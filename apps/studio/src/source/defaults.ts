@@ -137,9 +137,39 @@ function declared(ts: Typescript, name: TS.BindingName, names: Set<string>) {
     if (!ts.isOmittedExpression(element)) declared(ts, element.name, names);
 }
 
+/** How often a function declares each name, in all of its scopes. */
+function namesIn(ts: Typescript, nodes: readonly TS.Node[]) {
+  const names = new Map<string, number>();
+  const visit = (node: TS.Node) => {
+    if (
+      (ts.isVariableDeclaration(node) ||
+        ts.isParameter(node) ||
+        ts.isBindingElement(node) ||
+        ts.isFunctionDeclaration(node) ||
+        ts.isFunctionExpression(node) ||
+        ts.isClassLike(node) ||
+        ts.isTypeParameterDeclaration(node) ||
+        ts.isTypeAliasDeclaration(node) ||
+        ts.isInterfaceDeclaration(node) ||
+        ts.isEnumDeclaration(node)) &&
+      node.name &&
+      ts.isIdentifier(node.name)
+    )
+      names.set(node.name.text, (names.get(node.name.text) ?? 0) + 1);
+    ts.forEachChild(node, visit);
+  };
+  nodes.forEach(visit);
+  return names;
+}
+
+const isNothing = (ts: Typescript, value: TS.Expression) =>
+  value.kind === ts.SyntaxKind.NullKeyword ||
+  (ts.isIdentifier(value) && value.text === "undefined");
+
 /**
- * What a component gives its props if nobody passes them, from its first parameter and from where
- * its body takes the props apart. Undefined for one that only running the code tells.
+ * What a component gives its props if nobody passes them, from its first parameter, from where its
+ * body takes the props apart, and from `props.name ?? value`. Undefined for one that only running
+ * the code tells.
  */
 export function defaultsIn(
   ts: Typescript,
@@ -150,6 +180,8 @@ export function defaultsIn(
   // What has the props, or the rest of them.
   const holders = new Set<string>();
   const own = new Set<string>();
+  // The names of the props without a default there.
+  const locals = new Map<string, string>();
   const read = (pattern: TS.ObjectBindingPattern) => {
     const outside: Known = (it) =>
       own.has(ts.isIdentifier(it) ? it.text : it.expression.getText())
@@ -162,14 +194,12 @@ export function defaultsIn(
         continue;
       }
       const key = nameOf(ts, propertyName ?? name);
+      if (key === undefined) continue;
       const value = initializer && plain(ts, initializer);
-      if (
-        key === undefined ||
-        !value ||
-        value.kind === ts.SyntaxKind.NullKeyword ||
-        (ts.isIdentifier(value) && value.text === "undefined")
-      )
+      if (!value || isNothing(ts, value)) {
+        if (ts.isIdentifier(name)) locals.set(name.text, key);
         continue;
+      }
       found.set(key, constant(ts, value, outside));
     }
   };
@@ -178,13 +208,14 @@ export function defaultsIn(
   if (!first) return found;
   if (ts.isObjectBindingPattern(first)) read(first);
   else if (ts.isIdentifier(first)) holders.add(first.text);
-  if (!body || !ts.isBlock(body)) return found;
-  for (const s of body.statements)
+  if (!body) return found;
+  const statements = ts.isBlock(body) ? body.statements : [];
+  for (const s of statements)
     if (ts.isVariableStatement(s))
       for (const { name } of s.declarationList.declarations)
         declared(ts, name, own);
     else if (ts.isFunctionDeclaration(s) && s.name) own.add(s.name.text);
-  for (const s of body.statements) {
+  for (const s of statements) {
     if (!ts.isVariableStatement(s)) continue;
     for (const { name, initializer } of s.declarationList.declarations) {
       const from = initializer && plain(ts, initializer);
@@ -197,5 +228,40 @@ export function defaultsIn(
         read(name);
     }
   }
-  return found;
+  const names = namesIn(ts, [...parameters, body]);
+  // Another one inside of a callback can have the same name.
+  const isOnce = (name: string) => names.get(name) === 1;
+  const anywhere: Known = (it) =>
+    names.has(ts.isIdentifier(it) ? it.text : it.expression.getText())
+      ? undefined
+      : known(it);
+  const propOf = (node: TS.Expression) => {
+    const it = plain(ts, node);
+    if (ts.isIdentifier(it))
+      return isOnce(it.text) ? locals.get(it.text) : undefined;
+    if (!ts.isPropertyAccessExpression(it) || !ts.isIdentifier(it.name)) return;
+    const from = plain(ts, it.expression);
+    return ts.isIdentifier(from) && holders.has(from.text) && isOnce(from.text)
+      ? it.name.text
+      : undefined;
+  };
+  const instead = new Map<string, Plain | undefined>();
+  const visit = (node: TS.Node) => {
+    ts.forEachChild(node, visit);
+    if (!ts.isBinaryExpression(node)) return;
+    const isNullish =
+      node.operatorToken.kind === ts.SyntaxKind.QuestionQuestionToken;
+    if (!isNullish && node.operatorToken.kind !== ts.SyntaxKind.BarBarToken)
+      return;
+    const name = propOf(node.left);
+    if (name === undefined || found.has(name)) return;
+    if (isNothing(ts, plain(ts, node.right))) return;
+    const value = constant(ts, node.right, anywhere);
+    // `disabled || busy` asks for either of them.
+    if (value === undefined && !isNullish) return;
+    const isOther = instead.has(name) && instead.get(name) !== value;
+    instead.set(name, isOther ? undefined : value);
+  };
+  visit(body);
+  return new Map([...found, ...instead]);
 }
