@@ -10,7 +10,6 @@ import {
   getState,
   mayEdit,
   onSelection,
-  duplicateLayers,
   notify,
   openInsert,
   redo,
@@ -24,6 +23,7 @@ import {
   undo,
 } from "../state/store";
 import {
+  duplicate,
   mod,
   renameSelected,
   selectParent,
@@ -217,7 +217,7 @@ export function handleShortcut(e: KeyboardEvent) {
     if (!state.selected && !selectionArrives()) return;
     // The browser would load the page again.
     if (key === "r" && !e.shiftKey) return later(() => renameSelected());
-    if (key === "d") return later(() => duplicateLayers(getState().selection));
+    if (key === "d") return later(() => duplicate(getState().selection));
     if (e.code === "BracketLeft") return run(() => shiftSelection(-1));
     if (e.code === "BracketRight") return run(() => shiftSelection(1));
     if (e.key === "Backspace") return later(unwrapSelection);
