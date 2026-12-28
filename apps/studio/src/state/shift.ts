@@ -1,15 +1,18 @@
 import type { Layer, NodeCommand } from "../../../../tooling/catalog";
+import { isContent } from "./runs";
 import { openModel } from "./shared";
-import { shiftCommands } from "./arrange";
+import { moveCommands, shiftCommands, textPlaces } from "./arrange";
 import {
   areLoose,
   beforeUndo,
   getSession,
   nameIn,
+  nameOfLayer,
+  notify,
   rollback,
   run,
 } from "./store";
-import { indexOf, siblingsOf } from "./tree";
+import { indexOf, parentOf, siblingsOf } from "./tree";
 
 type Shift = { ids: readonly string[]; revision: string; by: number };
 /** Presses that wait for the move before them. Those of the same layers become one move. */
@@ -51,13 +54,33 @@ function commandsFor(
   const layer = layers[indexOf(layers, ids[0])];
   if (ids.length > 1 || !layer) return shiftCommands(layers, ids, by);
   const siblings = siblingsOf(layers, layer.id);
+  const parent = parentOf(layers, layer.id);
+  const texts = parent ? textPlaces(layers, parent) : [];
+  if (parent && texts.length && layer.index !== undefined) {
+    // A space of its own, as in `{" "}`, is no step.
+    const stops = [...texts, ...siblings.flatMap((l) => l.index ?? [])];
+    stops.sort((a, b) => a - b);
+    const to =
+      stops[stops.indexOf(layer.index) + by] ?? stops.at(by < 0 ? 0 : -1)!;
+    const index = to > layer.index ? to + 1 : to;
+    return moveCommands(layers, ids, { parent: parent.id, index });
+  }
   const group = siblings.filter(
     (l) => l.reorderGroup && l.reorderGroup === layer.reorderGroup,
   );
   const to = group[group.indexOf(layer) + by];
   if (to) return [{ type: "move", id: layer.id, to: to.id }];
   // Comments and code between siblings split them into groups, which a drag also crosses.
-  if (layer.index !== undefined) return shiftCommands(layers, ids, by);
+  if (layer.index !== undefined) {
+    const commands = shiftCommands(layers, ids, by);
+    if (!commands.length && parent && siblings.length === 1)
+      notify(
+        parent.fields.some((f) => isContent(f.name) && f.locked)
+          ? `Code in ${nameOfLayer(parent)} is next to ${nameOfLayer(layer)}. Change their order in the source.`
+          : `${nameOfLayer(layer)} is alone in ${nameOfLayer(parent)}, so there is nothing to change places with.`,
+      );
+    return commands;
+  }
   if (siblings.length > 1) areLoose(ids);
   return [];
 }

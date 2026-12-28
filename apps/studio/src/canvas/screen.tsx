@@ -3,7 +3,7 @@ import { onVersion } from "../client/version";
 import { addressFor, screenOrigin } from "../frame/protocol";
 import { getState, useStudio } from "../state/store";
 import { dom, frameStarts, useMeasured } from "./dom";
-import { adoptActive, leaveScreen, linkEvents } from "./frames";
+import { followFile, adoptActive, leaveScreen, linkEvents } from "./frames";
 import { useFollow } from "./follow";
 import { FrameLink } from "./link";
 import { newHeight } from "./mirror";
@@ -132,6 +132,7 @@ export function Artboard() {
     });
     const forget = onVersion(() => {
       for (const link of [...dom.links, dom.spare]) link?.announced();
+      followFile();
       draw();
     });
     return () => {

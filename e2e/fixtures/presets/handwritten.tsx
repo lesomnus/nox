@@ -679,6 +679,12 @@ export const handwritten: Record<string, () => ReactNode> = {
       <NoxAvatar name="Mina" size={64} />
     </div>
   ),
+  "avatar and name": () => (
+    <div style={row}>
+      <NoxAvatar name="Mina" />
+      <span>Mina</span>
+    </div>
+  ),
   "page transition": () => (
     <PageTransition>
       <span>{long}</span>

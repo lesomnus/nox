@@ -78,6 +78,7 @@ export const words: Readonly<Record<string, string>> = {
   "nox.preset.section-columns":
     "two columns side by side responsive cards dashboard details",
   "nox.preset.avatar": "avatar profile picture photo user circle",
+  "nox.preset.person": "member user people initials profile author",
   "nox.preset.setting-row": "switch toggle option preference label",
   "nox.preset.row": "horizontal hstack inline",
   "nox.preset.column": "vertical vstack",
@@ -127,7 +128,7 @@ export const tagWords: Readonly<Record<string, string>> = {
  */
 export const synonyms: Readonly<Record<string, readonly string[]>> = {
   alert: ["Dialog"],
-  avatar: ["Avatar", "nox.preset.avatar", "Image"],
+  avatar: ["Avatar", "nox.preset.person", "nox.preset.avatar", "Image"],
   badge: ["nox.preset.badge", "LayerItem"],
   card: ["nox.preset.card", "Box", "Section"],
   checkbox: ["Checkbox"],
