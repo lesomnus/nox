@@ -442,10 +442,6 @@ async function changeRule(
     const now = rule.fields.find((f) => f.name === name)?.value;
     return now === undefined ? undefined : String(now);
   };
-  if (was && Object.keys(was).some((name) => was[name] !== saidOf(name))) {
-    getSession().refuse();
-    return false;
-  }
   const commands = Object.entries(values).map(
     ([name, value]): NodeCommand =>
       value === undefined
@@ -456,13 +452,14 @@ async function changeRule(
     Object.entries(values).find(([, value]) => value !== undefined) ??
     Object.entries(values)[0];
   const removes = values[name] === undefined;
+  const summary = `${removes ? "Remove" : "Set"} ${name} ${removes ? "from" : "of"} .${className}`;
+  const sheet = `${document} .${className}`;
+  if (was && Object.keys(was).some((name) => was[name] !== saidOf(name))) {
+    getSession().refuseSheet(sheet, commands, summary);
+    return false;
+  }
   return getSession()
-    .editSheet(
-      document,
-      file.revision,
-      commands,
-      `${removes ? "Remove" : "Set"} ${name} ${removes ? "from" : "of"} .${className}`,
-    )
+    .editSheet(document, file.revision, commands, summary, sheet)
     .then(
       () => true,
       () => false,

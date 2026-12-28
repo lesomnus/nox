@@ -46,6 +46,7 @@ import {
 import {
   besideMove,
   canTakeBack,
+  classWords,
   isTagOnly,
   takeBack,
   whatItTakes,
@@ -432,6 +433,11 @@ function LayerDetails({
   }, [file, change, other]);
   return (
     <>
+      {classWords(other || change).map((words) => (
+        <p key={words} className="card-hint">
+          {words}
+        </p>
+      ))}
       {problem && (
         <p className="card-problem" role="alert">
           {problem}

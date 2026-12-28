@@ -96,8 +96,11 @@ export type Lease = LeaseGrant & {
   delegatedFrom: string | null;
   expiresInMs: number;
 };
-/** What a task may do. A `batch` needs the operations of its commands. `list` and `renumber` need `set`. */
-export type Operation = Exclude<NodeCommand["type"], "list" | "renumber">;
+/** What a task may do. A `batch` needs the operations of its commands. `class`, `list` and `renumber` need `set`. */
+export type Operation = Exclude<
+  NodeCommand["type"],
+  "class" | "list" | "renumber"
+>;
 /** Design commands a task may allow, by their `type`. */
 export const OPERATIONS: Operation[] = [
   "set",
@@ -197,6 +200,8 @@ export type Task = Permissions & {
   summary: string;
   /** All that was asked for, if the summary is only the start of it. */
   request?: string | null;
+  /** What the page told besides about the last thing that was asked for. */
+  context?: string | null;
   actor: string;
   by: Author;
   approver: string;
@@ -587,6 +592,8 @@ export type Operations = {
       summary: string;
       /** All that is asked of an AI session, if the summary is only the start of it. */
       request?: string;
+      /** What the page knows about it and the person did not write. */
+      context?: string;
       actor?: string;
       targets: Target[];
       operations?: Operation[];
@@ -681,7 +688,12 @@ export type Operations = {
    * which then needs no request.
    */
   "task.continue": {
-    params: { task: string; actor: string; request?: string };
+    params: {
+      task: string;
+      actor: string;
+      request?: string;
+      context?: string;
+    };
     result: { task: Task };
   };
   /** Opens a cancelled task again with what still fits. Counts pieces of its diff. */

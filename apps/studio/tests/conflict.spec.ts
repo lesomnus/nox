@@ -21,6 +21,40 @@ test("an edit based on an old file is rejected and explained", async ({
   await expect(page.getByRole("alert")).toHaveCount(0);
 });
 
+test("a refused edit is told until it is dismissed or made again", async ({
+  studio,
+  page,
+}) => {
+  await studio.selectLayer(0);
+  const gap = studio.field("gap");
+  await gap.fill("26");
+  studio.write(external);
+  await expect(page.locator(".source pre")).toContainText("gap={20}");
+  await gap.press("Enter");
+  const alert = page.getByRole("alert");
+  await expect(alert).toContainText("Your change was not saved");
+  await expect(alert.getByRole("listitem")).toHaveText(["Set gap on Stack"]);
+
+  // Another property is saved, and says nothing about whether anyone has read that.
+  await studio.field("padding").fill("32");
+  await studio.field("padding").press("Enter");
+  const next = external.replace("padding={24}", "padding={32}");
+  await studio.saved(next);
+  await studio.button("Undo").click();
+  await studio.saved(external);
+  // Neither does what somebody else saves.
+  await studio.writeOutside(external.replace("Designer", "Developer"));
+  await expect(studio.layers().filter({ hasText: "Developer" })).toHaveCount(1);
+  await expect(alert.getByRole("listitem")).toHaveText(["Set gap on Stack"]);
+
+  await gap.fill("28");
+  await gap.press("Enter");
+  await studio.saved(
+    external.replace("Designer", "Developer").replace("gap={20}", "gap={28}"),
+  );
+  await expect(alert).toHaveCount(0);
+});
+
 test("an external change cancels a drag in progress", async ({
   studio,
   page,

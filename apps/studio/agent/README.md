@@ -79,8 +79,8 @@ Conversations are kept as JSON in `chats` in the state directory, for the last 5
 
 - **The list** — `tidy` is `{ items, more }`. An item has its `kind`, the `layers` with their node IDs, the `property`, what the file `has`, what it could say (`to`), the design `commands` for that, and `look`: `exact`, `changes` or `unsure`, with the difference in `by`. A page sends up to 100, and `more` counts the others.
 - **The rules** — [tidy.ts](tidy.ts) puts the list and what to do with it before the message, and nothing of it is in the system prompt. The agent applies what is exact, prefers the token for what is near, follows a convention of the app that the list does not know, touches nothing else, and ends with the changes in the groups “Exact” and “Changes the look”.
-- **The kinds** — `token`, `property`, `default`, `class`, `wrapper` and `repeat`. `class` is a `style` that a class of the element says as well. That is also the place for a finder that suggests a class the element does not have yet: it needs the declarations that each class stands for, as `declared` of `Context` tells them for style sheets.
-- **An agent elsewhere** gets only the words of the message and not the list.
+- **The kinds** — `token`, `property`, `default`, `class`, `wrapper`, `repeat` and `override`. `class` is a `style` that a class of the element says as well. That is also the place for a finder that suggests a class the element does not have yet: it needs the declarations that each class stands for, as `declared` of `Context` tells them for style sheets.
+- **An agent elsewhere** gets the same list and rules as `context` of `studio_task`, with as many lines as fit into 60 kB. `task.begin` and `task.continue` take it from the page.
 
 ### Endpoints
 

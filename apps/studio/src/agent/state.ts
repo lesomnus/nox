@@ -1,5 +1,6 @@
 import { keepPicture } from "./before";
 import { useSyncExternalStore } from "react";
+import { tidyContext } from "../../agent/tidy";
 import { tidyFor } from "./tidy";
 import {
   askForMore,
@@ -209,6 +210,12 @@ export async function sendAsk(text: string) {
   await submit({ prompt, mentions: [], pictures: [] }, () => {
     if (state.ask && !state.ask.text) setAsk({ text: prompt });
   });
+}
+/** Asks to tidy up, on the canvas or, for an agent elsewhere, in the panel. */
+export function askToTidy(prompt: string) {
+  openAsk();
+  if (!state.external) return sendAsk(prompt);
+  return submit({ prompt, mentions: [], pictures: [] }, () => {});
 }
 /** Whether the box shows what the banner of a task would say. */
 export function useAskShows(id: string | undefined) {
@@ -814,12 +821,16 @@ export async function send(
         m.kind === "file" ? m.path : `${m.label ?? m.name} (${m.node})`,
       );
       const summary = [prompt, points.join(", ")].filter(Boolean).join(" — ");
+      const context = extras.tidy && tidyContext(extras.tidy);
       const waits = reviewed(client, external);
       if (waits) {
         await settleEdits();
-        await askForMore(client, waits, summary);
+        await askForMore(client, waits, summary, context);
       } else
-        await delegateTask(client, { summary, actor: external, scope: wide });
+        await delegateTask(client, {
+          ...{ summary, context },
+          ...{ actor: external, scope: wide },
+        });
     } else if (chat) await chat.send(prompt, wide, extras);
     else {
       const typing = document.activeElement?.id === composer;

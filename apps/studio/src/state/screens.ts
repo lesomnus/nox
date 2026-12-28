@@ -176,7 +176,9 @@ async function change(
   const next = shown ?? edit.getState();
   const inside = target && openedIn(next, target);
   const held = leaveWaiting();
-  const problem = before.getState().error ?? before.getState().conflict;
+  const { error, conflict, refused } = before.getState();
+  const problem = error ?? conflict;
+  const mark = before.refusalMark;
   remember(path, inside);
   leavePreview();
   connect(edit);
@@ -185,7 +187,14 @@ async function change(
   replaceScreen(next, inside);
   selectAgain(target);
   // It was about the screen before, and nobody has seen it yet.
-  if (problem) notify(problem.message, "error");
+  if (problem)
+    notify(
+      [
+        ...(refused.length ? [`${refused.join("; ")}.`] : []),
+        problem.message,
+      ].join(" "),
+      "error",
+    );
   const file = nameOf(before.getState().model.file);
   if (dropped && !problem)
     notify(
@@ -198,8 +207,7 @@ async function change(
       `Somebody else is editing ${file}. What you changed there is saved when that is done.`,
     );
   void before.settled().then(() => {
-    const { error, conflict } = before.getState();
-    const failed = error ?? conflict;
+    const failed = before.takeRefusals(mark).at(-1)?.problem;
     if (failed)
       notify(
         `Your change of ${file} was not saved: ${failed.message}`,
