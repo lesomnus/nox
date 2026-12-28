@@ -135,14 +135,15 @@ export function drillInto(press: Press) {
     if (!direct) return;
   }
   // Nothing is nested deeper. Literal text can be edited in place.
-  const text = () => {
+  const text = ([id]: readonly string[]) => {
     const field = textFieldAt(press, node, id);
     if (field) editText(id, field);
   };
   const layer = layerById(state, id);
   const shared = layer?.fields.some((f) => isContent(f.name) && f.unlock);
-  if (shared && !isStill(state)) void consented([id], false, text);
-  else text();
+  if (shared && !isStill(state))
+    void consented([id], false, "Edit the text", text);
+  else text([id]);
 }
 
 const texts = ["content", "label", "title", "placeholder", "alt"];
@@ -201,7 +202,7 @@ export function enterSelection() {
   if (selectChildren()) return;
   const { selected: id, instance } = getState();
   if (!id) return;
-  const type = () => {
+  const type = ([id]: readonly string[]) => {
     const [field] = textFields(id);
     if (!field) return void editComponent(id);
     // Nobody could see what they type.
@@ -212,8 +213,8 @@ export function enterSelection() {
   const shared = layerById(getState(), id)?.fields.some(
     (f) => isContent(f.name) && f.unlock,
   );
-  if (shared) void consented([id], false, type);
-  else type();
+  if (shared) void consented([id], false, "Edit the text", type);
+  else type([id]);
 }
 /** Type into a layer. The property defaults to the first text it has. */
 export function editText(id: string, name = textFields(id)[0]?.name) {

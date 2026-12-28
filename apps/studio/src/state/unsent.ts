@@ -2,7 +2,14 @@
 // back, which must not lose them.
 import type { Missed } from "../client";
 import { onlyValues, type UnsentEdit } from "../client/session";
-import { getSession, getState, nameOf, notify } from "./store";
+import {
+  getSession,
+  getState,
+  leftBehind,
+  nameOf,
+  notify,
+  waitingCount,
+} from "./store";
 
 const KEY = "nox-studio-unsent";
 type Unsent = {
@@ -16,6 +23,10 @@ let kept: Unsent | undefined;
 
 /** Keeps them over a reload of this window, also if it loads again before all of them are saved. */
 export function watchUnsent() {
+  // What waits for another window is only here. The browser asks before that is lost.
+  addEventListener("beforeunload", (e) => {
+    if (waitingCount() || leftBehind()) e.preventDefault();
+  });
   addEventListener("pagehide", () => {
     const session = getSession();
     const edits = [...(kept?.edits ?? []), ...session.unsent()].map((e) =>

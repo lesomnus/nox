@@ -245,27 +245,30 @@ const touched = (commands: readonly NodeCommand[]) =>
   commands.flatMap((c) => ("id" in c && c.id !== ROOT ? [c.id] : []));
 
 function addRow(table: Table, above: boolean) {
+  const { revision } = getState().model;
   if (table.problem === SPANS) return void notify(SPANS);
   const place = rowPlace(potentialLayers(), table, above);
   if (!place) return;
   const { parent, index } = place;
   const name = own(table.layer) === "table" ? "tr" : "TableRow";
-  return consented([parent.id], false, () =>
+  return consented([parent.id], false, "Add row", () =>
     run(
       { type: "insert", id: parent.id, name, index },
-      { follow: "new", summary: "Add row" },
+      { at: revision, follow: "new", summary: "Add row" },
     ),
   );
 }
 function addColumn(table: Table, at: number) {
+  const { revision } = getState().model;
   if (table.problem) return void notify(table.problem);
   const commands = columnCommands(table, at);
-  return consented(touched(commands), false, () =>
-    run(commands, { summary: "Add column" }),
+  return consented(touched(commands), false, "Add column", () =>
+    run(commands, { at: revision, summary: "Add column" }),
   );
 }
 function removeColumn(table: Table) {
   const { problem, cell, row, width } = table;
+  const { revision } = getState().model;
   if (!cell || !row) return;
   if (problem) return void notify(problem);
   if (width < 2)
@@ -273,8 +276,9 @@ function removeColumn(table: Table) {
   const commands = columnRemoval(table, cell.start);
   const place = row.cells.indexOf(cell);
   const next = row.cells[place + 1] ?? row.cells[place - 1];
-  return consented(touched(commands), true, () =>
+  return consented(touched(commands), true, "Remove column", () =>
     run(commands, {
+      at: revision,
       ...(next && { follow: [next.layer.id] }),
       summary: "Remove column",
     }),
@@ -317,7 +321,7 @@ export function meansColumn(layers: Layers, parent: Layer, name: string) {
 }
 /** Adds what has to fit the rest of a table, or returns nothing for anything else. */
 export function insertPart(parent: string, name: string, index?: number) {
-  const { layers } = getState().model;
+  const { layers, revision } = getState().model;
   const layer = layers.find((l) => l.id === parent);
   if (!layer) return;
   const column = meansColumn(layers, layer, name);
@@ -339,7 +343,7 @@ export function insertPart(parent: string, name: string, index?: number) {
     { length: width },
     (_, i) => `    <TableHead>Column ${i + 1}</TableHead>`,
   );
-  return consented([parent], false, () =>
+  return consented([parent], false, "Add header", () =>
     run(
       part === "thead" || !width
         ? { type: "insert", id: parent, name, index: at }
@@ -349,7 +353,7 @@ export function insertPart(parent: string, name: string, index?: number) {
             source: `<TableHeader>\n  <TableRow>\n${titles.join("\n")}\n  </TableRow>\n</TableHeader>`,
             index: at,
           },
-      { follow: "new", summary: "Add header" },
+      { at: revision, follow: "new", summary: "Add header" },
     ),
   );
 }
