@@ -3,7 +3,7 @@
 //! Requests, disk notifications and timers all take the same lock. That is what orders events,
 //! serializes writes, and makes a lease check and the write it guards one step.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::PathBuf;
 use std::sync::mpsc::{Sender, channel};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
@@ -129,6 +129,8 @@ pub(crate) struct Core {
     pub sessions: Sessions,
     pub replays: Replays,
     pub documents: Documents,
+    /// The read-only documents that a person wants to save all the same, with the session.
+    pub overwrites: BTreeSet<(String, String)>,
     pub leases: Leases,
     pub tasks: Tasks,
     pub history: History,
@@ -206,6 +208,7 @@ impl Studio {
                 history: History::default(),
                 kept: Kept::new(&settings.state_dir),
                 owners: BTreeMap::new(),
+                overwrites: BTreeSet::new(),
                 restored: false,
                 reports: Reports::default(),
                 selections: Selections::default(),
@@ -631,6 +634,7 @@ impl Core {
             Request::CatalogReload(_) => self.reload_catalog(actor),
             Request::DocumentOpen(p) => self.open_document(&p.path),
             Request::DocumentCreate(p) => self.create_document(actor, &p),
+            Request::DocumentOverwrite(p) => self.allow_overwrite(actor, &p),
             Request::DocumentRead(p) => self.read_document(&p.document),
             Request::DocumentPreview(p) => self.preview_document(&p),
             Request::DocumentExtract(p) => self.extract(actor, &p),
@@ -737,6 +741,7 @@ impl Core {
                 after: params.source,
             }],
             json!({ "kind": "save", "session": actor.id }),
+            actor,
         )?;
         let entry = history::Entry::new(
             "Save".into(),

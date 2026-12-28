@@ -2,6 +2,8 @@ import { existsSync, globSync, readdirSync, readFileSync } from "node:fs";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { posix, resolve, sep } from "node:path";
 import type { StudioClient } from "../src/client/client";
+import { StudioError } from "../src/client/protocol";
+import { isAway, type Unopened } from "../src/client/unopened";
 import { formatted } from "./format";
 import type { WorkingFiles } from "./preview";
 import { isOwnPage } from "./proxy";
@@ -34,25 +36,31 @@ const readText = (path: string) => {
 
 /** The screens this server offers. Every window opens its own, and several can be open at once. */
 export class Screens {
+  /** The one that was opened last. A new window starts with it. */
+  latest: string | undefined;
+  /** Why the screen that somebody chose is not the first one. The first window tells about it. */
+  private unopened: Unopened | undefined;
+
   private constructor(
     private client: StudioClient,
     private files: WorkingFiles,
     private root: string,
     private patterns: readonly string[],
-    private initial: string,
-    /** The one that was opened last. A new window starts with it. */
-    public latest: string,
+    /** The one that somebody chose for the start. */
+    private initial: string | undefined,
   ) {}
 
+  /** Nothing about the files keeps Studio from starting. Without any screen, `latest` is undefined. */
   static async open(
     client: StudioClient,
     files: WorkingFiles,
     root: string,
-    path: string,
+    path: string | undefined,
     patterns: readonly string[],
   ) {
-    const first = await files.open(path);
-    return new Screens(client, files, root, patterns, first, first);
+    const screens = new Screens(client, files, root, patterns, path);
+    screens.unopened = (await screens.openAny(path)).problem;
+    return screens;
   }
 
   /** Whether somebody said that a file is a screen, and not only that it could be one. */
@@ -65,7 +73,8 @@ export class Screens {
 
   private list() {
     const files = findScreens(this.root, this.patterns);
-    return [...new Set([this.initial, ...files, this.latest])];
+    const own = [this.initial, ...files, this.latest];
+    return [...new Set(own.filter((path) => path !== undefined))];
   }
 
   /** Which files are gone. One with the same text that nobody opened is taken for the new name. */
@@ -102,31 +111,92 @@ export class Screens {
     // The edit server refuses paths outside the workspace and files that are not TSX.
     const { document } = await this.client.call("document.open", { path });
     if (!document.path.endsWith(".tsx"))
-      throw new Error("Only TSX files can be a screen.");
+      throw new StudioError("not_a_screen", "Only TSX files can be a screen.");
     const { files } = await this.client.call("workspace.list", {});
     const problem = files.find((f) => f.path === document.path)?.problem;
-    if (problem) throw new Error(problem);
+    if (problem) throw new StudioError("not_a_screen", problem);
     return (this.latest = await this.files.open(document.path));
   }
 
+  /** The files that can be a screen as far as anybody can tell, with the most likely ones first. */
+  private async likely() {
+    const { files } = await this.client.call("workspace.list", {});
+    const known = new Map(files.map((file) => [file.path, file]));
+    const good = this.list().filter((path) => !known.get(path)?.problem);
+    const isScreen = (path: string) => !!known.get(path)?.screen;
+    return [
+      ...good.filter(isScreen),
+      ...good.filter((path) => !isScreen(path)),
+    ];
+  }
+
   /**
-   * `GET` lists the screens. With `?of=<path>&of=…` it also tells which of those files are gone. `POST {path}` opens any TSX file the edit server accepts, for the window
-   * that asks. The answer has its path and its first version.
+   * Opens a file, or else another one, and tells why the first did not open. It fails only if the
+   * edit server does not answer. `others` come before what the project has, and those in `not` did
+   * not work for the window that asks.
+   */
+  private async openAny(
+    path: string | undefined,
+    others: readonly string[] = [],
+    not: readonly string[] = [],
+  ): Promise<{ current?: string; problem?: Unopened }> {
+    let problem: Unopened | undefined;
+    const tried = new Set(not);
+    const attempt = async (path: string | undefined) => {
+      if (path === undefined || tried.has(path)) return undefined;
+      tried.add(path);
+      try {
+        return await this.open(path);
+      } catch (e) {
+        const { code = "failed", message } = e as Partial<StudioError>;
+        if (isAway(code)) throw e;
+        problem ??= {
+          path,
+          code,
+          message: message || "This file cannot be opened.",
+        };
+        return undefined;
+      }
+    };
+    const wanted = path ?? this.latest;
+    const first = await attempt(wanted);
+    if (first) return { current: first };
+    // Only what somebody had open is worth a word.
+    const about = problem;
+    if (about?.code === "document_missing") {
+      const { renamed } = await this.whereAre([about.path]);
+      const current = await attempt(renamed[about.path]);
+      if (current) return { current, problem: { ...about, renamed: current } };
+    }
+    for (const next of [this.latest, ...others, ...(await this.likely())]) {
+      const current = await attempt(next);
+      if (current) return { current, problem: about };
+    }
+    this.latest = undefined;
+    return { problem: about };
+  }
+
+  /**
+   * `GET` lists the screens. With `?of=<path>&of=…` it also tells which of those files are gone.
+   * `POST {path}` opens any TSX file the edit server accepts, for the window that asks. The answer
+   * has its path and its first version. With `instead`, a list of other paths, it opens one of
+   * those or of the project if the first does not open, and `problem` says why. There is no
+   * `current` if the project has no screen.
    */
   async handle(req: IncomingMessage, res: ServerResponse) {
+    const answer = (status: number, body: object) =>
+      void res
+        .writeHead(status, { "content-type": "application/json" })
+        .end(JSON.stringify(body));
     if (req.method === "GET") {
       const { searchParams } = new URL(req.url ?? "", "http://studio");
-      const answer = {
+      return answer(200, {
         current: this.latest,
         screens: this.list(),
         ...(await this.whereAre(searchParams.getAll("of").slice(0, 50)).catch(
           () => ({}),
         )),
-      };
-      res
-        .writeHead(200, { "content-type": "application/json" })
-        .end(JSON.stringify(answer));
-      return;
+      });
     }
     if (
       req.method !== "POST" ||
@@ -137,17 +207,34 @@ export class Screens {
       return;
     }
     try {
-      const { path } = await readBody(req, 4096);
-      if (typeof path !== "string") throw new Error("Invalid request");
-      const current = await this.open(path);
-      const version = this.files.version(current, null);
-      res
-        .writeHead(200, { "content-type": "application/json" })
-        .end(JSON.stringify({ current, version }));
+      const { path, instead, not = [] } = await readBody(req, 16_384);
+      const isPaths = (value: unknown): value is string[] =>
+        Array.isArray(value) && value.every((p) => typeof p === "string");
+      if (instead === undefined && typeof path === "string") {
+        const current = await this.open(path);
+        const version = this.files.version(current, null);
+        return answer(200, { current, version });
+      }
+      if (
+        !isPaths(instead) ||
+        !isPaths(not) ||
+        !(path === undefined || typeof path === "string")
+      )
+        throw new Error("Invalid request");
+      const { current, problem } = await this.openAny(path, instead, not);
+      const said = problem ?? (path === undefined ? this.unopened : undefined);
+      this.unopened = undefined;
+      answer(200, {
+        current,
+        version: current && this.files.version(current, null),
+        problem: said,
+      });
     } catch (e) {
-      res
-        .writeHead(400)
-        .end(e instanceof Error ? e.message : "This file cannot be opened.");
+      const { code = "failed", message } = e as Partial<StudioError>;
+      answer(isAway(code) ? 503 : 400, {
+        code,
+        message: message || "This file cannot be opened.",
+      });
     }
   }
 }

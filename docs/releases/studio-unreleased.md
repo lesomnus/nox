@@ -52,3 +52,6 @@ What comes after the last tag. Move it into the notes of the next version.
 - A component of the same file takes something inside as soon as its source has `children`. Before, it could land next to the component while Studio still read the types of the app.
 - A mark says so if a layer is in another place and different too, and every mark of a removed layer opens its change. A layer with another tag, such as `h4` for `h3`, has one mark that takes back all of it. Imports that nothing needs any more go too.
 - A class that the assistant uses has its Tailwind CSS on the canvas and in the assistant's pictures also when the frame was still loading at that moment (experimental setting).
+- Studio opens although the file that was open last was deleted, moved or cannot be shown. It says why once and shows another screen. A project without a component gets a start page with its files and "New screen", and without a configuration the first file that exports a component is the first screen.
+- After a file is deleted, the header and undo say so, and no longer that you can edit it or that it was saved outside Studio.
+- A read-only file is no longer replaced without a word. Studio refuses, and "Save anyway" is there for you and never for an agent. The file stays read-only.

@@ -578,7 +578,7 @@ impl Core {
             _ => false,
         };
         let origin = json!({ "kind": kind, "session": actor.id, "entry": name });
-        if let Err(failure) = self.write(changes, origin) {
+        if let Err(failure) = self.write(changes, origin, actor) {
             if let (Some(file), true) = (&created, there) {
                 self.take_file(file, &actor.id);
             }

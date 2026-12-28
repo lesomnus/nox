@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import type { Candidate } from "../client";
+import type { Candidate, StudioClient } from "../client";
 import { Glyph } from "../icons";
 import { Finder, type Finding } from "../palette/finder";
 import { getSession, nameOf, setState, useStudio } from "../state/store";
@@ -17,6 +17,35 @@ const folderOf = (path: string) => path.slice(0, path.lastIndexOf("/") + 1);
 export function OpenDialog() {
   const open = useStudio((s) => s.dialog === "open");
   const file = useStudio((s) => s.model.file);
+  return (
+    <FileFinder
+      open={open}
+      file={file}
+      client={getSession().client}
+      openScreen={openScreen}
+      onNew={() => setState({ dialog: "new" })}
+      onClose={() => setState({ dialog: undefined })}
+    />
+  );
+}
+
+/** The same without an open screen. */
+export function FileFinder({
+  open,
+  file,
+  client,
+  openScreen,
+  onNew,
+  onClose: close,
+}: {
+  open: boolean;
+  /** The one that is open now. */
+  file?: string;
+  client: StudioClient;
+  openScreen: (path: string) => Promise<unknown>;
+  onNew: () => void;
+  onClose: () => void;
+}) {
   const [listing, setListing] = useState<Listing>();
   const [problem, setProblem] = useState<string>();
   const [opening, setOpening] = useState<string>();
@@ -25,14 +54,13 @@ export function OpenDialog() {
     let active = true;
     setProblem(undefined);
     // The files of the last time are there at once, and are most likely still right.
-    getSession()
-      .client.call("workspace.list", {})
+    client
+      .call("workspace.list", {})
       .then((next) => active && setListing(next))
       .catch((e: Error) => active && setProblem(e.message));
     return () => void (active = false);
-  }, [open]);
+  }, [open, client]);
 
-  const close = () => setState({ dialog: undefined });
   async function go(path: string) {
     if (opening) return;
     if (path === file) return close();
@@ -57,7 +85,7 @@ export function OpenDialog() {
     icon: <Glyph name="add" size={14} />,
     detail: "Start from a template",
     pinned: true,
-    run: () => setState({ dialog: "new" }),
+    run: onNew,
   };
   const find = (query: string): Finding[] => {
     const found = findFiles(query);
