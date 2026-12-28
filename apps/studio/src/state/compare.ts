@@ -344,7 +344,7 @@ function textsBefore(a: Tree, stays: (b: Tree) => boolean) {
   );
   const isHere = (t: Tree) =>
     (t.twin ? [t] : keptIn(t)).some((k) => stays(k.twin!));
-  const last = earlier.findLastIndex(isHere);
+  const last = earlier.map(isHere).lastIndexOf(true);
   const from = last < 0 ? 0 : earlier[last].layer.index! + 1;
   return own - from - (earlier.length - 1 - last);
 }
@@ -353,7 +353,8 @@ function textsAtEnd({ fields }: Layer) {
   const parts = fields.filter((f) => /^content\.\d+$/.test(f.name));
   if (!parts.length)
     return fields.some((f) => f.name === "content" && f.value) ? 1 : 0;
-  return parts.length - 1 - parts.findLastIndex((f) => f.value === undefined);
+  const isText = parts.map((f) => f.value !== undefined);
+  return parts.length - 1 - isText.lastIndexOf(false);
 }
 /** The place behind so many texts, or behind those that are left of them. */
 function afterTexts(
