@@ -31,6 +31,12 @@ import {
 } from "../../../../tooling/catalog";
 import { lastOf } from "./array";
 import {
+  changeClasses,
+  isClassName,
+  splitClassList,
+  type ClassChange,
+} from "./classes";
+import {
   addAttribute,
   addText,
   attributeName,
@@ -1260,6 +1266,23 @@ export function inspect(
       if (structure && partsOf(spec, structure).some(hasLock))
         throw refuse("locked_property");
       return removeAttribute(node, tag, attr);
+    },
+    /** Changes some classes and leaves the others. Code that chooses between classes is not touched. */
+    classes(id: string, change: ClassChange, scope?: LayerScope): Edited {
+      const { field, attr } = property(id, "className", scope);
+      if (![change.add ?? [], change.remove ?? []].flat().every(isClassName))
+        throw new EditError(
+          "invalid_value",
+          "This value is not allowed for the property.",
+        );
+      const text = attr ? field?.value : "";
+      if (typeof text !== "string") throw refuse("locked_property");
+      const now = splitClassList(text);
+      const next = changeClasses(now, change);
+      if (next.join(" ") === now.join(" ")) return unchanged(source);
+      return next.length
+        ? operations.set(id, "className", next.join(" "), { scope })
+        : operations.unset(id, "className", { scope });
     },
     list(
       id: string,

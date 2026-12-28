@@ -139,7 +139,7 @@ pub fn list() -> Vec<Value> {
         tool(
             "studio_edit",
             "Edit a screen",
-            "Changes one file of your task with design commands (set, unset, list, insert, move, reparent, wrap, duplicate, remove, extract, expose) and code commands (add_state, add_function, insert_jsx, set_attribute and others). The draft changes, not the file on disk. Returns what changed by symbol, the new revision, the layers that changed or are new, the node IDs that are others now, and `type_errors` if the code does not fit the types of the app. If a command is refused, `details.index` names it and nothing changes. Sending the same call again after a lost answer does not apply it twice.",
+            "Changes one file of your task with design commands (set, unset, class, list, insert, move, reparent, wrap, duplicate, remove, extract, expose) and code commands (add_state, add_function, insert_jsx, set_attribute and others). The draft changes, not the file on disk. Returns what changed by symbol, the new revision, the layers that changed or are new, the node IDs that are others now, and `type_errors` if the code does not fit the types of the app. If a command is refused, `details.index` names it and nothing changes. Sending the same call again after a lost answer does not apply it twice.",
             edit,
             json!({ "required": ["path", "revision", "commands"] }),
         ),
@@ -246,7 +246,7 @@ const OPERATIONS: [&str; 13] = [
     "expose",
 ];
 /// Design commands that need the permission for `set`.
-const WITH_SET: [&str; 2] = ["list", "renumber"];
+const WITH_SET: [&str; 3] = ["class", "list", "renumber"];
 const CODE: [&str; 11] = [
     "set_attribute",
     "insert_jsx",
@@ -275,6 +275,8 @@ const UNTOLD: [&str; 5] = [
 fn command() -> Value {
     let types: Vec<_> = OPERATIONS.iter().chain(&WITH_SET).chain(&CODE).collect();
     let text = |what: &str| json!({ "type": "string", "description": what });
+    let names =
+        |what: &str| json!({ "type": "array", "items": { "type": "string" }, "description": what });
     json!({
         "type": "object",
         "properties": {
@@ -283,6 +285,8 @@ fn command() -> Value {
             "name": text("Property (set, unset, list), which is a CSS property such as border-radius in a CSS Module, component or preset (insert, wrap), component or HTML tag (retag), the new component (extract), the property with the value, or children (expose), attribute (set_attribute), state variable (add_state), or exported name (add_import, remove_import)."),
             "value": { "type": ["string", "number", "boolean", "array", "object"], "description": "set: the new value. An array or object for a property that takes one: `below` ([{ \"width\": 480, \"direction\": \"column\" }]), `columns` and `rows` ([\"1fr\", 200]) or `style` of an HTML element. list with op insert: the new item." },
             "path": { "type": "array", "items": { "type": ["string", "integer"] }, "description": "set, unset, list: the way to a part of the property. [0, \"direction\"] of `below` is the direction in its first rule, [1] of `columns` the second track, [\"padding\"] of `style` one style." },
+            "add": names("class: classes to add to `className`, one per item. They take the place of the first removed one, or go to the end."),
+            "remove": names("class: classes to take away. Those that are not named here stay as they are."),
             "op": { "enum": ["insert", "remove", "move"], "description": "list: add, remove or move a rule of `below`, a track or another item." },
             "scope": { "enum": ["template", "definition"], "description": "Allows a design command to change every copy of the element. Only for a layer that has a `scope`: the same one." },
             "to": { "type": ["string", "integer"], "description": "move: the sibling whose place the node takes. wrap, extract: the last of several siblings that go in. list with op move: the new place of the item." },

@@ -453,10 +453,16 @@ describe.skipIf(process.env.NOX_SKIP_STUDIO_SERVER)("edit session", () => {
     // An edit of what the save changed would overwrite it.
     const stale = await failure(edit.set("n3", "content", "Five", { at }));
     expect(stale.code).toBe("revision_conflict");
-    // Everything else is as it was.
+    expect(edit.getState().refused).toHaveLength(2);
+    // Everything else is as it was. Setting the gap again settles that one only.
     await edit.set("n0", "gap", 9, { at });
-    expect(edit.getState().conflict).toBeNull();
     expect(read()).toBe(external.replace("gap={8}", "gap={9}"));
+    expect(edit.getState().conflict).toMatchObject({ code: stale.code });
+    expect(edit.getState().refused).toHaveLength(1);
+    await edit.undo();
+    expect(edit.getState().refused).toHaveLength(1);
+    await edit.set("n3", "content", "Six");
+    expect(edit.getState()).toMatchObject({ conflict: null, refused: [] });
   });
 
   it("moves an edit to what somebody else saved a moment before", async () => {
@@ -502,6 +508,122 @@ describe.skipIf(process.env.NOX_SKIP_STUDIO_SERVER)("edit session", () => {
         "revision_conflict",
       );
     expect(read()).toBe(after);
+  });
+
+  describe("classes", () => {
+    const HTML = `export default function Screen() {
+  return (
+    <main className="flex p-4">
+      <h1 className="text-sm">Title</h1>
+    </main>
+  );
+}
+`;
+    const change = (id: string, add: string[], remove: string[] = []) => ({
+      ...{ type: "class" as const, id },
+      ...{ add, remove },
+    });
+    const list = () => /<h1 className="([^"]*)"/.exec(read())?.[1];
+    beforeEach(() => writeFileSync(join(root, file), HTML));
+
+    it("keep what others added since the version of an edit", async () => {
+      const edit = await open();
+      const other = await open();
+      const { revision: at } = edit.getState();
+      await other.apply(change("h1", ["shadow-md", "italic"]));
+      await until(() => edit.getState().revision !== at);
+      await edit.apply(change("h1", ["opacity-50"]), { at });
+      expect(list()).toBe("text-sm shadow-md italic opacity-50");
+      // Both replace the same one, and nobody knows whose is meant.
+      await other.apply(change("h1", ["text-lg"], ["text-sm"]));
+      const { code } = await failure(
+        edit.apply(change("h1", ["text-xl"], ["text-sm"]), { at }),
+      );
+      expect(code).toBe("revision_conflict");
+      expect(list()).toBe("text-lg shadow-md italic opacity-50");
+    });
+
+    it("conflict with new ones that say the same", async () => {
+      const edit = await open();
+      edit.clash = (one, more) =>
+        one.some((a) => more.some((b) => a.slice(0, 3) === b.slice(0, 3)));
+      const other = await open();
+      const { revision: at } = edit.getState();
+      await other.apply(change("h1", ["mt-2"]));
+      await until(() => edit.getState().revision !== at);
+      const { code } = await failure(
+        edit.apply(change("h1", ["mt-4"]), { at }),
+      );
+      expect(code).toBe("revision_conflict");
+      await edit.apply(change("h1", ["mb-4"]), { at });
+      expect(list()).toBe("text-sm mt-2 mb-4");
+    });
+
+    it("go on from a version that only the screen has shown", async () => {
+      const other = await open();
+      const shown = await other.apply(change("h1", ["shadow-md"]));
+      const { model } = other.getState();
+      await other.apply(change("h1", ["italic"]));
+      await until(() => list() === "text-sm shadow-md italic");
+      const late = await open();
+      const { code } = await failure(
+        late.apply(change("h1", ["opacity-50"]), { at: shown.revision }),
+      );
+      expect(code).toBe("revision_conflict");
+      late.seen = (revision) =>
+        revision === shown.revision ? model : undefined;
+      await late.apply(change("h1", ["opacity-50"]), { at: shown.revision });
+      expect(list()).toBe("text-sm shadow-md italic opacity-50");
+    });
+
+    it("tell a page with an older version what it does not have", async () => {
+      const edit = await open();
+      const { revision } = edit.getState();
+      const first = change("h1", ["shadow-md"]);
+      const second = change("h1", ["opacity-50"]);
+      const one = edit.apply(first);
+      const two = edit.apply(second);
+      expect(edit.ahead(revision)).toEqual([first, second]);
+      const { revision: middle } = await one;
+      await two;
+      // The screen shows both, and the page can still have the version before.
+      edit.renderSucceeded(edit.getState().revision);
+      expect(edit.getState().overlay).toEqual([]);
+      expect(edit.ahead(revision)).toEqual([first, second]);
+      expect(edit.ahead(middle)).toEqual([second]);
+      expect(edit.ahead(edit.getState().revision)).toEqual([]);
+      await edit.undo();
+      expect(edit.ahead(edit.getState().revision)).toEqual([]);
+      expect(list()).toBe("text-sm shadow-md");
+    });
+
+    it("take the place of those of an earlier position in a drag", async () => {
+      const edit = await open();
+      const { revision } = edit.getState();
+      const gesture = edit.gesture();
+      gesture.update(change("h0", ["p-5"], ["p-4"]));
+      await until(() => edit.getState().revision !== revision);
+      const middle = edit.getState().revision;
+      gesture.update(change("h0", ["p-6"], ["p-4"]));
+      // The draft on the screen has the first position already.
+      expect(edit.ahead(middle)).toEqual([
+        change("h0", ["p-6"], ["p-4", "p-5"]),
+      ]);
+      await gesture.commit();
+      expect(read()).toBe(HTML.replace("p-4", "p-6"));
+      await edit.undo();
+      expect(read()).toBe(HTML);
+    });
+
+    it("make no version without a change", async () => {
+      const edit = await open();
+      const { revision } = edit.getState();
+      const entries = edit.client.state!.history.entries.length;
+      await edit.apply(change("h1", ["text-sm"], ["gone"]));
+      expect(edit.getState().revision).toBe(revision);
+      expect(edit.client.state!.history.entries).toHaveLength(entries);
+      expect(read()).toBe(HTML);
+    });
   });
 
   it("removes a layer once, however often it is asked to", async () => {

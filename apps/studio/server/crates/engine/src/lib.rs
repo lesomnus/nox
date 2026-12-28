@@ -7,6 +7,7 @@
 mod attribute;
 mod catalog;
 mod circle;
+mod classes;
 mod code;
 mod content;
 mod css;

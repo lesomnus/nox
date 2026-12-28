@@ -33,6 +33,8 @@ function perform({ operations }: Inspected, command: NodeCommand) {
       return operations.set(id, command.name, command.value, command);
     case "unset":
       return operations.unset(id, command.name, command);
+    case "class":
+      return operations.classes(id, command, scope);
     case "list":
       return operations.list(id, command.name, command, command);
     case "insert":
@@ -98,6 +100,7 @@ function flatten(commands: SourceCommand[], expected: string): NodeCommand[] {
         return flatten(command.commands, expected);
       case "set":
       case "unset":
+      case "class":
       case "list":
       case "insert":
       case "move":

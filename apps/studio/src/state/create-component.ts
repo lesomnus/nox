@@ -53,6 +53,7 @@ export async function createComponent(
     ...(to !== id && { to }),
     ...(scope && { scope }),
   };
+  const mark = getSession().refusalMark;
   const summary = `Create component ${name}`;
   const own = fileFor(name, file);
   let done: boolean;
@@ -80,8 +81,8 @@ export async function createComponent(
     }
   }
   if (done) return;
-  const { error } = getSession().getState();
-  getSession().dismiss();
+  const refused = getSession().takeRefusals(mark).at(-1);
+  const error = refused?.outside ? undefined : refused?.problem;
   if (error?.code === "already_exists")
     return `${own} exists already and is another one. Choose another name.`;
   return error?.message ?? "The screen was changed meanwhile. Try again.";
