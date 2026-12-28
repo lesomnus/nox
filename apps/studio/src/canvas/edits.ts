@@ -1055,16 +1055,19 @@ export function nudge(layer: Layer, dx: number, dy: number, large: boolean) {
   };
   if (chosen.length && chosen.every((l) => l.name === "LayerItem"))
     return void setEach(chosen.map(offset));
+  const { layers } = getState().model;
+  const container = parentOf(layers, layer.id);
+  if (!container && siblingsOf(layers, layer.id).length < 2)
+    return notify(
+      `${nameOfLayer(layer)} is the outermost layer, so there is nowhere to move it.`,
+    );
   const parent = nodeOf(layer.id)?.parent;
   // Between two versions nothing is measured. The container is the one from before.
   if (parent) nudged = flowAxis(parent);
   const along = nudged === "x" ? dx : dy;
   if (along) return shiftSelection(along < 0 ? -1 : 1);
-  const container = parentOf(getState().model.layers, layer.id);
   notify(
-    container
-      ? `${nameOfLayer(container)} puts what is in it ${nudged === "x" ? "side by side. Press ← or →" : "one below another. Press ↑ or ↓"} to change the order.`
-      : `${nameOfLayer(layer)} is the outermost layer, so there is nowhere to move it.`,
+    `${container ? nameOfLayer(container) : "The screen"} puts what is in it ${nudged === "x" ? "side by side. Press ← or →" : "one below another. Press ↑ or ↓"} to change the order.`,
   );
 }
 /** Move siblings one place towards the start or the end of their container: the selected ones. */
