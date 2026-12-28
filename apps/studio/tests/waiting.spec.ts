@@ -92,10 +92,11 @@ test("a choice is dropped with a word if the other window goes on", async ({
   const other = await dragging(studio);
   await studio.choose("align", "center");
   await expect(page.locator(".field[data-waiting]")).toHaveCount(1);
-  await expect(page.getByRole("alert")).toContainText(
-    "Your change was not saved",
-    { timeout: 10_000 },
-  );
+  const alert = page.getByRole("alert");
+  await expect(alert).toContainText("Your change was not saved", {
+    timeout: 10_000,
+  });
+  await expect(alert).toContainText("Set align on Stack");
   await expect(page.locator(".field[data-waiting]")).toHaveCount(0);
   // The focus was in the menu. The fields close once it is elsewhere.
   await studio.selectLayer(5);
@@ -104,6 +105,12 @@ test("a choice is dropped with a word if the other window goes on", async ({
   await expect.poll(studio.read).toMatch(/<Box [^>]*width=\{/);
   expect(studio.read()).toContain('align="start"');
   await expect(studio.field("width")).toBeEnabled();
+  // It is still to be done, until somebody does it.
+  await expect(alert).toContainText("Set align on Stack");
+  await studio.selectLayer(1);
+  await studio.choose("align", "center");
+  await expect.poll(studio.read).toContain('align="center"');
+  await expect(alert).toHaveCount(0);
   await other.page.context().close();
 });
 
