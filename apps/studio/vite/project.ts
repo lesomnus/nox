@@ -18,8 +18,8 @@ import { searchingIn } from "./app-plugins";
 import { base, packageRoot, studioRoot } from "./config";
 import { noxStudio } from "./index";
 import { LiveApp } from "./live-app";
-import { networkFrom } from "./network";
 import { linkedPackages } from "./reading";
+import { findConfig, readConfig, ScreenNetwork } from "./screen-network";
 import { findScreens } from "./screens";
 import { wantsTailwind } from "./tailwind-setting";
 
@@ -139,15 +139,15 @@ function aliased({ resolve: names }: UserConfig) {
 
 /** What a project says about itself, and where it is. */
 async function readProject(from: string, named?: string) {
-  const file = named ? resolve(from, named) : found(from, "nox-studio.config");
-  const config = file ? await load<StudioConfig>(file) : {};
+  const file = named ? resolve(from, named) : findConfig(from);
+  const config = file ? await readConfig(file) : {};
   const directory = file ? dirname(file) : from;
   const root = realpathSync(resolve(directory, config.root ?? ""));
   const stateDir =
     process.env.NOX_STUDIO_STATE_DIR ||
     (config.stateDir && resolve(directory, config.stateDir)) ||
     undefined;
-  return { config, directory, root, stateDir };
+  return { config, file, directory, root, stateDir };
 }
 /** Where an agent finds the edit server of a project. `agent/mcp.mjs` asks. */
 export async function projectPlace(from: string) {
@@ -159,7 +159,7 @@ export async function projectPlace(from: string) {
 export async function projectConfig(
   options: ProjectOptions,
 ): Promise<InlineConfig> {
-  const { config, directory, root, stateDir } = await readProject(
+  const { config, file, directory, root, stateDir } = await readProject(
     options.directory,
     options.config,
   );
@@ -219,7 +219,7 @@ export async function projectConfig(
     tailwind: wantsTailwind(config.tailwind),
   });
   for (const notice of about.info.notices) console.warn(notice);
-  const network = networkFrom(config.frameNetwork, config.frameHosts);
+  const network = new ScreenNetwork(directory, file, config);
   const port = options.port ?? config.port;
   if (port !== undefined && !(Number.isInteger(port) && port >= 0))
     throw new Error("The port has to be a number.");

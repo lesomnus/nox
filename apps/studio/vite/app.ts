@@ -29,6 +29,8 @@ export type AppInfo = {
   hint?: string;
   /** Where the code of the screens may go. */
   network?: FrameNetwork;
+  /** Hosts that the configuration lists, also if the mode does not let them through. */
+  listedHosts?: readonly string[];
   /** The types are being read. The components are missing, or those of an earlier start. */
   reading?: boolean;
 };

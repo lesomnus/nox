@@ -1,0 +1,130 @@
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import { findConfig, readConfig, ScreenNetwork } from "./screen-network";
+
+let directory: string;
+beforeEach(() => {
+  directory = mkdtempSync(join(tmpdir(), "nox-network-"));
+});
+afterEach(() => rmSync(directory, { recursive: true, force: true }));
+
+const path = () => join(directory, "nox-studio.config.ts");
+const text = () => readFileSync(path(), "utf8");
+async function of(source?: string, variables = {}) {
+  if (source !== undefined) writeFileSync(path(), source);
+  const file = findConfig(directory);
+  return new ScreenNetwork(
+    directory,
+    file,
+    file ? await readConfig(file) : {},
+    variables,
+  );
+}
+
+test("stays open until somebody says otherwise", async () => {
+  const network = await of();
+  expect(network.now).toEqual({ mode: "open", hosts: [] });
+});
+
+test("writes a host for everybody and holds to it at once", async () => {
+  const network = await of(
+    `export default {\n  frameNetwork: "same-origin",\n  frameHosts: ["a.dev"],\n};\n`,
+  );
+  expect(network.now.hosts).toEqual([]);
+  // The page has to say that this one opens as well.
+  expect(network.about().listedHosts).toEqual(["a.dev"]);
+  const answers = await Promise.all([
+    network.change({ allow: ["b.dev"] }),
+    network.change({ allow: ["c.dev:81"] }),
+  ]);
+  for (const answer of answers)
+    expect(answer).toEqual({ state: "changed", file: "nox-studio.config.ts" });
+  expect(text()).toBe(
+    `export default {\n  frameNetwork: "listed",\n  frameHosts: ["a.dev", "b.dev", "c.dev:81"],\n};\n`,
+  );
+  expect(network.now).toEqual({
+    mode: "listed",
+    hosts: ["a.dev", "b.dev", "c.dev:81"],
+  });
+  // Another mode keeps the list for later.
+  await network.change({ mode: "same-origin" });
+  expect(network.now).toEqual({ mode: "same-origin", hosts: [] });
+  expect(network.about().listedHosts).toHaveLength(3);
+});
+
+test("takes what the file says now, not what it said at the start", async () => {
+  const network = await of(`export default {};\n`);
+  writeFileSync(path(), `export default {\n  frameHosts: ["a.dev"],\n};\n`);
+  await network.change({ allow: ["b.dev"] });
+  expect(network.now.hosts).toEqual(["a.dev", "b.dev"]);
+});
+
+test("gives the lines for a configuration that computes something", async () => {
+  const source = `const hosts = ["a.dev"];\nexport default { frameHosts: [...hosts] };\n`;
+  const network = await of(source);
+  expect(await network.change({ allow: ["b.dev"] })).toEqual({
+    state: "paste",
+    file: "nox-studio.config.ts",
+    why: "it computes frameHosts",
+    code: `frameNetwork: "listed",\nframeHosts: ["a.dev", "b.dev"],`,
+  });
+  expect(text()).toBe(source);
+  expect(network.now.mode).toBe("open");
+});
+
+test("puts the file back if the change did not work", async () => {
+  // Looks written out, and is changed afterwards.
+  const source = `const config = { frameNetwork: "open" };\nexport default {\n  port: 1,\n};\nthrow new Error("broken");\n`;
+  writeFileSync(path(), source);
+  const network = new ScreenNetwork(directory, path(), {}, {});
+  expect(await network.change({ mode: "same-origin" })).toMatchObject({
+    state: "paste",
+    code: `frameNetwork: "same-origin",`,
+  });
+  expect(text()).toBe(source);
+  expect(network.now.mode).toBe("open");
+});
+
+test("creates a missing file only when the person agrees", async () => {
+  const network = await of();
+  const answer = await network.change({ allow: ["a.dev"] });
+  expect(answer).toMatchObject({
+    state: "missing",
+    file: "nox-studio.config.ts",
+  });
+  expect(findConfig(directory)).toBeUndefined();
+  expect(network.now.mode).toBe("open");
+  await network.change({ allow: ["a.dev"], create: true });
+  expect(text()).toBe((answer as { code: string }).code);
+  expect(network.now).toEqual({ mode: "listed", hosts: ["a.dev"] });
+});
+
+test("variables of the terminal win, so the file is left alone", async () => {
+  const source = `export default {};\n`;
+  const network = await of(source, { NOX_STUDIO_FRAME_NETWORK: "same-origin" });
+  expect(await network.change({ allow: ["a.dev"] })).toEqual({
+    state: "environment",
+    code: "NOX_STUDIO_FRAME_NETWORK=listed NOX_STUDIO_FRAME_HOSTS=a.dev",
+  });
+  expect(text()).toBe(source);
+});
+
+test("follows a file that a person writes, and a broken one opens nothing", async () => {
+  const network = await of();
+  const tell = vi.fn();
+  const log = { info: vi.fn(), error: vi.fn() };
+  network.follow(log, tell);
+  try {
+    writeFileSync(path(), `export default { frameNetwork: "same-origin" };`);
+    await vi.waitFor(() => expect(tell).toHaveBeenCalledTimes(1), 10_000);
+    expect(network.now.mode).toBe("same-origin");
+    writeFileSync(path(), `export default { frameNetwork: "everything" };`);
+    await vi.waitFor(() => expect(log.error).toHaveBeenCalled(), 10_000);
+    expect(network.now.mode).toBe("same-origin");
+    expect(tell).toHaveBeenCalledTimes(1);
+  } finally {
+    network.close();
+  }
+}, 30_000);

@@ -1,0 +1,322 @@
+import { existsSync, unwatchFile, watchFile } from "node:fs";
+import { readFile, writeFile } from "node:fs/promises";
+import { createRequire } from "node:module";
+import type { IncomingMessage, ServerResponse } from "node:http";
+import { basename, dirname, join } from "node:path";
+import { loadConfigFromFile } from "vite";
+import type { StudioConfig } from "../package/index.mjs";
+import {
+  canAllow,
+  type FrameNetwork,
+  type NetworkAnswer,
+  type NetworkRequest,
+} from "../src/client/network";
+import type { Address, Log } from "./edit-server";
+import { formatted, readFormats } from "./format";
+import { frameNetwork, networkFrom } from "./network";
+import {
+  editConfig,
+  linesFor,
+  newConfig,
+  variablesFor,
+  type NetworkEdit,
+} from "./network-edit";
+import { isOwnPage } from "./proxy";
+
+const NAME = "nox-studio.config";
+const EXTENSIONS = ["ts", "mts", "js", "mjs"];
+const env = { command: "serve", mode: "development" } as const;
+
+export const findConfig = (directory: string) =>
+  EXTENSIONS.map((e) => join(directory, `${NAME}.${e}`)).find(existsSync);
+
+/** Runs the configuration of a project, as at the start. */
+export async function readConfig(file: string) {
+  if (!existsSync(file)) throw new Error(`${file} does not exist.`);
+  const loaded = await loadConfigFromFile(env, file, dirname(file));
+  if (!loaded) throw new Error(`${file} could not be read.`);
+  return loaded.config as StudioConfig;
+}
+
+/** What a page shows of it. */
+export type AboutNetwork = {
+  network: FrameNetwork;
+  /** Hosts that the configuration lists, also if the mode does not let them through. */
+  listedHosts: readonly string[];
+};
+type Settings = Pick<StudioConfig, "frameNetwork" | "frameHosts">;
+
+/** How often to look at the configuration. A file that is not there yet cannot be watched. */
+const LOOK_MS = 1000;
+
+/**
+ * Where the code of the screens may go, while Studio runs. The configuration of the project says it
+ * and everybody who works on the project shares that, so this is the only place it is written to.
+ */
+export class ScreenNetwork {
+  private settings: Settings = {};
+  /** One change at a time. */
+  private last: Promise<unknown> = Promise.resolve();
+  private stop = () => {};
+  private tell: () => void = () => {};
+  private log: Log = { info: () => {}, error: () => {} };
+  now: FrameNetwork;
+
+  constructor(
+    /** Where a configuration belongs that is not there yet. */
+    private directory: string,
+    private file: string | undefined,
+    config: Settings = {},
+    private variables: Partial<
+      Record<"NOX_STUDIO_FRAME_NETWORK" | "NOX_STUDIO_FRAME_HOSTS", string>
+    > = { ...process.env },
+  ) {
+    this.settings = config;
+    this.now = this.read(config);
+  }
+
+  /** For the examples of the repository, whose configuration says nothing else. */
+  static async open(directory: string) {
+    const file = findConfig(directory);
+    return new ScreenNetwork(
+      directory,
+      file,
+      file ? await readConfig(file) : {},
+    );
+  }
+
+  about(): AboutNetwork {
+    return {
+      network: this.now,
+      listedHosts: frameNetwork("listed", this.settings.frameHosts).hosts,
+    };
+  }
+
+  /** Follows the file, which a person can change as well. `tell` hears of another policy. */
+  follow(log: Log, tell: () => void) {
+    this.log = log;
+    this.tell = tell;
+    const files = this.file
+      ? [this.file]
+      : EXTENSIONS.map((e) => join(this.directory, `${NAME}.${e}`));
+    const heard = () => void this.next(() => this.load()).catch(() => {});
+    for (const file of files)
+      watchFile(file, { interval: LOOK_MS, persistent: false }, heard);
+    this.stop = () => files.forEach((file) => unwatchFile(file, heard));
+  }
+  close() {
+    this.stop();
+  }
+
+  private read = ({ frameNetwork, frameHosts }: Settings) =>
+    networkFrom(frameNetwork, frameHosts, this.variables);
+
+  private next<T>(work: () => Promise<T>) {
+    const result = this.last.then(work, work);
+    this.last = result.catch(() => {});
+    return result;
+  }
+
+  /** Reads the file again. One that is broken leaves everything as it is, and opens nothing. */
+  private async load() {
+    const file = this.file ?? findConfig(this.directory);
+    if (!file) return;
+    try {
+      const config = await readConfig(file);
+      const network = this.read(config);
+      frameNetwork("listed", config.frameHosts);
+      const before = JSON.stringify(this.about());
+      this.file = file;
+      this.settings = config;
+      this.now = network;
+      if (JSON.stringify(this.about()) === before) return;
+      this.log.info(
+        `Network of the screens: ${[network.mode, ...network.hosts].join(" ")}`,
+      );
+      this.tell();
+    } catch (e) {
+      this.log.error(
+        `The network of the screens stays as it is, because ${basename(file)} cannot be read: ${(e as Error).message}`,
+      );
+      throw e;
+    }
+  }
+
+  change(request: NetworkRequest): Promise<NetworkAnswer> {
+    return this.next(() => this.write(request));
+  }
+
+  private async write(request: NetworkRequest): Promise<NetworkAnswer> {
+    const { NOX_STUDIO_FRAME_NETWORK: mode, NOX_STUDIO_FRAME_HOSTS: names } =
+      this.variables;
+    const listed =
+      "allow" in request
+        ? (known: readonly string[]) => [
+            ...new Set([...known, ...request.allow]),
+          ]
+        : undefined;
+    const wanted = "allow" in request ? "listed" : request.mode;
+    if (mode || names) {
+      const known = names
+        ? frameNetwork("listed", names.split(",")).hosts
+        : this.about().listedHosts;
+      const hosts = listed?.(known) ?? known;
+      return {
+        state: "environment",
+        code: variablesFor({ mode: wanted, hosts }),
+      };
+    }
+    // Somebody can have saved it a moment ago.
+    if (this.file ?? findConfig(this.directory))
+      await this.load().catch(() => {});
+    const hosts = listed?.(this.about().listedHosts);
+    const edit: NetworkEdit = { mode: wanted, ...(hosts && { hosts }) };
+    const { file } = this;
+    if (!file) return this.create(edit, !!request.create);
+
+    const name = basename(file);
+    const paste = (why: string): NetworkAnswer => ({
+      state: "paste",
+      file: name,
+      why,
+      code: linesFor(edit),
+    });
+    const source = await readFile(file, "utf8").catch(() => undefined);
+    if (source === undefined) return paste("it cannot be read");
+    const { default: ts } = await import("typescript");
+    const { format } = await readFormats(this.directory, [file]);
+    const edited = editConfig(ts, source, name, edit, format.default);
+    if ("why" in edited) return paste(edited.why);
+    let { text } = edited;
+    // A file that Prettier writes stays one, and any other one keeps its layout.
+    if ((await formatted(dirname(file), name, source)) === source)
+      text = await formatted(dirname(file), name, text);
+    if ((await readFile(file, "utf8")) !== source)
+      return paste("it was changed at the same time");
+    if (text !== source) await writeFile(file, text);
+    const after = () => {
+      const { mode, hosts } = this.now;
+      return (
+        mode === wanted && (edit.hosts ?? []).every((h) => hosts.includes(h))
+      );
+    };
+    if (await this.load().then(after, () => false))
+      return { state: "changed", file: name };
+    await writeFile(file, source);
+    await this.load().catch(() => {});
+    return paste("it did not work with the change");
+  }
+
+  private async create(
+    edit: NetworkEdit,
+    agreed: boolean,
+  ): Promise<NetworkAnswer> {
+    const { directory } = this;
+    const name = `${NAME}.ts`;
+    let typed = true;
+    try {
+      createRequire(join(directory, name)).resolve("@lesomnus/nox-studio");
+    } catch {
+      typed = false;
+    }
+    const code = await formatted(directory, name, newConfig(edit, typed));
+    if (!agreed) return { state: "missing", file: name, code };
+    // Never over one that came meanwhile.
+    await writeFile(join(directory, name), code, { flag: "wx" });
+    await this.load();
+    return { state: "changed", file: name };
+  }
+
+  /**
+   * Answers a page of Studio. The screen has another origin, and an AI session is not a person: both
+   * are refused, so that whoever wants to get out cannot open the door.
+   */
+  async handle(
+    req: IncomingMessage,
+    res: ServerResponse,
+    server: Address | undefined,
+  ) {
+    const answer = (status: number, body: object) =>
+      void res
+        .writeHead(status, {
+          "content-type": "application/json",
+          "cache-control": "no-store",
+        })
+        .end(JSON.stringify(body));
+    if (req.method !== "POST" || !isOwnPage(req))
+      return answer(403, { error: "Only a page of Studio may do this." });
+    if (!(await isPerson(req, server)))
+      return answer(403, { error: "Only a person may do this." });
+    let request: NetworkRequest;
+    try {
+      let body = "";
+      for await (const part of req) {
+        body += part;
+        if (body.length > 10_000) throw new Error("Too long");
+      }
+      request = requestFrom(JSON.parse(body), req.headers.host!, server);
+    } catch (e) {
+      return answer(400, { error: (e as Error).message });
+    }
+    try {
+      answer(200, await this.change(request));
+    } catch (e) {
+      answer(500, { error: (e as Error).message });
+    }
+  }
+}
+
+function requestFrom(
+  body: unknown,
+  own: string,
+  server: Address | undefined,
+): NetworkRequest {
+  const { allow, mode, create } = (body ?? {}) as Record<string, unknown>;
+  const more = create === true ? { create } : {};
+  if (allow === undefined)
+    return { mode: frameNetwork(String(mode)).mode, ...more };
+  const ports = [own, server ? new URL(server.url).host : own].map(
+    (host) => /:(\d+)$/.exec(host)?.[1] ?? "",
+  );
+  if (!Array.isArray(allow) || !allow.length || allow.length > 50)
+    throw new Error("Name the hosts to allow.");
+  for (const host of allow)
+    if (
+      typeof host !== "string" ||
+      !ports.every((port) => canAllow(host, { port }))
+    )
+      throw new Error(`“${host}” cannot be allowed here.`);
+  return { allow, ...more };
+}
+
+/** Asks the edit server whether a session of a person sends this. The page has its key. */
+async function isPerson(req: IncomingMessage, server: Address | undefined) {
+  const key = req.headers["x-nox-session"];
+  if (!server || typeof key !== "string" || !key) return false;
+  try {
+    const response = await fetch(new URL("/v1/rpc", server.url), {
+      method: "POST",
+      headers: {
+        "content-type": "application/json",
+        authorization: `Bearer ${server.token}`,
+        "x-nox-session": key,
+      },
+      body: JSON.stringify({
+        requestId: "network",
+        op: "state.read",
+        params: {},
+      }),
+    });
+    const { ok, result } = (await response.json()) as {
+      ok: boolean;
+      result?: {
+        session?: string;
+        sessions?: { id: string; kind: string }[];
+      };
+    };
+    const own = result?.sessions?.find(({ id }) => id === result.session);
+    return ok && own?.kind === "human";
+  } catch {
+    return false;
+  }
+}
