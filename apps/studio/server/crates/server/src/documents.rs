@@ -14,7 +14,7 @@ use crate::engine_api::{Engine, Model, guarded};
 use crate::error::{Code, Failure, Outcome};
 use crate::history::FileChange;
 use crate::journal::{Entry, Record, Recovered, Recovery, staged_name};
-use crate::protocol::{DocumentCreate, NewFile, SessionKind};
+use crate::protocol::{DocumentCreate, DocumentOverwrite, NewFile, SessionKind};
 use crate::studio::{Actor, Core};
 use crate::workspace::{Location, revision};
 
@@ -428,11 +428,58 @@ impl Core {
         self.emit("document.changed", data);
     }
 
-    /// Replaces all files or none. Returns the files that changed.
+    /// Refuses a file that somebody made read-only. Replacing it would work, because that is up to
+    /// its folder, but it is not what they want. A person can say so once for their session. What an
+    /// AI session wrote never replaces it, whoever saves that.
+    pub(crate) fn expect_writable(&self, id: &str, author: &Actor) -> Outcome<()> {
+        let document = self.document(id)?;
+        let is_read_only = document
+            .path
+            .metadata()
+            .is_ok_and(|m| m.permissions().readonly());
+        let person = author.kind == SessionKind::Human;
+        let agreed = (author.id.clone(), id.to_owned());
+        if !is_read_only || (person && self.overwrites.contains(&agreed)) {
+            return Ok(());
+        }
+        let name = document.relative.rsplit('/').next().unwrap_or_default();
+        let message = if person {
+            format!("{name} is read-only.")
+        } else {
+            format!("{name} is read-only, and a draft of an agent does not replace such a file.")
+        };
+        Err(Failure::new(Code::ReadOnly, message).with(json!({
+            "document": id,
+            "path": document.relative,
+            "overwrite": person,
+        })))
+    }
+
+    /// From now on this person's edits replace the file although it is read-only.
+    pub(crate) fn allow_overwrite(
+        &mut self,
+        actor: &Actor,
+        params: &DocumentOverwrite,
+    ) -> Outcome<Value> {
+        if actor.kind != SessionKind::Human {
+            return Err(Failure::new(
+                Code::Forbidden,
+                "Only a person can replace a read-only file.",
+            ));
+        }
+        self.document(&params.document)?;
+        self.overwrites
+            .insert((actor.id.clone(), params.document.clone()));
+        Ok(json!({}))
+    }
+
+    /// Replaces all files or none. Returns the files that changed. `author` made the changes, which
+    /// need not be who saves them.
     pub(crate) fn write(
         &mut self,
         changes: Vec<Change>,
         origin: Value,
+        author: &Actor,
     ) -> Outcome<Vec<FileChange>> {
         for change in &changes {
             check_size(change.after.len())?;
@@ -454,6 +501,9 @@ impl Core {
         }
         if files.is_empty() {
             return Ok(files);
+        }
+        for file in &files {
+            self.expect_writable(&file.document, author)?;
         }
         if self.interrupted.is_some() {
             // There is one journal, and it is still needed.
@@ -550,7 +600,7 @@ impl Core {
                     &path.with_file_name(&entry.staged),
                     file.after.as_bytes(),
                 )
-                .map_err(|e| Failure::io("prepare the file", &e))?;
+                .map_err(|e| Failure::io("write in the folder of the file", &e))?;
         }
         for (file, entry) in files.iter().zip(&record.files) {
             let path = root.join(&file.path);

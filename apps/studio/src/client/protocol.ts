@@ -522,6 +522,8 @@ export type Operations = {
     params: { path: string; source: string };
     result: { document: ServerDocument & { model: WireModel } };
   };
+  /** From now on this session replaces the file although it is read-only. Only for people. */
+  "document.overwrite": { params: { document: string }; result: None };
   "document.read": {
     params: { document: string };
     result: { document: ServerDocument & { model: WireModel } };

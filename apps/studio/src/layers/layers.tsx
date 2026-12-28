@@ -47,6 +47,16 @@ import {
   useStudio,
   wholeModel,
 } from "../state/store";
+import {
+  hiddenNow,
+  isHiddenItself,
+  isHiddenLayer,
+  isLockedItself,
+  isLockedLayer,
+  toggleHidden,
+  toggleLocked,
+  withSelection,
+} from "../state/aside";
 import { insertShown } from "../state/overlays";
 import { useOthers } from "../state/others";
 import { useMarks } from "../state/marks";
@@ -75,6 +85,11 @@ import "./layers.css";
 /** The parts of a drawing are many and seldom wanted, so it is closed until somebody opens it. */
 const isDrawing = (layer: Layer) =>
   !!layer.html && !layer.drawing && layer.name === "svg";
+const stateOf = (
+  id: string,
+  own: (id: string) => boolean,
+  any: (id: string) => boolean,
+) => (own(id) ? "own" : any(id) ? "around" : "");
 type Ids = ReadonlySet<string>;
 /** The set has the layers that somebody closed, and the drawings that somebody opened. */
 const isClosed = (ids: Ids, layer: Layer) =>
@@ -116,6 +131,8 @@ export function Layers() {
   const selection = useStudio((s) => s.selection);
   const selected = useStudio((s) => s.selected);
   const opened = useStudio((s) => s.opened.ids);
+  // A new one for every change of what is locked or hidden.
+  useStudio(hiddenNow);
   const hovered = useStudio((s) => s.hovered);
   const design = useStudio((s) => s.mode === "design");
   const locked = useStudio(isStill);
@@ -527,6 +544,8 @@ export function Layers() {
     grab,
     release: () => endMove(false),
     expose: toggleShown,
+    lock: (id) => toggleLocked(withSelection(id)),
+    hide: (id) => toggleHidden(withSelection(id)),
     rename: (id) => startRename(id),
     renamed(id, name) {
       const { canvas } = getState().renaming ?? {};
@@ -553,6 +572,8 @@ export function Layers() {
     grab: (...args) => latest.current.grab(...args),
     release: (...args) => latest.current.release(...args),
     expose: (...args) => latest.current.expose(...args),
+    lock: (...args) => latest.current.lock(...args),
+    hide: (...args) => latest.current.hide(...args),
     rename: (...args) => latest.current.rename(...args),
     renamed: (...args) => latest.current.renamed(...args),
   }));
@@ -649,6 +670,9 @@ export function Layers() {
                       ? opened.includes(l.id)
                       : undefined
                   }
+                  design={design}
+                  held={stateOf(l.id, isLockedItself, isLockedLayer)}
+                  hidden={stateOf(l.id, isHiddenItself, isHiddenLayer)}
                   mark={marks.get(l.id)}
                   others={others.filter((o) => o.layer === l.id)}
                   drop={dropping ? (after ? "after" : "before") : undefined}

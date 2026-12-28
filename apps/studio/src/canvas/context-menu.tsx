@@ -1,5 +1,6 @@
 import { ActionMenu } from "@lesomnus/nox";
 import { menuActions } from "../state/actions";
+import { clearGuides, guidesShown, hasGuides } from "../state/guides";
 import { setState, useStudio } from "../state/store";
 
 /** The menu of a right click, on the canvas and in Layers. */
@@ -19,7 +20,17 @@ export function ContextMenu() {
         }}
         position={() => ({ left: at.x, top: at.y })}
         motion={false}
-        groups={menuActions()}
+        groups={[
+          ...menuActions(),
+          ...(guidesShown() && hasGuides()
+            ? [
+                {
+                  label: "",
+                  items: [{ label: "Clear guides", run: clearGuides }],
+                },
+              ]
+            : []),
+        ]}
       />
     </div>
   );

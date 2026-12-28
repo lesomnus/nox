@@ -29,6 +29,17 @@ export function EditorBadge() {
   const why = useStudio(lockedBy);
   const views = useStudio((s) => s.heldLong);
   const lost = useDisconnected();
+  const deleted = useStudio((s) => s.edit.deleted);
+  if (deleted && !lost)
+    return (
+      <span
+        className="editor-badge"
+        data-who="lost"
+        title="The file is not there any more. Editing continues when it is back."
+      >
+        <span>File deleted</span>
+      </span>
+    );
   if (lost)
     return (
       <span className="editor-badge" data-who="lost">

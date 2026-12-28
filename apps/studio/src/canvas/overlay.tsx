@@ -77,6 +77,7 @@ import { Placed, onScreen } from "./placed";
 import { mod } from "../state/actions";
 import { scopeOf } from "../state/shared";
 import { carriedSlot, straying } from "./preview";
+import { isLockedLayer } from "../state/aside";
 import { childrenOf, pathTo } from "../state/tree";
 import { RadiusHandles } from "./radius";
 import { Rulers } from "./rulers";
@@ -872,7 +873,7 @@ export function Overlay({ alt }: { alt: boolean }) {
   const hovered = useStudio((s) => layerById(s, s.hovered));
   const drag = useStudio((s) => s.drag);
   const editing = useStudio((s) => s.editing);
-  const locked = useStudio(isStill);
+  const locked = useStudio((s) => isStill(s) || isLockedLayer(s.selected));
   const frames = useStudio((s) => s.frames);
   useStudio((s) => s.frame);
   // New screens arrive with new elements.

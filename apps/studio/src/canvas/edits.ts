@@ -2,6 +2,8 @@ import type { Layer, NodeCommand } from "../../../../tooling/catalog";
 import { copyCommands, moveCommands, textPlaces } from "../state/arrange";
 import { shift } from "../state/shift";
 import { appInfo } from "../state/app";
+import { isLockedLayer, whyHeld } from "../state/aside";
+import { guidesNow, guidesShown } from "../state/guides";
 import { isUtility } from "../state/html";
 import { stepsOf, utilityFor } from "../state/tailwind";
 import {
@@ -58,6 +60,7 @@ import { holdRule, saveRule, type ClassRule } from "./class-rule";
 import { showSpacing, withSpacing, wordIn } from "./spacing-rule";
 import { lastName } from "../state/parts";
 import {
+  frameStart,
   bottom,
   clipsOf,
   contains,
@@ -188,6 +191,13 @@ function onceBack(press: Press, layer: Layer, start: (layer: Layer) => void) {
   });
 }
 
+/** The lines from the rulers that a drag can stop at, measured as the layers are. */
+const pulledLines = () => {
+  if (!guidesShown()) return { x: [], y: [] };
+  const { x, y } = guidesNow();
+  const start = frameStart(getState().frame);
+  return { x: x.map((at) => at + start), y };
+};
 export const startResize = (press: Press, layer: Layer, edge: Edge) =>
   onceBack(press, layer, (layer) => resize(press, layer, edge));
 function resize(press: Press, layer: Layer, edge: Edge) {
@@ -199,8 +209,9 @@ function resize(press: Press, layer: Layer, edge: Edge) {
   const horizontal = !!edge.x && editable(layer, own.x);
   const vertical = !!edge.y && editable(layer, own.y);
   let [rx, ry] = [1, 1];
-  let snapX = sizeSnapper(node, "x", edge.x, rx);
-  let snapY = sizeSnapper(node, "y", edge.y, ry);
+  const pulled = pulledLines();
+  let snapX = sizeSnapper(node, "x", edge.x, rx, pulled.x);
+  let snapY = sizeSnapper(node, "y", edge.y, ry, pulled.y);
   let latest: (() => void) | undefined;
   // The frame answers in a moment. What was dragged until then is done over.
   const known = Promise.all([
@@ -209,8 +220,8 @@ function resize(press: Press, layer: Layer, edge: Edge) {
   ]).then((ratios) => {
     if (ratios[0] === rx && ratios[1] === ry) return;
     [rx, ry] = ratios;
-    snapX = sizeSnapper(node, "x", edge.x, rx);
-    snapY = sizeSnapper(node, "y", edge.y, ry);
+    snapX = sizeSnapper(node, "x", edge.x, rx, pulled.x);
+    snapY = sizeSnapper(node, "y", edge.y, ry, pulled.y);
     latest?.();
   });
   const drag = dragProps(layer.id, `Resize ${nameOfLayer(layer)}`);
@@ -920,6 +931,7 @@ function startOffset(press: Press, layer: Layer) {
     else line("x", around.y, box.y);
     return guides;
   };
+  const pulled = pulledLines();
   const drag = dragProps(layer.id, `Move ${nameOfLayer(layer)}`);
   const copying = dragEdit(`Copy ${nameOfLayer(layer)}`, true);
   let copied = false;
@@ -935,7 +947,7 @@ function startOffset(press: Press, layer: Layer) {
         y: from!.y + by.y,
       });
       if (from && !isFree(event)) {
-        const snap = snapBox(box(), others, REACH / view.zoom);
+        const snap = snapBox(box(), others, REACH / view.zoom, pulled);
         by = { x: by.x + snap.offset.x, y: by.y + snap.offset.y };
         guides.push(...snap.guides);
       }
@@ -1006,7 +1018,7 @@ function layersIn(rect: Rect) {
   const { layers } = getState().model;
   const rects = new Map(
     layers.flatMap((l): [string, Rect][] => {
-      const node = nodeOf(l.id);
+      const node = isLockedLayer(l.id) ? undefined : nodeOf(l.id);
       const r = node && rectOf(node);
       return r && (r.width || r.height) ? [[l.id, r]] : [];
     }),
@@ -1038,6 +1050,8 @@ export function nudge(layer: Layer, dx: number, dy: number, large: boolean) {
   const chosen = getState().selection.flatMap(
     (id) => layerById(getState(), id) ?? [],
   );
+  const held = whyHeld(chosen.map((l) => l.id));
+  if (held) return notify(held);
   const offset = (layer: Layer): [string, Record<string, number>] => {
     const step = large ? 10 : 1;
     const anchor = String(fieldOf(layer, "anchor")?.value ?? "top-left");
@@ -1052,11 +1066,20 @@ export function nudge(layer: Layer, dx: number, dy: number, large: boolean) {
   };
   if (chosen.length && chosen.every((l) => l.name === "LayerItem"))
     return void setEach(chosen.map(offset));
+  const { layers } = getState().model;
+  const container = parentOf(layers, layer.id);
+  if (!container && siblingsOf(layers, layer.id).length < 2)
+    return notify(
+      `${nameOfLayer(layer)} is the outermost layer, so there is nowhere to move it.`,
+    );
   const parent = nodeOf(layer.id)?.parent;
   // Between two versions nothing is measured. The container is the one from before.
   if (parent) nudged = flowAxis(parent);
   const along = nudged === "x" ? dx : dy;
-  if (along) shiftSelection(along < 0 ? -1 : 1);
+  if (along) return shiftSelection(along < 0 ? -1 : 1);
+  notify(
+    `${container ? nameOfLayer(container) : "The screen"} puts what is in it ${nudged === "x" ? "side by side. Press ← or →" : "one below another. Press ↑ or ↓"} to change the order.`,
+  );
 }
 /** Move siblings one place towards the start or the end of their container: the selected ones. */
 export function shiftSelection(by: 1 | -1, selection = getState().selection) {

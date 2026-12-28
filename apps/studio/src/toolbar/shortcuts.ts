@@ -31,7 +31,11 @@ import {
   unwrapSelection,
   wrapSelection,
 } from "../state/actions";
+import { alignments, nameOfAlign } from "../state/align";
+import { isLockedLayer } from "../state/aside";
+import { typeOpacity } from "../state/opacity";
 import { copySelection, cutSelection, paste } from "../state/clipboard";
+import { chordAction } from "./chords";
 import {
   fieldTaken,
   forgetField,
@@ -125,6 +129,15 @@ export const shortcuts: { group: string; keys: [string[], string][] }[] = [
       [[mod, "Shift", "G"], "Ungroup"],
       [[mod, "⌫"], "Unwrap a container"],
       [[mod, "C / X / V"], "Copy, cut and paste"],
+      [[mod, "Alt", "C"], "Copy the properties of a layer"],
+      [[mod, "Alt", "V"], "Paste them on the selection"],
+      ...alignments.map(({ keys, ...alignment }): [string[], string] => [
+        keys,
+        nameOfAlign(alignment),
+      ]),
+      [["0 – 9"], "Opacity: 5 is 50%, 0 is 100%, 2 and 5 are 25%"],
+      [[mod, "Shift", "L"], "Lock on the canvas, or unlock"],
+      [[mod, "Shift", "H"], "Hide while designing, or show"],
       [[mod, "D"], "Duplicate"],
       [["F2"], "Rename"],
       [[mod, "R"], "Rename"],
@@ -142,7 +155,9 @@ export const shortcuts: { group: string; keys: [string[], string][] }[] = [
 /** Returns false at the last sibling, where Tab goes on to the next control of the page. */
 const step = (by: 1 | -1) => {
   const { model, selected } = getState();
-  const siblings = siblingsOf(model.layers, selected);
+  const siblings = siblingsOf(model.layers, selected).filter(
+    ({ id }) => id === selected || !isLockedLayer(id),
+  );
   const index = siblings.findIndex((l) => l.id === selected);
   const next = siblings[index + by];
   if (next) selectNear(next.id);
@@ -195,8 +210,13 @@ export function handleShortcut(e: KeyboardEvent) {
     e.preventDefault();
     void action();
   };
-  /** For what changes the selected layers. The last edit may have selected others just now. */
+  /** For what changes the selected layers, or goes on from them. The last edit may have selected others just now. */
   const later = (action: () => unknown) => run(() => onSelection(action));
+  const chord = state.mode === "design" ? chordAction(e) : undefined;
+  if (chord)
+    return inProperties(target) || !(state.selected || selectionArrives())
+      ? e.preventDefault()
+      : run(chord);
   if (command) {
     const own = inProperties(target);
     // The browser would select the text of the whole interface.
@@ -278,6 +298,16 @@ export function handleShortcut(e: KeyboardEvent) {
       return e.repeat || run(() => leaveComponent());
     return chosen && run(selectParent);
   }
+  // The digits of a keypad type the same.
+  if (
+    /^\d$/.test(e.key) &&
+    !e.shiftKey &&
+    (state.selected || selectionArrives()) &&
+    (onCanvas || target.closest?.("[role=tree]"))
+  )
+    return e.repeat
+      ? e.preventDefault()
+      : later(() => typeOpacity(e.key, e.timeStamp));
   // The remaining keys act on the selection while the canvas has focus.
   const layer = activeLayer(state);
   if (!onCanvas) return;
@@ -286,13 +316,13 @@ export function handleShortcut(e: KeyboardEvent) {
       const { selection } = getState();
       if (selection.length) return removeLayers(selection);
     });
+  if (e.key === "Enter" && (layer || selectionArrives())) {
+    // Still held down since it saved a field.
+    if (e.repeat) return e.preventDefault();
+    return later(e.shiftKey ? selectParent : enterSelection);
+  }
   if (!layer) return;
   switch (e.key) {
-    case "Enter":
-      // Still held down since it saved a field.
-      if (e.repeat) return e.preventDefault();
-      if (e.shiftKey) return run(selectParent);
-      return run(enterSelection);
     case "Tab":
       if (step(e.shiftKey ? -1 : 1)) e.preventDefault();
       return;

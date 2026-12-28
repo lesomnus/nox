@@ -5,7 +5,7 @@ use std::path::Path;
 use std::sync::{Arc, Mutex};
 
 use nox_studio_server::disk::{Disk, RealDisk};
-use serde_json::json;
+use serde_json::{Value, json};
 
 use crate::support::*;
 
@@ -200,6 +200,99 @@ async fn saving_is_atomic_keeps_permissions_and_skips_unchanged_content() {
     assert_ne!(before.ino(), after.ino());
     assert_eq!(after.mode() & 0o777, 0o640);
     assert_eq!(leftovers(server.dir.path()), 0);
+}
+
+fn protect(path: &Path) {
+    fs::set_permissions(path, fs::Permissions::from_mode(0o444)).unwrap();
+}
+async fn grant(client: &Client, document: &Document) -> Value {
+    json!({ "document": document.id, "token": client.acquire(&document.id).await })
+}
+fn mode(path: &Path) -> u32 {
+    fs::metadata(path).unwrap().mode() & 0o777
+}
+
+#[tokio::test]
+async fn a_read_only_file_is_replaced_only_once_a_person_says_so() {
+    let server = Server::start(&[("app/card.tsx", "one")]).await;
+    let path = server.path("app/card.tsx");
+    protect(&path);
+    let a = server.client("human").await;
+    let document = a.open("app/card.tsx").await;
+    let params = a.save_params(&document, "two").await;
+    let reply = a.call("document.save", params.clone()).await;
+    assert_eq!(
+        reply["error"],
+        json!({
+            "code": "read_only",
+            "message": "card.tsx is read-only.",
+            "details": { "document": document.id, "path": "app/card.tsx", "overwrite": true },
+        })
+    );
+    assert_eq!(server.text("app/card.tsx"), "one");
+    assert_eq!(leftovers(&server.path("app")), 0);
+
+    let agreed = json!({ "document": document.id });
+    let ai = server.client("ai").await;
+    let refused = ai.err("document.overwrite", agreed.clone()).await;
+    assert_eq!(refused, "forbidden");
+    a.ok("document.overwrite", agreed).await;
+    let entry = a.ok("document.save", params).await["entry"].clone();
+    assert_eq!(server.text("app/card.tsx"), "two");
+    assert_eq!(mode(&path), 0o444);
+
+    // The answer counts for undo, but not for somebody else.
+    let b = server.client("human").await;
+    let now = b.read(&document.id).await;
+    a.ok(
+        "lease.release",
+        json!({ "leases": [grant(&a, &document).await] }),
+    )
+    .await;
+    let other = b.save_params(&now, "three").await;
+    assert_eq!(b.err("document.save", other).await, "read_only");
+    b.ok(
+        "lease.release",
+        json!({ "leases": [grant(&b, &document).await] }),
+    )
+    .await;
+    let undo = json!({ "entry": entry, "leases": [grant(&a, &document).await] });
+    a.ok("history.undo", undo).await;
+    assert_eq!(server.text("app/card.tsx"), "one");
+    assert_eq!(mode(&path), 0o444);
+}
+
+#[tokio::test]
+async fn an_agent_never_replaces_a_read_only_file() {
+    let server = Server::start(&[("card.tsx", "one")]).await;
+    let (a, ai) = (server.client("human").await, server.client("ai").await);
+    let card = a.open("card.tsx").await;
+    a.ok("document.overwrite", json!({ "document": card.id }))
+        .await;
+    let edit = json!([set(&card, "one", "two")]);
+
+    // It hears of that with its first edit.
+    protect(&server.path("card.tsx"));
+    let task = begin(&a, &ai, &[&card]).await;
+    let batch = json!({ "task": task, "edits": edit });
+    assert_eq!(ai.err("task.batch", batch.clone()).await, "read_only");
+
+    // The person agreed for their own edits, and not for those of the agent.
+    let path = server.path("card.tsx");
+    fs::set_permissions(&path, fs::Permissions::from_mode(0o644)).unwrap();
+    let done = ai.ok("task.batch", batch).await;
+    let step = done["task"]["step"].clone();
+    ai.ok("task.submit", json!({ "task": task, "step": step }))
+        .await;
+    protect(&path);
+    let commit = json!({ "task": task, "step": step });
+    assert_eq!(a.err("task.commit", commit.clone()).await, "read_only");
+    assert_eq!(server.text("card.tsx"), "one");
+
+    // The draft is still there for a file that can be written.
+    fs::set_permissions(&path, fs::Permissions::from_mode(0o644)).unwrap();
+    a.ok("task.commit", commit).await;
+    assert_eq!(server.text("card.tsx"), "two");
 }
 
 #[tokio::test]

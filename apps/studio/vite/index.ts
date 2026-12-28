@@ -45,8 +45,8 @@ import { handleComponents } from "./component-home";
 export type StudioOptions = {
   /** Only TSX and CSS files below this directory can be edited. */
   workspace: string;
-  /** The screen to start with. */
-  screen: string;
+  /** The screen to start with. Default: the first file with a component. */
+  screen?: string;
   /** Patterns for the screens to offer in addition, from the workspace. */
   screens?: readonly string[];
   /** A module that default-exports a `StudioSetup`. */
@@ -149,7 +149,10 @@ export function noxStudio({
       error: (text: string) => logger.error(text, { timestamp: true }),
     };
     const root = realpathSync(workspace);
-    const path = relative(root, realpathSync(screen)).split(sep).join("/");
+    // A file that is gone gets its answer from the edit server, like any other that does not open.
+    const place =
+      screen && (existsSync(screen) ? realpathSync(screen) : resolve(screen));
+    const path = place && relative(root, place).split(sep).join("/");
     const { server, release } = await useEditServer({
       root,
       own,
@@ -186,7 +189,7 @@ export function noxStudio({
       void runner.announce(log).catch((e) => log.error(String(e)));
       const shown = files;
       followChecks(client, root, app && ((drafts) => app.check(drafts)));
-      app?.include(path);
+      if (screens.latest) app?.include(screens.latest);
       app?.follow(vite, log, async () => {
         await client.call("catalog.reload", {});
         await shown.refresh();
@@ -227,7 +230,8 @@ export function noxStudio({
       if (id === `${JSX_SOURCE}/jsx-dev-runtime`) return normalizePath(runtime);
       const built = prebuilt?.resolve(id);
       if (built) return built;
-      if (id === "@screen") return screens && files?.screenIdOf(screens.latest);
+      if (id === "@screen")
+        return screens?.latest && files?.screenIdOf(screens.latest);
       if (loadedBy(id) !== undefined) return id;
       const open = files?.resolve(id);
       if (open) return open;
@@ -314,7 +318,7 @@ export function noxStudio({
         (req, res, next) =>
           void separateOrigins(
             vite,
-            screens.latest,
+            screens.latest ?? "",
             network.now,
             req,
             res,
@@ -340,7 +344,7 @@ export function noxStudio({
         // It can be one that was forgotten. That is no error, and a browser would write one into the
         // console.
         const version = files.version(
-          searchParams.get("path") ?? screens.latest,
+          searchParams.get("path") ?? screens.latest ?? "",
           searchParams.get("revision"),
         );
         res
@@ -355,7 +359,7 @@ export function noxStudio({
         const { searchParams } = new URL(req.url ?? "", "http://localhost");
         const about = await files
           .draftOn(
-            searchParams.get("path") ?? screens.latest,
+            searchParams.get("path") ?? screens.latest ?? "",
             searchParams.get("task") ?? "",
             Number(searchParams.get("seq")),
           )
@@ -405,7 +409,7 @@ export function noxStudio({
       vite.middlewares.use("/__nox/screen", async (req, res) => {
         const { searchParams } = new URL(req.url ?? "", "http://localhost");
         const left = searchParams.get("left");
-        const path = searchParams.get("path") ?? left ?? screens.latest;
+        const path = searchParams.get("path") ?? left ?? screens.latest ?? "";
         const setupId = normalizePath(setup ?? noSetup);
         const ids = [frame, setupId, files.screenIdOf(path)];
         res.writeHead(200, { "content-type": "application/json" }).end(
@@ -456,7 +460,7 @@ export function noxStudio({
       vite.middlewares.use("/__nox/style-sheets", async (req, res) => {
         const { searchParams } = new URL(req.url ?? "", "http://localhost");
         const base = realpathSync(workspace);
-        const path = searchParams.get("path") ?? screens.latest;
+        const path = searchParams.get("path") ?? screens.latest ?? "";
         const found = await Promise.all(
           plainSheets(vite, base, [
             normalizePath(setup ?? noSetup),
@@ -492,7 +496,9 @@ export function noxStudio({
         (req, res) => void handleFormat(req, res, resolve(workspace)),
       );
       vite.middlewares.use("/__nox/screens", (req, res) =>
-        screens.handle(req, res).then(() => app?.include(screens.latest)),
+        screens.handle(req, res).then(() => {
+          if (screens.latest) app?.include(screens.latest);
+        }),
       );
     },
     closeBundle: () => close(),
