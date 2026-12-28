@@ -180,6 +180,25 @@ test("an address that nobody can tell is named as one", async ({
   await expect(run).toBeEnabled();
 });
 
+test("an address in a style that is put together needs a tick", async ({
+  studio,
+  page,
+}) => {
+  await ask(page, `Load the note in a style from http://${host}/note`);
+  const { card, run, tick } = partsOf(page);
+  await expect(card).toContainText("an address worked out at run time");
+  await expect(card).not.toContainText("Uses nothing new");
+  await expect(run).toBeDisabled();
+  await tick.check();
+  await run.click();
+  const button = studio.screen().getByRole("button");
+  await expect(button).toHaveText("Load");
+  expect(asked).toEqual([]);
+  // It is a way out indeed.
+  await press(studio);
+  await expect.poll(() => asked).toEqual(["/note"]);
+});
+
 test("code that stays at home needs no tick", async ({ studio, page }) => {
   await ask(page, "Add a follow button");
   const { card, run, tick } = partsOf(page);

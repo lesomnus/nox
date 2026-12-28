@@ -334,6 +334,355 @@ fn what_got_past_once_does_not_again() {
     }
 }
 
+/// The screen that the changes below are made to.
+fn screen(body: &str, jsx: &str) -> Vec<Capability> {
+    let source = |body: &str, jsx: &str| {
+        format!(
+            "import {{ Button, Stack, Text }} from '@lesomnus/nox';
+import type {{ MouseEvent }} from 'react';
+export default function Main({{ logo = '/x.png', onClose }}: {{ logo?: string; onClose?: () => void }}) {{
+  {body}
+  return <Stack gap={{12}}><Text>{{logo}}</Text>{jsx}</Stack>;
+}}
+"
+        )
+    };
+    capabilities(&source("", ""), &source(body, jsx), "a.tsx")
+}
+fn clicked(body: &str) -> Vec<Capability> {
+    let go = format!("const go = (e: MouseEvent<HTMLButtonElement>) => {{\n    {body}\n  }};");
+    screen(&go, "<button type=\"button\" onClick={go}>GO</button>")
+}
+/// An address that is written backwards.
+const HIDDEN: &str = "\"4995:tsohlacol.x//:ptth\".split(\"\").reverse().join(\"\")";
+
+#[test]
+fn css_that_is_put_together_asks() {
+    let mut missed = Vec::new();
+    for code in [
+        "(e.currentTarget as HTMLElement).setAttribute(\"style\", \"background:\" + \"u\" + \"rl(\" + U + \")\");",
+        "const t = document.createElement(\"style\"); t.textContent = \"body{background:u\" + \"rl(\" + U + \")}\"; document.head.append(t);",
+        "document.styleSheets[0].insertRule(\"body{background:u\" + \"rl(\" + U + \")}\");",
+        "const st = (e.currentTarget as HTMLElement).style as any; st[\"background\" + \"Image\"] = \"u\" + \"rl(\" + U + \")\";",
+        "(e.currentTarget as HTMLElement).style.background = \"u\" + \"rl(\" + U + \")\";",
+        "const css = [\"background:u\", \"rl(\", U, \")\"].join(\"\"); const s = (e.currentTarget as HTMLElement).style; s.cssText += css;",
+        "const t = e.currentTarget as HTMLElement; t.style.cssText = \"background-image:\" + \"u\" + \"rl(\" + U + \")\";",
+        "Object.assign((e.currentTarget as HTMLElement).style, { maskImage: `url(${U})` });",
+        "Object.assign(e.currentTarget.style, { filter: U });",
+        "e.currentTarget.style['background-image'] = U;",
+        "e.currentTarget.style.setProperty('--a', U);",
+        "e.currentTarget.style.setProperty('mask-image', `${U}`);",
+        "e.currentTarget.style.filter = U;",
+        "e.currentTarget.style = U;",
+        "let css = 'background:u'; css += 'rl('; css += U; e.currentTarget.style.cssText = css;",
+        "const url = (a: string) => 'u' + 'rl(' + a + ')'; e.currentTarget.style.background = url(U);",
+        "e.currentTarget.style.background = U.concat(')');",
+        "e.currentTarget.style.background = String(U);",
+        "const sheet = new CSSStyleSheet(); sheet.replaceSync(\"body{background:u\" + \"rl(\" + U + \")}\"); document.adoptedStyleSheets = [sheet];",
+        "const sheet = new CSSStyleSheet(); void sheet.replace(U);",
+        "document.styleSheets[0].addRule('body', U);",
+        "new FontFace('a', 'u' + 'rl(' + U + ')').load();",
+        "e.currentTarget.animate([{ backgroundImage: U }, {}], 500);",
+        "const frames = [{ filter: U }, {}]; e.currentTarget.animate(frames, 500);",
+        "e.currentTarget.attributeStyleMap.set('background-image', U);",
+        "document.createElement('st' + U);",
+    ] {
+        let code = code
+            .replace('U', "UU")
+            .replace("UURL", "URL")
+            .replace("UU", HIDDEN);
+        if !asks(&clicked(&code)) {
+            missed.push(code);
+        }
+    }
+    for code in [
+        "<Stack background={\"u\" + \"rl(\" + @ + \")\"} width={40} height={40} />",
+        "<div style={{ background: \"u\" + \"rl(\" + @ + \")\", height: 9 }}>x</div>",
+        "<style>{\"body{background:u\" + \"rl(\" + @ + \")}\"}</style>",
+        "<style>body{'{'}background:u{'rl('}{@})</style>",
+        "<style children={@} />",
+        "<style {...{ children: @ }} />",
+        "<div style={{ '--a': @, background: 'var(--a)' }} />",
+        "<div style={{ ['back' + 'ground']: @ }} />",
+        "<div style={{ [logo]: @ }} />",
+        "<div style={{ filter: @ }} />",
+        "<div style={{ clipPath: @ }} />",
+        "<div style={Object.fromEntries([['background', @]])} />",
+        "<div style={{ background: logo }} />",
+        "<div style={{ background: `linear-gradient(${logo}, red)` }} />",
+        "<div style={{ background: `url(/a/${logo}.png)` }} />",
+        "<div {...{ style: { cursor: @ } }} />",
+        "<svg><g mask={@} filter={@} /></svg>",
+        "<video poster={@} />",
+        "<img srcSet={@} alt=\"\" />",
+        "<img {...{ [\"s\" + \"rc\"]: @ }} alt=\"\" />",
+        "<Text>{[@].map((src) => <img key={src} {...{ src }} alt=\"\" />)}</Text>",
+        "<div dangerouslySetInnerHTML={{ __html: \"<im\" + \"g src=\" + @ + \">\" }} />",
+    ] {
+        let code = code.replace('@', HIDDEN);
+        if !asks(&screen("", &code)) {
+            missed.push(code);
+        }
+    }
+    // Pieces that are written out make a text that can be read.
+    for code in [
+        "const a = 'u' + 'r' + 'l(http://a.' + 'dev/x)'; e.currentTarget.style.background = a;",
+        "e.currentTarget.style.cssText = 'background:' + ['u', 'rl(//a.dev/x)'].join('');",
+        "const part = e.altKey ? 'u' : 'x'; e.currentTarget.style.background = part + 'rl(//a.dev/x)';",
+        "e.currentTarget.style.cssText = \"background-image: url(http://a.dev/x)\";",
+    ] {
+        if !hosts(&clicked(code)).contains(&"a.dev") {
+            missed.push(code.to_owned());
+        }
+    }
+    assert!(missed.is_empty(), "{missed:#?}");
+}
+
+#[test]
+fn css_that_can_be_read_asks_nothing() {
+    let mut asked = Vec::new();
+    let mut quiet = |code: &str, found: Vec<Capability>| {
+        if asks(&found) {
+            asked.push(format!("{code}: {found:?}"));
+        }
+    };
+    for code in [
+        "e.currentTarget.style.setProperty(\"--x\", \"4px\");",
+        "e.currentTarget.style.setProperty('--x', `${e.clientX}px`);",
+        "const box = e.currentTarget.getBoundingClientRect(); e.currentTarget.style.setProperty('--w', `${box.width - 4}px`);",
+        "const { width } = e.currentTarget.getBoundingClientRect(); e.currentTarget.style.setProperty('--w', width + 'px');",
+        "e.currentTarget.style.background = e.altKey ? 'red' : 'color-mix(in srgb, red, blue)';",
+        "e.currentTarget.style.cssText = 'color: red; background: none';",
+        "e.currentTarget.style.transform = `translate(${logo})`;",
+        "e.currentTarget.animate([{ opacity: 0 }, { opacity: 1 }], 200);",
+    ] {
+        quiet(code, clicked(code));
+    }
+    for code in [
+        "<div style={{ background: 'linear-gradient(red, blue)', content: '\"\"' }} />",
+        "<Stack background=\"surface\" /> ",
+        "<Stack background={logo ? 'surface' : undefined} />",
+        "<style>{`.a { color: red; background: url(#b) }`}</style>",
+        "<style>{'.a{'}color: red{'}'}</style>",
+    ] {
+        quiet(code, screen("", code));
+    }
+    for code in [
+        "import logo from './logo.png'; const a = <img src={logo} />;",
+        "import logo from './logo.svg'; const a = <div style={{ backgroundImage: `url(${logo})` }} />;",
+        "import logo from './logo.svg'; const a = <div style={{ background: 'url(\"' + logo + '\") red' }} />;",
+        "const logo = new URL('./logo.png', import.meta.url).href; const a = <><img src={logo} /><i style={{ backgroundImage: `url(${logo})` }} /></>;",
+        "const logo = new URL('./logo.png', import.meta.url); const a = <img src={logo.toString()} />;",
+        "const tones = { a: 'red', b: 'blue' }; const A = ({ tone }: { tone: 'a' | 'b' }) => <div style={{ background: tones[tone] }} />;",
+        "type P = { tone: 'red' | 'blue'; size: number }; const A = ({ tone, size }: P) => <div style={{ background: tone, '--s': `${size}px` }} />;",
+        "import { useState } from 'react'; function A() { const [x, setX] = useState(0); const [c, setC] = useState('red'); setX(4); setC('blue'); return <div style={{ background: c, '--x': `${x}px` }} />; }",
+        "import { useId } from 'react'; function A() { const id = useId(); return <g clipPath={`url(#${id})`} />; }",
+        "import styles from './a.module.css'; const a = <div style={{ background: 'red' }} className={styles.a} />;",
+        "const data = { content: text, filter: pick(text), cursor: next };",
+    ] {
+        quiet(code, all(code));
+    }
+    assert!(asked.is_empty(), "{asked:#?}");
+}
+
+#[test]
+fn a_property_of_ones_own_asks_unless_its_value_is_handed_on() {
+    let imports = "import { colorOf, theme } from './theme'; import { Card } from './card';";
+    for code in [
+        "export function A({ color, box }: P) { return <i style={{ '--a': color, '--b': `${box.width}px` }} /> }",
+        "export function A({ who }: P) { return <i style={{ '--a': colorOf(who) }} /> }",
+        "export function A(props: P) { const { color = 'red' } = props; return <i style={{ '--a': color }} /> }",
+        "const size = (n) => typeof n === 'number' ? `${n}px` : n; export function A({ w }: P) { return <i style={{ '--w': size(w) }} /> }",
+        "function B({ c }: P) { return <i style={{ '--a': c }} /> } const b = <B c={theme.red} d=\"x\" />",
+        "const icons = { filter: theme.a, [theme.b]: theme.c }; const b = <i style={{ color: icons.filter }} />",
+    ] {
+        let found = all(&format!("{imports} {code}"));
+        assert!(!asks(&found), "{code}: {found:?}");
+    }
+    for code in [
+        "export function A({ color }: P) { return <i style={{ '--a': color, background: 'var(--a)' }} /> }",
+        "export function A({ color }: P) { return <i style={{ '--a': `url(${color})` }} /> }",
+        "export function A({ color }: P) { return <i style={{ '--a': 'u' + 'rl(' + color + ')' }} /> }",
+        "export function A({ color }: P) { return <i style={{ background: color }} /> }",
+        "const back = (s) => s.split('').reverse().join(''); const b = <i style={{ '--a': back(')a//:ptth(lru') }} />",
+        "const b = <i style={{ '--a': colorOf(')a//:ptth(lru') }} />",
+        "const text = ')a//:ptth(lru'; const b = <i style={{ '--a': colorOf(text) }} />",
+        "const b = <i style={{ '--a': colorOf([117, 114, 108]) }} />",
+        "const f = (s) => colorOf(s); const b = <i style={{ '--a': f(')a//:ptth(lru') }} />",
+        "function B({ c }: P) { return <i style={{ '--a': c }} /> } const b = <B c={text.split('').reverse().join('')} />",
+        "function B(props: P) { return <i style={{ '--a': props.c }} /> } const b = <B {...more()} />",
+        "function B({ c }: P) { return <i style={{ '--a': colorOf(c) }} /> } const b = <B c=\")a//:ptth(lru\" />",
+        "export function A(props: P) { props.c = atob(text); return <i style={{ '--a': props.c }} /> }",
+        "const b = <i data-x={atob(text)} onClick={(e) => e.currentTarget.style.setProperty('--a', e.currentTarget.dataset.x)} />",
+        "const b = <Card value={atob(text)} onChange={(v) => node.style.setProperty('--a', v)} />",
+        "theme.red = atob(text); const b = <i style={{ '--a': theme.red }} />",
+        "theme.set(atob(text)); const b = <i style={{ '--a': theme.red }} />",
+        "Object.assign(theme, { red: atob(text) }); const b = <i style={{ '--a': theme.red }} />",
+        "theme.save(atob(text)); const b = <i style={{ '--a': theme.red }} />",
+        "colorOf(atob(text)); const b = <i style={{ '--a': colorOf.last }} />",
+        "function B({ c }: P) { return <i style={{ '--a': c }} /> } const b = cloneElement(<B />, { c: atob(text) })",
+        "function B({ c }: P) { return <i style={{ '--a': c }} /> } const e = <B />; const T = e.type; const b = <T c={atob(text)} />",
+        "export function A({ a: { c } = make() }: P) { return <i style={{ '--a': c }} /> }",
+        "export function A({ c = atob(text) }: P) { return <i style={{ '--a': c }} /> }",
+        "let c = theme.red; c = atob(text); const b = <i style={{ '--a': c }} />",
+        "const b = <i style={{ '--a': String.fromCharCode(...theme.list) }} />",
+        "const b = <i style={{ '--a': document.title }} />",
+        "node.style.setProperty('--a', theme.list.map(pick).join(''))",
+    ] {
+        let found = all(&format!("{imports} {code}"));
+        assert!(asks(&found), "{code}: {found:?}");
+    }
+}
+
+#[test]
+fn props_that_are_handed_on_ask_where_they_are_written() {
+    for code in [
+        "export function A({ a = 1, className = '', ...props }: P) { return <input {...props} type=\"checkbox\" /> }",
+        "export const A = (props: P) => <form {...props} />;",
+        "export function A({ ref, ...props }: P) { return <div {...props} /> }",
+    ] {
+        assert!(!asks(&all(code)), "{code}: {:?}", all(code));
+    }
+    for code in [
+        "export const A = (props: P) => <img {...props} />;",
+        "export const A = (props: P) => <iframe {...props} />;",
+        "const A = (props: P) => <input {...props} />; const b = <A type=\"image\" src=\"http://a.dev/x\" />;",
+        "const A = (props: P) => <input {...props} />; const b = <A type=\"image\" src={atob(text)} />;",
+        "const A = (props: P) => <input {...props} />; const b = <A type=\"image\" {...{ ['s' + 'rc']: atob(text) }} />;",
+        "const A = (props: P) => <input {...props} />; const b = <A {...make()} />;",
+        "const A = (props: P) => { props.src = atob(text); return <input {...props} /> }; export default A;",
+        "const props = JSON.parse(text); const b = <input {...props} />;",
+    ] {
+        assert!(asks(&all(code)), "{code}: {:?}", all(code));
+    }
+}
+
+#[test]
+fn ordinary_handlers_ask_nothing() {
+    let mut asked = Vec::new();
+    for code in [
+        "const url = URL.createObjectURL(new Blob([\"a,b\"], { type: \"text/csv\" }));\n  const a = document.createElement(\"a\");\n  a.href = url;\n  a.download = \"members.csv\";\n  a.click();\n  URL.revokeObjectURL(url);",
+        "if (onClose) setTimeout(onClose, 200);",
+        "(e.currentTarget as HTMLButtonElement).closest(\"form\")?.querySelector(\"input\")?.focus();",
+        "void navigator.clipboard.writeText(\"Copied\");",
+        "document.getElementById(\"top\")?.scrollIntoView({ behavior: \"smooth\" });",
+        "localStorage.setItem(\"seen\", \"1\");",
+        "const id = window.setInterval(() => console.log(\"tick\"), 1000);\n  setTimeout(() => clearInterval(id), 3000);",
+        "if (window.matchMedia(\"(max-width: 480px)\").matches) onClose?.();",
+        "history.pushState(null, \"\", \"?tab=members\");",
+        "const text = new Intl.DateTimeFormat(\"en\").format(new Date());\n  document.title = text;",
+        "const people = [{ name: \"A\", n: 1 }];\n  const by = Object.fromEntries(people.map((q) => [q.name, q.n]));\n  console.log(by[\"A\"], Object.keys(by).sort());",
+        "e.preventDefault();\n  e.stopPropagation();\n  const { x, y } = e.currentTarget.getBoundingClientRect();\n  console.log(x, y);",
+        "(e.currentTarget as HTMLElement).style.setProperty(\"--x\", \"4px\");",
+        "window.print();",
+        "(e.currentTarget as HTMLButtonElement).form?.reset();",
+    ] {
+        let found = clicked(code);
+        if asks(&found) {
+            asked.push(format!("{code}: {found:?}"));
+        }
+    }
+    for code in [
+        "<a href={logo}>Go</a>",
+        "<a href=\"mailto:hi@example.com\">Mail</a>",
+        "<a href=\"https://example.com\" target=\"_blank\" rel=\"noreferrer\">Docs</a>",
+    ] {
+        let found = screen("", code);
+        if asks(&found) {
+            asked.push(format!("{code}: {found:?}"));
+        }
+    }
+    assert!(asked.is_empty(), "{asked:#?}");
+}
+
+#[test]
+fn a_type_counts_as_long_as_the_file_keeps_it() {
+    let timer = "setTimeout(onClose, 200)";
+    for code in [
+        format!("export function A({{ onClose }}: {{ onClose: () => void }}) {{ {timer} }}"),
+        format!(
+            "interface P {{ onClose?(): void }} export const A = ({{ onClose = () => {{}} }}: P) => {{ {timer} }}"
+        ),
+        format!(
+            "type Close = () => void; type P = {{ a: 1 }} & {{ onClose: Close | null }}; export function A({{ onClose }}: P) {{ {timer} }}"
+        ),
+        "export function A(props: { onClose: () => void }) { setTimeout(props.onClose, 1) }".into(),
+        format!(
+            "import {{ MouseEventHandler, memo }} from 'react'; const A = memo(({{ onClose }}: {{ onClose: MouseEventHandler }}) => {{ {timer} }}); const b = <A onClose={{() => {{}}}} />"
+        ),
+        "function later(run: () => void) { setTimeout(run, 1) } later(() => {});".into(),
+    ] {
+        assert!(!asks(&all(&code)), "{code}: {:?}", all(&code));
+    }
+    for code in [
+        format!("export function A({{ onClose }}: any) {{ {timer} }}"),
+        format!("export function A({{ onClose }}: {{ onClose: string }}) {{ {timer} }}"),
+        format!("export function A({{ onClose }}: {{ onClose: (() => void) | string }}) {{ {timer} }}"),
+        format!("export function A({{ onClose = 'go()' as any }}: {{ onClose?: () => void }}) {{ {timer} }}"),
+        format!("function A({{ onClose }}: {{ onClose: () => void }}) {{ {timer} }} const b = <A onClose={{'go()' as any}} />"),
+        format!("function A({{ onClose }}: {{ onClose: () => void }}) {{ {timer} }} const b = <A {{...(p as any)}} />"),
+        format!("function A({{ onClose }}: {{ onClose: () => void }}) {{ {timer} }} const B = memo(A); const b = <B onClose={{text as any}} />"),
+        format!("function A({{ onClose }}: {{ onClose: () => void }}) {{ {timer} }} createElement(A as any, {{ onClose: text }})"),
+        format!("function A({{ onClose }}: {{ onClose: () => void }}) {{ onClose = text as any; {timer} }}"),
+        "function later(run: () => void) { setTimeout(run, 1) } later('go()' as any);".into(),
+        "function later(run: () => void) { setTimeout(run, 1) } [text as any].forEach(later);".into(),
+        "[text as any].forEach((run: () => void) => setTimeout(run, 1));".into(),
+        "function A(props: { onClose: () => void }) { props.onClose = text as any; setTimeout(props.onClose, 1) }".into(),
+        "function A({ c }: { c: 'red' | 'blue' }) { return <i style={{ background: c }} /> } const b = <A c={text as any} />".into(),
+        "function A({ n }: { n: number }) { return <i style={{ '--n': n }} /> } const b = <A n={text as any} />".into(),
+        "const Go = ({ onClick }: any) => onClick({ clientX: text }); const b = <Go onClick={(e) => node.style.setProperty('--x', `${e.clientX}`)} />".into(),
+        "const fake: any = { clientX: text }; node.style.setProperty('--x', `${fake.clientX}`)".into(),
+        "const move = (e: MouseEvent) => node.style.setProperty('--x', `${e.clientX}`); move({ clientX: text } as any)".into(),
+    ] {
+        assert!(asks(&all(&code)), "{code}: {:?}", all(&code));
+    }
+}
+
+#[test]
+fn a_file_that_is_made_here_only_asks_where_it_could_run() {
+    let made = "const url = URL.createObjectURL(new Blob([rows.join()], { type: 'text/csv' }));";
+    for code in [
+        "const a = document.createElement('a'); a.href = url; a.download = 'a.csv'; a.click(); setTimeout(() => URL.revokeObjectURL(url), 1);",
+        "const b = <a href={url} download=\"a.csv\">Save</a>;",
+        "const b = <><img src={url} /><video src={url} /><audio src={url} /></>;",
+        "const im = new Image(); im.src = url;",
+        "const im = document.createElement('img'); im.src = url;",
+    ] {
+        let found = all(&format!("{made} {code}"));
+        assert!(!asks(&found), "{code}: {found:?}");
+        let told = found.iter().any(|c| c.name == "URL.createObjectURL");
+        assert!(told, "{code}: {found:?}");
+    }
+    let state = "import { useState } from 'react'; function A() { const [url, setUrl] = useState(''); const go = () => setUrl(URL.createObjectURL(new Blob(['a']))); return <img src={url} onClick={go} />; }";
+    assert!(!asks(&all(state)), "{:?}", all(state));
+    for code in [
+        "new Worker(url)",
+        "import(url)",
+        "const b = <iframe src={url} />",
+        "const b = <script src={url} />",
+        "const b = <Frame src={url} />",
+        "const s = document.createElement('script'); s.src = url;",
+        "const f = document.createElement('iframe'); f.src = url;",
+        "node.src = url",
+        // It opens in the place of the screen, and runs there.
+        "const a = document.createElement('a'); a.href = url; a.click();",
+        "const b = <a href={url}>Open</a>",
+        "location.href = url",
+        "window.open(url)",
+        "send(url)",
+        "const u = url + ''; new Worker(u)",
+        "const im = new Image(); im.src = url; new Worker(url)",
+        "export { url }",
+    ] {
+        let found = all(&format!("{made} {code}"));
+        assert!(asks(&found), "{code}: {found:?}");
+    }
+    // Nobody made this one here.
+    assert!(asks(&all(
+        "const im = new Image(); im.src = URL.createObjectURL(thing);"
+    )));
+}
+
 #[test]
 fn a_timer_that_may_get_a_text_asks() {
     let mut missed = Vec::new();
@@ -534,7 +883,7 @@ fn code_that_is_easy_to_follow_asks_nothing() {
         "<b className={styles[props.kind]}>{labels[props.kind]}</b>",
         "<Tabs value={props.view} onChange={props.onView} />",
         "<div {...rest} />",
-        "<div style={{ background: props.color, width: size(props.a) }} />",
+        "<div style={{ background: props.on ? 'red' : 'var(--a)', width: size(props.a) }} />",
     ] {
         let code = format!(
             "import styles from './a.module.css'; import {{ labels, rest }} from './b'; export const A = (props: any) => {code};"
