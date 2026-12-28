@@ -62,7 +62,9 @@ export type CodeCommand =
       href?: string;
     }
   | { type: "insert_jsx"; id: string; code: string; index?: number }
-  | { type: "replace_range"; range: string; code: string };
+  | { type: "replace_range"; range: string; code: string }
+  /** The whole text of a style sheet. Only a person may send it. */
+  | { type: "replace_sheet"; code: string };
 /** A single command of either kind. */
 export type AnyCommand = NodeCommand | CodeCommand;
 export type Edit = { document: string; revision: string } & (
@@ -520,6 +522,8 @@ export type Operations = {
     params: { path: string; source: string };
     result: { document: ServerDocument & { model: WireModel } };
   };
+  /** From now on this session replaces the file although it is read-only. Only for people. */
+  "document.overwrite": { params: { document: string }; result: None };
   "document.read": {
     params: { document: string };
     result: { document: ServerDocument & { model: WireModel } };

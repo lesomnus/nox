@@ -10,6 +10,7 @@ import { ChangeCard } from "./agent/change-card";
 import { FollowChange } from "./agent/follow-change";
 import { Canvas } from "./canvas/canvas";
 import { ContextMenu } from "./canvas/context-menu";
+import { AroundNotice } from "./canvas/around-notice";
 import { NetworkNotice } from "./canvas/network-notice";
 import { ProblemNotice } from "./canvas/problem-notice";
 import { dom } from "./canvas/dom";
@@ -33,6 +34,7 @@ import { CreateComponentDialog } from "./toolbar/create-component";
 import { ChangedFileDialog } from "./history/changed-file";
 import { MakePropertyDialog } from "./toolbar/make-property";
 import { NewScreenDialog } from "./toolbar/new-screen";
+import { SetupDialog } from "./toolbar/setup-dialog";
 import { StatesDialog } from "./toolbar/states-dialog";
 import { OpenDialog } from "./toolbar/open-dialog";
 import { Toolbar } from "./toolbar/toolbar";
@@ -149,6 +151,7 @@ export function Studio() {
               <ComponentPath />
               <AwayNotice />
               <NetworkNotice />
+              <AroundNotice />
               <ClosedNotice />
               <StuckNotice />
               <ProblemNotice />
@@ -212,6 +215,7 @@ export function Studio() {
       <ContextMenu />
       <OpenDialog />
       <NewScreenDialog />
+      <SetupDialog />
       <CreateComponentDialog />
       <MakePropertyDialog />
       <ChangedFileDialog />

@@ -261,3 +261,37 @@ it("says what a request for permission is about", () => {
   expect(askedFor({})).toBe("more changes");
   expect(askedFor(undefined)).toBe("more changes");
 });
+
+it("says where a layer goes that stays in its container", () => {
+  const cell = {
+    ...layer("n0", 0, "TableCell"),
+    fields: [
+      { name: "content.0", value: "\n  Atlas " },
+      { name: "content.2", locked: "{role}" },
+    ],
+  };
+  const known = [
+    cell,
+    { ...layer("n1", 1, "Avatar", "Mina"), index: 1 },
+    { ...layer("n2", 1, "Badge"), index: 3 },
+    layer("n3", 0, "Stack"),
+  ];
+  const move = (parent: string, index?: number, all: typeof known = known) =>
+    describeEdit(
+      { commands: [{ type: "reparent", id: "n1", parent, index }] },
+      all,
+    ).groups[0].text;
+  expect(move("n0", 0)).toBe("Moved Avatar “Mina” before the text “Atlas”");
+  expect(move("n0", 2)).toBe("Moved Avatar “Mina” before the text “{role}”");
+  expect(move("n0", 3)).toBe("Moved Avatar “Mina” before Badge");
+  expect(move("n0")).toBe("Moved Avatar “Mina” to the end of TableCell");
+  expect(move("n3", 0)).toBe("Moved Avatar “Mina” into Stack");
+  // An answer to an edit tells no places.
+  const [first, avatar] = known;
+  const bare = [first, avatar].map(({ id, name, depth }) => ({
+    ...{ id, name, depth },
+  }));
+  expect(move("n0", 0, bare as typeof known)).toBe(
+    "Moved Avatar to another place in TableCell",
+  );
+});

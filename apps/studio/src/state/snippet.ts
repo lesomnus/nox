@@ -33,8 +33,52 @@ export function tsxOf(source: string, layers: readonly Layer[], id: string) {
   return [first, ...rest.map((l) => l.slice(indent))].join("\n");
 }
 
-/** Whether some of it is decided by code, which a copy in another place cannot have. */
-export function hasCode(tsx: string) {
+const words = new Set(
+  "const else false if let new null return true typeof undefined void".split(
+    " ",
+  ),
+);
+/** What Studio gives a new component until the app does something there. */
+const isStub = (code: string) => code.trim() === "() => {}";
+/**
+ * Whether a function names nothing but its parameters and what it declares, so that it does the
+ * same in any file. What is not certain does not count.
+ */
+export function isSelfContained(code: string) {
+  if (isStub(code)) return true;
+  const bare = code
+    .trim()
+    .replace(/"(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*'/g, '""')
+    .replaceAll("...", " ");
+  const [, list, one] =
+    /^(?:\(([\w$\s,]*)\)|([A-Za-z_$][\w$]*))\s*=>/.exec(bare) ?? [];
+  if (list === undefined && !one) return false;
+  // A template, an expression, a comment or an element can hide a name.
+  if (/[`/<@#\\]/.test(bare) || /[^\x20-\x7e\s]/.test(bare)) return false;
+  const own = new Set((one ?? list).split(",").map((name) => name.trim()));
+  for (const [, name] of bare.matchAll(/\b(?:const|let)\s+([\w$]+)/g))
+    own.add(name);
+  // Neither a member nor the key of an object.
+  const names = bare.matchAll(
+    /(?<![\w$.])([A-Za-z_$][\w$]*)|(?<=\?\.)([A-Za-z_$][\w$]*)/g,
+  );
+  for (const { 1: name, index } of names) {
+    if (!name || words.has(name) || own.has(name)) continue;
+    const isKey =
+      /[{,]\s*$/.test(bare.slice(0, index)) &&
+      /^\s*:/.test(bare.slice(index + name.length));
+    if (!isKey) return false;
+  }
+  return true;
+}
+/** Whether it is nothing but values, as an edit server takes them from any clipboard. */
+export const isPlain = (tsx: string) => !hasCode(tsx, true);
+
+/**
+ * Whether some of it is decided by code, which a copy in another place cannot have. A handler that
+ * needs nothing around it can.
+ */
+export function hasCode(tsx: string, strict = false): boolean {
   for (let i = 0; i < tsx.length; i++) {
     if (tsx[i] === '"') {
       // The value of an attribute, unless it is a quotation mark in the text.
@@ -42,7 +86,12 @@ export function hasCode(tsx: string) {
       if (end > 0) i = end;
     } else if (tsx[i] === "{") {
       const end = closing(tsx, i);
-      if (!isLiteral(tsx.slice(i + 1, end - 1))) return true;
+      const code = tsx.slice(i + 1, end - 1);
+      const travels =
+        !strict &&
+        tsx[i - 1] === "=" &&
+        (code.trim().startsWith("<") ? !hasCode(code) : isSelfContained(code));
+      if (!isLiteral(code) && !travels) return true;
       i = end - 1;
     }
   }

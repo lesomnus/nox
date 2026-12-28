@@ -118,6 +118,10 @@ export function TypeErrors({
   );
 }
 
+/** Whether a draft is what the files are already, after every change of it was taken back. */
+export const isNothing = ({ drafts }: TaskWithDrafts) =>
+  drafts.length > 0 && drafts.every((d) => d.revision === d.baseRevision);
+
 /**
  * Saves a draft. One that has errors, or may have some that nobody knows yet, asks once more, since
  * it can break the screen.
@@ -139,6 +143,7 @@ export function SaveButton({
   // Another version is another question.
   const [sure, setSure] = useState<number>();
   const count = errorsIn(task);
+  if (isNothing(task)) return null;
   const unchecked = count ? undefined : uncheckedIn(task);
   const how = count ? `with ${inWords(count)}` : "unchecked";
   const asks = asksToSave(task);

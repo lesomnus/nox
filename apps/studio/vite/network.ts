@@ -6,10 +6,13 @@ import {
   type NetworkMode,
 } from "../src/client/network";
 
+/** Where browsers send what the policy blocked, on the origin of the screen. */
+export const REPORTS = "/__nox/screen/blocked";
+
 const MODES: readonly NetworkMode[] = ["open", "listed", "same-origin"];
 /** Reads where the screens may go. A mistake in it stops the start, and does not open anything. */
 export function frameNetwork(
-  mode: string = "open",
+  mode: string,
   hosts: readonly string[] = [],
 ): FrameNetwork {
   const known = MODES.find((m) => m === mode);
@@ -26,16 +29,24 @@ export function frameNetwork(
   return { mode: known, hosts: known === "listed" ? names : [] };
 }
 
-/** The same from the environment, which wins over what a project says. */
-export const networkFrom = (
+/**
+ * The same from the environment, which wins over what a project says. If neither names a mode, a
+ * list of hosts is one to keep to, and without a list the screens stay with their own server.
+ */
+export function networkFrom(
   mode?: string,
   hosts?: readonly string[],
   { NOX_STUDIO_FRAME_NETWORK, NOX_STUDIO_FRAME_HOSTS } = process.env,
-) =>
-  frameNetwork(
-    NOX_STUDIO_FRAME_NETWORK || mode,
-    NOX_STUDIO_FRAME_HOSTS ? NOX_STUDIO_FRAME_HOSTS.split(",") : hosts,
+) {
+  const names = NOX_STUDIO_FRAME_HOSTS
+    ? NOX_STUDIO_FRAME_HOSTS.split(",")
+    : hosts;
+  return frameNetwork(
+    NOX_STUDIO_FRAME_NETWORK ||
+      (mode ?? (names?.length ? "listed" : "same-origin")),
+    names,
   );
+}
 
 /** What a policy needs to know about the server. */
 export type Place = {
@@ -82,6 +93,8 @@ export function screenPolicy(
     `form-action ${["'self'", ...listed].join(" ")}`,
     `base-uri 'self'`,
     ancestors,
+    // The page hears of its own requests. Only this tells about those of its workers.
+    `report-uri ${REPORTS}`,
   ].join("; ");
 }
 

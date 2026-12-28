@@ -10,7 +10,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Client } from "@modelcontextprotocol/client";
 import { StdioClientTransport } from "@modelcontextprotocol/client/stdio";
-import { built, layer, open, test } from "./external";
+import { built, expectSameLooks, layer, open, test } from "./external";
 import { expectFreshLooks } from "./looks";
 import { expect } from "./studio";
 
@@ -28,6 +28,13 @@ test("a screen runs with the app's providers, properties and styles", async ({
   await expect(studio.node(0)).toContainText("Paper");
   // Looking changes nothing, and Studio leaves nothing behind.
   expect(app.git("status", "--porcelain")).toBe("");
+});
+
+test("a screen has the styles that the app has by itself", async ({
+  app,
+  studio,
+}) => {
+  await expectSameLooks(app, studio);
 });
 
 test("a screen looks the same after another one as in a new page", async ({

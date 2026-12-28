@@ -46,13 +46,27 @@ async function drain() {
     waiting = [];
   }
 }
+/** Tells that nothing moves because there is nothing further on. */
+function sayEnd(layers: readonly Layer[], ids: readonly string[], by: number) {
+  const siblings = siblingsOf(layers, ids[0]);
+  const parent = parentOf(layers, ids[0]);
+  const end = siblings.at(by < 0 ? 0 : -1);
+  if (!parent || !end || !ids.includes(end.id)) return;
+  notify(
+    `${nameOfLayer(end)} is already the ${by < 0 ? "first" : "last"} in ${nameOfLayer(parent)}.`,
+  );
+}
 function commandsFor(
   layers: readonly Layer[],
   ids: readonly string[],
   by: number,
 ): NodeCommand[] {
   const layer = layers[indexOf(layers, ids[0])];
-  if (ids.length > 1 || !layer) return shiftCommands(layers, ids, by);
+  if (ids.length > 1 || !layer) {
+    const commands = shiftCommands(layers, ids, by);
+    if (!commands.length && layer) sayEnd(layers, ids, by);
+    return commands;
+  }
   const siblings = siblingsOf(layers, layer.id);
   const parent = parentOf(layers, layer.id);
   const texts = parent ? textPlaces(layers, parent) : [];
@@ -62,6 +76,7 @@ function commandsFor(
     stops.sort((a, b) => a - b);
     const to =
       stops[stops.indexOf(layer.index) + by] ?? stops.at(by < 0 ? 0 : -1)!;
+    if (to === layer.index) sayEnd(layers, ids, by);
     const index = to > layer.index ? to + 1 : to;
     return moveCommands(layers, ids, { parent: parent.id, index });
   }
@@ -79,6 +94,7 @@ function commandsFor(
           ? `Code in ${nameOfLayer(parent)} is next to ${nameOfLayer(layer)}. Change their order in the source.`
           : `${nameOfLayer(layer)} is alone in ${nameOfLayer(parent)}, so there is nothing to change places with.`,
       );
+    else if (!commands.length) sayEnd(layers, ids, by);
     return commands;
   }
   if (siblings.length > 1) areLoose(ids);

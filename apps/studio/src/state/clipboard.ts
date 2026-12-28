@@ -4,7 +4,7 @@ import type { Place } from "./arrange";
 import { appProject, ownFrom } from "./app";
 import { circleAmong, namedIn, usedIn } from "./circle";
 import { bring, needsOf } from "./foreign";
-import { hasCode, rootsOf, textSnippet, tsxOf } from "./snippet";
+import { hasCode, isPlain, rootsOf, textSnippet, tsxOf } from "./snippet";
 import {
   comesBack,
   deniedOffline,
@@ -187,12 +187,14 @@ export function paste(given = clip?.text) {
     if (reason) return notify(reason);
   }
   // What is around the element has the same values for a copy inside.
-  if (whole && itself && hasCode(source)) return pasteInside(ids, place);
+  if (whole && itself && !isPlain(source)) return pasteInside(ids, place);
   if (whole && !rootsOf(given)) return pasteForeign();
   if (whole && hasCode(source))
     return notify(
       "This layer uses code of its place, so a copy of it can only go inside of it.",
     );
+  // A handler comes from Studio itself, and not from anything that is on the clipboard.
+  if (same && !hasCode(source) && !isPlain(source)) return pasteForeign();
   if (hasCode(source))
     return notify(
       "This was copied from another screen and uses its code. Only fixed properties can be pasted.",
@@ -242,7 +244,7 @@ function pasteForeign() {
   if (needs.problem !== undefined && clip!.file !== file)
     return notify(needs.problem);
   const texts = clip!.texts;
-  if (texts.some(hasCode))
+  if (texts.some((text) => hasCode(text)))
     return notify(
       "This was copied from another screen and uses its code. Only fixed properties can be pasted.",
     );

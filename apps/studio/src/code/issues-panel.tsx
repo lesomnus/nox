@@ -6,6 +6,7 @@ import { reveal } from "../canvas/view";
 import { Glyph } from "../icons";
 import { iconOf } from "../layers/row";
 import { appInfo } from "../state/app";
+import { openSetup, sentenceFor, useAround } from "../state/around";
 import { dismissBlocked, useBlocked } from "../state/blocked";
 import { dismissHint, useHint } from "../state/hint";
 import { useIssues, useProblems } from "../state/issues";
@@ -15,10 +16,11 @@ import {
   keepBlocked,
   useNetworkState,
 } from "../state/network";
-import type { Issue } from "../state/lint";
+import { groupIssues, type Issue } from "../state/lint";
 import {
   isStill,
   layerById,
+  nameOfLayer,
   runCode,
   select,
   setMode,
@@ -47,9 +49,65 @@ export function IssuesPanel() {
   const blocked = useBlocked();
   const { kept } = useNetworkState();
   const hint = useHint();
+  const around = useAround();
+  /** One place, which only says what is wrong if no heading does. */
+  function entry(issue: Issue, index = 0, all: readonly Issue[] = [issue]) {
+    const { layer: id, line, message, fix } = issue;
+    const layer = id ? layerById(state, id) : undefined;
+    const key = keyOf(issue);
+    // With the index as its key, a button that is pressed would go on as that of the next issue
+    // when this one goes away.
+    const same = all.slice(0, index).filter((i) => keyOf(i) === key);
+    const text = all.length > 1 && layer ? nameOfLayer(layer) : message;
+    return (
+      <li key={`${key} ${same.length}`} data-fixable={!!fix || undefined}>
+        <button
+          type="button"
+          data-nox-focus-ring="inset"
+          onClick={() => {
+            if (!layer) return showCode(line);
+            setMode("design");
+            select(layer.id);
+            reveal(layer.id);
+          }}
+        >
+          <Glyph name={layer ? iconOf(layer) : "code"} size={14} />
+          <span>{text}</span>
+          <small>line {line}</small>
+        </button>
+        {fix && (
+          <Button
+            type="button"
+            variant="outline"
+            className="issue-fix"
+            disabled={locked}
+            aria-label={`${fix.label}: ${message}${all.length > 1 ? ` Line ${line}` : ""}`}
+            aria-expanded={fix.lines ? review === key : undefined}
+            onClick={() => {
+              if (!fix.lines) return void runCode(fix.commands, fix.summary);
+              setReview(review === key ? undefined : key);
+            }}
+          >
+            {fix.label}
+          </Button>
+        )}
+        {fix?.lines && review === key && (
+          <CodeReview
+            lines={fix.lines}
+            onCancel={() => setReview(undefined)}
+            onApply={() => {
+              setReview(undefined);
+              void runCode(fix.commands, fix.summary);
+            }}
+          />
+        )}
+      </li>
+    );
+  }
   return (
     <ScrollArea scrollbarLabel="Scroll issues">
       {hint ||
+      around ||
       issues.length + problems.length + notices.length + blocked.length ? (
         <ul className="issues">
           {notices.map((notice) => (
@@ -71,6 +129,21 @@ export function IssuesPanel() {
                 onClick={() => dismissHint(hint)}
               >
                 Dismiss
+              </Button>
+            </li>
+          )}
+          {around && (
+            <li data-notice="">
+              <Glyph name="alert" size={14} />
+              <span>{sentenceFor(around)}</span>
+              <small>project</small>
+              <Button
+                type="button"
+                variant="outline"
+                className="issue-fix"
+                onClick={openSetup}
+              >
+                Create a setup file…
               </Button>
             </li>
           )}
@@ -139,62 +212,20 @@ export function IssuesPanel() {
               )}
             </li>
           ))}
-          {issues.map((issue, index) => {
-            const { layer: id, line, message, fix } = issue;
-            const layer = id ? layerById(state, id) : undefined;
-            const key = keyOf(issue);
-            // With the index as its key, a button that is pressed would go on as that of the next
-            // issue when this one goes away.
-            const same = issues.slice(0, index).filter((i) => keyOf(i) === key);
-            return (
-              <li
-                key={`${key} ${same.length}`}
-                data-fixable={!!fix || undefined}
-              >
-                <button
-                  type="button"
-                  data-nox-focus-ring="inset"
-                  onClick={() => {
-                    if (!layer) return showCode(line);
-                    setMode("design");
-                    select(layer.id);
-                    reveal(layer.id);
-                  }}
-                >
-                  <Glyph name={layer ? iconOf(layer) : "code"} size={14} />
+          {groupIssues(issues).map(({ message, issues: [first, ...more] }) =>
+            more.length ? (
+              <li key={message} data-group="">
+                <p>
+                  <Glyph name="alert" size={14} />
                   <span>{message}</span>
-                  <small>line {line}</small>
-                </button>
-                {fix && (
-                  <Button
-                    type="button"
-                    variant="outline"
-                    className="issue-fix"
-                    disabled={locked}
-                    aria-label={`${fix.label}: ${message}`}
-                    aria-expanded={fix.lines ? review === key : undefined}
-                    onClick={() => {
-                      if (!fix.lines)
-                        return void runCode(fix.commands, fix.summary);
-                      setReview(review === key ? undefined : key);
-                    }}
-                  >
-                    {fix.label}
-                  </Button>
-                )}
-                {fix?.lines && review === key && (
-                  <CodeReview
-                    lines={fix.lines}
-                    onCancel={() => setReview(undefined)}
-                    onApply={() => {
-                      setReview(undefined);
-                      void runCode(fix.commands, fix.summary);
-                    }}
-                  />
-                )}
+                  <small>{more.length + 1} places</small>
+                </p>
+                <ul aria-label={message}>{[first, ...more].map(entry)}</ul>
               </li>
-            );
-          })}
+            ) : (
+              entry(first)
+            ),
+          )}
         </ul>
       ) : (
         <p className="panel-empty">

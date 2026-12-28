@@ -2,6 +2,7 @@ import { themeTokens } from "@lesomnus/nox";
 import { conditionalOf, forgetValues } from "./conditional";
 import { instancesIn, ROOTS } from "./instances";
 import type { Box, Look, Measured, Page, Paint, Snapshot } from "./protocol";
+import { Round } from "./round";
 
 const px = (value: string) => parseFloat(value) || 0;
 export function boxOf(node: Element): Box {
@@ -279,7 +280,8 @@ function readPage(root: HTMLElement) {
   };
   // The body itself can be as tall as the viewport, which says nothing about the page.
   const { body } = document;
-  const look = shared(lookOf(getComputedStyle(body), true, false));
+  const style = getComputedStyle(body);
+  const look = shared(lookOf(style, true, false));
   add(body, -1, { look, empty: false }, boxOf(body));
   for (const child of body.children) visit(child, 0, true);
 
@@ -308,7 +310,9 @@ function readPage(root: HTMLElement) {
     });
   }
   const top = boxOf(root).y;
-  height = content - Math.min(0, top);
+  // An app that does not reset it has a margin below its page as well.
+  const below = Number.parseFloat(style.marginBottom) || 0;
+  height = content - Math.min(0, top) + (content ? below : 0);
   return { page, serial, boxes, covered, content: height };
 }
 const bottomOf = (y: number, height: number) => (height ? y + height : 0);
@@ -381,15 +385,19 @@ function isPulse(node: Element, before: Known, now: Known) {
   );
 }
 
-let checked = 0;
+const round = new Round();
+/** Has `checkLooks` look at every element once more, also at those that just had their turn. */
+export const checkAgain = () => round.begin(elements.length);
 /**
  * Reads elements again whose look may have changed without a sign, such as by a container query,
  * until `enough` says so. Tells whether there was a change, or `undefined` if some are left.
  */
 export function checkLooks(enough: () => boolean): boolean | undefined {
-  while (checked < elements.length) {
+  while (!round.done) {
     if (enough()) return undefined;
-    const node = elements[checked++];
+    const at = round.next(elements.length);
+    if (at === undefined) break;
+    const node = elements[at];
     const before = read.get(node);
     if (!before || !node.isConnected) continue;
     const now = readElement(node);
@@ -397,7 +405,6 @@ export function checkLooks(enough: () => boolean): boolean | undefined {
     read.set(node, now);
     return true;
   }
-  checked = 0;
   return false;
 }
 

@@ -7,7 +7,7 @@ import { setState, useStudio, type Theme } from "../state/store";
  * the page of an app that is always light or always dark.
  */
 export function useThemeGroups(): ActionMenuGroup[] {
-  const { theme, setPreference } = useTheme();
+  const { preference, setPreference } = useTheme();
   const screen = useStudio((s) => s.screenTheme);
   const names: [Theme, string][] = [
     ["light", "Light"],
@@ -16,11 +16,13 @@ export function useThemeGroups(): ActionMenuGroup[] {
   return [
     {
       label: "Studio theme",
-      items: names.map(([value, label]) => ({
-        label,
-        checked: theme === value,
-        run: () => void setPreference(value),
-      })),
+      items: [["system", "System"] as const, ...names].map(
+        ([value, label]) => ({
+          label,
+          checked: preference === value,
+          run: () => void setPreference(value),
+        }),
+      ),
     },
     {
       label: "Screen theme",

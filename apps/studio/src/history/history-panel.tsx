@@ -114,11 +114,11 @@ function Entry({
   const paths = documents.map((d) => d.path);
   // An entry that is only about the open file does not have to say so.
   const elsewhere = paths.some((path) => path !== file) ? paths : [];
-  const lost = !gone && isWithout(entry);
-  const note = gone
-    ? "Cannot be undone: a file was saved outside Studio"
-    : lost
-      ? `Cannot be ${undone ? "redone" : "undone"}: its file was deleted`
+  const lost = isWithout(entry);
+  const note = lost
+    ? `Cannot be ${undone ? "redone" : "undone"}: its file was deleted`
+    : gone
+      ? "Cannot be undone: a file was saved outside Studio"
       : undone
         ? "Undone"
         : undefined;

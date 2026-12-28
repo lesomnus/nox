@@ -78,7 +78,11 @@ Studio writes the file and opens it with its outermost Stack selected, so that `
 - `Shift+Click` adds an element or takes it out. Dragging a rectangle from an empty part of the canvas selects what it touches.
 - `Tab` goes to the next element beside this one, and `Shift+Tab` back. After the last one, `Tab` leaves the canvas and goes on to the controls of Studio.
 - In **Layers**, click a row. You can search there by name, too.
+- `Ctrl+Shift+L` locks what is selected. Clicks and rectangles on the canvas then go to what is behind it, the arrow keys leave it where it is, and it has no handles. In Layers you can still select it and change its properties. The lock in its row does the same.
+- `Ctrl+Shift+H` hides what is selected while you design, with everything in it, and shows it again. The eye in its row does the same. A dialog or a drawer, which is hidden until something opens it, is shown and closed instead.
 - Hold `Alt` and point at another element to see how far apart the two are.
+
+Locked and hidden layers are only so in your browser. The file does not change, and **Preview** shows the screen as it is.
 
 Double-click a row in Layers or press `F2` to give a layer a name. It appears in Layers, in History and for the assistant.
 
@@ -90,6 +94,8 @@ Select an element. Its properties are on the right.
 - **Tokens** — `sm`, `md` and the others are sizes of the design system. Keep them where you can, because they stay the same on every screen. The unit at the end of a field switches between a token and pixels.
 - **Size** — The three buttons beside **Width** and **Height** are Fixed, Hug and Fill. Fixed keeps the size. Hug follows the content. Fill takes the space that is left.
 - **On the canvas** — Drag the handles of the selection to resize it, and the hatched areas to change padding and gaps. Red lines show what a size is equal to. Hold `Ctrl` to turn snapping off, and Shift to write the nearest token. The padding or the gap can come from a [style sheet](#style-sheets), which is changed then. A component of your app has no handles here, because its size belongs to the component.
+- **Guides** — Drag from a ruler onto the canvas to make a line (`Shift+R` shows the rulers). An edge that you resize and an item of a Layer that you move stop at it. Drag a line to move it, and back onto the ruler to remove it. **Clear guides** in the menu of a right click removes all of them. They are only in your browser, for each screen.
+- **Opacity** — Press a number on the canvas or in Layers: 5 is 50 %, 0 is 100 %, and 2 and 5 quickly after one another are 25 %. A component without an opacity, such as Button, stays as it is.
 - **Padding** — The buttons beside **Sides** choose one value for all sides, one for each axis, or one for each side. The components of Nox have no margin. Use the gap of the container to put space between them. Elements of HTML also have a **Margin**.
 - **Round corners** — Drag one of the round handles inside the corners. Hold `Alt` for that corner only. The change goes to where the radius comes from, which can be a [style sheet](#style-sheets). An element has them when it has a radius, a background, a border or a shadow, and when its shorter side is at least 24 pixels long on the screen. Zoom in for a smaller one. Corners that are ellipses, such as `40px / 20px`, have none.
 - **Remove a property** — Click the × next to its label. The element then has its default again.
@@ -98,6 +104,26 @@ Select an element. Its properties are on the right.
 A drag is saved when you release it. `Esc` cancels it. A field that is grey and shows code is decided by a developer, and Studio says on which line. **Set in code** in an empty field means that the component has a value of its own there, which only its code knows.
 
 With several elements selected, you change all of them. **Mixed** marks what differs.
+
+### Align
+
+Select elements and press `Alt+A`, `Alt+H` or `Alt+D` to align them left, in the middle or right, and `Alt+W`, `Alt+V` or `Alt+S` for the top, the middle or the bottom. `Alt+Shift+H` and `Alt+Shift+V` distribute them.
+
+A container decides where the elements in it are, so Studio changes what the container says and writes no positions:
+
+- **Everything in a Stack, a Grid or a flex or grid element** — Its **Align** or **Justify** changes, which is what the control **Alignment** in Properties does.
+- **Some of it** — Those elements get an **Align self** or, in a grid, a **Justify self**. Along the direction of a Stack there is no such thing. Studio then says so.
+- **In anything else**, such as a Box, nothing is aligned. Press `Shift+A` to put a Stack around it first.
+
+Distributing puts the free space between the elements, so it needs all of them, and a container that is larger than they are.
+
+### Give another element the same look
+
+`Ctrl+Alt+C` copies the properties of an element, and `Ctrl+Alt+V` gives them to everything that is selected, in one step. Both are in the menu of a right click, too. It works from one screen to another.
+
+- **Copied** are the layout, the size, the spacing, the typography and the appearance that the element has of its own, with the `style` and the classes of HTML. Its text, what is in it, its name, its handlers and its place in a Grid or a Layer stay behind.
+- **Pasted** is what the other element has a property for. What it has besides stays as it is. The status bar tells what was left out, such as “Pasted 5 properties; Button has no gap.”
+- A property that code decides is neither copied nor replaced.
 
 ### How it looks
 
@@ -146,7 +172,7 @@ It does not read Sass and Less.
 - **Tables** — A new Table has a header and rows to start with. Select it or a cell, and use **Table** on the right or in the menu of a right click to add and remove rows and columns. A cell from `/` adds a whole column, so that all rows stay equally long.
 - **Text** — `T` inserts a text, and you can type at once.
 - **Containers** — `F` and then a drag on the canvas makes a Stack, and `R` a Box. A Stack puts its children in a row or a column. A Box is one area with a background or padding.
-- **Reorder** — Drag an element, or press the arrow keys. A line shows where it will be. Text between elements counts as one of them.
+- **Reorder** — Drag an element, or press the arrow keys. A line shows where it will be. An arrow key that cannot move it says why. Text between elements counts as one of them.
 - **Move into a container** — Drag onto the container and hold still until the bar in the label is full, or hold `Ctrl`. Moving across a container never goes inside.
 - **Group** — `Shift+A` or `Ctrl+G` puts a Stack around the selection. `Ctrl+Shift+G` takes it away again.
 - **Settings** — A Switch does not show its label. **Setting row** is a text with a Switch that has the same label, and when you change one of them, the other follows.
@@ -288,7 +314,7 @@ New code runs in the screen, on your computer, and can do what the app can. So S
 - **Code that this list cannot read** — A worker or a text runs as code. Studio lists the addresses that it finds in there, and there can be more.
 - **If you are not sure** — Choose **Don't run**, or **Discard**. Nothing has happened until then.
 
-The list is a reading of the code, not a guarantee, because code can hide what it does. That is also true of **Uses nothing new**. Below the list, the card says where the network of the screen is open to. You can [close the network of the screen](#when-the-screen-tries-to-reach-another-computer). Then the question says which addresses stay blocked, whatever you tick, and **Issues** names what the screen tried to reach.
+The list is a reading of the code, not a guarantee, because code can hide what it does. That is also true of **Uses nothing new**. Below the list, the card says where the [network of the screen](#when-the-screen-tries-to-reach-another-computer) is open to. The question also says which addresses stay blocked, whatever you tick, and **Issues** names what the screen tried to reach.
 
 ![A finished draft with its summary, which waits for Save or Discard](images/assistant.png)
 
@@ -298,7 +324,7 @@ To ask without leaving the canvas, select something and press `Ctrl+K`. A box op
 
 ![The box for a request next to the selected element](images/ask.png)
 
-Each changed layer has a small mark above its corner. Click it to see the code before and after. **Take back** undoes only that change and leaves the rest of the draft.
+Each changed layer has a small mark above its corner, and one that was removed at the gap where it was. Click it to see the code before and after. **Take back** undoes only that change and leaves the rest of the draft, also for one rule of a style sheet.
 
 A draft belongs to its screen. If you open another screen meanwhile, the box names the file of the draft and offers to go there. A request that you write on the new screen is about the new screen.
 
@@ -317,7 +343,7 @@ Put values in the quick way: a gap of 14, a color you picked, a `style` here and
 If Studio finds something, **Properties** has a line such as **Tidy · 9**, about the selected layer and everything in it, or about the whole screen with nothing selected. Click it for the list, which is in groups such as **Raw values with a token**. Each line names its layer with its text and says what changes, such as gap 14 → lg (16). Point at a line to see the layer on the canvas, and click it to select the layer. The switch above the list shows only what is exact, or only what changes the screen:
 
 - **Exact** — The screen stays as it is: a gap of 16 is the token `lg`, a `style` says what the component has a property for, a value applies anyway, or a container does nothing. **Apply 7 exact ones** does all of them as one step, without the assistant.
-- **Changes** — A value is near a token, and the line says by how much the screen changes. If two values that differ now would become the same token, both lines say so. Or Studio cannot tell alone, for example with a color that five layers repeat, or a Button with a padding of its own. **Ask the assistant for the other 2** makes a draft of them, which says what moved and by how much. **Save** or **Discard** it like any other.
+- **Changes** — A value is near a token, and the line says by how much the screen changes. If two values that differ now would become the same token, both lines say so. Or Studio cannot tell alone, for example with a color that five layers repeat, or a Button with a padding of its own. For a value that no token comes near, the line names those on both sides, such as "41 is between xl (24) and 2xl (48)", and the assistant chooses. A component of the file that nothing uses any more is listed too, since taking it away is code. **Ask the assistant for the other 2** makes a draft of them, which says what moved and by how much. **Save** or **Discard** it like any other.
 
 You can also ask in your own words with **Tidy this screen**, or `/tidy` in the box of `Ctrl+K`. The assistant then does both kinds in one draft and lists them apart.
 
@@ -364,12 +390,18 @@ One window changes a file at a time. While somebody else drags or an assistant w
 
 **Network** in the bottom bar says where the code of the screen may go: everywhere, only to this app, or to the hosts of a list. It is a setting of the project, so your choice is written to `nox-studio.config.ts` and holds for everybody who works on it.
 
-Unless it is open, a notice asks when the screen tries to reach another computer:
+At first it is only this app. A notice then asks when the screen tries to reach something else:
+
+![A notice above the screen with three hosts, each with a box to tick](images/network.png)
 
 - **Allow this host** — Lets the screen reach it, and loads the screen again. Choose it for the backend of your app, its fonts or its pictures. With several hosts, tick those that you know.
+- **this computer, port 4000** — Another program on your computer, most often the backend of your app. Allow it if you know that yours has this port.
+- **needed by fonts.googleapis.com** — Fonts of Google come from two hosts. Tick both.
 - **Keep blocked** — Leaves it blocked and does not ask again in this tab. **Issues** keeps it in the list, with **Ask again** and **Allow this host**.
 - **A name in two spellings** — Some letters look like others. Compare the name in brackets, and keep it blocked if you do not know it.
 - **This request comes after code by the assistant was run** — The code of the assistant could be what asks. Studio wants a second yes.
+
+To have no such questions, choose **Open to every address** under **Network**. Code of the assistant can then send something anywhere as well.
 
 If Studio cannot edit the file, it shows the lines to paste. The screen follows as soon as you save them.
 
@@ -451,11 +483,24 @@ While the keyboard is on a control in Properties, shortcuts do not change or sel
 | `Ctrl+Drag`      | Resize or space without snapping                                  |
 | `Shift+Drag`     | Turn dragged spacing into a token                                 |
 | `Shift+Drag`     | Keep the proportions while you resize or draw                     |
-| `Shift+A`        | Wrap in a Stack                                                   |
-| `Ctrl+G`         | Group in a Stack                                                  |
+| `Shift+A`        | Wrap in a Stack, or a div without Nox                             |
+| `Ctrl+G`         | Group in a Stack, or a div without Nox                            |
 | `Ctrl+Shift+G`   | Ungroup                                                           |
 | `Ctrl+⌫`         | Unwrap a container                                                |
 | `Ctrl+C / X / V` | Copy, cut and paste                                               |
+| `Ctrl+Alt+C`     | Copy the properties of a layer                                    |
+| `Ctrl+Alt+V`     | Paste them on the selection                                       |
+| `Alt+A`          | Align left                                                        |
+| `Alt+H`          | Align horizontal centers                                          |
+| `Alt+D`          | Align right                                                       |
+| `Alt+W`          | Align top                                                         |
+| `Alt+V`          | Align vertical centers                                            |
+| `Alt+S`          | Align bottom                                                      |
+| `Alt+Shift+H`    | Distribute horizontally                                           |
+| `Alt+Shift+V`    | Distribute vertically                                             |
+| `0 – 9`          | Opacity: 5 is 50%, 0 is 100%, 2 and 5 are 25%                     |
+| `Ctrl+Shift+L`   | Lock on the canvas, or unlock                                     |
+| `Ctrl+Shift+H`   | Hide while designing, or show                                     |
 | `Ctrl+D`         | Duplicate                                                         |
 | `F2`             | Rename                                                            |
 | `Ctrl+R`         | Rename                                                            |

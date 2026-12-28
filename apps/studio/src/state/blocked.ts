@@ -1,4 +1,11 @@
-import { canAllow, openNetwork, reaches } from "../client/network";
+import { hot } from "../client/hot";
+import {
+  BLOCKED_EVENT,
+  canAllow,
+  openNetwork,
+  reaches,
+  type BlockedReport,
+} from "../client/network";
 import { appInfo } from "./app";
 import { getState, setState, useStudio } from "./store";
 
@@ -47,12 +54,21 @@ export const dismissBlocked = (to: string) =>
   setState({ blocked: getState().blocked.filter((b) => b.to !== to) });
 export const useBlocked = () => useStudio((s) => s.blocked);
 
-/** The policy of this page holds a frame that goes to another address by itself. */
+/**
+ * The policy of this page holds a frame that goes to another address by itself. The dev server gets
+ * the reports about workers.
+ */
 export function watchFrames() {
   const heard = (e: SecurityPolicyViolationEvent) => {
     if (e.effectiveDirective === "frame-src")
       addBlocked(e.blockedURI, e.effectiveDirective);
   };
   document.addEventListener("securitypolicyviolation", heard);
-  return () => document.removeEventListener("securitypolicyviolation", heard);
+  const reported = ({ url, directive }: BlockedReport) =>
+    addBlocked(url, directive);
+  hot?.on(BLOCKED_EVENT, reported);
+  return () => {
+    document.removeEventListener("securitypolicyviolation", heard);
+    hot?.off(BLOCKED_EVENT, reported);
+  };
 }

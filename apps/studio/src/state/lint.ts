@@ -32,6 +32,18 @@ export type Issue = {
   fix?: Fix;
 };
 
+/** Issues that say the same about different places. */
+export type IssueGroup = { message: string; issues: Issue[] };
+export function groupIssues(issues: readonly Issue[]): IssueGroup[] {
+  const groups = new Map<string, Issue[]>();
+  for (const issue of issues) {
+    const same = groups.get(issue.message);
+    if (same) same.push(issue);
+    else groups.set(issue.message, [issue]);
+  }
+  return [...groups].map(([message, issues]) => ({ message, issues }));
+}
+
 type Attribute = { name: string; start: number; end: number; text?: string };
 /** Split an opening tag into attributes without looking inside their values. */
 export function attributesOf(opening: string): Attribute[] {

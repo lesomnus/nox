@@ -56,7 +56,7 @@ export default function Shopping() {
 });
 // The browser logs what it blocks.
 test.use({
-  logs: /Content Security Policy|violates the following|ERR_BLOCKED_BY_CSP|Forbidden/,
+  logs: /Content Security Policy|violates the following|ERR_BLOCKED_BY_CSP|Forbidden|WebSocket handshake/,
 });
 
 const configOf = (studio: Studio) =>
@@ -96,7 +96,9 @@ test.describe("with a configuration that is written out", () => {
   }) => {
     const { notice, button, menu } = partsOf(page);
     await expect(notice).toContainText(`The screen tried to reach ${hosts[0]}`);
-    await expect(notice).toContainText("a program on this computer, at port");
+    await expect(notice).toContainText(
+      `this computer, port ${hosts[0].split(":")[1]}`,
+    );
     await expect(notice).not.toContainText("assistant");
     await expect(studio.screen().getByText("tried to reach")).toHaveCount(0);
     expect(asked).toEqual([]);
@@ -166,6 +168,127 @@ test.describe("with a configuration that is written out", () => {
       await expect(blocked).toContainText(hosts[1]);
       await expect(notice).toHaveCount(0);
     });
+  });
+
+  test("one yes is for requests and for sockets", async ({
+    studio,
+    page,
+    others: { hosts },
+  }) => {
+    const { notice, button } = partsOf(page);
+    await expect(notice).toBeVisible();
+    // A server that takes no sockets is reached all the same.
+    const socket = () =>
+      studio
+        .screen()
+        .locator("body")
+        .evaluate(
+          (_, url) =>
+            new Promise<string>((done) => {
+              document.addEventListener("securitypolicyviolation", () =>
+                done("blocked"),
+              );
+              new WebSocket(url).onerror = () =>
+                setTimeout(() => done("sent"), 200);
+            }),
+          `ws://${hosts[0]}/live`,
+        );
+    expect(await socket()).toBe("blocked");
+    await expect(notice).toContainText(`tried to reach ${hosts[0]}`);
+    await button("Allow this host").click();
+    await expect(bought(studio)).toHaveText("To buy: milk");
+    expect(await socket()).toBe("sent");
+    await expect(notice).toHaveCount(0);
+  });
+
+  test("a host that is of no use without another one brings it along", async ({
+    studio,
+    page,
+  }) => {
+    // Nothing leaves this computer.
+    const asked: string[] = [];
+    await page.route(/^https:\/\/fonts\./, (route) => {
+      const { hostname } = new URL(route.request().url());
+      asked.push(hostname);
+      return hostname === "fonts.googleapis.com"
+        ? route.fulfill({
+            contentType: "text/css",
+            body: `@font-face { font-family: Probe; src: url(https://fonts.gstatic.com/probe.woff2); }`,
+          })
+        : route.fulfill({
+            headers: { "access-control-allow-origin": "*" },
+            body: "",
+          });
+    });
+    const { notice, button } = partsOf(page);
+    await button("Keep blocked").click();
+    const load = () =>
+      studio
+        .screen()
+        .locator("body")
+        .evaluate((body) => {
+          const link = document.createElement("link");
+          link.rel = "stylesheet";
+          link.href = "https://fonts.googleapis.com/css2?family=Probe";
+          document.head.append(link);
+          body.style.fontFamily = "Probe";
+        });
+    await load();
+    await expect(notice).toContainText(
+      "The screen tried to reach fonts.googleapis.com",
+    );
+    const files = notice.getByRole("listitem").nth(1);
+    await expect(files).toHaveText(
+      "fonts.gstatic.comneeded by fonts.googleapis.com",
+    );
+    const boxes = notice.getByRole("checkbox");
+    await expect(boxes).toHaveCount(2);
+    for (const box of await boxes.all()) {
+      await expect(box).not.toBeChecked();
+      await box.check();
+    }
+    await button("Allow 2 of 2").click();
+    await expect(notice).toHaveCount(0);
+    expect(readFileSync(configOf(studio), "utf8")).toContain(
+      `frameHosts: ["fonts.googleapis.com", "fonts.gstatic.com"],`,
+    );
+    expect(asked).toEqual([]);
+    await studio.loaded();
+    await load();
+    await expect
+      .poll(() => [...new Set(asked)])
+      .toEqual(["fonts.googleapis.com", "fonts.gstatic.com"]);
+    await expect(notice).toHaveCount(0);
+  });
+
+  test.describe("and workers", () => {
+    const work = `fetch("http://" + location.hash.slice(1) + "/work").catch(() => {});`;
+    test.use({ files: { "work.js": work } });
+    for (const kind of ["blob", "file"])
+      test(`a ${kind} that runs as one is asked about too`, async ({
+        studio,
+        page,
+        others: { hosts, asked },
+      }) => {
+        const { notice, button } = partsOf(page);
+        await button("Keep blocked").click();
+        const file = `/@fs/${join(dirname(studio.file), "work.js")}`;
+        await studio
+          .screen()
+          .locator("body")
+          .evaluate(
+            (_, [code, file, host]) => {
+              const url = code
+                ? URL.createObjectURL(new Blob([code]))
+                : file.replace("//", "/");
+              new Worker(`${url}#${host}`);
+            },
+            [kind === "blob" ? work : "", file, hosts[1]],
+          );
+        await expect(notice).toContainText(`tried to reach ${hosts[1]}`);
+        await expect(await issues(page)).toHaveCount(2);
+        expect(asked).toEqual([]);
+      });
   });
 
   test("the screen can name a host and nothing else", async ({
@@ -295,7 +418,47 @@ export default { frameNetwork: "same-origin", frameHosts: [...hosts] };
 });
 
 test.describe("without a configuration", () => {
-  test("the switch offers to make one, and closes what was open", async ({
+  test("the screens stay at home, and one yes makes a configuration", async ({
+    studio,
+    page,
+    others: { hosts, asked },
+  }) => {
+    const { notice, button, menu } = partsOf(page);
+    await expect(menu).toHaveText("Network: only this app");
+    const news = "Studio now keeps screens from reaching other hosts";
+    await expect(notice).toContainText(news);
+    await expect(notice.getByRole("link")).toHaveAttribute(
+      "href",
+      /guide\.md#when-the-screen-tries-to-reach-another-computer$/,
+    );
+    // It is there until somebody has answered it.
+    await page.reload();
+    await studio.loaded();
+    await expect(notice).toContainText(news);
+    await button("Keep blocked").click();
+    const blocked = await issues(page);
+    await blocked.getByRole("button", { name: /Ask again/ }).click();
+    await expect(notice).toContainText(`tried to reach ${hosts[0]}`);
+    await expect(notice).not.toContainText(news);
+
+    await button("Allow this host").click();
+    await expect(notice).toContainText("has no configuration of Studio yet");
+    expect(existsSync(configOf(studio))).toBe(false);
+    expect(asked).toEqual([]);
+    await button("Create nox-studio.config.ts").click();
+    await expect(bought(studio)).toHaveText("To buy: milk");
+    await expect(menu).toHaveText("Network: listed hosts");
+    expect(readFileSync(configOf(studio), "utf8")).toContain(
+      `frameHosts: ["${hosts[0]}"],`,
+    );
+  });
+});
+
+test.describe("with an open network", () => {
+  const open = `export default {\n  frameNetwork: "open",\n};\n`;
+  test.use({ config: open });
+
+  test("the switch closes what was open, and opens it again", async ({
     studio,
     page,
     others: { hosts, asked },
@@ -304,16 +467,12 @@ test.describe("without a configuration", () => {
     await expect(bought(studio)).toHaveText("To buy: milk");
     await expect(menu).toHaveText("Network: open");
     await change(page, "Only this app");
-    await expect(notice).toContainText("has no configuration of Studio yet");
-    await expect(notice.locator("pre")).toContainText(
-      `frameNetwork: "same-origin",`,
-    );
-    expect(existsSync(configOf(studio))).toBe(false);
-    await button("Create nox-studio.config.ts").click();
     await expect(menu).toHaveText("Network: only this app");
-    expect(readFileSync(configOf(studio), "utf8")).toContain(
-      `frameNetwork: "same-origin",`,
+    expect(readFileSync(configOf(studio), "utf8")).toBe(
+      open.replace("open", "same-origin"),
     );
+    // Somebody chose it, so nothing is new about it.
+    await expect(notice).not.toContainText("Studio now keeps");
     await expect(notice).toContainText(`tried to reach ${hosts[0]}`);
     await expect(bought(studio)).toHaveText("To buy:");
     // The page of Studio came with the open policy, and holds a frame that leaves all the same.

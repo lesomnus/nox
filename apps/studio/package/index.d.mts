@@ -7,7 +7,7 @@ export type StudioConfig = {
   root?: string;
   /** Files to offer in the menu of screens. Default: every TSX file. */
   screens?: string | readonly string[];
-  /** The screen to start with. Default: the first of `screens`. */
+  /** The screen to start with. Default: the first of `screens` that exports a component. */
   screen?: string;
   /** A module that default-exports `defineSetup({ … })`. It runs in the browser, around each screen. */
   setup?: string;
@@ -24,7 +24,8 @@ export type StudioConfig = {
   /**
    * Where the code of the screens may go. `open`: anywhere, as in any browser. `listed`: to the
    * server of Studio, with its proxies, and to `frameHosts`. `same-origin`: only to the server of
-   * Studio. The environment variable `NOX_STUDIO_FRAME_NETWORK` wins. Default: `open`.
+   * Studio. The environment variable `NOX_STUDIO_FRAME_NETWORK` wins. Default: `same-origin`, or
+   * `listed` if there are `frameHosts`.
    */
   frameNetwork?: "open" | "listed" | "same-origin";
   /** Such as `api.example.com`, `*.example.com` or `localhost:8080`. Only for `listed`. */

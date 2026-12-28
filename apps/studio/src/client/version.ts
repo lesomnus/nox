@@ -1,4 +1,5 @@
 import type { Model, WireModel } from "../../../../tooling/catalog";
+import { VERSION_EVENT } from "./fresh";
 import { hot } from "./hot";
 import { modelOf } from "./models";
 
@@ -6,7 +7,6 @@ import { modelOf } from "./models";
 export type ScreenVersion = { model: Model; source: string };
 /** The same as the dev server sends it. */
 export type SentVersion = { model: WireModel; source: string };
-export const VERSION_EVENT = "nox:screen-version";
 /** The dev server learned something about the app. */
 export const APP_EVENT = "nox:app";
 

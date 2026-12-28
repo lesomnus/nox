@@ -121,3 +121,16 @@ dialog.dialog[data-closing="true"]::backdrop {
 html:root {
   --ui-form-control-background: var(--ui-shade-32);
 }
+/* What is chosen in a menu. Its background alone is hard to see. */
+[role="menuitemcheckbox"][aria-checked="true"] {
+  position: relative;
+}
+[role="menuitemcheckbox"][aria-checked="true"]::after {
+  content: "✓" / "";
+  position: absolute;
+  top: 50%;
+  right: 10px;
+  translate: 0 -50%;
+  color: var(--studio-accent-text);
+  font-weight: 600;
+}

@@ -84,6 +84,8 @@ export type Follower = {
   pause(): void;
   /** Follows another screen from here on, or tells why it could not be loaded. */
   open(module: ScreenModule | undefined, reason?: unknown): void;
+  /** Loads the version that the dev server has now, if its update did not arrive. */
+  again(): void;
 };
 
 /**
@@ -125,8 +127,14 @@ export function followScreen(
   let replacing = 0;
   /** The latest run when a version could not be loaded. A run after it is one that could. */
   let failedAfter = -1;
+  /**
+   * Counts what was shown and what React began to render. Two versions can come in one frame, and
+   * the first must not be shown once the second is.
+   */
+  let turns = 0;
   const present = (now = evaluated()) => {
     const run = now?.count ?? 0;
+    turns++;
     show({
       component,
       model: evaluatedModel(now) ?? edit.getState().model,
@@ -162,16 +170,16 @@ export function followScreen(
     coming = undefined;
     leave();
     // React renders synchronously after this returns. A hidden page gets no animation frames.
-    let done = false;
+    const turn = ++turns;
     const finish = () => {
-      if (done) return;
-      done = true;
+      if (turn !== turns) return;
+      turns++;
       if (arriving === finish) arriving = undefined;
       if (!paused && evaluated()?.model.file === now?.model.file) present(now);
     };
     // Not before React had its turn.
     queueMicrotask(() => {
-      if (!done) arriving = finish;
+      if (turn === turns) arriving = finish;
     });
     requestAnimationFrame(finish);
     setTimeout(finish, 50);
@@ -259,5 +267,11 @@ export function followScreen(
       replacing++;
     },
     open,
+    again() {
+      const now = evaluated();
+      if (paused || !now) return;
+      const acceptedPath = encodeURI(addressOf(now.url));
+      void catchUp({ acceptedPath, timestamp: Date.now() });
+    },
   };
 }

@@ -11,10 +11,16 @@ import {
   type ThemePreference,
   type ThemeStorage,
 } from "@lesomnus/nox";
-import "@lesomnus/nox/styles.css";
+import { usesNox } from "@studio-nox";
 import type { Layer } from "../../../../tooling/catalog";
 import { boot } from "../client/boot";
-import { connected, keepFresh, screenNow } from "../client/fresh";
+import {
+  connected,
+  keepFresh,
+  screenNow,
+  VERSION_EVENT,
+} from "../client/fresh";
+import { selectorOf } from "../client/overlay";
 import { ScreenBoundary } from "../client/react";
 import {
   evaluatedModel,
@@ -31,17 +37,18 @@ import {
   showAlone,
   type ScreenModule,
 } from "../client/setup";
+import type { SentVersion } from "../client/version";
 import { isInline } from "../state/nesting";
 import { followLayer } from "../state/tree";
 import { forgetClasses, unstyled, withoutShown } from "./classes";
 import { forgetRules } from "./conditional";
 import { draw, tryOut, undraw } from "./draw";
 import { canDraw, clearLive, drawLive, isLive } from "./live";
-import "./frame.css";
 import { keepProps, propsOf, unpack } from "./given";
 import { propsAt, ROOTS } from "./instances";
 import { forwardInput, holdFocus, holdNavigation } from "./input";
 import {
+  checkAgain,
   checkLooks,
   forgetLook,
   forgetLooks,
@@ -54,7 +61,7 @@ import {
   takeSnapshot,
 } from "./measure";
 import { holdMenus, keepOpen, openedNow } from "./opened";
-import { themeForPage } from "./page-theme";
+import { dressPage, themeForPage } from "./page-theme";
 import { settle } from "./settle";
 import { refreshStyles, showStyles, someHidden } from "./sheets";
 import { Traces } from "./traces";
@@ -213,7 +220,7 @@ function redraw() {
   if (plan) keepOpen([...plan.opened, ...shown]);
   clearLive();
   slot = draw(plan);
-  outline();
+  outline(plan);
 }
 
 /** When the last position of a drag was drawn on the elements themselves. */
@@ -243,7 +250,9 @@ function follow({ plans, serial, watch }: Live) {
     ...state,
     plans: state.plans.map((plan) => {
       const next = plans.find((p) => p.revision === plan.revision);
-      return next ? { ...next, opened: plan.opened } : plan;
+      return next
+        ? { ...next, opened: plan.opened, hidden: plan.hidden }
+        : plan;
     }),
   };
   const plan = !between && planFor(screen.model.revision);
@@ -283,7 +292,7 @@ function follow({ plans, serial, watch }: Live) {
 const outlines = document.createElement("style");
 outlines.dataset.noxOverlay = "";
 /** An empty container without a size of its own cannot be seen, so give it one while designing. */
-function outline() {
+function outline(plan?: Plan) {
   const containers = state?.design
     ? screen.model.layers.filter(
         // A style sheet decides about the size of an element with a class.
@@ -308,12 +317,16 @@ function outline() {
       : "";
   const narrow = containers.filter((l) => lacks(l, "width"));
   const flat = containers.filter((l) => lacks(l, "height"));
+  const hidden = plan?.hidden ?? [];
   const css =
+    (hidden.length
+      ? `${hidden.map(selectorOf).join(",")}{display:none!important}`
+      : "") +
     rule(narrow, "min-width:48px") +
     rule(flat, "min-height:32px") +
     rule(
       containers.filter((l) => narrow.includes(l) || flat.includes(l)),
-      "outline:1px dashed var(--ui-shade-115);outline-offset:-1px",
+      "outline:1px dashed var(--ui-shade-115,#8888);outline-offset:-1px",
     );
   if (outlines.textContent !== css) outlines.textContent = css;
   if (!outlines.isConnected) document.head.append(outlines);
@@ -368,6 +381,7 @@ let checking = 0;
  */
 function check() {
   const mine = ++checking;
+  checkAgain();
   const go = (deadline: IdleDeadline) => {
     if (mine !== checking || isLive()) return;
     // A little even if there is no time at all.
@@ -498,6 +512,7 @@ const themeNow = () =>
 let shownTheme: string | undefined;
 /** The page of the app can look different now, and its components go with it. */
 function followTheme() {
+  if (!usesNox) return dressPage(state?.themed ? state.theme : undefined);
   if (themeNow() !== shownTheme) for (const notify of heard) notify();
 }
 const theme: ThemeStorage = {
@@ -657,16 +672,19 @@ function Frame() {
     report();
   }, [now]);
   if (!now) return null;
-  return (
-    <ThemeProvider storage={theme}>
-      <ScreenBoundary
-        edit={host}
-        root={root}
-        screen={now}
-        props={given}
-        situation={state?.situation}
-      />
-    </ThemeProvider>
+  const shown = (
+    <ScreenBoundary
+      edit={host}
+      root={root}
+      screen={now}
+      props={given}
+      situation={state?.situation}
+    />
+  );
+  return usesNox ? (
+    <ThemeProvider storage={theme}>{shown}</ThemeProvider>
+  ) : (
+    shown
   );
 }
 
@@ -699,6 +717,30 @@ import.meta.hot?.on("vite:afterUpdate", ({ updates }) => {
   if (someHidden()) void sheets();
   if (updates.some((u) => /\.css(\?|$)/.test(u.path)))
     void refreshStyles(() => file);
+});
+
+let verifying = 0;
+/**
+ * Every version is announced before its update is sent. Nothing would tell the page afterwards that
+ * the update did not arrive, and it would show the version before until the next edit.
+ */
+function verify() {
+  const own = ++verifying;
+  const path = file;
+  const shown = () => {
+    if (own !== verifying || path !== file || loading || unwanted()) return;
+    // One that cannot be loaded is no reason to try again, and the last good one stays.
+    if (!follower || screen.outdated?.()) return;
+    return { path, revision: screen.model.revision };
+  };
+  // Not for every version of a drag.
+  setTimeout(() => {
+    if (own === verifying) void keepFresh(shown, () => follower?.again());
+  }, VERIFY_MS);
+}
+const VERIFY_MS = 500;
+import.meta.hot?.on(VERSION_EVENT, ({ model }: SentVersion) => {
+  if (model.file === file) verify();
 });
 
 const traces = new Traces();

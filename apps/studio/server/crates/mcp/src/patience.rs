@@ -13,7 +13,7 @@ use crate::studio::{Failure, Outcome, Studio, list};
 use crate::tools::{self, Part};
 
 pub const SCOPE: &str = "studio_request_scope";
-/// It asks for the whole file by itself if it makes a component.
+/// It asks by itself for what a new component or a new property needs.
 pub const EDIT: &str = "studio_edit";
 pub const NOT_ANSWERED: &str = "scope_not_answered";
 const POLL: Duration = Duration::from_millis(300);

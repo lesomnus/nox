@@ -224,9 +224,11 @@ const Title = memo(function Title({
     <>
       <header className="inspector-title">
         <Glyph name={names.size > 1 ? "Layer" : iconOf(saved)} />
-        <h2>{several ? `${chosen.length} layers` : nameOfLayer(saved)}</h2>
+        <h2 title={several ? undefined : nameOfLayer(saved)}>
+          {several ? `${chosen.length} layers` : nameOfLayer(saved)}
+        </h2>
         {(several ? names.size === 1 : nameOfLayer(saved) !== saved.name) && (
-          <small>{saved.name}</small>
+          <small title={saved.name}>{saved.name}</small>
         )}
         {!locked && <ChangeComponent chosen={chosen} />}
         {!several && !locked && insertTarget() === saved && (

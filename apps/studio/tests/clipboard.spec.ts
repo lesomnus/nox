@@ -1,3 +1,5 @@
+import { readFileSync, writeFileSync } from "node:fs";
+import { dirname, resolve } from "node:path";
 import { alpha, board, line } from "./board";
 import { expect, test } from "./studio";
 
@@ -142,6 +144,83 @@ test.describe("layers with code", () => {
     await page.keyboard.press("Control+v");
     await studio.saved(
       before.replace(line("Delta"), line("Delta") + line("{name}")),
+    );
+  });
+});
+
+test.describe("a component that Studio inserted", () => {
+  const switched =
+    '        <Switch label="Mail" checked={false} onChange={() => {}} />\n';
+  test.use({
+    source: board(
+      line("Beta") + switched,
+      undefined,
+      "Box, Stack, Switch, Text",
+    ),
+  });
+  test("is cut and pasted into another screen with its empty handler", async ({
+    studio,
+    page,
+  }) => {
+    const other = resolve(dirname(studio.file), "second.tsx");
+    writeFileSync(other, board());
+    await studio.selectLayer(3);
+    await page.keyboard.press("Control+x");
+    // Nothing else uses the component, so its import goes as well.
+    await studio.saved(board(line("Beta"), undefined, "Box, Stack, Text"));
+    await page.keyboard.press("Control+o");
+    const find = page.getByRole("combobox", { name: "Find a file" });
+    await find.fill(other.slice(resolve(".").length + 1));
+    await find.press("Enter");
+    await expect(find).toHaveCount(0);
+    await expect(studio.layers()).toHaveCount(7);
+    await studio.selectLayer(5);
+    await page.keyboard.press("Control+v");
+    await expect
+      .poll(() => readFileSync(other, "utf8"))
+      .toBe(
+        board(undefined, line("Delta") + switched, "Box, Stack, Text, Switch"),
+      );
+  });
+});
+
+test.describe("a long screen", () => {
+  const box = (n: number) =>
+    `      <Box height={500} background="surface"><Text>${n}</Text></Box>\n`;
+  test.use({
+    source: `import { Box, Stack, Text } from "@lesomnus/nox";
+export default function Long() {
+  return (
+    <Stack gap={8} width={320}>
+${box(1)}${box(2)}${box(3)}    </Stack>
+  );
+}
+`,
+  });
+  test("goes to a copy that is out of view, and undo selects the original", async ({
+    studio,
+    page,
+  }) => {
+    await page.locator(".viewport").focus();
+    await page.keyboard.press("Control+0");
+    const chosen = page.locator('[role="treeitem"][aria-selected="true"]');
+    await studio.selectLayer(3);
+    await page.keyboard.press("Control+d");
+    await expect(studio.layers()).toHaveCount(9);
+    const view = (await page.locator(".viewport").boundingBox())!;
+    const copy = studio.screen().getByText("2", { exact: true }).nth(1);
+    await expect
+      .poll(async () => {
+        const { y } = await studio.box(copy);
+        return y > view.y && y < view.y + view.height;
+      })
+      .toBe(true);
+    await page.keyboard.press("Control+z");
+    await expect(studio.layers()).toHaveCount(7);
+    await expect(chosen).toHaveCount(1);
+    await expect(studio.layers().nth(3)).toHaveAttribute(
+      "aria-selected",
+      "true",
     );
   });
 });

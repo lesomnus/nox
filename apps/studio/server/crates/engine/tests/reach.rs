@@ -486,6 +486,118 @@ fn css_that_can_be_read_asks_nothing() {
 }
 
 #[test]
+fn a_property_with_values_that_are_written_out_asks_nothing() {
+    let row = |props: &str, uses: &str| {
+        let source = format!(
+            "import {{ Box, Stack }} from '@lesomnus/nox'; import {{ memo }} from 'react'; import {{ rest, text }} from './b';
+             function Row({props}) {{ return <Box background={{tone}} /> }} const a = <Stack>{uses}</Stack>;"
+        );
+        all(&source)
+    };
+    // What `expose` writes.
+    let props = "{ tone = 'brand' }: { tone?: React.ComponentProps<typeof Box>[\"background\"]; }";
+    let uses = "<Row /><Row tone=\"success\" /><Row tone={text ? 'danger' : 'brand'} />";
+    let found = row(props, uses);
+    assert!(!asks(&found), "{found:?}");
+    for props in [
+        "{ tone }: { tone: string }",
+        "{ tone }: any",
+        "{ tone: tone }",
+    ] {
+        assert!(!asks(&row(props, uses)), "{props}");
+    }
+    for code in [
+        "function Row(props: P) { return <i style={{ background: props.tone, cursor: props.point }} /> } const a = <Row tone=\"red\" point=\"help\" />;",
+        "const Row = memo(({ tone }: P) => <Box background={tone} />); const a = <Row tone=\"red\" />;",
+        "export function Row({ tone }: P) { return <Box background={tone} /> } const a = <Row tone=\"red\" />;",
+        "function Row({ tone }: P) { return <Box background={tone} /> } function Team({ tone }: P) { return <Row tone={tone} /> } const a = <Team tone=\"red\" />;",
+        "const tones = { a: 'red', b: 'blue' }; function Row({ tone }: P) { return <Box background={tone} /> } const a = <Row tone={tones.a} />;",
+    ] {
+        let found = all(code);
+        assert!(!asks(&found), "{code}: {found:?}");
+    }
+    // Nox puts a value that is no token into the style as it is, so one that nobody can read asks.
+    for uses in [
+        "",
+        "<Row tone={text} />",
+        "<Row tone=\"red\" /><Row tone={atob(text)} />",
+        "<Row tone=\"red\" /><Row {...rest} />",
+        "<Row tone={'u' + text} />",
+        "{[Row].map((A) => <A tone={text} />)}<Row />",
+        "<Row />{Row({ tone: text })}",
+        "<Row />{createElement(Row, { tone: text })}",
+        "<Row />{cloneElement(<Row />, { tone: text })}",
+    ] {
+        assert!(asks(&row(props, uses)), "{uses}");
+    }
+    for code in [
+        "function Row({ tone }: P) { tone = atob(text); return <Box background={tone} /> } const a = <Row tone=\"red\" />;",
+        "function Row(props: P) { props.tone = atob(text); return <Box background={props.tone} /> } const a = <Row tone=\"red\" />;",
+        "function Row({ tone = atob(text) }: P) { return <Box background={tone} /> } const a = <Row />;",
+        "function Row({ a: { tone } }: P) { return <Box background={tone} /> } const a = <Row a={text} />;",
+        "function Row({ tone }: P) { return <><Box background={tone} /><Row tone={tone + text} /></> } const a = <Row tone=\"red\" />;",
+        "const Row = ({ tone }: P) => <Box background={tone} />; const Other = Row; const a = <><Row tone=\"red\" /><Other tone={text} /></>;",
+    ] {
+        assert!(asks(&all(code)), "{code}");
+    }
+    // Every text is read, also one that is put together or written with entities.
+    for code in [
+        "function Row({ tone }: P) { return <Box background={'u' + tone} /> } const a = <Row tone=\"rl(//a.dev/x)\" />;",
+        "function Row({ tone }: P) { return <Box background={tone} /> } const a = <Row tone=\"u&#114;l(//a.dev/x)\" />;",
+        "function Row({ tone }: P) { return <i style={{ background: `url(${tone})` }} /> } const a = <Row tone=\"//a.dev/x\" />;",
+        "function Row({ tone }: P) { return <Box background={tone} /> } const a = <><Row tone=\"red\" /><Row tone={'u' + 'rl(//a.dev/x)'} /></>;",
+    ] {
+        let found = all(code);
+        assert!(hosts(&found).contains(&"a.dev"), "{code}: {found:?}");
+    }
+}
+
+#[test]
+fn only_styles_that_can_load_something_ask() {
+    let styled = |name: &str| {
+        all(&format!(
+            "export function A({{ value }}: {{ value: string }}) {{ return <i style={{{{ {name}: value }}}} /> }}"
+        ))
+    };
+    for name in [
+        "color",
+        "backgroundColor",
+        "borderColor",
+        "gap",
+        "padding",
+        "width",
+        "transform",
+        "gridTemplateColumns",
+        "fontFamily",
+    ] {
+        assert!(!asks(&styled(name)), "{name}");
+    }
+    for name in [
+        "background",
+        "backgroundImage",
+        "mask",
+        "maskImage",
+        "WebkitMaskImage",
+        "WebkitMaskBoxImageSource",
+        "borderImage",
+        "borderImageSource",
+        "listStyle",
+        "listStyleImage",
+        "cursor",
+        "content",
+        "filter",
+        "backdropFilter",
+        "WebkitBackdropFilter",
+        "clipPath",
+        "WebkitClipPath",
+        "shapeOutside",
+        "offsetPath",
+    ] {
+        assert!(asks(&styled(name)), "{name}");
+    }
+}
+
+#[test]
 fn a_property_of_ones_own_asks_unless_its_value_is_handed_on() {
     let imports = "import { colorOf, theme } from './theme'; import { Card } from './card';";
     for code in [

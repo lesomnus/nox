@@ -67,7 +67,7 @@ import {
 import { actionsFor, suggestionsFor } from "./suggestions";
 import { useTidySuggestion } from "./tidy";
 import { TICK_FIRST, useUnanswered } from "./reach";
-import { asksToSave, SaveButton, TypeErrors } from "./type-errors";
+import { asksToSave, isNothing, SaveButton, TypeErrors } from "./type-errors";
 import {
   Actions,
   countOf,
@@ -467,6 +467,7 @@ function Review({
               </Button>
               {!needsRun(task) && (
                 <small>
+                  {isNothing(task) ? "Nothing left to save. " : ""}
                   {yoursOf(task)
                     ? `Includes ${yoursOf(task)}`
                     : pointed && "Click a mark to see one change"}

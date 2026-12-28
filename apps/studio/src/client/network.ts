@@ -5,6 +5,7 @@ export type FrameNetwork = {
   /** Names with an optional port. `*.` stands for every name below. */
   hosts: readonly string[];
 };
+/** What to expect as long as nobody has said it. */
 export const openNetwork: FrameNetwork = { mode: "open", hosts: [] };
 
 /** Whether the policy lets a screen reach a host, which has its port unless that is the usual one. */
@@ -39,6 +40,29 @@ export const canAllow = (host: string, { port }: { port: string }) =>
     isThisComputer(host) &&
     (/:(\d+)$/.exec(host)?.[1] ?? "80") === (port || "80")
   );
+
+/**
+ * Hosts that a well-known one sends its visitors on to. Each is the documented way to use that
+ * service, and a pair is here only if the first is of no use without the second.
+ *
+ * - Google Fonts: the style sheet names the files of the fonts, which are on another host.
+ */
+const COMPANIONS: Readonly<Record<string, readonly string[]>> = {
+  "fonts.googleapis.com": ["fonts.gstatic.com"],
+};
+/** Hosts to offer besides those that were blocked, and which one needs them. */
+export const companionsOf = (hosts: readonly string[]) =>
+  new Map(
+    hosts.flatMap((host) =>
+      Object.hasOwn(COMPANIONS, host)
+        ? COMPANIONS[host].map((other): [string, string] => [other, host])
+        : [],
+    ),
+  );
+
+/** What a browser reports about a request of a worker, which the page of the worker cannot see. */
+export type BlockedReport = { url: string; directive: string };
+export const BLOCKED_EVENT = "nox:blocked";
 
 /** What a page asks for: one more host, or another mode. */
 export type NetworkRequest = ({ allow: string[] } | { mode: NetworkMode }) & {

@@ -1,7 +1,7 @@
 import { isTextField, reservedKey, typesText } from "../frame/keys";
 import { openAsk, toggleAssistant } from "../agent/state";
 import { gestureActive } from "../canvas/gesture";
-import { insertText, nudge, shiftSelection } from "../canvas/edits";
+import { insertText, nudge, pickTool, shiftSelection } from "../canvas/edits";
 import { dom, inScreen } from "../canvas/dom";
 import { enterSelection } from "../canvas/pick";
 import { zoomStep, zoomTo, zoomToFit, zoomToSelection } from "../canvas/view";
@@ -10,7 +10,6 @@ import {
   getState,
   mayEdit,
   onSelection,
-  duplicateLayers,
   notify,
   openInsert,
   redo,
@@ -24,6 +23,7 @@ import {
   undo,
 } from "../state/store";
 import {
+  duplicate,
   mod,
   renameSelected,
   selectParent,
@@ -31,7 +31,11 @@ import {
   unwrapSelection,
   wrapSelection,
 } from "../state/actions";
+import { alignments, nameOfAlign } from "../state/align";
+import { isLockedLayer } from "../state/aside";
+import { typeOpacity } from "../state/opacity";
 import { copySelection, cutSelection, paste } from "../state/clipboard";
+import { chordAction } from "./chords";
 import {
   fieldTaken,
   forgetField,
@@ -120,11 +124,20 @@ export const shortcuts: { group: string; keys: [string[], string][] }[] = [
       [[mod, "Drag"], "Resize or space without snapping"],
       [["Shift", "Drag"], "Turn dragged spacing into a token"],
       [["Shift", "Drag"], "Keep the proportions while you resize or draw"],
-      [["Shift", "A"], "Wrap in a Stack"],
-      [[mod, "G"], "Group in a Stack"],
+      [["Shift", "A"], "Wrap in a Stack, or a div without Nox"],
+      [[mod, "G"], "Group in a Stack, or a div without Nox"],
       [[mod, "Shift", "G"], "Ungroup"],
       [[mod, "⌫"], "Unwrap a container"],
       [[mod, "C / X / V"], "Copy, cut and paste"],
+      [[mod, "Alt", "C"], "Copy the properties of a layer"],
+      [[mod, "Alt", "V"], "Paste them on the selection"],
+      ...alignments.map(({ keys, ...alignment }): [string[], string] => [
+        keys,
+        nameOfAlign(alignment),
+      ]),
+      [["0 – 9"], "Opacity: 5 is 50%, 0 is 100%, 2 and 5 are 25%"],
+      [[mod, "Shift", "L"], "Lock on the canvas, or unlock"],
+      [[mod, "Shift", "H"], "Hide while designing, or show"],
       [[mod, "D"], "Duplicate"],
       [["F2"], "Rename"],
       [[mod, "R"], "Rename"],
@@ -142,7 +155,9 @@ export const shortcuts: { group: string; keys: [string[], string][] }[] = [
 /** Returns false at the last sibling, where Tab goes on to the next control of the page. */
 const step = (by: 1 | -1) => {
   const { model, selected } = getState();
-  const siblings = siblingsOf(model.layers, selected);
+  const siblings = siblingsOf(model.layers, selected).filter(
+    ({ id }) => id === selected || !isLockedLayer(id),
+  );
   const index = siblings.findIndex((l) => l.id === selected);
   const next = siblings[index + by];
   if (next) selectNear(next.id);
@@ -197,13 +212,20 @@ export function handleShortcut(e: KeyboardEvent) {
   };
   /** For what changes the selected layers, or goes on from them. The last edit may have selected others just now. */
   const later = (action: () => unknown) => run(() => onSelection(action));
+  const chord = state.mode === "design" ? chordAction(e) : undefined;
+  if (chord)
+    return inProperties(target) || !(state.selected || selectionArrives())
+      ? e.preventDefault()
+      : run(chord);
   if (command) {
     const own = inProperties(target);
     // The browser would select the text of the whole interface.
     if (key === "a" && !e.shiftKey && !e.altKey)
       return run(() => selectText(target) || own || selectSiblings());
     if (key === "z") return run(e.shiftKey ? redo : undo);
-    if (key === "y") return run(redo);
+    // With Alt as well, the pointer is in the app. Shift makes others of the rest.
+    if (e.altKey) return;
+    if (key === "y" && !e.shiftKey) return run(redo);
     if (key === "0") return run(() => zoomTo(1));
     if (key === "=" || key === "+") return run(() => zoomStep(1));
     if (key === "-") return run(() => zoomStep(-1));
@@ -217,7 +239,8 @@ export function handleShortcut(e: KeyboardEvent) {
     if (!state.selected && !selectionArrives()) return;
     // The browser would load the page again.
     if (key === "r" && !e.shiftKey) return later(() => renameSelected());
-    if (key === "d") return later(() => duplicateLayers(getState().selection));
+    if (key === "d" && !e.shiftKey)
+      return later(() => duplicate(getState().selection));
     if (e.code === "BracketLeft") return run(() => shiftSelection(-1));
     if (e.code === "BracketRight") return run(() => shiftSelection(1));
     if (e.key === "Backspace") return later(unwrapSelection);
@@ -229,6 +252,7 @@ export function handleShortcut(e: KeyboardEvent) {
   if (e.shiftKey && e.code === "Digit2") return run(zoomToSelection);
   if (e.altKey) return;
   if (key === "?") return run(() => setState({ dialog: "help" }));
+  if (e.shiftKey && ["v", "p", "c", "h"].includes(key)) return;
   if (key === "v")
     return run(() => {
       setMode("design");
@@ -250,7 +274,7 @@ export function handleShortcut(e: KeyboardEvent) {
     if (!mayEdit()) return e.preventDefault();
     if (key === "t") return run(insertText);
     const tool = ({ f: "Stack", r: "Box" } as const)[key];
-    if (tool) return run(() => setState({ tool, hovered: "" }));
+    if (tool) return run(() => pickTool(tool));
   }
   if (e.shiftKey && key === "a" && (state.selected || selectionArrives()))
     return later(() => wrapSelection());
@@ -278,6 +302,16 @@ export function handleShortcut(e: KeyboardEvent) {
       return e.repeat || run(() => leaveComponent());
     return chosen && run(selectParent);
   }
+  // The digits of a keypad type the same.
+  if (
+    /^\d$/.test(e.key) &&
+    !e.shiftKey &&
+    (state.selected || selectionArrives()) &&
+    (onCanvas || target.closest?.("[role=tree]"))
+  )
+    return e.repeat
+      ? e.preventDefault()
+      : later(() => typeOpacity(e.key, e.timeStamp));
   // The remaining keys act on the selection while the canvas has focus.
   const layer = activeLayer(state);
   if (!onCanvas) return;

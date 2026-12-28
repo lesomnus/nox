@@ -69,13 +69,15 @@ import type { ClassRule } from "./class-rule";
 import { useSpacingRules } from "./spacing-rule";
 import { hintNow, put, say, useFollow } from "./follow";
 import { startGesture } from "./gesture";
-import type { FrameNode } from "./mirror";
+import { TALLEST, type FrameNode } from "./mirror";
 import { useNear } from "./near";
 import { pickAt } from "./pick";
+import { lineOfGone } from "./gone";
 import { Placed, onScreen } from "./placed";
 import { mod } from "../state/actions";
 import { scopeOf } from "../state/shared";
 import { carriedSlot, straying } from "./preview";
+import { isLockedLayer } from "../state/aside";
 import { childrenOf, pathTo } from "../state/tree";
 import { RadiusHandles } from "./radius";
 import { Rulers } from "./rulers";
@@ -88,7 +90,7 @@ import {
   type Axis,
 } from "./spacing";
 import { TextEditor } from "./text-editor";
-import { selectionRect } from "./view";
+import { isBeyond, selectionRect, shownPart } from "./view";
 
 /** Overlays are laid out in screen pixels so strokes stay sharp at any zoom. */
 function useScreenRect() {
@@ -725,6 +727,7 @@ function placeLine(drag: Drag | undefined): Rect | undefined {
     : undefined;
 }
 
+const axisOfLine = (line: Rect | undefined) => line && (line.width ? "y" : "x");
 /** How much room the button of a change takes. */
 const MARK = 18;
 /** What the agent changed so far, each with a button for its code. */
@@ -750,13 +753,17 @@ function Marks() {
   };
   return changes.flatMap((change) => {
     const gone = change.kind === "removed";
+    const lineOf = (node: FrameNode) =>
+      change.kind === "removed" ? lineOfGone(change, node) : undefined;
     return nodesOfMark(change)
       .flatMap((id) => nodesOf(id))
       .map((node, index) => (
         <Placed
           key={`${markKey(change)}-${index}`}
           on={node}
+          area={() => lineOf(node) ?? rectOf(node)}
           className={gone ? "agent-gone" : "agent-mark"}
+          data-axis={axisOfLine(lineOf(node))}
           data-mark={
             gone
               ? undefined
@@ -766,7 +773,10 @@ function Marks() {
           }
         >
           {index === 0 && (
-            <ChangeButton change={change} order={placeFor(rectOf(node))} />
+            <ChangeButton
+              change={change}
+              order={placeFor(lineOf(node) ?? rectOf(node))}
+            />
           )}
         </Placed>
       ));
@@ -842,15 +852,27 @@ function Echoes() {
   const frame = useStudio((s) => s.frame);
   const selection = useStudio((s) => s.selection);
   const frames = useStudio((s) => s.frames);
-  return frames.flatMap((_, i) =>
-    i === frame
-      ? []
-      : selection.flatMap((id) =>
-          nodesOf(id, i).map((node, j) => (
-            <Placed key={`${i} ${id} ${j}`} on={node} className="twin echo" />
-          )),
-        ),
-  );
+  const starts = frameStarts(frames);
+  return frames.flatMap((width, i) => {
+    if (i === frame) return [];
+    /** What is wider than its frame does not reach into the next one. */
+    const within = (node: FrameNode): Rect => {
+      const at = rectOf(node);
+      const left = Math.max(at.x, starts[i]);
+      const right = Math.min(at.x + at.width, starts[i] + width);
+      return { ...at, x: left, width: Math.max(0, right - left) };
+    };
+    return selection.flatMap((id) =>
+      nodesOf(id, i).map((node, j) => (
+        <Placed
+          key={`${i} ${id} ${j}`}
+          on={node}
+          area={() => within(node)}
+          className="twin echo"
+        />
+      )),
+    );
+  });
 }
 
 export function Overlay({ alt }: { alt: boolean }) {
@@ -863,7 +885,7 @@ export function Overlay({ alt }: { alt: boolean }) {
   const hovered = useStudio((s) => layerById(s, s.hovered));
   const drag = useStudio((s) => s.drag);
   const editing = useStudio((s) => s.editing);
-  const locked = useStudio(isStill);
+  const locked = useStudio((s) => isStill(s) || isLockedLayer(s.selected));
   const frames = useStudio((s) => s.frames);
   useStudio((s) => s.frame);
   // New screens arrive with new elements.
@@ -873,6 +895,8 @@ export function Overlay({ alt }: { alt: boolean }) {
   const copies = selected ? nodesOf(selected.id) : [];
   const node = copies[instance] ?? copies[0];
   const box = several ? selectionRect() : node && rectOf(node);
+  // The frame ends before it, so an outline would be around nothing.
+  const cut = box && !several && isBeyond(box);
   const over =
     hovered && !selection.includes(hovered.id) && !drag && !editing
       ? nodeOf(hovered.id)
@@ -947,9 +971,22 @@ export function Overlay({ alt }: { alt: boolean }) {
               </Placed>
             </>
           )}
+          {selected && cut && (
+            <Placed
+              className="beyond"
+              role="note"
+              area={() => shownPart(node ? rectOf(node) : box)}
+            >
+              <span>
+                {nameOfLayer(selected)} is below what Studio draws (
+                {TALLEST.toLocaleString("en")} px)
+              </span>
+            </Placed>
+          )}
           {selected &&
             node &&
             box &&
+            !cut &&
             !several &&
             !moving &&
             editing?.id !== selected.id && (

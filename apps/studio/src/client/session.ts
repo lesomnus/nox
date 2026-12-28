@@ -43,6 +43,8 @@ export type Problem = {
    * Its content `fits` if it can go back to where it is from. `undo(entry, { changed })` goes on.
    */
   changed?: { entry: string; path: string; fits: boolean };
+  /** The file is read-only. `overwrite` replaces it, for a person who wants that. */
+  overwrites?: string;
 };
 /** What somebody agreed to. */
 export type Agreed = { force?: boolean; changed?: "bring_back" | "keep" };
@@ -638,8 +640,9 @@ export class EditSession {
    */
   async applyCode(
     commands: readonly AnyCommand[],
-    { at = this.state.revision, summary, extend, create, free }: EditOptions,
-  ) {
+    options: EditOptions,
+  ): Promise<EditResult> {
+    const { at = this.state.revision, summary, extend, create, free } = options;
     this.begin(commands, at);
     const pending: Pending = { base: at, commands: [] };
     const work = this.enqueue(
@@ -653,7 +656,10 @@ export class EditSession {
         if (!done) throw interrupted();
         return done;
       },
-      () => this.refusal(pending, commands, summary),
+      () => ({
+        ...this.refusal(pending, commands, summary),
+        again: () => this.applyCode(commands, { ...options, at }),
+      }),
     );
     return this.confirm(pending, summary, work);
   }
@@ -905,6 +911,13 @@ export class EditSession {
           () => ({
             ...this.refusal(pending, pending.commands, summary),
             dragged: !ending,
+            again: () =>
+              this.apply(pending.commands as NodeCommand[], {
+                at: base,
+                summary,
+                extend,
+                free,
+              }),
           }),
         );
         // `commit` and `cancel` tell the caller. The state tells everyone else.
@@ -1251,6 +1264,42 @@ export class EditSession {
     return result;
   }
 
+  /** The edit server does not know that somebody has the file in front of them. */
+  private explain(code: string, message: string) {
+    const path = this.client.state?.documents[this.document]?.path;
+    return code === "document_missing" && path && this.state?.deleted
+      ? `${path.split("/").at(-1)} is no longer there.`
+      : message;
+  }
+
+  /**
+   * Replaces the read-only files that edits were refused for, and makes those edits. From now on
+   * this session does not hear of that again for these files.
+   */
+  async overwrite() {
+    const travel = this.error?.overwrites ? this.travelAgain : undefined;
+    const edits = this.refusals.takeOverwrites();
+    const files = edits.map((edit) => edit.overwrites!);
+    if (travel) files.push(this.error!.overwrites!);
+    this.conflict = this.error = null;
+    this.notify();
+    try {
+      for (const document of new Set(files))
+        await this.client.call("document.overwrite", { document });
+    } catch (e) {
+      // Nothing was made yet, so it is all still there to try.
+      for (const edit of edits) this.refusals.add(edit);
+      if (!edits.length) this.fail(e);
+      this.notify();
+      return;
+    }
+    // Why one fails now is in the state, as for any other edit.
+    for (const { again } of edits) await again!().catch(() => {});
+    await travel?.().catch(() => {});
+  }
+  /** The last undo or redo. */
+  private travelAgain: (() => Promise<unknown>) | undefined;
+
   private fail(e: unknown, edit?: Omit<Refusal, "problem" | "outside">) {
     const { code, message, details } =
       e instanceof StudioError
@@ -1260,6 +1309,10 @@ export class EditSession {
       code === "revision_conflict" ||
       (code === "task_closed" && changedOutside.has(String(details.reason)));
     const { force, entry, op, created, fits } = details;
+    const overwrites =
+      code === "read_only" && details.overwrite
+        ? String(details.document)
+        : undefined;
     const anyway =
       code === "history_conflict" && force
         ? {
@@ -1273,12 +1326,17 @@ export class EditSession {
         ? { entry: String(entry), path: created, fits: !!fits }
         : undefined;
     if (edit) {
-      const problem = { code, message: outside ? conflict().message : message };
-      this.refusals.add({ ...edit, problem, outside });
+      const problem = {
+        code,
+        message: outside ? conflict().message : this.explain(code, message),
+        ...(overwrites && { overwrites }),
+      };
+      this.refusals.add({ ...edit, problem, outside, overwrites });
     } else if (outside) this.conflict = { code, message: conflict().message };
     else
       this.error = {
-        ...{ code, message },
+        ...{ code, message: this.explain(code, message) },
+        ...(overwrites && { overwrites }),
         ...(anyway && { anyway }),
         ...(changed && { changed }),
       };
@@ -1773,6 +1831,7 @@ export class EditSession {
     { force, changed }: Agreed,
   ): Promise<EditResult> {
     this.conflict = this.error = null;
+    this.travelAgain = () => this.travel(op, entry, { force, changed });
     return this.enqueue(async () => {
       const { client, document } = this;
       const open = entry ? undefined : this.reviewed();
@@ -1896,7 +1955,7 @@ export class EditSession {
     summary: string,
     /** Names the rule, for `refuseSheet`. */
     sheet: string,
-  ) {
+  ): Promise<void> {
     this.begin(commands, revision, sheet);
     const { client } = this;
     return this.enqueue(
@@ -1921,6 +1980,8 @@ export class EditSession {
         said: summary,
         sheet,
         dragged: false,
+        again: () =>
+          this.editSheet(document, revision, commands, summary, sheet),
       }),
     );
   }

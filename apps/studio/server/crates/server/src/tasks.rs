@@ -246,6 +246,8 @@ impl Permissions {
                 )
                 .with(json!({ "module": module })));
             }
+            // Only a person writes all of one, to take a rule back.
+            CodeAction::ReplaceSheet { .. } => (false, "a whole style sheet"),
             CodeAction::ReplaceRange { .. } => (
                 !self.code.is_empty() || !self.imports.is_empty(),
                 "jsx, logic or imports",
@@ -634,10 +636,14 @@ impl Task {
         }
     }
 
+    /// The drafts that differ from their files. One whose changes a person took back stays, since
+    /// they can undo that.
     fn changed_drafts(&self) -> Value {
         self.drafts
             .iter()
-            .filter(|(_, draft)| draft.revision != draft.base_revision)
+            .filter(|(document, draft)| {
+                draft.revision != draft.base_revision || self.amended.touch(document)
+            })
             .map(|(document, draft)| draft.view(document))
             .collect()
     }
@@ -1003,6 +1009,11 @@ impl Core {
         for (index, edit) in params.edits.iter().enumerate() {
             self.permit(task, edit, params.from_base)
                 .map_err(|f| at(f, index))?;
+            if caller.kind == SessionKind::Ai {
+                // Its work could never be saved, so it hears of that before it does the rest.
+                self.expect_writable(&edit.document, caller)
+                    .map_err(|f| at(f, index))?;
+            }
             let (indices, commands) = grouped.entry(&edit.document).or_default();
             indices.push(index);
             commands.push(edit.command.clone());
@@ -1497,7 +1508,7 @@ impl Core {
                 .cloned()
                 .collect(),
         );
-        let written = self.write(changes, origin)?;
+        let written = self.write(changes, origin, &actor)?;
         if let Some(task) = self.tasks.get_mut(id) {
             task.allow_execution();
         }

@@ -317,6 +317,11 @@ export const test = base.extend<{
       await server.listen();
       const url = server.resolvedUrls!.local[0];
       await slowEvents(page);
+      // Every window of a test begins dark, as the specs expect. `another` follows the system.
+      await page.addInitScript(() => {
+        if (self === top && location.protocol !== "about:")
+          localStorage["nox.theme"] ??= "dark";
+      });
       await page.goto(url);
       const studio = new Studio(page, url, file, () => server.close());
       const empty = page.getByRole("region", { name: "Empty screen" });

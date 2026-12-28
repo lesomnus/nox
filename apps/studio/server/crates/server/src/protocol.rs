@@ -32,6 +32,8 @@ pub enum Request {
     DocumentOpen(DocumentOpen),
     #[serde(rename = "document.create")]
     DocumentCreate(DocumentCreate),
+    #[serde(rename = "document.overwrite")]
+    DocumentOverwrite(DocumentOverwrite),
     #[serde(rename = "document.read")]
     DocumentRead(DocumentRead),
     #[serde(rename = "document.preview")]
@@ -189,6 +191,12 @@ pub struct DocumentOpen {
 pub struct DocumentCreate {
     pub path: String,
     pub source: String,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct DocumentOverwrite {
+    pub document: String,
 }
 
 #[derive(Debug, Deserialize)]

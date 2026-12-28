@@ -255,6 +255,43 @@ export function useRuleWords(task: TaskWithDrafts) {
   );
 }
 
+export type LayerVersions = {
+  changes: readonly LayerChange[];
+  before: readonly Layer[];
+  after: readonly Layer[];
+};
+/**
+ * The changes of layers in the screens and components of a draft, by the path of the file. They are
+ * those that have marks, and there is none for a file whose models are still on their way.
+ */
+export function useDraftLayers({
+  drafts,
+}: TaskWithDrafts): ReadonlyMap<string, LayerVersions> {
+  const { state } = getSession().client;
+  const count = useSyncExternalStore(onModel, () => arrived);
+  const files = (state ? filesOf(state, drafts) : []).filter((f) =>
+    /\.[jt]sx$/.test(f.path),
+  );
+  const versions = files.map(({ document, path }) => ({
+    path,
+    ...{ document, base: state!.documents[document].revision },
+    now: working(state!, document)!.revision,
+  }));
+  return useMemo(() => {
+    const found = new Map<string, LayerVersions>();
+    for (const { path, document, base, now } of versions) {
+      const before = modelOf("document.read", document, base)?.layers;
+      const after = modelOf("document.preview", document, now)?.layers;
+      if (before && after)
+        found.set(path, {
+          ...{ before, after },
+          changes: layerChanges(before, after),
+        });
+    }
+    return found;
+  }, [JSON.stringify(versions), count]);
+}
+
 let last: { from: readonly unknown[]; found: Elsewhere[] } = {
   from: [],
   found: nowhere,

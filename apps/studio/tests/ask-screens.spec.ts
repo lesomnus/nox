@@ -96,6 +96,30 @@ test("a draft stays with its screen, and another screen gets a request of its ow
   await expect.poll(studio.read).toContain("gap={28}");
 });
 
+test("the draft of another chat does not hide the newest answer", async ({
+  studio,
+  page,
+}) => {
+  const { in: button } = parts(page);
+  await studio.selectLayer(0);
+  await page.keyboard.press("Control+k");
+  await ask(page, "Polish this card");
+  await expect(button("Save")).toBeVisible({ timeout: 20_000 });
+  await open(page, studio, "second.tsx", "Other screen");
+  await studio.selectLayer(2);
+  await page.keyboard.press("Control+j");
+  await ask(page, "Make the gap larger");
+  const chat = page.getByRole("log", { name: "Conversation" });
+  const answer = chat.getByText("The gap is 24px now");
+  await expect(answer).toBeVisible({ timeout: 20_000 });
+  // The other one is there as well, in front of the conversation.
+  const other = chat.getByRole("article").filter({ hasText: "· Polish this" });
+  await expect(other).toHaveCount(1);
+  const top = async (it: typeof chat) => (await it.boundingBox())!.y;
+  expect(await top(other)).toBeLessThan(await top(answer));
+  await expect(answer).toBeInViewport({ ratio: 1 });
+});
+
 test("a draft can be accepted from another screen, with its file named", async ({
   studio,
   page,

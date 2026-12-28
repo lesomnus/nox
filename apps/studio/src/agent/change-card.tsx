@@ -16,7 +16,7 @@ import {
   notify,
   useStudio,
 } from "../state/store";
-import { isRetagged, type LayerChange } from "../state/compare";
+import type { LayerChange } from "../state/compare";
 import {
   areKnown,
   isElsewhere,
@@ -31,9 +31,11 @@ import {
   type Marked,
 } from "../state/marks";
 import type { Elsewhere } from "../state/elsewhere";
-import { ruleWords } from "../state/rule-changes";
+import { ruleWords, whatRuleTakes, withOldRule } from "../state/rule-changes";
 import { openInside } from "../state/screens";
+import { lineOfGone } from "../canvas/gone";
 import { revealWhenShown } from "../canvas/view";
+import { layerOf, titleOfLayer } from "./change-words";
 import { useTexts } from "./changes";
 import { DiffTable } from "./diff-view";
 import {
@@ -49,17 +51,11 @@ import {
   classWords,
   isTagOnly,
   takeBack,
+  takeBackRule,
   whatItTakes,
 } from "./take-back";
 import { Actions, isMine, useServer } from "./task-card";
 
-const words = {
-  added: "Added",
-  wrapped: "Wrapped in",
-  changed: "Changed",
-  moved: "Moved",
-  removed: "Removed",
-};
 const glyphs = {
   added: "add",
   wrapped: "frame",
@@ -73,15 +69,13 @@ const glyphOf = (change: Marked) =>
     : change.kind === "rule"
       ? "pencil"
       : glyphs[change.kind];
-const layerOf = ({ after, before }: LayerChange) => (after ?? before)!;
 const titleOf = (change: Marked) =>
   change.kind === "inside"
     ? `Changed inside ${change.name}`
     : change.kind === "rule"
-      ? `Changed ${change.rule.selector}`
+      ? `${ruleKinds[change.rule.kind]} ${change.rule.selector}`
       : titleOfLayer(change);
-const titleOfLayer = (change: LayerChange) =>
-  `${words[change.kind]}${isRetagged(change) ? " to" : ""} ${nameOfLayer(layerOf(change))}`;
+const ruleKinds = { added: "Added", changed: "Changed", removed: "Removed" };
 
 /** What is different in a component or in a rule, one line for each. */
 const linesOf = (change: Elsewhere) =>
@@ -241,7 +235,9 @@ export function ChangeCard() {
       gap={10}
       area={() => {
         const node = nodeOf(nodesOfMark(change)[0]);
-        return node && rectOf(node);
+        if (!node) return;
+        const line = change.kind === "removed" && lineOfGone(change, node);
+        return line || rectOf(node);
       }}
       on={nodesOf(nodesOfMark(change)[0]).slice(0, 1)}
       onKeyDown={(e) => {
@@ -355,6 +351,14 @@ function ElsewhereDetails({
   const { texts, problem } = useFiles(task);
   const file = texts?.find((t) => t.path === change.path);
   const reviewing = isMine(task) && task.state === "submitted";
+  const [busy, setBusy] = useState(false);
+  const old = useMemo(
+    () =>
+      change.kind === "rule" && file
+        ? withOldRule(file.before, file.after, change.rule.key)
+        : undefined,
+    [change, file],
+  );
   return (
     <>
       {problem && (
@@ -392,11 +396,37 @@ function ElsewhereDetails({
           )}
         </Actions>
       ) : (
-        reviewing && (
+        reviewing &&
+        file &&
+        (old === undefined ? (
           <p className="card-hint">
-            This one is in {nameOf(change.path)} and cannot be taken back alone.
+            This one cannot be taken back alone. Change {nameOf(change.path)} by
+            hand, or discard the draft.
           </p>
-        )
+        ) : (
+          <Actions>
+            {(act) => (
+              <>
+                <Button
+                  type="button"
+                  disabled={busy}
+                  onClick={act(async () => {
+                    setBusy(true);
+                    try {
+                      await takeBackRule(change, task, file.after, old);
+                    } finally {
+                      setBusy(false);
+                    }
+                  })}
+                >
+                  <Glyph name="undo" size={12} />
+                  Take back
+                </Button>
+                <small>{whatRuleTakes(change.rule)}</small>
+              </>
+            )}
+          </Actions>
+        ))
       )}
     </>
   );

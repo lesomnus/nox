@@ -3,13 +3,16 @@
 //! They become part of the draft, so a commit keeps them and a rollback takes them back with the
 //! rest. Until the AI session goes on with the draft, each is a step of its own to undo.
 
+use std::sync::Arc;
+
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
 use super::{BATCH_LIMIT, Draft, Execution, Permissions, State, Task, asks, invalid};
 use crate::documents::check_size;
-use crate::engine_api::{ChangeSummary, guarded};
+use crate::engine_api::{ChangeSummary, Engine, guarded};
 use crate::error::{Code, Failure, Outcome};
+use crate::merge::laid_out_like;
 use crate::protocol::{Edit, Target, TaskAmend, TaskAmendStep};
 use crate::studio::{Actor, Core};
 
@@ -77,6 +80,12 @@ impl Amendments {
         steps.map(|s| s.other.source.len()).sum()
     }
 
+    /// Whether there is a step in this document to undo or to do again.
+    pub(super) fn touch(&self, document: &str) -> bool {
+        let mut steps = self.done.iter().chain(&self.undone);
+        steps.any(|s| s.document == document)
+    }
+
     fn drags(&self, gesture: Option<&String>) -> bool {
         gesture.is_some() && self.done.last().and_then(|s| s.gesture.as_ref()) == gesture
     }
@@ -117,6 +126,20 @@ impl Task {
     }
 }
 
+/// Leaves out where everything is in the source.
+fn forget_places(model: &mut Value) {
+    match model {
+        Value::Object(fields) => {
+            for name in ["revision", "start", "end", "openingEnd", "line", "reason"] {
+                fields.remove(name);
+            }
+            fields.values_mut().for_each(forget_places);
+        }
+        Value::Array(items) => items.iter_mut().for_each(forget_places),
+        _ => {}
+    }
+}
+
 impl Core {
     /// Everything that must hold before a person changes a draft that waits for them.
     fn amendable(&mut self, caller: &Actor, id: &str) -> Outcome<&mut Task> {
@@ -151,6 +174,22 @@ impl Core {
                 .get_mut(id)
                 .ok_or_else(|| Failure::new(Code::TaskNotFound, "There is no such task.")),
         }
+    }
+
+    /// Whether two versions of a file have the same layers with the same values.
+    fn says_the_same(
+        &self,
+        engine: Option<&Arc<dyn Engine>>,
+        versions: [&str; 2],
+        path: &str,
+    ) -> Outcome<bool> {
+        let [mut one, mut other] = [
+            self.model_beside(engine, versions[0], path)?,
+            self.model_beside(engine, versions[1], path)?,
+        ];
+        forget_places(&mut one);
+        forget_places(&mut other);
+        Ok(one == other)
     }
 
     /// Changes one file of a submitted draft by hand, as one step.
@@ -198,7 +237,7 @@ impl Core {
         let scope = allowed.scope(&document, design);
         let beside = self.beside(&document, task.changed())?;
         let engine = beside.as_ref().unwrap_or(&self.engine);
-        let edited =
+        let mut edited =
             guarded(|| engine.edit(&start.source, path, &scope, &commands))?.map_err(|failed| {
                 Failure::new(Code::EditRejected, failed.error.message).with(json!({
                     "document": document,
@@ -206,6 +245,12 @@ impl Core {
                     "index": failed.index,
                 }))
             })?;
+        // The draft can lay out what is around a change anew, and goes back to the file from there.
+        if let Some(source) = laid_out_like(&draft.base, &edited.source)
+            && self.says_the_same(beside.as_ref(), [&edited.source, &source], path)?
+        {
+            edited.source = source;
+        }
         check_size(edited.source.len())?;
         let versions = (start.source.as_str(), edited.source.as_str());
         self.expect_no_circle(&document, versions, !design, &|id| {

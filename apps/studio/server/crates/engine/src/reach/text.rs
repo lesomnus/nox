@@ -3,6 +3,8 @@
 //! CSS that loads something can be put together from any pieces, so it is read as a whole: every
 //! text that an expression can make, with a mark for each part that the file does not tell.
 
+use std::cell::RefCell;
+
 use super::*;
 
 /// Stands for a part that nobody can tell.
@@ -76,6 +78,14 @@ struct Test<'t, 'a> {
     keeps: &'t dyn Fn(&Expression<'a>) -> bool,
     /// The text of an attribute without braces will do.
     literal: bool,
+    /// Takes down what is given, for a value that no type tells anything about.
+    heard: Option<&'t Heard>,
+}
+/// What the elements of a component in this file give to a property.
+#[derive(Default)]
+struct Heard {
+    elements: Cell<usize>,
+    texts: RefCell<Vec<String>>,
 }
 
 fn hole() -> Vec<String> {
@@ -155,10 +165,7 @@ impl<'a> Reader<'_, 'a> {
                         .into_iter()
                         .fold(Vec::new(), |all, value| either(all, next(value)));
                 }
-                match self.typed(it, depth) {
-                    Some(Typed::Texts(texts)) => texts,
-                    _ => hole(),
-                }
+                self.texts_of_prop(it, depth)
             }
             Expression::StaticMemberExpression(member) => {
                 if member.property.name == "href" && self.is_file(&member.object, depth) {
@@ -172,10 +179,7 @@ impl<'a> Reader<'_, 'a> {
                 if self.is_class_names(&member.object) {
                     return vec!["class".into()];
                 }
-                match self.typed(it, depth) {
-                    Some(Typed::Texts(texts)) => texts,
-                    _ => hole(),
-                }
+                self.texts_of_prop(it, depth)
             }
             Expression::ComputedMemberExpression(it) => {
                 if self.is_class_names(&it.object) {
@@ -193,6 +197,76 @@ impl<'a> Reader<'_, 'a> {
             Expression::CallExpression(it) => self.texts_of_call(it, depth),
             _ => hole(),
         }
+    }
+
+    /// A property or a parameter: what its type allows, or else what this file gives to it.
+    fn texts_of_prop(&self, it: &Expression<'a>, depth: usize) -> Vec<String> {
+        match self.typed(it, depth) {
+            Some(Typed::Texts(texts)) => texts,
+            Some(_) => hole(),
+            None => self.given_to_prop(it, depth).unwrap_or_else(hole),
+        }
+    }
+
+    /// Every text that a property of a component gets, if this file has elements of it and all of
+    /// them write the text out. A component without any is there for other files, which can give
+    /// it what they want.
+    fn given_to_prop(&self, it: &Expression<'a>, depth: usize) -> Option<Vec<String>> {
+        if depth > DEPTH || !self.step() {
+            return None;
+        }
+        let (name, key) = match it.get_inner_expression() {
+            Expression::Identifier(it) => (it, None),
+            Expression::StaticMemberExpression(member) => {
+                match member.object.get_inner_expression() {
+                    Expression::Identifier(it) => (it, Some(member.property.name.to_string())),
+                    _ => return None,
+                }
+            }
+            _ => return None,
+        };
+        let symbol = self.symbol(name)?;
+        let declared = self.semantic.symbol_declaration(symbol);
+        let AstKind::FormalParameter(parameter) = declared.kind() else {
+            return None;
+        };
+        if parameter.initializer.is_some()
+            || self.semantic.scoping().symbol_is_mutated(symbol)
+            || !self.put_into(symbol)?.is_empty()
+        {
+            return None;
+        }
+        let nodes = self.semantic.nodes();
+        let list = nodes.parent_id(declared.id());
+        let AstKind::FormalParameters(all) = nodes.kind(list) else {
+            return None;
+        };
+        if all.items.first()?.span != parameter.span {
+            return None;
+        }
+        let (key, default) = match (&parameter.pattern, key) {
+            (BindingPattern::BindingIdentifier(_), Some(key)) => (key, None),
+            (BindingPattern::ObjectPattern(pattern), None) => bound_to(pattern, symbol)?,
+            _ => return None,
+        };
+        let heard = Heard::default();
+        // Nobody has to give it.
+        heard.texts.borrow_mut().push(String::new());
+        let keeps = |it: &Expression<'a>| {
+            let texts = self.texts(it, depth + 1);
+            let known = !has_hole(&texts);
+            heard.texts.borrow_mut().extend(texts);
+            known
+        };
+        let test = Test {
+            keeps: &keeps,
+            literal: true,
+            heard: Some(&heard),
+        };
+        let known = default.is_none_or(keeps)
+            && self.is_passed(nodes.parent_id(list), &Slot::Property(key), test)
+            && heard.elements.get() > 0;
+        known.then(|| either(Vec::new(), heard.texts.take()))
     }
 
     pub(super) fn texts_of_template(&self, it: &TemplateLiteral<'a>, depth: usize) -> Vec<String> {
@@ -494,6 +568,7 @@ impl<'a> Reader<'_, 'a> {
                                     Test {
                                         keeps: &|it| self.is_real(it, depth + 1),
                                         literal: false,
+                                        heard: None,
                                     },
                                 )
                     }
@@ -611,22 +686,8 @@ impl<'a> Reader<'_, 'a> {
                 (self.member_type(whole, &key, depth)?, Slot::Property(key))
             }
             (BindingPattern::ObjectPattern(pattern), None) if at == 0 && default.is_none() => {
-                let key = pattern.properties.iter().find_map(|p| {
-                    let bound = match &p.value {
-                        BindingPattern::BindingIdentifier(id) => id,
-                        BindingPattern::AssignmentPattern(it) => match &it.left {
-                            BindingPattern::BindingIdentifier(id) => {
-                                if id.symbol_id.get() == Some(symbol) {
-                                    default = Some(&it.right);
-                                }
-                                id
-                            }
-                            _ => return None,
-                        },
-                        _ => return None,
-                    };
-                    (bound.symbol_id.get() == Some(symbol)).then(|| name_of(&p.key))?
-                })?;
+                let (key, own) = bound_to(pattern, symbol)?;
+                default = own;
                 (self.member_type(whole, &key, depth)?, Slot::Property(key))
             }
             _ => return None,
@@ -643,6 +704,7 @@ impl<'a> Reader<'_, 'a> {
         let test = Test {
             keeps: &keeps,
             literal: matches!(typed, Typed::Texts(_)),
+            heard: None,
         };
         let kept = default.is_none_or(keeps) && self.is_passed(nodes.parent_id(list), &slot, test);
         kept.then_some(typed)
@@ -857,6 +919,7 @@ impl<'a> Reader<'_, 'a> {
                 let test = Test {
                     keeps: &again,
                     literal: !strict,
+                    heard: None,
                 };
                 self.are_defaults_handed_on(&it.pattern, symbol, strict, depth)
                     && it.initializer.as_deref().is_none_or(again)
@@ -1021,6 +1084,9 @@ impl<'a> Reader<'_, 'a> {
                         Slot::Everything => None,
                         Slot::Argument(_) => return false,
                     };
+                    if let Some(heard) = test.heard {
+                        heard.elements.update(|n| n + 1);
+                    }
                     it.attributes.iter().all(|item| match item {
                         JSXAttributeItem::SpreadAttribute(_) => false,
                         JSXAttributeItem::Attribute(it) => {
@@ -1028,7 +1094,12 @@ impl<'a> Reader<'_, 'a> {
                                 || matches!(&it.value, Some(JSXAttributeValue::ExpressionContainer(value))
                                     if value.expression.as_expression().is_some_and(test.keeps))
                                 // A text that is written out is read where it stands.
-                                || literal && matches!(&it.value, Some(JSXAttributeValue::StringLiteral(_)))
+                                || literal && matches!(&it.value, Some(JSXAttributeValue::StringLiteral(it))
+                                    if test.heard.is_none_or(|heard| {
+                                        let text = decoded(&it.value.display().to_string());
+                                        heard.texts.borrow_mut().push(text);
+                                        true
+                                    }))
                         }
                     })
                 }
@@ -1054,6 +1125,24 @@ impl<'a> Reader<'_, 'a> {
             }
         })
     }
+}
+
+/// The property that a name in a pattern stands for, and its default.
+fn bound_to<'p, 'a>(
+    pattern: &'p ObjectPattern<'a>,
+    symbol: SymbolId,
+) -> Option<(String, Option<&'p Expression<'a>>)> {
+    pattern.properties.iter().find_map(|p| {
+        let (bound, default) = match &p.value {
+            BindingPattern::BindingIdentifier(id) => (id, None),
+            BindingPattern::AssignmentPattern(it) => match &it.left {
+                BindingPattern::BindingIdentifier(id) => (id, Some(&it.right)),
+                _ => return None,
+            },
+            _ => return None,
+        };
+        (bound.symbol_id.get() == Some(symbol)).then(|| Some((name_of(&p.key)?, default)))?
+    })
 }
 
 fn is_memo(name: &str) -> bool {

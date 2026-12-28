@@ -9,6 +9,7 @@ import {
   type PropField,
   type Property,
   type Scalar,
+  type SourceComponent,
 } from "../../../../tooling/catalog";
 import { valid } from "../source/value";
 import { isPrimitive, sourceName, toSource } from "./html";
@@ -33,6 +34,7 @@ import { childrenOf, parentOf, subtreeEnd } from "./tree";
  * - `override`: a `style` against the look that a component brings, or a margin next to a `gap`.
  * - `condition`: a value that wins over a rule for some widths, for hover and so on, which then does
  *   nothing.
+ * - `unused`: a component of the file that nothing uses any more.
  */
 export type FindingKind =
   | "token"
@@ -42,7 +44,8 @@ export type FindingKind =
   | "wrapper"
   | "repeat"
   | "override"
-  | "condition";
+  | "condition"
+  | "unused";
 /** What the screen shows after a finding is applied. */
 export type Look =
   | "same"
@@ -68,6 +71,15 @@ export type Finding = {
   commands: NodeCommand[];
   look: Look;
   note?: string;
+  /** For a value that no token comes near: those on both sides, for somebody to choose from. */
+  choices?: Choice[];
+};
+export type Choice = {
+  to: string;
+  worth: string;
+  /** So much larger, or smaller. */
+  px: number;
+  commands: NodeCommand[];
 };
 /** Whether it can be applied without anybody looking at it. */
 export const isExact = ({ look, commands }: Finding) =>
@@ -162,9 +174,14 @@ const nearPx: Partial<Record<ThemeTokenKind, number>> = {
   iconSize: 2,
 };
 const NEAR_SHARE = 0.25;
+/** So much is near on small values too, of which it is a large share. */
+const NEAR_PX = 2;
 /** The sizes of titles are further apart than those of texts. */
 const nearOf = (kind: ThemeTokenKind, px: number) =>
-  kind === "fontSize" && px > 16 ? 2 : (nearPx[kind] ?? 0);
+  Math.min(
+    kind === "fontSize" && px > 16 ? 2 : (nearPx[kind] ?? 0),
+    Math.max(px * NEAR_SHARE, NEAR_PX),
+  );
 const NEAR_COLOR = 0.03;
 /** What each color is for. One that only looks the same would be wrong in the other theme. */
 const roles = {
@@ -256,7 +273,7 @@ function match(
   const equal = all.filter((t) => !t.by);
   if (equal.length > 1) return { equal: equal.map((t) => t.name) };
   if (equal.length) return { token: equal[0].name, look: "same", ties: [] };
-  const limit = Math.min(nearOf(kind, mine), mine * NEAR_SHARE);
+  const limit = nearOf(kind, mine);
   // Of two that are as near, the larger one. What the file uses already does not decide, because
   // that changes with each finding that somebody applies.
   const near = all
@@ -272,6 +289,34 @@ function match(
         .map((t) => t.name),
     }
   );
+}
+
+/** From here on, a radius is made to be round whatever the size. */
+const ROUND = 999;
+type Side = { token: string; worth: number; px: number };
+/** The tokens on both sides of a length that none comes near, or the last one before it. */
+function sidesOf({ px }: Context, kind: ThemeTokenKind, value: Scalar) {
+  const mine = pixelsOf(value);
+  if (kind === "color" || !mine || mine < 0 || mine >= ROUND) return;
+  const all = Object.keys(cssOf(kind))
+    .flatMap((token): Side[] => {
+      const worth = px(kind, token);
+      // Fully round is no size.
+      if (worth === undefined || worth >= ROUND) return [];
+      return [{ token, worth, px: worth - mine }];
+    })
+    .sort((a, b) => a.worth - b.worth);
+  const less = all.filter((t) => t.px < 0).at(-1);
+  const more = all.find((t) => t.px > 0);
+  if (!less && !more) return;
+  const named = ({ token, worth }: Side) => `${token} (${worth})`;
+  const text =
+    less && more
+      ? `${mine} is between ${named(less)} and ${named(more)}.`
+      : less
+        ? `${mine} is more than ${named(less)}, the largest one.`
+        : `${mine} is less than ${named(more!)}, the smallest one.`;
+  return { text, sides: [less, more].filter((s) => s !== undefined) };
 }
 
 const fieldOf = (layer: Layer | undefined, name: string) =>
@@ -608,21 +653,53 @@ function conditionOf(
   ];
 }
 
+/** The components of a file that only themselves, or others that nothing uses, still name. */
+function unusedIn(source: string, components: readonly SourceComponent[]) {
+  const unused: SourceComponent[] = [];
+  // Without one that others can import, what the file is for is not known.
+  if (!components.some((c) => c.exports?.length)) return unused;
+  for (;;) {
+    const next = components.find((c) => {
+      if (c.exports?.length || !c.top || unused.includes(c)) return false;
+      let rest = "";
+      let at = 0;
+      for (const { start, end } of components) {
+        if (![...unused, c].some((u) => u.start === start) || start < at)
+          continue;
+        rest += source.slice(at, start);
+        at = end;
+      }
+      rest = (rest + source.slice(at))
+        .replace(/\/\*[^]*?\*\//g, "")
+        .replace(/^\s*\/\/.*$/gm, "");
+      const name = c.name.replaceAll("$", "\\$");
+      return !new RegExp(`(?<![\\w$])${name}(?![\\w$])`).test(rest);
+    });
+    if (!next) return unused;
+    unused.push(next);
+  }
+}
+
 const REPEATED = 3;
 /** Everything untidy in a file, in the order of its layers. */
 export function findUntidy(
   source: string,
   layers: readonly Layer[],
   context: Context,
+  components: readonly SourceComponent[] = [],
 ): Finding[] {
   // The text and the layers arrive separately and can differ briefly.
   if (layers.some((l) => !source.startsWith(l.opening, l.start))) return [];
   const found: Finding[] = [];
   /** Raw values that no token comes near, by what they are. */
-  const loose = new Map<
-    string,
-    { layer: Layer; name: string; value: Scalar }[]
-  >();
+  type Use = {
+    layer: Layer;
+    name: string;
+    kind: ThemeTokenKind;
+    value: Scalar;
+    writes?: (token: string) => NodeCommand[];
+  };
+  const loose = new Map<string, Use[]>();
   const styles = new Map<string, Layer[]>();
   const tokenOf = (layer: Layer, name: string, spec: PropField, v: Scalar) => {
     const { tokens } = spec;
@@ -643,10 +720,15 @@ export function findUntidy(
     name: string,
     kind: ThemeTokenKind | undefined,
     value: Scalar,
+    /** What writes a token in its place. Without it, it may not look as the token says. */
+    writes?: Use["writes"],
   ) => {
     if (!kind || !isRaw(context, kind, value) || name === "basis") return;
     const key = `${kind} ${value}`;
-    loose.set(key, [...(loose.get(key) ?? []), { layer, name, value }]);
+    loose.set(key, [
+      ...(loose.get(key) ?? []),
+      { layer, name, kind, value, writes },
+    ]);
   };
   /** What the `style` of a component says that has no property for it. */
   const restyled = (layer: Layer, members: readonly Member[]) => {
@@ -714,7 +796,7 @@ export function findUntidy(
         : at.look === "same"
           ? 0
           : Math.abs((at.look as { px: number }).px);
-    const limit = Math.min(nearOf("fontSize", mine), mine * NEAR_SHARE);
+    const limit = nearOf("fontSize", mine);
     if (Math.abs(by) > limit || Math.abs(by) > token) return;
     return {
       ...nothing(layer, name, value, ""),
@@ -866,7 +948,14 @@ export function findUntidy(
           token && "token" in token && token.look === "same"
             ? token.token
             : undefined;
-        if (!token) countLoose(layer, name, spec.tokens, into);
+        if (!token)
+          countLoose(
+            layer,
+            name,
+            spec.tokens,
+            into,
+            doubt ? undefined : (t) => [write(layer, target, t), clear],
+          );
         found.push({
           ...{ kind: "property", ...one, property: name, has: told(value) },
           to: `${target}=${told(equal ?? into)}`,
@@ -921,7 +1010,9 @@ export function findUntidy(
         });
         continue;
       }
-      countLoose(layer, name, field.tokens, value);
+      countLoose(layer, name, field.tokens, value, (t) => [
+        write(layer, name, t),
+      ]);
     }
     if (nox && !isPrimitive(layer) && !layer.fragment)
       restyled(layer, membersOf(layer));
@@ -960,15 +1051,56 @@ export function findUntidy(
     ...{ commands: [], look: { check: "it depends on what they become" } },
     note: `The same on ${layers.length} layers. It could be a token, a class or a component.`,
   });
+  /** What the uses of a value could become, for all of them together. */
+  const choicesOf = (uses: readonly Use[]) => {
+    const [{ kind, value }] = uses;
+    const near = sidesOf(context, kind, value);
+    if (!near || uses.some((u) => !u.writes)) return;
+    const choices = near.sides.map(
+      ({ token, worth, px }): Choice => ({
+        ...{ to: told(token), worth: String(worth), px },
+        commands: uses.flatMap((u) => u.writes!(token)),
+      }),
+    );
+    return { note: near.text, choices };
+  };
   for (const uses of loose.values()) {
     const at = [...new Set(uses.map((u) => u.layer))];
-    if (at.length < REPEATED) continue;
+    const choices = choicesOf(uses);
+    if (at.length < REPEATED) {
+      for (const use of uses) {
+        const own = choicesOf([use]);
+        if (own)
+          found.push({
+            ...{ kind: "token", layers: [use.layer.id], property: use.name },
+            ...{ has: told(use.value), commands: [], ...own },
+            look: { check: "it looks different with a token" },
+          });
+      }
+      continue;
+    }
     const names = [...new Set(uses.map((u) => plain(u.name)))].join(", ");
-    found.push(repeated(at, names, told(uses[0].value)));
+    const repeat = repeated(at, names, told(uses[0].value));
+    found.push({
+      ...repeat,
+      ...(choices && {
+        choices: choices.choices,
+        note: `${choices.note} ${repeat.note}`,
+      }),
+    });
   }
   for (const [text, at] of styles)
     if (at.length > 1)
       found.push(repeated(at, "style", text.replace(/^\{\s*|\s*\}$/g, "")));
+  for (const { name, start, end } of unusedIn(source, components)) {
+    const layer = layers.find((l) => l.start >= start && l.end <= end);
+    if (layer)
+      found.push({
+        ...{ kind: "unused", layers: [layer.id], property: "", has: name },
+        ...{ commands: [], note: `${name} is no longer used.` },
+        look: { check: "code somewhere still needs it" },
+      });
+  }
   tellTogether(found);
   const order = new Map(layers.map((l, i) => [l.id, i]));
   return found.sort(
@@ -1084,7 +1216,7 @@ export function commandsOf(findings: readonly Finding[]): NodeCommand[] {
   return [...all.values()];
 }
 /** What the screen shows afterwards, in a few words. */
-export function lookText({ look }: Finding) {
+export function lookText({ look }: Pick<Finding, "look">) {
   if (look === "same") return "";
   if ("px" in look)
     return `${Math.abs(look.px)} px ${look.px > 0 ? "more" : "less"}`;

@@ -16,6 +16,7 @@ const test = base.extend({
     const file = resolve(dir, "campaign.tsx");
     writeFileSync(file, readFileSync(resolve(root, "fixtures/gallery.tsx")));
     process.env.NOX_SCREEN = file;
+    process.env.NOX_STUDIO_CONFIG_DIR = dir;
     process.env.NOX_STUDIO_STATE_DIR = resolve(dir, "state");
     process.env.NOX_STUDIO_AGENT = "scripted";
     const server = await createServer({
@@ -208,6 +209,24 @@ test("a problem", async ({ studio, page }) => {
   );
   await expect(page.locator(".problem-notice")).toContainText("No photo");
   await shoot(page, "problem");
+});
+
+test("network", async ({ studio, page }) => {
+  // All of it is blocked, so nothing leaves this computer.
+  await studio
+    .screen()
+    .locator("body")
+    .evaluate(() => {
+      for (const url of [
+        "http://localhost:4000/campaigns",
+        "https://fonts.googleapis.com/css2?family=Inter",
+      ])
+        fetch(url).catch(() => {});
+    });
+  const notice = page.getByRole("status", { name: "Network of the screen" });
+  await expect(notice.getByRole("checkbox")).toHaveCount(3);
+  await notice.getByRole("checkbox").first().check();
+  await shoot(page, "network");
 });
 
 /** Takes a picture with a certain section of the inspector in view. */

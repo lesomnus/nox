@@ -56,6 +56,12 @@ export function isInline(layer: Layer) {
   );
 }
 
+/** An element of HTML that holds a line of text, such as a paragraph. */
+export function isLine(layer: Layer) {
+  const info = layer.html && !layer.drawing ? htmlInfo(layer.name) : undefined;
+  return !!info?.text && !info.container;
+}
+
 /** What a layer brings along that HTML does not allow in another place, although it does here. */
 function comesAlong(
   layers: readonly Layer[],
@@ -158,6 +164,10 @@ export function refusal(
       ? comesAlong(from, moved, ancestors)
       : comesInside(item as string, ancestors));
   if (problem || slot) return problem;
+  // It can be there in code. A new one would be a block in the middle of a sentence.
+  const isNew = !moved || parentOf(from, moved.id)?.id !== parent.id;
+  if (isLine(parent) && !htmlInfo(component) && isNew)
+    return `${parent.name} holds only text and what goes on a line of text.`;
   if (!parent.container)
     return `Code controls what is inside this ${parent.name}.`;
   // Possible in code, but a designer adding text means a new line of it.

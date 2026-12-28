@@ -145,6 +145,8 @@ export function Conversation({ chat }: { chat: Chat }) {
   const cards = turns.map((turn) => server && taskOfTurn(server, turns, turn));
   return (
     <Thread label="Conversation" latest={turns.at(-1)?.turn}>
+      {/* The newest answer is at the end, where this would hide it. */}
+      <OtherTasks known={cards.map((t) => t?.id)} />
       {turns.map((turn, index) => {
         // A task goes on over several messages. Its card is under the last one.
         const task = cards[index];
@@ -164,7 +166,6 @@ export function Conversation({ chat }: { chat: Chat }) {
           </Turn>
         );
       })}
-      <OtherTasks known={cards.map((t) => t?.id)} />
     </Thread>
   );
 }

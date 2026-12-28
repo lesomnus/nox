@@ -4,7 +4,7 @@ import { fileURLToPath } from "node:url";
 import type { ViteDevServer } from "vite";
 import { SCREEN_HOST } from "../src/frame/protocol";
 import type { FrameNetwork } from "../src/client/network";
-import { screenPolicy, studioPolicy } from "./network";
+import { REPORTS, screenPolicy, studioPolicy } from "./network";
 import { isLoopback, isOwnPage } from "./proxy";
 import { refuseFile } from "./reading";
 
@@ -75,8 +75,8 @@ export async function separateOrigins(
   }
   // Also for a script, because a worker has the policy that comes with it.
   res.setHeader("content-security-policy", screenPolicy(network, place));
-  // The version of the screen is all that a frame may ask for.
-  if (path.startsWith("/__nox/") && path !== "/__nox/screen")
+  // The version of the screen is all that a frame may ask for, and its browser reports there.
+  if (path.startsWith("/__nox/") && ![REPORTS, "/__nox/screen"].includes(path))
     return void res.writeHead(403).end();
   if (!isDocument(req)) return next();
   if (req.method !== "GET") return void res.writeHead(405).end();
