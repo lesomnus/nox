@@ -144,7 +144,7 @@ It does not read Sass and Less.
 - **Tables** — A new Table has a header and rows to start with. Select it or a cell, and use **Table** on the right or in the menu of a right click to add and remove rows and columns. A cell from `/` adds a whole column, so that all rows stay equally long.
 - **Text** — `T` inserts a text, and you can type at once.
 - **Containers** — `F` and then a drag on the canvas makes a Stack, and `R` a Box. A Stack puts its children in a row or a column. A Box is one area with a background or padding.
-- **Reorder** — Drag an element, or press the arrow keys. A line shows where it will be.
+- **Reorder** — Drag an element, or press the arrow keys. A line shows where it will be. Text between elements counts as one of them.
 - **Move into a container** — Drag onto the container and hold still until the bar in the label is full, or hold `Ctrl`. Moving across a container never goes inside.
 - **Group** — `Shift+A` or `Ctrl+G` puts a Stack around the selection. `Ctrl+Shift+G` takes it away again.
 - **Settings** — A Switch does not show its label. **Setting row** is a text with a Switch that has the same label, and when you change one of them, the other follows.

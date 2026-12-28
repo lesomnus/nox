@@ -534,9 +534,7 @@ test("a screen that needs properties gets them from Studio, and not from its fil
 }) => {
   const { page } = studio;
   await open(studio, "invoice");
-  const notice = page
-    .getByRole("alert")
-    .filter({ hasText: "could not render" });
+  const notice = page.getByRole("alert").filter({ hasText: "does not run" });
   await expect(notice).toBeVisible();
   await notice.getByRole("button", { name: "Preview states…" }).click();
   const dialog = page.getByRole("dialog", { name: "Preview states" });

@@ -3,10 +3,27 @@
 use std::collections::{HashMap, HashSet};
 
 use oxc::ast::ast::*;
-use oxc::syntax::operator::{BinaryOperator, UnaryOperator};
+use oxc::ast_visit::{Visit, walk};
+use oxc::syntax::operator::{BinaryOperator, LogicalOperator, UnaryOperator};
 
 use crate::model::Value;
 use crate::parse::key;
+
+/// What a function does.
+#[derive(Clone, Copy)]
+pub enum Body<'b, 'a> {
+    Block(&'b FunctionBody<'a>),
+    /// That of `() => value`.
+    Value(&'b Expression<'a>),
+}
+impl<'a> Body<'_, 'a> {
+    fn visit(self, visitor: &mut impl Visit<'a>) {
+        match self {
+            Body::Block(it) => visitor.visit_function_body(it),
+            Body::Value(it) => visitor.visit_expression(it),
+        }
+    }
+}
 
 /// The props with a default by name. None if only running the code tells what it is.
 pub type Defaults = Vec<(String, Option<Value>)>;
@@ -164,11 +181,103 @@ fn declared(it: &BindingPattern, names: &mut HashSet<String>) {
     }
 }
 
-/// Reads the defaults of a component from its first parameter, and from where its body takes the
-/// props apart.
-pub fn defaults(
-    params: &FormalParameters,
-    body: Option<&FunctionBody>,
+/// How often a function declares each name, in all of its scopes.
+#[derive(Default)]
+struct Names(HashMap<String, usize>);
+impl<'a> Visit<'a> for Names {
+    fn visit_binding_identifier(&mut self, it: &BindingIdentifier<'a>) {
+        *self.0.entry(it.name.to_string()).or_default() += 1;
+    }
+}
+
+fn is_nothing(it: &Expression) -> bool {
+    match plain(it) {
+        Expression::NullLiteral(_) => true,
+        Expression::Identifier(it) => it.name == "undefined",
+        _ => false,
+    }
+}
+
+/// Finds `props.name ?? value`, and the same with `||`.
+struct Instead<'c> {
+    constants: &'c Constants,
+    names: HashMap<String, usize>,
+    holders: HashSet<String>,
+    /// The names of the props that have no default where they are taken apart.
+    locals: HashMap<String, String>,
+    found: Defaults,
+    instead: Defaults,
+}
+impl Instead<'_> {
+    /// Another one inside of a callback can have the same name.
+    fn is_once(&self, name: &str) -> bool {
+        self.names.get(name) == Some(&1)
+    }
+
+    fn prop_of(&self, it: &Expression) -> Option<String> {
+        let mut it = plain(it);
+        if let Expression::ChainExpression(chain) = it {
+            let ChainElement::StaticMemberExpression(member) = &chain.expression else {
+                return None;
+            };
+            return self.member(member);
+        }
+        while let Expression::ParenthesizedExpression(inner) = it {
+            it = &inner.expression;
+        }
+        match it {
+            Expression::Identifier(it) if self.is_once(&it.name) => {
+                self.locals.get(it.name.as_str()).cloned()
+            }
+            Expression::StaticMemberExpression(it) => self.member(it),
+            _ => None,
+        }
+    }
+
+    fn member(&self, it: &StaticMemberExpression) -> Option<String> {
+        let Expression::Identifier(from) = plain(&it.object) else {
+            return None;
+        };
+        let name = from.name.as_str();
+        (self.holders.contains(name) && self.is_once(name)).then(|| it.property.name.to_string())
+    }
+}
+impl<'a> Visit<'a> for Instead<'_> {
+    fn visit_logical_expression(&mut self, it: &LogicalExpression<'a>) {
+        walk::walk_logical_expression(self, it);
+        let is_nullish = it.operator == LogicalOperator::Coalesce;
+        if !is_nullish && it.operator != LogicalOperator::Or {
+            return;
+        }
+        let Some(name) = self.prop_of(&it.left) else {
+            return;
+        };
+        if self.found.iter().any(|(n, _)| *n == name) || is_nothing(&it.right) {
+            return;
+        }
+        let value = constant(&it.right, &|name| {
+            let object = name.split('.').next().unwrap_or(name);
+            (!self.names.contains_key(object))
+                .then(|| self.constants.get(name).cloned())
+                .flatten()
+        });
+        // `disabled || busy` asks for either of them.
+        if value.is_none() && !is_nullish {
+            return;
+        }
+        match self.instead.iter_mut().find(|(n, _)| *n == name) {
+            Some((_, known)) if *known != value => *known = None,
+            Some(_) => {}
+            None => self.instead.push((name, value)),
+        }
+    }
+}
+
+/// Reads the defaults of a component from its first parameter, from where its body takes the props
+/// apart, and from `props.name ?? value`.
+pub fn defaults<'a>(
+    params: &FormalParameters<'a>,
+    body: Option<Body<'_, 'a>>,
     constants: &Constants,
 ) -> Defaults {
     let mut found = Defaults::new();
@@ -178,6 +287,7 @@ pub fn defaults(
     // What has the props, or the rest of them.
     let mut holders = HashSet::new();
     let mut own = HashSet::new();
+    let mut locals = HashMap::new();
     for param in &params.items {
         declared(&param.pattern, &mut own);
     }
@@ -189,16 +299,20 @@ pub fn defaults(
                 .flatten()
         };
         for property in &it.properties {
-            let BindingPattern::AssignmentPattern(it) = &property.value else {
+            let Some(name) = key(&property.key) else {
                 continue;
             };
-            let is_nothing = match plain(&it.right) {
-                Expression::NullLiteral(_) => true,
-                Expression::Identifier(it) => it.name == "undefined",
-                _ => false,
+            let (pattern, value) = match &property.value {
+                BindingPattern::AssignmentPattern(it) => (&it.left, Some(&it.right)),
+                it => (it, None),
             };
-            if let Some(name) = key(&property.key).filter(|_| !is_nothing) {
-                found.push((name, constant(&it.right, &known)));
+            match value.filter(|value| !is_nothing(value)) {
+                Some(value) => found.push((name, constant(value, &known))),
+                None => {
+                    if let BindingPattern::BindingIdentifier(it) = pattern {
+                        locals.insert(it.name.to_string(), name);
+                    }
+                }
             }
         }
         if let Some(BindingPattern::BindingIdentifier(rest)) = it.rest.as_ref().map(|r| &r.argument)
@@ -213,9 +327,10 @@ pub fn defaults(
         }
         _ => {}
     }
-    let statements = body
-        .map(|body| body.statements.as_slice())
-        .unwrap_or_default();
+    let statements = match body {
+        Some(Body::Block(body)) => body.statements.as_slice(),
+        _ => &[],
+    };
     for statement in statements {
         match statement {
             Statement::VariableDeclaration(it) => {
@@ -242,5 +357,24 @@ pub fn defaults(
             }
         }
     }
+    let Some(body) = body else {
+        return found;
+    };
+    let mut names = Names::default();
+    names.visit_formal_parameters(params);
+    body.visit(&mut names);
+    let mut instead = Instead {
+        constants,
+        names: names.0,
+        holders,
+        locals,
+        found,
+        instead: Defaults::new(),
+    };
+    body.visit(&mut instead);
+    let Instead {
+        mut found, instead, ..
+    } = instead;
+    found.extend(instead);
     found
 }

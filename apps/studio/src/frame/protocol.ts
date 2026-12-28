@@ -20,6 +20,8 @@ export const addressFor = (path: string) =>
 
 /** Modules with this name and the path of a screen load that screen. See `vite/screen-module.ts`. */
 export const SCREEN_MODULE = "@nox-studio/open/";
+/** What Vite says to a frame about an import that leads nowhere. */
+export const IMPORT_EVENT = "nox:import";
 
 export type Box = { x: number; y: number; width: number; height: number };
 type Sides<T> = { top: T; right: T; bottom: T; left: T };

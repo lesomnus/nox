@@ -1,6 +1,7 @@
 import type { Rect } from "../state/store";
 import { bottom, rectOf, right, union } from "./dom";
 import type { FrameNode } from "./mirror";
+import type { Box } from "../frame/protocol";
 
 export type Axis = "x" | "y";
 export type Side = "top" | "right" | "bottom" | "left";
@@ -18,9 +19,16 @@ export function flowChildren(parent: FrameNode) {
     )
     .map((node) => ({ node, rect: rectOf(node) }));
 }
-export function flowAxis({ look: { display, direction } }: FrameNode): Axis {
+export function flowAxis(node: FrameNode): Axis {
+  const { display, direction } = node.look;
   if (display.includes("grid")) return "x";
-  return display.includes("flex") && direction.startsWith("row") ? "x" : "y";
+  if (display.includes("flex")) return direction.startsWith("row") ? "x" : "y";
+  // An element on the line of a text.
+  const isBeside = (child: FrameNode, text: Box) =>
+    child.box.y < bottom(text) && text.y < bottom(child.box);
+  return node.spots.some((s) => node.children.some((c) => isBeside(c, s)))
+    ? "x"
+    : "y";
 }
 /** Consecutive children that share a row (or a column, on the y axis). */
 export function flowLines(rects: Rect[], axis: Axis) {

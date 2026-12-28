@@ -7,6 +7,7 @@ What comes after the last tag. Move it into the notes of the next version.
 - **Tidy** — Put values in the quick way and tidy up afterwards. Studio finds raw values that equal a token or come near one, `style` that a component has a property for, defaults, containers that do nothing, and values that several layers repeat. The list groups them, names each layer with its text and shows it on the canvas. It applies what leaves the screen as it is in one step, without a model. The assistant, or an agent that is connected over MCP, does the rest in a draft that says what changed and by how much. See [Tidy](../../apps/studio/docs/guide.md#tidy) in the guide.
 - **Columns of sections** — A section group takes columns, the width where they stack and their order then, and `/` finds Section columns, Section column, Avatar and Page transition. The arrangement of an image that was called Avatar is Round image.
 - **Properties that take any names** — A property of your own component such as `Record<string, number>` gets members in the inspector. Type a name to add one.
+- **Avatar and name** — An arrangement for the first cell of a members table. `/` finds it as "avatar" and "member".
 - **Broken layouts are noticed** — After an edit, the assistant hears from the page if a word breaks in the middle, something is larger than the room around it, or something is cut off, without taking a picture.
 
 ## Changed
@@ -18,6 +19,9 @@ What comes after the last tag. Move it into the notes of the next version.
 
 ## Fixed
 
+- Text next to elements has a place like they do. Insert, drag, the arrow keys and Ctrl+[ put an avatar in front of the text of a table cell. Where an element cannot change places, Studio says why.
+- The inspector shows what applies because of `props.label ?? "New"` and `props.look || "solid"` in your own component, as it does for a default in its parameters.
+- A screen that cannot run, such as one with a wrong import, can be edited. Layers, properties and Tidy follow the file, and Studio says at the top of the canvas that the screen does not run and why.
 - Undo is no longer offered for a step in a file that was deleted since. Studio says so instead.
 - "Make a property…" on a use of your own component says why it has nothing to offer.
 - A handler that Interaction shows is no longer listed a second time under Behavior.
