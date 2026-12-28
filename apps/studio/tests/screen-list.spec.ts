@@ -129,16 +129,26 @@ test("a frame can be loaded again", async ({ studio, page }) => {
   await studio
     .screen()
     .locator("html")
-    .evaluate(() => void (document.title = "Changed"));
+    .evaluate((html) => {
+      document.title = "Changed";
+      html.dataset.page = "first";
+    });
   await page.keyboard.press("Control+/");
   await page.keyboard.type("Reload frame");
   await page.keyboard.press("Enter");
+  // Nothing can be read from the page while another one takes its place.
+  const html = studio.screen().locator("html");
+  await expect(html).not.toHaveAttribute("data-page");
+  await expect(studio.screen().getByText("Alpha")).toBeVisible();
   await expect.poll(looks).toEqual(before);
+  await html.evaluate((html) => void (html.dataset.page = "second"));
   await expect(studio.screen().getByText("Alpha")).toBeVisible();
   await studio.selectLayer(1);
   await studio.field("gap").fill("21");
   await studio.field("gap").press("Enter");
   await expect.poll(studio.read).toContain("gap={21}");
   await expect(studio.node(1)).toHaveCSS("row-gap", "21px");
+  // It was loaded once.
+  await expect(html).toHaveAttribute("data-page", "second");
   expect(readFileSync(loud, "utf8")).toContain("Loud");
 });

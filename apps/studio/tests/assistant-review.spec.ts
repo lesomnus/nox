@@ -112,7 +112,9 @@ test("a message that is written while the last one is handed over waits its turn
       await route.continue();
     },
   );
-  const isHeld = () => expect.poll(() => held.length).toBe(1);
+  // The second one comes after a whole turn of the agent.
+  const isHeld = () =>
+    expect.poll(() => held.length, { timeout: 20_000 }).toBe(1);
   const twice = async (first: string, second: string) => {
     await ask(page, first);
     await isHeld();

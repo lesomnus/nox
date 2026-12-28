@@ -253,6 +253,72 @@ export default function Screen() {
   });
 });
 
+test.describe("of something narrow", () => {
+  test.use({
+    source: `import { Box, Stack, Text } from "@lesomnus/nox";
+
+export default function Screen() {
+  return (
+    <Stack>
+      <Box width={300} style={{ overflowWrap: "anywhere" }}>
+        <Text>Internationalization</Text>
+      </Box>
+      <Box width={90} style={{ overflowWrap: "anywhere" }}>
+        <Text>\u53ef\u4ee5\u5728\u4efb\u4f55\u5730\u65b9\u6362\u884c\u7684\u6587\u5b57</Text>
+        <Text>Two short words here</Text>
+      </Box>
+      <Box width={200} height={40}>
+        <Box width={100} height={20} />
+      </Box>
+      <Box width={200} height={40} style={{ position: "relative" }}>
+        <Box width={20} height={20} style={{ position: "absolute", right: -10 }} />
+      </Box>
+      <Box width={200} height={40} style={{ overflow: "hidden" }}>
+        <Box width={300} height={20} />
+      </Box>
+    </Stack>
+  );
+}
+`,
+  });
+  test("an edit tells what it broke, without a picture", async ({
+    studio,
+    outside,
+  }) => {
+    await studio.selectLayer(0);
+    const path = await outside.ask("Make it narrower");
+    const { layers } = await outside.use("studio_read", {
+      path,
+      include: ["layers"],
+    });
+    const ids = (name: string): string[] =>
+      layers
+        .filter((l: { name: string }) => l.name === name)
+        .map((l: { id: string }) => l.id);
+    const [word] = ids("Text");
+    const inner = ids("Box")[3];
+    const before = await outside.look();
+    expect(before).not.toHaveProperty("broken_words");
+    expect(before).not.toHaveProperty("past_their_parent");
+
+    const set = (index: number, value: number) =>
+      outside.edit(path, (id) => [
+        { type: "set", id: id("Box", index), name: "width", value },
+      ]);
+    const narrow = await set(0, 80);
+    expect(narrow.layout_problems.broken_words).toEqual([word]);
+    expect(narrow.layout_problems.frame).toBeGreaterThan(160);
+    const wide = await set(3, 260);
+    // What was there before is not told again.
+    expect(wide.layout_problems).toEqual({
+      past_their_parent: [inner],
+      frame: narrow.layout_problems.frame,
+    });
+    expect((await set(3, 120)).layout_problems).toBeUndefined();
+    expect(await outside.look()).toMatchObject({ broken_words: [word] });
+  });
+});
+
 test.describe("of something closed", () => {
   test.use({
     source: `import { Box, Dialog, Stack, ValueMenu } from "@lesomnus/nox";

@@ -8,6 +8,14 @@ What comes after the last tag. Move it into the notes of the next version.
 - **Columns of sections** — A section group takes columns, the width where they stack and their order then, and `/` finds Section columns, Section column, Avatar and Page transition. The arrangement of an image that was called Avatar is Round image.
 - **Properties that take any names** — A property of your own component such as `Record<string, number>` gets members in the inspector. Type a name to add one.
 - **Avatar and name** — An arrangement for the first cell of a members table. `/` finds it as "avatar" and "member".
+- **Broken layouts are noticed** — After an edit, the assistant hears from the page if a word breaks in the middle, something is larger than the room around it, or something is cut off, without taking a picture.
+
+## Changed
+
+- To make a new component, the assistant asks for the whole file by itself, in one step.
+- A request for more permissions lists only what is new.
+- The time of a message is the time that the assistant has worked. The wait for you stands apart.
+- The assistant takes no picture while its code may not run, since that would show the version without it.
 
 ## Fixed
 
