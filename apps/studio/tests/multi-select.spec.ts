@@ -53,6 +53,8 @@ test("dragging over empty canvas selects what the rectangle touches", async ({
   await page.mouse.down();
   await page.mouse.move(list.x + 60, frame.y + frame.height - 25, { steps: 5 });
   await expect(page.locator(".marquee")).toBeVisible();
+  // It changes nothing, so there is nothing to save.
+  await expect(page.locator(".save-state")).toContainText("Saved to");
   await page.mouse.up();
   await expect(page.locator(".marquee")).toHaveCount(0);
   await expect(selected(page)).toHaveCount(2);

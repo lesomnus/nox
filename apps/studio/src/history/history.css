@@ -14,6 +14,8 @@
 }
 .history-side {
   display: grid;
+  /* The name of a file ends with an ellipsis instead of making the column wider. */
+  grid-template-columns: minmax(0, 1fr);
   align-content: start;
   gap: 12px;
   padding: 8px 16px 16px;

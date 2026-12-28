@@ -35,9 +35,18 @@ What comes after the last tag. Move it into the notes of the next version.
 - A request for more permissions lists only what is new.
 - The time of a message is the time that the assistant has worked. The wait for you stands apart.
 - The assistant takes no picture while its code may not run, since that would show the version without it.
+- Studio follows the light or dark theme of the system until you choose one. **System** in the theme menu goes back to that.
+- The same issue in several places is one issue, with its places below it.
 
 ## Fixed
 
+- A long name of a screen or a layer ends with an ellipsis and never pushes a button out of its panel, also in a narrow window or with a zoomed browser. The same goes for the title of Properties and the files in History.
+- A selected layer that is below what Studio draws, which is 20,000 px, says so at the end of the frame instead of having an outline around nothing.
+- Shortcuts do not react when another key is held as well, such as Shift+H or Ctrl+Shift+E.
+- A notice that a step cannot be undone goes when you open another file, and short messages in the status bar go sooner.
+- "Nothing here yet" is below the frame and does not cover **+ Add**.
+- With several widths next to each other, the outline of an element that is too wide ends at its frame.
+- The status bar no longer says "Release to save" while you drag a rectangle to select.
 - A link, an icon or a badge in the text of a paragraph, a heading or a `span` moves among the words with the arrow keys and by dragging. A drag along the line never takes it out of the paragraph, unless the pointer clearly leaves that.
 - A layer whose handlers need nothing else from the screen, such as a Switch or a Dialog that Studio has just inserted, can be cut and pasted into another screen.
 - Left and Right move a cell in its table row.

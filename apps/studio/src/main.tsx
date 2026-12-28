@@ -53,7 +53,7 @@ try {
     else notify(text, "error", title);
   }
   root.render(
-    <ThemeProvider>
+    <ThemeProvider defaultPreference="system">
       <Studio />
     </ThemeProvider>,
   );
@@ -70,7 +70,7 @@ try {
   // Whatever is wrong with a file is told where another one can be opened. See `connectStudio`.
   const away = e instanceof StudioError && isAway(e.code);
   root.render(
-    <ThemeProvider>
+    <ThemeProvider defaultPreference="system">
       <div className="studio-failed" role="alert">
         <h1>
           {away

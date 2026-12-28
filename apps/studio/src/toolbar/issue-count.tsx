@@ -4,6 +4,7 @@ import { useBlocked } from "../state/blocked";
 import { useHint } from "../state/hint";
 import { useNetworkState } from "../state/network";
 import { useIssues } from "../state/issues";
+import { groupIssues } from "../state/lint";
 
 /** How many things the Issues panel lists. */
 export function useIssueCount() {
@@ -11,7 +12,7 @@ export function useIssueCount() {
   // The person has answered the others.
   const blocked = useBlocked().filter((b) => !b.host || !kept.includes(b.host));
   return (
-    useIssues().length +
+    groupIssues(useIssues()).length +
     blocked.length +
     (useHint() ? 1 : 0) +
     (useAround() ? 1 : 0)

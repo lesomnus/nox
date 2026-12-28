@@ -6,7 +6,7 @@ import {
   palette,
 } from "../../../../tooling/catalog";
 import { inspect } from "../source/tsx";
-import { attributesOf, lintSource } from "./lint";
+import { attributesOf, groupIssues, lintSource } from "./lint";
 import { homeless, refusal } from "./nesting";
 
 const lint = (source: string) =>
@@ -167,4 +167,16 @@ export default function Page() {
     ]);
     expect(issues(["on"])).toEqual([]);
   });
+});
+
+it("puts the same issue of several places together", () => {
+  const issues = [
+    { line: 3, message: "onChange of Switch does nothing." },
+    { line: 4, message: "An image has no alternative text." },
+    { line: 9, message: "onChange of Switch does nothing." },
+  ];
+  expect(groupIssues(issues)).toEqual([
+    { message: issues[0].message, issues: [issues[0], issues[2]] },
+    { message: issues[1].message, issues: [issues[1]] },
+  ]);
 });

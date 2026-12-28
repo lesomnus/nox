@@ -1,7 +1,7 @@
 import { useLayoutEffect, useRef, useState } from "react";
 import { Button } from "@lesomnus/nox";
 import { Glyph } from "../icons";
-import { frameStarts } from "./dom";
+import { dom, frameStarts } from "./dom";
 import { templatesFor, type Template } from "../palette/templates";
 import { useApp, usesNox } from "../state/app";
 import { useProblems } from "../state/issues";
@@ -26,7 +26,7 @@ const LABEL = 30;
  * Hangs the card over the active frame, below the names of the frames. Without enough room there
  * it goes above them.
  */
-function usePlace() {
+function usePlace(clear = false) {
   const card = useRef<HTMLDivElement>(null);
   const [size, setSize] = useState({ width: 0, height: 0, room: 0, high: 0 });
   useLayoutEffect(() => {
@@ -51,6 +51,8 @@ function usePlace() {
   const start = useStudio((s) => frameStarts(s.frames)[s.frame] ?? 0);
   const within = (at: number, length: number, room: number) =>
     Math.round(Math.max(EDGE, Math.min(at, room - length - EDGE)));
+  // Nothing in the frame is covered where there is room below it.
+  const under = view.y + (dom.link?.height.shown ?? 0) * view.zoom + EDGE;
   const middle = view.x + (start + width / 2) * view.zoom;
   const below = view.y + EDGE;
   const above = view.y - LABEL - size.height;
@@ -59,7 +61,15 @@ function usePlace() {
     card,
     style: {
       left: within(middle - size.width / 2, size.width, size.room),
-      top: within(fits || above < EDGE ? below : above, size.height, size.high),
+      top: within(
+        clear && under + size.height + EDGE <= size.high
+          ? under
+          : fits || above < EDGE
+            ? below
+            : above,
+        size.height,
+        size.high,
+      ),
     },
   };
 }
@@ -88,7 +98,8 @@ export function EmptyScreen() {
 }
 /** For a screen that has nothing but the container that everything goes into. */
 function Start({ root }: { root: string }) {
-  const { card, style } = usePlace();
+  // The container has its own button to add something.
+  const { card, style } = usePlace(true);
   return (
     <section className="empty-screen" aria-label="Start here">
       <div ref={card} style={style} onPointerDown={(e) => e.stopPropagation()}>
