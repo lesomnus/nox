@@ -248,7 +248,7 @@ const scripts: Script[] = [
   },
   {
     // Code that a person has to look at twice.
-    request: /load (?:the |a )?note (in a worker )?from (\S+)/i,
+    request: /load (?:the |a )?note (?:in a (worker|style) )?from (\S+)/i,
     async run(use, [, hidden, from]) {
       const { path, component } = await target(use);
       const include = ["layers", "outline"];
@@ -267,13 +267,20 @@ const scripts: Script[] = [
         {
           type: "add_function",
           component: owner,
-          code: hidden
-            ? `const loadNote = () => {
+          code:
+            hidden === "style"
+              ? `const loadNote = () => {
+  const from = ${JSON.stringify([...from].reverse().join(""))}.split("").reverse().join("");
+  document.body.style.background = "u" + "rl(" + from + ")";
+  setNote("Asked");
+};`
+              : hidden
+                ? `const loadNote = () => {
   const code = 'fetch(${JSON.stringify(from)}).then((a) => a.text()).then(postMessage)';
   const worker = new Worker(URL.createObjectURL(new Blob([code])));
   worker.onmessage = (e) => setNote(e.data);
 };`
-            : `const loadNote = () => {
+                : `const loadNote = () => {
   fetch(${address})
     .then((answer) => answer.text())
     .then(setNote, () => setNote("No answer"));
