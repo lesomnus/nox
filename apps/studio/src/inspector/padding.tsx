@@ -21,7 +21,7 @@ import {
   withPending,
   type Value,
 } from "../state/store";
-import { PairConditions } from "./conditions";
+import { isPart, PairConditions } from "./conditions";
 import { Field, NumberField } from "./fields";
 
 export const hasSides = (layer: Layer) =>
@@ -168,7 +168,9 @@ export function Padding({
           </div>
           <PairConditions
             layer={layer}
-            fields={shown.map((s) => s.own).filter((f) => !f.locked)}
+            fields={[
+              ...new Set(shown.map(({ own }) => (isPart(own) ? all! : own))),
+            ].filter((f) => !f.locked)}
           />
         </>
       )}
