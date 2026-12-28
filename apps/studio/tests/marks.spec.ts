@@ -239,9 +239,9 @@ test("a layer that moves past a text has a mark, and goes back", async ({
   const change = card("Moved Avatar");
   await change.getByRole("button", { name: "Take back" }).click();
   await expect(marks).toHaveCount(0);
-  // It is behind the text again.
-  await save.click();
+  // It is behind the text again, so nothing is left of the draft.
   await expect(save).toHaveCount(0);
+  await expect(page.getByText("Nothing left to save").first()).toBeVisible();
   expect(studio.read()).toBe(source);
 });
 
