@@ -108,6 +108,25 @@ impl Engine {
         commands: &[EditCommand],
     ) -> Result<Edited, BatchError> {
         let revision = revision(source);
+        if let [EditCommand::Code(command)] = commands
+            && let CodeAction::ReplaceSheet { code } = &command.action
+        {
+            let refuse = |error: CodeError| BatchError { index: 0, error };
+            if command.revision.as_ref().is_some_and(|r| *r != revision) {
+                return Err(refuse(EditError::StaleRevision.into()));
+            }
+            sheet::permit_all(scope).map_err(refuse)?;
+            let nodes = sheet::moved(source, code)
+                .ok_or(EditError::Syntax)
+                .map_err(|e| refuse(e.into()))?;
+            let change = difference(source, code);
+            let bytes = change.range.len() + change.text.len();
+            return Ok(Edited {
+                summary: sheet::summarize(source, code, file, bytes),
+                nodes,
+                source: code.clone(),
+            });
+        }
         let mut steps = Vec::new();
         for (index, command) in commands.iter().enumerate() {
             let refuse = |error: CodeError| BatchError { index, error };
@@ -809,6 +828,7 @@ impl<'a> Batch<'a> {
                 file.insert_jsx(self.node(id)?, *index, code)
             }
             CodeAction::ReplaceRange { range, code } => self.replace_range(range, code),
+            CodeAction::ReplaceSheet { .. } => Err(EditError::UnsupportedCommand.into()),
             CodeAction::RemoveAttribute { id, name } => file.remove_attribute(self.node(id)?, name),
             // `code` takes them apart.
             CodeAction::ConnectState { .. }

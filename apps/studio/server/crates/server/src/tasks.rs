@@ -246,6 +246,8 @@ impl Permissions {
                 )
                 .with(json!({ "module": module })));
             }
+            // Only a person writes all of one, to take a rule back.
+            CodeAction::ReplaceSheet { .. } => (false, "a whole style sheet"),
             CodeAction::ReplaceRange { .. } => (
                 !self.code.is_empty() || !self.imports.is_empty(),
                 "jsx, logic or imports",
