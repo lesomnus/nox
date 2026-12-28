@@ -3,6 +3,7 @@
 mod captures;
 mod checks;
 pub mod clock;
+mod conditions;
 pub mod contact;
 pub mod disk;
 mod documents;

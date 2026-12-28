@@ -21,6 +21,7 @@ import {
   withPending,
   type Value,
 } from "../state/store";
+import { PairConditions } from "./conditions";
 import { Field, NumberField } from "./fields";
 
 export const hasSides = (layer: Layer) =>
@@ -115,6 +116,19 @@ export function Padding({
   const says = (side: Side) =>
     isSet(sideProps[side]) ||
     isSet(side === "left" || side === "right" ? "paddingX" : "paddingY");
+  const shown =
+    mode === "all"
+      ? []
+      : pairs[mode].flatMap(([prefix, side]) => {
+          const name = mode === "sides" ? sideProps[side] : `padding${prefix}`;
+          // One of the values of the padding, unless a property of its own says it.
+          const part = mode === "sides" ? upper(side) : prefix;
+          const own =
+            all && !all.locked && hasSeveral(all.value as Value) && !says(side)
+              ? partField(all, part)
+              : field(name);
+          return own ? [{ prefix, side, name, own }] : [];
+        });
   return (
     <>
       <div className="field">
@@ -136,33 +150,27 @@ export function Padding({
         <Field layer={layer} field={all} inherited={inherited} />
       )}
       {mode !== "all" && (
-        <div className="field-pair">
-          {pairs[mode].map(([prefix, side]) => {
-            const name =
-              mode === "sides" ? sideProps[side] : `padding${prefix}`;
-            // One of the values of the padding, unless a property of its own says it.
-            const part = mode === "sides" ? upper(side) : prefix;
-            const own =
-              all &&
-              !all.locked &&
-              hasSeveral(all.value as Value) &&
-              !says(side)
-                ? partField(all, part)
-                : field(name);
-            if (!own) return null;
-            return own.locked ? (
-              <Field key={name} layer={layer} field={own} />
-            ) : (
-              <NumberField
-                key={name}
-                layer={layer}
-                field={own}
-                prefix={prefix}
-                measured={measured(side)}
-              />
-            );
-          })}
-        </div>
+        <>
+          <div className="field-pair">
+            {shown.map(({ prefix, side, name, own }) =>
+              own.locked ? (
+                <Field key={name} layer={layer} field={own} />
+              ) : (
+                <NumberField
+                  key={name}
+                  layer={layer}
+                  field={own}
+                  prefix={prefix}
+                  measured={measured(side)}
+                />
+              ),
+            )}
+          </div>
+          <PairConditions
+            layer={layer}
+            fields={shown.map((s) => s.own).filter((f) => !f.locked)}
+          />
+        </>
       )}
     </>
   );

@@ -752,6 +752,25 @@ export type Operations = {
     };
     result: { selection: Selection | null };
   };
+  /** What style sheets give the elements under a condition only, in words. */
+  "conditions.publish": {
+    params: {
+      document: string;
+      revision: string;
+      nodes: Record<string, Record<string, string[]>>;
+    };
+    result: None;
+  };
+  /** Null for a document that no page shows. */
+  "conditions.read": {
+    params: { document: string };
+    result: {
+      conditions: {
+        revision: string;
+        nodes: Record<string, Record<string, string[]>>;
+      } | null;
+    };
+  };
   "capture.resolve": {
     params: {
       capture: string;

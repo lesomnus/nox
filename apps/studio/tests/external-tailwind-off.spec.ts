@@ -133,6 +133,49 @@ test("a handle on the canvas changes the style, and Tailwind stays that of the a
   );
 });
 
+test("a style says which classes for a width it overrides", async ({
+  app,
+  studio,
+}) => {
+  const { page } = studio;
+  const widen = (width: string) =>
+    page
+      .getByRole("radiogroup", { name: "Frame width" })
+      .first()
+      .getByRole("radio", { name: width, exact: true })
+      .click();
+  const card = studio.screen().locator(".card");
+  await widen("320");
+  await layer(studio, "div").click();
+  const note = page.locator(".field-conditions").first();
+  await expect(card).toHaveCSS("padding-top", "18px");
+  await expect(note).toHaveText("Also 32px from 768px up, by md:p-8");
+  await widen("960");
+  await expect(card).toHaveCSS("padding-top", "32px");
+  await expect(note).toHaveText("32px only from 768px up, by md:p-8");
+
+  await studio.field("padding").fill("12");
+  await studio.field("padding").press("Enter");
+  await expect(card).toHaveCSS("padding-top", "12px");
+  await expect(note).toContainText("Overrides 32px from 768px up, by md:p-8");
+  await expect.poll(studio.read).toContain("style={{ padding: 12 }}");
+  const saved = studio.read();
+  await page
+    .getByRole("combobox", { name: "Where the padding counts" })
+    .click();
+  await page.getByRole("option", { name: "Only below 768px" }).click();
+  // Studio writes no classes here, so somebody else has to.
+  await expect(note.getByRole("status")).toContainText(
+    "Studio writes styles in this app, not classes",
+  );
+  await note.getByRole("button", { name: "Ask the assistant" }).click();
+  await expect(page.locator("#canvas-ask")).toHaveValue(
+    "Let the padding 12 of this count only below 768px, so that md:p-8 counts otherwise.",
+  );
+  expect(studio.read()).toBe(saved);
+  await expectTidy(app);
+});
+
 test("a hint tells of the setting until it is dismissed", async ({
   studio,
 }) => {

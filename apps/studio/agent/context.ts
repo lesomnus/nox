@@ -169,6 +169,8 @@ export function screenText(
   places: string[],
   /** The only component that may change. */
   component?: string,
+  /** What style sheets give the layers under a condition only, as a page published it. */
+  conditions: Record<string, Record<string, string[]>> = {},
 ) {
   const all = model as unknown as Model;
   const named = (name: string) => componentNamed(all, name);
@@ -206,6 +208,8 @@ export function screenText(
     const told = Object.entries(notes)
       .filter(([, note]) => note)
       .map(([kind, note]) => ` [${kind}: ${note}]`);
+    for (const [property, texts] of Object.entries(conditions[id] ?? {}))
+      told.push(...texts.map((t) => ` [conditional: ${property} ${t}]`));
     return `${"  ".repeat(depth)}${id} ${name} :${line}${told.join("")}`;
   });
   return `<screen path="${path}" revision="${revision}">

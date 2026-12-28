@@ -19,6 +19,7 @@ import {
   type Context,
   type Finding,
 } from "../state/tidy";
+import { conditionalNotes, conditionalOf } from "./conditional";
 import { dom, useMeasured } from "./dom";
 import { resolveCss } from "./preview";
 
@@ -49,6 +50,10 @@ function contextFor(
     around: (layer) => aroundOf(layer, revision),
     declared: (layer) =>
       hasStyle(layer) ? declaredBy(layer, source, file) : [],
+    beaten: (layer, name) =>
+      conditionalNotes(layer, name, revision, source, file).filter(
+        (note) => note.beaten,
+      ),
   };
 }
 /** The look of the layer that an element is directly in, if the frame shows this version. */
@@ -70,6 +75,14 @@ function surroundings({ layers, revision }: Model) {
     .map((l) => JSON.stringify(aroundOf(l, revision)))
     .join();
 }
+/** The rules under a condition that some value wins over. */
+const overridden = ({ layers, revision }: Model) =>
+  layers
+    .flatMap((l) => {
+      const rules = conditionalOf(l.id, revision).filter((r) => r.beaten);
+      return rules.length ? [l.id, JSON.stringify(rules)] : [];
+    })
+    .join();
 const hasStyle = ({ opening }: Layer) => /\sstyle=/.test(opening);
 
 type Shown = Pick<Model, "file" | "layers"> & { revision?: string };
@@ -109,7 +122,9 @@ export function useUntidy(selection: readonly string[]): readonly Finding[] {
   const model = useDeferredValue(useStudio((s) => s.model));
   const source = useDeferredValue(useStudio((s) => s.source));
   const tokens = useMeasured(tokenKey);
-  const around = useMeasured(() => surroundings(model));
+  const around = useMeasured(
+    () => `${surroundings(model)} ${overridden(model)}`,
+  );
   // The style sheets that a `style` could repeat.
   const paths = useMemo(
     () => [

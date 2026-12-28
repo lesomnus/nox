@@ -58,6 +58,7 @@ import { attributeLine } from "../state/source";
 import { ContentField } from "./content";
 import { ClassesField, hasClasses } from "./classes";
 import { ColorField } from "./color-field";
+import { Conditions } from "./conditions";
 import { calculate } from "./math";
 import { BreakpointsField, TracksField } from "./responsive";
 import { isMixed } from "./merge";
@@ -1000,9 +1001,11 @@ export const Field = memo(function Field(props: Omit<Shown, "prefix">) {
     }),
     [description, deprecated, on, layer.id, field.name],
   );
+  const fields = useMemo(() => [field], [field]);
   return (
     <About value={about}>
       <Control {...props} />
+      <Conditions layer={layer} fields={fields} />
     </About>
   );
 }, sameField);

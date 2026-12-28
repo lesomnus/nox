@@ -1,5 +1,7 @@
+import { writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { join } from "node:path";
+import { check } from "prettier";
 import { built, layer, test, type App } from "./external";
 import { outsideAgent } from "./pictures";
 import { expect, type Studio } from "./studio";
@@ -319,4 +321,46 @@ test("edits that follow each other at once all have their CSS", async ({
   } finally {
     await outside.close();
   }
+});
+
+test("a class keeps the ones for a width, and a style can become one", async ({
+  app,
+  studio,
+}) => {
+  const { page } = studio;
+  const card = studio.screen().locator(".card");
+  await page
+    .getByRole("radiogroup", { name: "Frame width" })
+    .first()
+    .getByRole("radio", { name: "960", exact: true })
+    .click();
+  await layer(studio, "div").click();
+  const note = page.locator(".field-conditions").first();
+  await expect(note).toHaveText("32px only from 768px up, by md:p-8");
+  await studio.field("padding").fill("12");
+  await studio.field("padding").press("Enter");
+  await expect.poll(studio.read).toContain("rounded-md p-3 md:p-8");
+  await expect(card).toHaveCSS("padding-top", "32px");
+  await expect(note).toHaveText("32px only from 768px up, by md:p-8");
+
+  // Somebody wrote a style by hand.
+  const file = join(app.root, "src/screens/projects.tsx");
+  const [before] = /<div className="[^"]*"/.exec(studio.read())!;
+  writeFileSync(
+    file,
+    studio.read().replace(before, `${before} style={{ padding: 20 }}`),
+  );
+  await expect(card).toHaveCSS("padding-top", "20px");
+  await layer(studio, "div").click();
+  await expect(note).toContainText("Overrides 32px from 768px up, by md:p-8");
+  await page
+    .getByRole("combobox", { name: "Where the padding counts" })
+    .click();
+  await page.getByRole("option", { name: "Only below 768px" }).click();
+  await expect.poll(studio.read).toContain('rounded-md p-5 md:p-8">');
+  await expect(card).toHaveCSS("padding-top", "32px");
+  const settings = JSON.parse(app.read(".prettierrc.json"));
+  expect(
+    await check(studio.read(), { ...settings, parser: "typescript" }),
+  ).toBe(true);
 });

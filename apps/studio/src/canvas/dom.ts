@@ -109,16 +109,18 @@ export function touchGeometry() {
   for (const notify of listeners) notify();
   moved();
 }
-const subscribe = (notify: () => void) => {
+/** Hears of every new measurement. */
+export const onGeometry = (notify: () => void) => {
   listeners.add(notify);
   return () => void listeners.delete(notify);
 };
 /** Re-render when anything inside the screen may have moved or resized. */
-export const useGeometry = () => useSyncExternalStore(subscribe, () => version);
+export const useGeometry = () =>
+  useSyncExternalStore(onGeometry, () => version);
 /** Re-render only when a certain measurement changes. `read` returns a number or a text. */
 export const useMeasured = <T extends string | number | undefined>(
   read: () => T,
-) => useSyncExternalStore(subscribe, read);
+) => useSyncExternalStore(onGeometry, read);
 
 /** Scale and origin of the canvas as currently painted. */
 function space() {
@@ -170,6 +172,11 @@ export function toClient(r: Rect) {
   };
 }
 
+/** What a rule of Nox compares with: the width inside padding and border. */
+export function contentWidth({ box, look }: FrameNode) {
+  const { border, padding } = look;
+  return box.width - border.left - border.right - padding.left - padding.right;
+}
 export const right = (r: Rect) => r.x + r.width;
 export const bottom = (r: Rect) => r.y + r.height;
 export const contains = (outer: Rect, inner: Rect) =>

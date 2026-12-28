@@ -94,6 +94,22 @@ export default function Screen({ rest }) {
   expect(text).toContain("  n2 Text :3 [locked: Spread props]\n");
 });
 
+it("tells what style sheets give a layer under a condition only", () => {
+  const source = `export default () => <main><div className="md:p-8" /></main>;`;
+  const { wire: model } = inspect(source, "a.tsx");
+  const text = screenText(
+    { path: "a.tsx", revision: "r1", source, model },
+    { operations: ["set"], code: [], imports: [] },
+    ["a.tsx"],
+    undefined,
+    { h1: { padding: ["32px from 768px up, by md:p-8"] } },
+  );
+  expect(text).toContain("h0 main :1\n");
+  expect(text).toContain(
+    "  h1 div :1 [conditional: padding 32px from 768px up, by md:p-8]\n",
+  );
+});
+
 it("leaves a long file to the tool that reads parts of it", () => {
   const source = `// ${"x".repeat(70_000)}`;
   const text = screenText(

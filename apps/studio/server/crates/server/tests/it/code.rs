@@ -799,6 +799,26 @@ async fn a_wider_scope_can_come_with_the_lease_of_the_new_file() {
 }
 
 #[tokio::test]
+async fn a_page_tells_what_applies_under_a_condition() {
+    let server = Server::tsx(&[(PATH, PROFILE)]).await;
+    let (human, ai) = (server.client("human").await, server.client("ai").await);
+    let file = human.open(PATH).await;
+    let asked = json!({ "document": file.id });
+    let known = ai.ok("conditions.read", asked.clone()).await;
+    assert_eq!(known["conditions"], Value::Null);
+    let nodes = json!({ "n0": { "padding": ["32px from 768px up, by md:p-8"] } });
+    let told = json!({ "document": file.id, "revision": file.revision, "nodes": nodes });
+    let refused = ai.err("conditions.publish", told.clone()).await;
+    assert_eq!(refused, "forbidden");
+    human.ok("conditions.publish", told).await;
+    let known = ai.ok("conditions.read", asked).await;
+    assert_eq!(
+        known["conditions"],
+        json!({ "revision": file.revision, "nodes": nodes })
+    );
+}
+
+#[tokio::test]
 async fn a_selection_names_the_component_and_the_place() {
     let server = Server::tsx(&[(PATH, PROFILE)]).await;
     let (human, ai) = (server.client("human").await, server.client("ai").await);

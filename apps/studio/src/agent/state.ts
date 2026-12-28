@@ -217,6 +217,12 @@ export function askToTidy(prompt: string) {
   if (!state.external) return sendAsk(prompt);
   return submit({ prompt, mentions: [], pictures: [] }, () => {});
 }
+/** Begins a request that the person can still change, on the canvas or in the panel. */
+export function askAbout(text: string) {
+  openAsk();
+  if (state.ask) setAsk({ text });
+  else set({ draft: text });
+}
 /** Whether the box shows what the banner of a task would say. */
 export function useAskShows(id: string | undefined) {
   const chat = useAssistant((s) => (s.ask ? s.chat : undefined));
