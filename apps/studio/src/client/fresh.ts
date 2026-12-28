@@ -1,3 +1,5 @@
+/** Comes with every version of a screen, right before the update that brings it to the frames. */
+export const VERSION_EVENT = "nox:screen-version";
 /** What the dev server says about a screen. */
 export type ScreenNow = {
   path: string;

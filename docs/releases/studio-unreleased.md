@@ -82,3 +82,6 @@ What comes after the last tag. Move it into the notes of the next version.
 - Studio opens although the file that was open last was deleted, moved or cannot be shown. It says why once and shows another screen. A project without a component gets a start page with its files and "New screen", and without a configuration the first file that exports a component is the first screen.
 - After a file is deleted, the header and undo say so, and no longer that you can edit it or that it was saved outside Studio.
 - A read-only file is no longer replaced without a word. Studio refuses, and "Save anyway" is there for you and never for an agent. The file stays read-only.
+- A frame no longer goes back to the version before when two saves come right after each other, such as those of a style sheet and of the screen that uses it.
+- A frame that missed an update gets it a moment later. Before, it showed the old version until the next edit.
+- What Studio says about a value at some widths only follows a frame that gets another width. It could stay as it was.

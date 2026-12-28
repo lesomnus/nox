@@ -164,3 +164,36 @@ test("a syntax error is listed with its line and keeps the screen", async ({
   studio.write(profile);
   await expect(notice).toHaveCount(0);
 });
+
+test("a frame gets a version whose update was lost", async ({
+  studio,
+  page,
+}) => {
+  let lost = 0;
+  let losing = false;
+  // Vite's own connection of the frame.
+  await page.routeWebSocket(/screen\.localhost/, (socket) => {
+    const server = socket.connectToServer();
+    server.onMessage((data) => {
+      if (losing && JSON.parse(String(data)).type === "update") lost++;
+      else socket.send(data);
+    });
+  });
+  await page.reload();
+  await studio.loaded();
+  const follow = studio.screen().locator("button");
+  await expect(studio.layers().first()).toBeVisible();
+  await page.keyboard.press("p");
+  await expect(studio.layers()).toHaveCount(0);
+  await follow.click();
+  await expect(follow).toHaveText("Following");
+  await page.keyboard.press("Control+e");
+  const before = studio.read();
+  await studio.writeOutside(before.replace("return (", "return ( // One\n"));
+  expect(lost).toBe(0);
+  losing = true;
+  await studio.writeOutside(before.replace("gap={16}", "gap={25}"));
+  expect(lost).toBeGreaterThan(0);
+  await expect(studio.node(0)).toHaveCSS("gap", "25px");
+  await expect(follow).toHaveText("Following");
+});
