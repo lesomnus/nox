@@ -1,5 +1,6 @@
 import { spacing, themeTokens } from "../../src/primitives/tokens";
 import { cssColors } from "./colors";
+import { sizes } from "./sizes";
 import { htmlData, htmlInfo, styled } from "./html";
 import {
   domEvents,
@@ -37,6 +38,7 @@ export const catalogData = () => ({
       Object.keys(values),
     ]),
   ),
+  sizes,
   colors: cssColors,
   // What code can write on a component besides what the component describes.
   attributes: [...globalAttributes, ...elementAttributes, ...domEvents],

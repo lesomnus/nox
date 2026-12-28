@@ -33,7 +33,7 @@ import {
   selectAll,
   useStudio,
 } from "../state/store";
-import { Elapsed, idsNow, timeText } from "./progress";
+import { Elapsed, idsNow, tookText } from "./progress";
 import { editTurn, refreshChats, retryTurn, useAssistant } from "./state";
 import { costOf } from "./cost";
 import { isMine, leftNothing, TaskCard, useServer } from "./task-card";
@@ -286,9 +286,7 @@ function Turn({
   children?: React.ReactNode;
 }) {
   const { parts, prompt, selection, status, outcome, usage, thought } = turn;
-  const { startedAt, endedAt } = turn;
-  const took =
-    startedAt !== null && endedAt !== null && timeText(endedAt - startedAt);
+  const took = tookText(turn);
   const running = status !== "done";
   const busy = parts.some((p) => p.type === "tool" && p.state === "running");
   const ending = outcome && endings[outcome];
