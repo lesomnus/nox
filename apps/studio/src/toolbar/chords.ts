@@ -1,3 +1,4 @@
+import { toggleHidden, toggleLocked } from "../state/aside";
 import { onSelection } from "../state/store";
 import { copyProperties, pasteProperties } from "../state/properties";
 
@@ -23,6 +24,8 @@ export function chordOf(e: Press) {
 const chords: Readonly<Record<string, () => unknown>> = {
   "Mod+Alt+KeyC": copyProperties,
   "Mod+Alt+KeyV": pasteProperties,
+  "Mod+Shift+KeyL": () => toggleLocked(),
+  "Mod+Shift+KeyH": () => toggleHidden(),
 };
 /** The action for a press, or undefined if it is none of these. */
 export function chordAction(e: Press): (() => unknown) | undefined {

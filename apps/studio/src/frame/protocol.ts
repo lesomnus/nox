@@ -186,6 +186,8 @@ export type Plan = {
   };
   /** Dialogs, drawers and menus that are open whatever the app says. */
   opened: string[];
+  /** Layers that somebody hid while designing. */
+  hidden: string[];
 };
 /** A component that is shown by itself. */
 export type Alone = {
@@ -233,7 +235,7 @@ export type Trial = {
  */
 export type Live = {
   /** What changed in the plans of the last state. */
-  plans: Omit<Plan, "opened">[];
+  plans: Omit<Plan, "opened" | "hidden">[];
   /** The page that the places in `watch` belong to, by its serial number. */
   serial: number;
   /** The elements that Studio draws something on, by their places in the page. */

@@ -2,6 +2,7 @@ import type { Layer, NodeCommand } from "../../../../tooling/catalog";
 import { copyCommands, moveCommands, textPlaces } from "../state/arrange";
 import { shift } from "../state/shift";
 import { appInfo } from "../state/app";
+import { isLockedLayer, whyHeld } from "../state/aside";
 import { isUtility } from "../state/html";
 import { stepsOf, utilityFor } from "../state/tailwind";
 import {
@@ -995,7 +996,7 @@ function layersIn(rect: Rect) {
   const { layers } = getState().model;
   const rects = new Map(
     layers.flatMap((l): [string, Rect][] => {
-      const node = nodeOf(l.id);
+      const node = isLockedLayer(l.id) ? undefined : nodeOf(l.id);
       const r = node && rectOf(node);
       return r && (r.width || r.height) ? [[l.id, r]] : [];
     }),
@@ -1027,6 +1028,8 @@ export function nudge(layer: Layer, dx: number, dy: number, large: boolean) {
   const chosen = getState().selection.flatMap(
     (id) => layerById(getState(), id) ?? [],
   );
+  const held = whyHeld(chosen.map((l) => l.id));
+  if (held) return notify(held);
   const offset = (layer: Layer): [string, Record<string, number>] => {
     const step = large ? 10 : 1;
     const anchor = String(fieldOf(layer, "anchor")?.value ?? "top-left");

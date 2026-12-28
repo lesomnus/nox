@@ -15,6 +15,14 @@ import {
   writeClipboard,
 } from "./clipboard";
 import { canBecome, componentOf, kindsFor, refusal } from "./nesting";
+import {
+  isAllHidden,
+  isAllLocked,
+  isDialog,
+  isLockedLayer,
+  toggleHidden,
+  toggleLocked,
+} from "./aside";
 import { canExpose } from "./expose";
 import { copyProperties, hasLook, pasteProperties } from "./properties";
 import { editComponent, isEditable } from "./screens";
@@ -156,7 +164,9 @@ export function selectSiblings() {
     const all = selected
       ? siblingsOf(layers, selected)
       : layers.filter((l) => !l.depth);
-    const others = all.map((l) => l.id).filter((id) => id !== selected);
+    const others = all
+      .map((l) => l.id)
+      .filter((id) => id !== selected && !isLockedLayer(id));
     // The last one leads.
     selectAll(selected ? [...others, selected] : others);
   });
@@ -384,6 +394,25 @@ export function selectionActions(): { label: string; items: Action[] }[] {
           disabled: !layer,
           run: () => reveal(state.selected),
         },
+        {
+          label: isAllLocked(ids) && layer ? "Unlock" : "Lock on the canvas",
+          shortcut: [mod, "Shift", "L"],
+          disabled: !layer,
+          run: () => toggleLocked(ids),
+        },
+        ...(single && isDialog(layer)
+          ? []
+          : [
+              {
+                label:
+                  isAllHidden(ids) && layer
+                    ? "Stop hiding"
+                    : "Hide while designing",
+                shortcut: [mod, "Shift", "H"],
+                disabled: !layer,
+                run: () => toggleHidden(ids),
+              },
+            ]),
         ...(single && openable.includes(layer.name) && !isExpanded(layer)
           ? [
               {

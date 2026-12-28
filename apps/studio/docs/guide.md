@@ -78,7 +78,11 @@ Studio writes the file and opens it with its outermost Stack selected, so that `
 - `Shift+Click` adds an element or takes it out. Dragging a rectangle from an empty part of the canvas selects what it touches.
 - `Tab` goes to the next element beside this one, and `Shift+Tab` back. After the last one, `Tab` leaves the canvas and goes on to the controls of Studio.
 - In **Layers**, click a row. You can search there by name, too.
+- `Ctrl+Shift+L` locks what is selected. Clicks and rectangles on the canvas then go to what is behind it, the arrow keys leave it where it is, and it has no handles. In Layers you can still select it and change its properties. The lock in its row does the same.
+- `Ctrl+Shift+H` hides what is selected while you design, with everything in it, and shows it again. The eye in its row does the same. A dialog or a drawer, which is hidden until something opens it, is shown and closed instead.
 - Hold `Alt` and point at another element to see how far apart the two are.
+
+Locked and hidden layers are only so in your browser. The file does not change, and **Preview** shows the screen as it is.
 
 Double-click a row in Layers or press `F2` to give a layer a name. It appears in Layers, in History and for the assistant.
 
@@ -465,6 +469,8 @@ While the keyboard is on a control in Properties, shortcuts do not change or sel
 | `Ctrl+C / X / V` | Copy, cut and paste                                               |
 | `Ctrl+Alt+C`     | Copy the properties of a layer                                    |
 | `Ctrl+Alt+V`     | Paste them on the selection                                       |
+| `Ctrl+Shift+L`   | Lock on the canvas, or unlock                                     |
+| `Ctrl+Shift+H`   | Hide while designing, or show                                     |
 | `Ctrl+D`         | Duplicate                                                         |
 | `F2`             | Rename                                                            |
 | `Ctrl+R`         | Rename                                                            |

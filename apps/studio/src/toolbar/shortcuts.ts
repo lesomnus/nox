@@ -31,6 +31,7 @@ import {
   unwrapSelection,
   wrapSelection,
 } from "../state/actions";
+import { isLockedLayer } from "../state/aside";
 import { copySelection, cutSelection, paste } from "../state/clipboard";
 import { chordAction } from "./chords";
 import {
@@ -128,6 +129,8 @@ export const shortcuts: { group: string; keys: [string[], string][] }[] = [
       [[mod, "C / X / V"], "Copy, cut and paste"],
       [[mod, "Alt", "C"], "Copy the properties of a layer"],
       [[mod, "Alt", "V"], "Paste them on the selection"],
+      [[mod, "Shift", "L"], "Lock on the canvas, or unlock"],
+      [[mod, "Shift", "H"], "Hide while designing, or show"],
       [[mod, "D"], "Duplicate"],
       [["F2"], "Rename"],
       [[mod, "R"], "Rename"],
@@ -145,7 +148,9 @@ export const shortcuts: { group: string; keys: [string[], string][] }[] = [
 /** Returns false at the last sibling, where Tab goes on to the next control of the page. */
 const step = (by: 1 | -1) => {
   const { model, selected } = getState();
-  const siblings = siblingsOf(model.layers, selected);
+  const siblings = siblingsOf(model.layers, selected).filter(
+    ({ id }) => id === selected || !isLockedLayer(id),
+  );
   const index = siblings.findIndex((l) => l.id === selected);
   const next = siblings[index + by];
   if (next) selectNear(next.id);
