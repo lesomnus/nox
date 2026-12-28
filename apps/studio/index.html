@@ -110,7 +110,7 @@
           theme = localStorage.getItem("nox.theme");
         } catch {}
         const light = matchMedia("(prefers-color-scheme: light)").matches;
-        if (theme === "light" || (theme === "system" && light))
+        if (theme === "light" || (theme !== "dark" && light))
           boot.dataset.theme = "light";
       }
     </script>
