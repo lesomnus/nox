@@ -142,15 +142,16 @@ describe("tokens", () => {
     );
     expect(found[1].choices![0].commands).toHaveLength(3);
   });
-  it("takes what the file uses, if two are as near, and names the other one", () => {
-    const [found] = find(
-      screen(`<Stack gap={14}><Stack gap="md" /><Stack gap="md" /></Stack>`),
-    );
-    expect(found).toMatchObject({
-      to: '"md"',
-      look: { px: -2 },
-      note: "lg is as near.",
-    });
+  it("takes the larger one of two that are as near, also after others are applied", () => {
+    for (const other of ["{12}", '"md"', '"lg"']) {
+      const inner = `<Stack gap=${other} />`;
+      const [found] = find(screen(`<Stack gap={14}>${inner}${inner}</Stack>`));
+      expect(found).toMatchObject({
+        to: '"lg"',
+        look: { px: 2 },
+        note: "md is as near.",
+      });
+    }
   });
   it("only names a color that is made for the place", () => {
     expect(
@@ -619,7 +620,7 @@ it("has little to say about the examples, and what is exact applies as it is", (
       "plan-badge.tsx: ",
       "projects.tsx: ",
       "project-row.tsx: ",
-      "detail.tsx: n16 token paddingX: 10 -> "sm" (2 px less)",
+      "detail.tsx: n16 token paddingX: 10 -> "md" (2 px more)",
       "gallery.tsx: n18 token paddingY: 2 -> "xs" (2 px more); n21 token paddingY: 2 -> "xs" (2 px more)",
       "profile.tsx: n0 token gap: 16 -> "lg" exact; n0 token padding: 24 -> "xl" exact; n0 token background: "#232427" -> "raised" (#232427 → #282828); n0 token border: "1px solid #36373b" -> "line" (#36373b → #303030); n0 token radius: 20 (it looks different with a token); n1 token gap: 12 -> "md" exact; n2 token gap: 2 -> "xs" (2 px more); n9 token gap: 8 -> "sm" exact",
       "search-list.tsx: ",

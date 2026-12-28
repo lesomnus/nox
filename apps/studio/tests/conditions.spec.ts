@@ -112,3 +112,72 @@ test("what overrides a rule is there to tidy, for the assistant", async ({
   );
   await expect(tidy.getByRole("button", { name: /^Apply/ })).toHaveCount(0);
 });
+
+test.describe("a rule of the layer itself", () => {
+  test.use({
+    source: `import { Stack, Text } from "@lesomnus/nox";
+
+export default function Page() {
+  return (
+    <Stack below={{ width: 600, gap: "sm" }}>
+      <Text>One</Text>
+      <Text>Two</Text>
+    </Stack>
+  );
+}
+`,
+  });
+  test("a value for all widths says where a rule wins over it", async ({
+    studio,
+    page,
+  }) => {
+    await widen(page, "480");
+    await select(studio, "Stack");
+    await studio.field("gap").first().fill("40");
+    await studio.field("gap").first().press("Enter");
+    const line = notes(page).filter({ hasText: "wins here" });
+    await expect(line).toHaveText(["Below 600px the rule with sm wins here"]);
+    if (process.env.SHOTS)
+      await page.screenshot({ path: `${process.env.SHOTS}/below.png` });
+    const stack = studio.screen().getByText("One").locator("..");
+    await expect(stack).toHaveCSS("row-gap", "8px");
+    await widen(page, "960");
+    await expect(stack).toHaveCSS("row-gap", "40px");
+    await expect(line).toHaveCount(0);
+  });
+});
+
+test.describe("a value with several parts", () => {
+  test.use({
+    source: `import styles from "./card.module.css";
+
+export default function Page() {
+  return (
+    <main
+      className={styles.card}
+      style={{ boxShadow: "0 4px 12px 0 rgb(0 0 0 / 0.25)", padding: "8px 16px" }}
+    >
+      Card
+    </main>
+  );
+}
+`,
+    files: {
+      "card.module.css": `.card:hover {
+  padding: 32px;
+  box-shadow: 0 8px 24px 0 black;
+}
+`,
+    },
+  });
+  test("its fields share one line and one menu", async ({ studio, page }) => {
+    await select(studio, "main");
+    await expect(page.getByText("Shadow color")).toBeVisible();
+    await expect(where(page, "shadow")).toHaveCount(1);
+    await expect(where(page, "shadow color")).toHaveCount(0);
+    await expect(where(page)).toHaveCount(1);
+    await expect(notes(page)).toHaveCount(2);
+    if (process.env.SHOTS)
+      await page.screenshot({ path: `${process.env.SHOTS}/parts.png` });
+  });
+});

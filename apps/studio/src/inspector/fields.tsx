@@ -57,7 +57,7 @@ import { attributeLine } from "../state/source";
 import { ContentField } from "./content";
 import { ClassesField, hasClasses } from "./classes";
 import { ColorField } from "./color-field";
-import { Conditions } from "./conditions";
+import { Conditions, isPart } from "./conditions";
 import { calculate } from "./math";
 import { BreakpointsField, TracksField } from "./responsive";
 import { isMixed } from "./merge";
@@ -1014,7 +1014,8 @@ export const Field = memo(function Field(props: Omit<Shown, "prefix">) {
   return (
     <About value={about}>
       <Control {...props} />
-      <Conditions layer={layer} fields={fields} />
+      {/* A part of a value shares the line of the whole one. */}
+      {!isPart(field) && <Conditions layer={layer} fields={fields} />}
     </About>
   );
 }, sameField);
