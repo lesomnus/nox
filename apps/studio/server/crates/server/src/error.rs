@@ -19,6 +19,7 @@ pub enum Code {
     UnsupportedFile,
     HardLinked,
     AlreadyExists,
+    ReadOnly,
     DocumentNotFound,
     DocumentMissing,
     RevisionConflict,
@@ -74,6 +75,7 @@ impl Code {
             | Code::HistoryNotFound => StatusCode::NOT_FOUND,
             Code::RequestIdReused
             | Code::AlreadyExists
+            | Code::ReadOnly
             | Code::RevisionConflict
             | Code::LeaseRequired
             | Code::LeaseHeld
@@ -123,6 +125,10 @@ impl Failure {
     }
 
     pub fn io(action: &str, error: &std::io::Error) -> Self {
+        if error.kind() == std::io::ErrorKind::PermissionDenied {
+            let message = format!("Studio has no permission to {action}.");
+            return Self::new(Code::IoError, message);
+        }
         Self::new(Code::IoError, format!("Could not {action}: {error}"))
     }
 }

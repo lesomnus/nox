@@ -2,6 +2,7 @@ import { themeTokens, type ThemeTokenKind } from "@lesomnus/nox";
 import type { Layer } from "../../../../tooling/catalog";
 import type { NodeCommand } from "../client";
 import { appInfo } from "../state/app";
+import { hiddenNow } from "../state/aside";
 import { changeClasses } from "../source/classes";
 import { splitClasses, stylesOf } from "../state/tailwind";
 import { knownVersion, latestVersion } from "../client/version";
@@ -192,7 +193,8 @@ function revisionsNow() {
     ),
   ]);
 }
-function planFor(revision: string, index: number): Omit<Plan, "opened"> {
+type Drawing = Omit<Plan, "opened" | "hidden">;
+function planFor(revision: string, index: number): Drawing {
   const { model, frame, instance } = getState();
   const session = getSession();
   const names = (from: string, id: string) => nameIn(id, from, revision);
@@ -249,6 +251,7 @@ export function draw() {
   if (appInfo().utilities) followSaved(edit.savedRevision);
   const revisions = revisionsNow();
   const dropped = getSession().dropped();
+  const aside = hiddenNow();
   [...dom.links, dom.spare].forEach((link) => {
     if (!link) return;
     const { index } = link;
@@ -258,6 +261,11 @@ export function draw() {
         opened: design
           ? opened.ids.flatMap(
               (id) => nameIn(id, opened.revision, revision) || [],
+            )
+          : [],
+        hidden: design
+          ? aside.hidden.flatMap(
+              (id) => nameIn(id, aside.revision, revision) || [],
             )
           : [],
       }),

@@ -97,6 +97,7 @@ Reads (`state.read`, `document.read`, `document.preview`, `document.outline`, `d
 | `workspace.list`         | —                                                                                                                          | [`files`](#files-to-open) and `truncated`                                                                                                               |
 | `document.open`          | `path`                                                                                                                     | `document`: `id`, `path`, `revision`, `source`, `deleted` and the engine's `model`                                                                      |
 | `document.create`        | `path`, `source`                                                                                                           | The same, for a [new file](#new-files)                                                                                                                  |
+| `document.overwrite`     | `document`                                                                                                                 | Lets this session [replace a read-only file](#read-only-files)                                                                                          |
 | `document.read`          | `document`                                                                                                                 | The same, after checking the disk                                                                                                                       |
 | `document.preview`       | `document`, `revision`?                                                                                                    | The [working content](#working-content) as the development server should run it                                                                         |
 | `document.extract`       | `document`, `revision`, `id`, `to`?, `name`, `module`?, `scope`?                                                           | `document` and the `source` of the file for a [new component](#new-components). Nothing is written.                                                     |
@@ -188,6 +189,10 @@ The first message on a stream is a snapshot. Every later message is an event.
 `workspace.list` finds the TSX files below the root, sorted by path. Each has a `path`, `screen: true` if it has a default export, and, if it cannot be shown as a screen, a `problem` that says why: it exports no component, it holds Storybook stories, it is too large, unreadable, or has several hard links. The check only looks at the text, so a file without a problem can still fail to run.
 
 The list leaves out hidden files, what a `.gitignore` or `.ignore` below the root names, `node_modules`, the output directories `dist`, `out`, `target`, `coverage` and `storybook-static`, symbolic links, and the `--own` directories. It ends after 5000 files with `truncated: true`. `document.open` does not depend on the list. It opens any other TSX file inside the root by its path, and refuses `.git`, `node_modules`, the state directory and the `--own` directories.
+
+## Read-only files
+
+A save replaces the file, which its folder allows although the file itself is read-only. So the server looks at the file first and refuses with `read_only`. `details` has the `document`, its `path` and `overwrite`, which is true if `document.overwrite` helps. That is only for sessions of a person: from then on this session replaces that file, also with undo and redo, and the file stays read-only. It never covers what an AI session wrote. Such a session gets the refusal with its first edit of the file, and a draft from before cannot be committed.
 
 ## New files
 
@@ -517,6 +522,7 @@ Only one server can run per workspace. A second one exits with an error, because
 | `unsupported_file`         | 400    | Not a TSX file or a CSS Module                                                                                                   |
 | `hard_linked`              | 400    | The file has more than one hard link                                                                                             |
 | `already_exists`           | 409    | `document.create` never replaces a file                                                                                          |
+| `read_only`                | 409    | The file is read-only, and nobody agreed to replace it. `details.overwrite` tells whether the caller can                         |
 | `payload_too_large`        | 413    | The request exceeds 5 MiB or the source exceeds 2 MiB                                                                            |
 | `document_not_found`       | 404    | The document ID was not opened in this epoch                                                                                     |
 | `document_missing`         | 404    | The file does not exist                                                                                                          |
