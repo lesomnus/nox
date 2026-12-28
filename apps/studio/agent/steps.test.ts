@@ -35,6 +35,16 @@ const set = (id: string, name: string, value: unknown, path?: unknown[]) => ({
   ...(path && { path }),
 });
 
+it("tells which classes came and went", () => {
+  const classes = (more: object) => ({ type: "class", id: "n8", ...more });
+  expect(tell(classes({ add: ["p-4", "m-2"] }))).toEqual([
+    "Added classes p-4 m-2 on Divider",
+  ]);
+  expect(tell(classes({ add: ["p-6"], remove: ["p-4"] }))).toEqual([
+    "Added class p-6 and removed class p-4 on Divider",
+  ]);
+});
+
 it("names the layer that a step is about", () => {
   const each = (...commands: unknown[]) =>
     describeEdit({ commands }, layers).steps;

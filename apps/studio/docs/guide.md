@@ -282,7 +282,7 @@ Preview runs the code of the app. If the screen is connected to a real account, 
 New code runs in the screen, on your computer, and can do what the app can. So Studio reads it first and lists what it newly does, for example **Talks to example.com with fetch** or **Loads left-pad, which is not in package.json**. **Uses nothing new** means that Studio found nothing of that kind.
 
 - **A tick for each address** — If the code talks to a computer that the file did not call before, **Run code** and **Save** stay off until you tick **Let it talk to example.com**. Tick it only if you know why the screen needs that address.
-- **An address worked out at run time** — Studio cannot tell where the code sends something. Choose **Read it first**, or ask the assistant to write the address out.
+- **An address worked out at run time** — Studio cannot tell where the code sends something, or whether a style loads a picture from somewhere. Choose **Read it first**, or ask the assistant to write the address out.
 - **Code that this list cannot read** — A worker or a text runs as code. Studio lists the addresses that it finds in there, and there can be more.
 - **If you are not sure** — Choose **Don't run**, or **Discard**. Nothing has happened until then.
 
@@ -312,10 +312,10 @@ If you close the window that asked, the draft is not lost. Open the screen in an
 
 Put values in the quick way: a gap of 14, a color you picked, a `style` here and there. Tidy moves them afterwards to what the project really uses.
 
-If Studio finds something, **Properties** has a line such as **Tidy · 9**, about the selected layer and everything in it, or about the whole screen with nothing selected. Click it for the list. A line of the list selects its layer.
+If Studio finds something, **Properties** has a line such as **Tidy · 9**, about the selected layer and everything in it, or about the whole screen with nothing selected. Click it for the list, which is in groups such as **Raw values with a token**. Each line names its layer with its text and says what changes, such as gap 14 → lg (16). Point at a line to see the layer on the canvas, and click it to select the layer. The switch above the list shows only what is exact, or only what changes the screen:
 
 - **Exact** — The screen stays as it is: a gap of 16 is the token `lg`, a `style` says what the component has a property for, a value applies anyway, or a container does nothing. **Apply 7 exact ones** does all of them as one step, without the assistant.
-- **For you to look at** — A value is near a token, and the line says by how much the screen changes. Or Studio cannot tell alone, for example with a color that five layers repeat. **Ask the assistant for the other 2** makes a draft of them, which says what moved and by how much. **Save** or **Discard** it like any other.
+- **Changes** — A value is near a token, and the line says by how much the screen changes. If two values that differ now would become the same token, both lines say so. Or Studio cannot tell alone, for example with a color that five layers repeat, or a Button with a padding of its own. **Ask the assistant for the other 2** makes a draft of them, which says what moved and by how much. **Save** or **Discard** it like any other.
 
 You can also ask in your own words with **Tidy this screen**, or `/tidy` in the box of `Ctrl+K`. The assistant then does both kinds in one draft and lists them apart.
 

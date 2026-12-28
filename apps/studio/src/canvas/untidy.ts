@@ -15,6 +15,7 @@ import {
   findingsIn,
   findUntidy,
   readColor,
+  type Around,
   type Context,
   type Finding,
 } from "../state/tidy";
@@ -28,7 +29,7 @@ const cssOf = (kind: ThemeTokenKind): Readonly<Record<string, string>> =>
   themeTokens[kind];
 /** What Studio itself looks like says nothing about the app, so without a frame nothing is known. */
 function contextFor(
-  { file }: Pick<Model, "file">,
+  { file, revision }: Pick<Model, "file" | "revision">,
   source: string,
   tokens = measured(),
 ): Context {
@@ -45,13 +46,33 @@ function contextFor(
         readColor(value) ?? readColor(resolveCss("color", value)?.color ?? "")
       );
     },
+    around: (layer) => aroundOf(layer, revision),
     declared: (layer) =>
       hasStyle(layer) ? declaredBy(layer, source, file) : [],
   };
 }
+/** The look of the layer that an element is directly in, if the frame shows this version. */
+function aroundOf({ id }: Layer, revision: string): Around | undefined {
+  const mirror = dom.link?.mirror;
+  if (!mirror || mirror.revision !== revision) return;
+  const parent = mirror.copies(id)[0]?.parent;
+  const paint = parent?.id && !parent.instance ? parent.look.paint : undefined;
+  if (!paint) return;
+  const fontSize = parseFloat(paint.fontSize) || undefined;
+  return { color: readColor(paint.color), fontSize };
+}
+/** What `aroundOf` says about the layers that it matters for. */
+function surroundings({ layers, revision }: Model) {
+  return layers
+    .filter((l) =>
+      l.fields.some((f) => /(color|size)$/i.test(f.name) && f.value),
+    )
+    .map((l) => JSON.stringify(aroundOf(l, revision)))
+    .join();
+}
 const hasStyle = ({ opening }: Layer) => /\sstyle=/.test(opening);
 
-type Shown = Pick<Model, "file" | "layers">;
+type Shown = Pick<Model, "file" | "layers"> & { revision?: string };
 /** What is untidy in a version of a screen, about some of its layers or all of them. */
 export const untidyIn = (
   model: Shown,
@@ -88,6 +109,7 @@ export function useUntidy(selection: readonly string[]): readonly Finding[] {
   const model = useDeferredValue(useStudio((s) => s.model));
   const source = useDeferredValue(useStudio((s) => s.source));
   const tokens = useMeasured(tokenKey);
+  const around = useMeasured(() => surroundings(model));
   // The style sheets that a `style` could repeat.
   const paths = useMemo(
     () => [
@@ -105,8 +127,10 @@ export function useUntidy(selection: readonly string[]): readonly Finding[] {
   const sheets = files.map((f) => f?.revision).join(" ");
   const all = useMemo(
     () =>
-      tokens ? allOf(model, source, `${tokens} ${sheets}\n${source}`) : none,
-    [model, source, tokens, sheets],
+      tokens
+        ? allOf(model, source, `${tokens} ${around} ${sheets}\n${source}`)
+        : none,
+    [model, source, tokens, around, sheets],
   );
   return useMemo(
     () => findingsIn(all, model.layers, selection),

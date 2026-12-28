@@ -186,8 +186,14 @@ async fn an_approver_asks_for_more_on_a_draft() {
     let forbidden = ai.err("task.continue", more(&ai.session, "x")).await;
     assert_eq!(forbidden, "forbidden");
 
-    human.ok("task.continue", more(&ai.session, "More")).await;
+    let mut long = more(&ai.session, "More");
+    long["context"] = json!("x".repeat(64_001));
+    let refused = human.err("task.continue", long.clone()).await;
+    assert_eq!(refused, "invalid_request");
+    long["context"] = json!("What was found");
+    human.ok("task.continue", long).await;
     let now = human.task(&task).await;
+    assert_eq!(now["context"], "What was found");
     assert_eq!(now["state"], "submitted");
     assert_eq!(now["followUps"], json!(["More"]));
     assert_eq!(now["asked"], true);

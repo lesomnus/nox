@@ -21,7 +21,9 @@ use crate::document::revision;
 use crate::sheet::is_sheet;
 use crate::text::decoded;
 
+mod text;
 mod trace;
+use text::{FILE, HOLE, NUMBER, Typed, has_hole};
 use trace::Use;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
@@ -178,6 +180,8 @@ fn read(source: &str, file: &str) -> Option<Vec<Found>> {
         requests: Vec::new(),
         opened: false,
         runs: Vec::new(),
+        styles: Vec::new(),
+        direct: Vec::new(),
         steps: Cell::new(STEPS),
     };
     reader.run();
@@ -364,6 +368,9 @@ fn css_addresses(text: &str) -> Vec<Address> {
     let lower = plain.to_ascii_lowercase();
     let mut found = Vec::new();
     let mut add = |url: &str, complete: bool| {
+        // Whatever stands in for a part goes on in a way that nobody can tell.
+        let known = url.split([HOLE, NUMBER]).next().unwrap_or_default();
+        let (url, complete) = (known, complete && known.len() == url.len());
         let address = address_of(url, complete);
         if !matches!(address, Address::Own(_) | Address::Local) {
             found.push(address);
@@ -564,20 +571,37 @@ const LIVE_KEYS: [&str; 8] = [
     "attributes",
     "open",
 ];
-/// Styles that can name a picture.
-const PICTURES: [&str; 12] = [
+/// Styles that can name a picture, or a file of another kind.
+const PICTURES: [&str; 13] = [
     "background",
     "backgroundImage",
     "borderImage",
     "borderImageSource",
     "listStyle",
     "listStyleImage",
-    "mask",
     "maskImage",
+    "maskBorder",
     "maskBorderSource",
     "WebkitMask",
     "WebkitMaskImage",
+    "WebkitBorderImage",
+    "WebkitMaskBoxImage",
+];
+/// The same, with names that other things have as well.
+const LOOSE: [&str; 13] = [
+    "content",
     "cursor",
+    "filter",
+    "backdropFilter",
+    "WebkitFilter",
+    "clipPath",
+    "mask",
+    "shapeOutside",
+    "offsetPath",
+    "marker",
+    "markerStart",
+    "markerMid",
+    "markerEnd",
 ];
 /// Any attribute of any element, for properties that are put on one by hand.
 const ANY: &str = "*";
@@ -702,6 +726,10 @@ struct Reader<'s, 'a> {
     opened: bool,
     /// Calls that run code from elsewhere, with all that they are given.
     runs: Vec<Span>,
+    /// Parts of the source whose objects are styles.
+    styles: Vec<Span>,
+    /// The ones among them that are written where a style is taken.
+    direct: Vec<Span>,
     /// How often names are still followed.
     steps: Cell<u32>,
 }
@@ -709,6 +737,9 @@ struct Reader<'s, 'a> {
 impl<'a> Reader<'_, 'a> {
     fn run(&mut self) {
         let ids: Vec<NodeId> = self.semantic.nodes().iter().map(|n| n.id()).collect();
+        for id in &ids {
+            self.find_styles(*id);
+        }
         for id in ids {
             match self.semantic.nodes().kind(id) {
                 AstKind::IdentifierReference(it) => {
@@ -726,16 +757,7 @@ impl<'a> Reader<'_, 'a> {
                 AstKind::AssignmentTargetPropertyProperty(it) => {
                     self.taken(id, self.key(&it.name), it.span);
                 }
-                AstKind::ObjectProperty(it) => {
-                    if self
-                        .key(&it.key)
-                        .is_some_and(|k| PICTURES.contains(&k.as_str()))
-                        && !self.is_known(&it.value, 0)
-                        && self.is_made(&it.value, 0)
-                    {
-                        self.style(&it.value, it.span);
-                    }
-                }
+                AstKind::ObjectProperty(it) => self.declaration(it),
                 AstKind::JSXElement(it) => self.sheet(it),
                 AstKind::CallExpression(it) => self.call(it),
                 AstKind::AssignmentExpression(it) => self.assign(it),
@@ -764,13 +786,18 @@ impl<'a> Reader<'_, 'a> {
                 AstKind::JSXOpeningElement(it) => self.element(it),
                 AstKind::StringLiteral(it) => self.text(id, it),
                 AstKind::TemplateLiteral(it) => {
-                    for quasi in &it.quasis {
-                        self.css(&cooked(quasi), quasi.span, it.span);
-                    }
-                    self.composed(id, it.span);
+                    let texts = self.texts_of_template(it, 0);
+                    self.composed(id, it.span, &texts);
                 }
                 AstKind::BinaryExpression(it) if it.operator == BinaryOperator::Addition => {
-                    self.composed(id, it.span);
+                    let nodes = self.semantic.nodes();
+                    // Told as a whole.
+                    let part = matches!(nodes.parent_kind(id), AstKind::BinaryExpression(outer)
+                        if outer.operator == BinaryOperator::Addition);
+                    if !part {
+                        let texts = self.texts_of_sum(it, 0);
+                        self.composed(id, it.span, &texts);
+                    }
                 }
                 AstKind::JSXText(it) => {
                     let text = decoded(it.value.as_str());
@@ -1080,7 +1107,7 @@ impl<'a> Reader<'_, 'a> {
                     }
                     return;
                 }
-                _ => return self.used(&kind, &global, at),
+                _ => return self.used(outer, &kind, &global, at),
             }
         }
     }
@@ -1111,14 +1138,14 @@ impl<'a> Reader<'_, 'a> {
     }
 
     /// What is done with a part of the browser at the end of its name.
-    fn used(&mut self, kind: &AstKind<'a>, global: &Global, at: Span) {
+    fn used(&mut self, id: NodeId, kind: &AstKind<'a>, global: &Global, at: Span) {
         let name = global.name();
         match kind {
             AstKind::CallExpression(it) if it.callee.span() == at => {
-                self.called(name, &it.arguments, it.span);
+                self.called(id, name, &it.arguments, it.span);
             }
             AstKind::NewExpression(it) if it.callee.span() == at => {
-                self.called(name, &it.arguments, it.span);
+                self.called(id, name, &it.arguments, it.span);
             }
             AstKind::AssignmentExpression(it) if it.left.span() == at => {
                 if matches!(name, "location" | "location.href") {
@@ -1189,7 +1216,7 @@ impl<'a> Reader<'_, 'a> {
         self.unknown(Reach::Code, name, Unclear::Elsewhere, at, at);
     }
 
-    fn called(&mut self, name: &str, arguments: &[Argument<'a>], at: Span) {
+    fn called(&mut self, id: NodeId, name: &str, arguments: &[Argument<'a>], at: Span) {
         let first = arguments.first().and_then(Argument::as_expression);
         match name {
             "eval" | "Function" => {
@@ -1199,6 +1226,9 @@ impl<'a> Reader<'_, 'a> {
             "Image" => {}
             // `new Worker(URL.createObjectURL(…))` is one question.
             "URL.createObjectURL" if self.runs.iter().any(|r| r.contains_inclusive(at)) => {}
+            "URL.createObjectURL" if self.is_only_shown(id, first) => {
+                self.add(Reach::Code, name, at);
+            }
             "URL.createObjectURL" => {
                 self.unknown(Reach::Code, name, Unclear::Elsewhere, at, at);
             }
@@ -1235,9 +1265,7 @@ impl<'a> Reader<'_, 'a> {
                 }
             }
             "FontFace" => {
-                if let Some(source) = arguments.get(1).and_then(Argument::as_expression)
-                    && !self.is_known(source, 0)
-                {
+                if let Some(source) = arguments.get(1).and_then(Argument::as_expression) {
                     self.style(source, at);
                 }
             }
@@ -1484,30 +1512,141 @@ impl<'a> Reader<'_, 'a> {
         }
     }
 
-    /// A style whose picture nobody can tell.
+    /// A value that a browser reads as CSS. It may load something unless every text that it can be is
+    /// written in the file.
     fn style(&mut self, value: &Expression<'a>, at: Span) {
-        self.unknown(
-            Reach::Network,
-            "a style",
-            Unclear::Address,
-            value.span(),
-            at,
-        );
+        let texts = self.texts(value, 0);
+        self.style_texts(&texts, value.span(), at);
     }
 
-    /// `<style>{text}</style>`
+    fn style_texts(&mut self, texts: &[String], about: Span, at: Span) {
+        for text in texts {
+            self.css(text, at, about);
+        }
+        if has_hole(texts) {
+            self.unknown(Reach::Network, "a style", Unclear::Address, about, at);
+        }
+    }
+
+    /// Notes what an element or an animation takes as styles, wherever it is written.
+    fn find_styles(&mut self, id: NodeId) {
+        let value = match self.semantic.nodes().kind(id) {
+            AstKind::JSXAttribute(it) if self.slice(it.name.span()) == "style" => match &it.value {
+                Some(JSXAttributeValue::ExpressionContainer(it)) => it.expression.as_expression(),
+                _ => None,
+            },
+            AstKind::CallExpression(it) => match &it.callee {
+                Expression::StaticMemberExpression(callee) if callee.property.name == "animate" => {
+                    it.arguments.first().and_then(Argument::as_expression)
+                }
+                _ => None,
+            },
+            // Props that are spread or passed on.
+            AstKind::ObjectProperty(it) if self.key(&it.key).as_deref() == Some("style") => {
+                Some(&it.value)
+            }
+            AstKind::NewExpression(it) if self.slice(it.callee.span()) == "KeyframeEffect" => {
+                it.arguments.get(1).and_then(Argument::as_expression)
+            }
+            _ => None,
+        };
+        let Some(value) = value else { return };
+        self.direct.push(value.span());
+        let spans = self.stands_for(value.span());
+        self.styles.extend(spans);
+        // An object whose names are not written as names.
+        let made = match value.get_inner_expression() {
+            Expression::Identifier(it) => self.constant(it),
+            _ => Some(value),
+        };
+        if let Some(Expression::CallExpression(call)) = made.map(Expression::get_inner_expression)
+            && matches!(
+                self.slice(call.callee.span()),
+                "Object.fromEntries" | "JSON.parse"
+            )
+        {
+            let at = value.span();
+            self.unknown(Reach::Network, "a style", Unclear::Address, at, at);
+        }
+    }
+
+    /// `backgroundImage: value`, in an object.
+    fn declaration(&mut self, it: &ObjectProperty<'a>) {
+        let styled = self
+            .styles
+            .iter()
+            .any(|span| span.contains_inclusive(it.span));
+        let direct = self
+            .direct
+            .iter()
+            .any(|span| span.contains_inclusive(it.span));
+        // What only has to do with a style may be another object, such as a table of icons.
+        let mut other = !direct;
+        let reads = match self.key(&it.key) {
+            Some(name) => {
+                let name = camel(&name);
+                other &= !PICTURES.contains(&name.as_str());
+                other |= name.starts_with("--") && !self.is_fed(&name);
+                PICTURES.contains(&name.as_str())
+                    || name.starts_with("--")
+                    || styled && (LOOSE.contains(&name.as_str()) || name == "cssText")
+            }
+            None => styled,
+        };
+        if reads && !self.is_function(&it.value) && !(other && self.is_passed_by(&it.value)) {
+            self.style(&it.value, it.span);
+        }
+    }
+
+    /// Whether this file uses a property of its own in a style.
+    fn is_fed(&self, name: &str) -> bool {
+        self.source.match_indices(name).any(|(at, _)| {
+            self.source[..at].trim_end().ends_with('(')
+                && !self.source[at + name.len()..]
+                    .starts_with(|c: char| c.is_alphanumeric() || matches!(c, '-' | '_'))
+        })
+    }
+
+    /// A value that this file only hands on, in which nothing can be read that loads.
+    fn is_passed_by(&self, value: &Expression<'a>) -> bool {
+        let loads = |text: &String| !css_addresses(text).is_empty();
+        self.is_handed_on(value, false, 0) && !self.texts(value, 0).iter().any(loads)
+    }
+
+    /// Something whose properties are styles, or could be.
+    fn is_styled(&self, it: &Expression<'a>, depth: usize) -> bool {
+        if depth > DEPTH {
+            return true;
+        }
+        match it.get_inner_expression() {
+            Expression::StaticMemberExpression(it) if it.property.name == "style" => true,
+            Expression::Identifier(name) => {
+                self.constant(name)
+                    .is_some_and(|value| self.is_styled(value, depth + 1))
+                    || self.may_be_live(it, false)
+            }
+            _ => self.may_be_live(it, false),
+        }
+    }
+
+    /// `<style>{text}</style>`, whose parts make one text.
     fn sheet(&mut self, it: &JSXElement<'a>) {
         if self.slice(it.opening_element.name.span()) != "style" {
             return;
         }
+        let mut all = vec![String::new()];
         for child in &it.children {
-            if let JSXChild::ExpressionContainer(child) = child
-                && let Some(text) = child.expression.as_expression()
-                && !self.is_known(text, 0)
-            {
-                self.style(text, child.span);
-            }
+            let next = match child {
+                JSXChild::Text(text) => vec![decoded(text.value.as_str())],
+                JSXChild::ExpressionContainer(child) => match child.expression.as_expression() {
+                    Some(value) => self.texts(value, 0),
+                    None => continue,
+                },
+                _ => vec![HOLE.to_string()],
+            };
+            all = text::joined(all, &next);
         }
+        self.style_texts(&all, it.span, it.span);
     }
 
     /// Methods that matter whatever they are called on.
@@ -1527,27 +1666,23 @@ impl<'a> Reader<'_, 'a> {
             let own = object.is_some_and(|object| {
                 self.slice(object.span()) != "React" && self.may_be_live(object, true)
             });
-            let tags = [argument(0), argument(1)].into_iter().flatten();
-            for tag in tags.map(|tag| self.fold(tag, 0)).collect::<Vec<_>>() {
-                match tag.text.to_ascii_lowercase().as_str() {
-                    // Its text runs, or loads, once it is in the document.
-                    "script" => {
-                        self.unknown(Reach::Code, "<script>", Unclear::Text, it.span, it.span)
-                    }
-                    "style" if own => {
-                        self.unknown(
-                            Reach::Network,
-                            "<style>",
-                            Unclear::Address,
-                            it.span,
-                            it.span,
-                        );
-                    }
-                    _ => {}
-                }
+            let mut tags = argument(0).map_or_else(Vec::new, |tag| self.texts(tag, 0));
+            if method == "createElementNS" || own {
+                tags.extend(argument(1).map_or_else(Vec::new, |tag| self.texts(tag, 0)));
             }
-            if own && argument(0).is_some_and(|tag| !self.is_known(tag, 0)) {
-                self.unknown(Reach::Code, method, Unclear::Text, it.span, it.span);
+            let is = |wanted: &str| tags.iter().any(|tag| tag.eq_ignore_ascii_case(wanted));
+            // Its text runs, or loads, once it is in the document.
+            if is("script") || own && has_hole(&tags) {
+                self.unknown(Reach::Code, "<script>", Unclear::Text, it.span, it.span);
+            }
+            if is("style") {
+                self.unknown(
+                    Reach::Network,
+                    "<style>",
+                    Unclear::Address,
+                    it.span,
+                    it.span,
+                );
             }
             if let (Some(tag), Some(props)) = (argument(0), argument(1)) {
                 let tag = self.fold(tag, 0);
@@ -1606,7 +1741,7 @@ impl<'a> Reader<'_, 'a> {
                 let name = folded.text.to_ascii_lowercase();
                 if name.starts_with("on") {
                     self.unknown(Reach::Code, &name, Unclear::Text, value.span(), it.span);
-                } else if name == "style" && !self.is_known(value, 0) {
+                } else if folded.complete && self.is_css(&name) {
                     self.style(value, it.span);
                 } else if !folded.complete {
                     self.unknown(Reach::Network, method, Unclear::Computed, it.span, it.span);
@@ -1645,9 +1780,6 @@ impl<'a> Reader<'_, 'a> {
         let argument = |at: usize| arguments.get(at).and_then(Argument::as_expression);
         let on = self.slice(object.span()).to_owned();
         let shown = format!("{on}.{method}");
-        let unread = |reader: &Self, it: Option<&Expression<'a>>| {
-            it.is_some_and(|it| !reader.is_known(it, 0))
-        };
         match (on.as_str(), method) {
             ("Object", "assign") => {
                 if arguments.is_empty()
@@ -1693,28 +1825,34 @@ impl<'a> Reader<'_, 'a> {
                 let name = argument(0)
                     .map(|name| self.fold(name, 0))
                     .unwrap_or_default();
-                let mut plain = String::new();
-                for (at, part) in name.text.split('-').enumerate() {
-                    let mut chars = part.chars();
-                    let first = chars
-                        .next()
-                        .map(|c| if at > 0 { c.to_ascii_uppercase() } else { c });
-                    plain.extend(first.into_iter().chain(chars));
-                }
-                let Some(value) = argument(1) else { return };
-                let asks = if name.text.starts_with("--") {
-                    self.is_made(value, 0)
-                } else {
-                    !name.complete || PICTURES.contains(&plain.as_str())
-                };
-                if asks && !self.is_known(value, 0) {
+                if let Some(value) = argument(1)
+                    && (!name.complete || name.text.starts_with("--") || self.is_css(&name.text))
+                    && !(name.complete
+                        && name.text.starts_with("--")
+                        && !self.is_fed(&name.text)
+                        && self.is_passed_by(value))
+                {
                     self.style(value, at);
                 }
             }
-            (_, "replaceSync" | "insertRule" | "addRule") if unread(self, argument(0)) => {
-                if let Some(text) = argument(0) {
+            (_, "replaceSync" | "insertRule" | "addRule" | "replace")
+                if method != "replace"
+                    || arguments.len() == 1
+                        && !argument(0).is_some_and(|it| self.is_passed_by(it)) =>
+            {
+                for text in arguments.iter().filter_map(Argument::as_expression) {
                     self.style(text, at);
                 }
+            }
+            ("CSSStyleValue", _) | (_, "set" | "append")
+                if on == "CSSStyleValue" || on.ends_with("attributeStyleMap") =>
+            {
+                if let Some(value) = argument(1) {
+                    self.style(value, at);
+                }
+            }
+            ("CSS", "registerProperty") => {
+                self.unknown(Reach::Network, "a style", Unclear::Address, at, at);
             }
             // `e.view.location.assign(…)`, where the first part is out of sight.
             (_, "assign" | "replace") if on.ends_with(".location") => {
@@ -1748,21 +1886,35 @@ impl<'a> Reader<'_, 'a> {
         }
     }
 
+    /// Whether a style or an attribute with this name is read as CSS that can load something.
+    fn is_css(&self, name: &str) -> bool {
+        let name = camel(name);
+        matches!(name.as_str(), "style" | "cssText")
+            || PICTURES.contains(&name.as_str())
+            || LOOSE.contains(&name.as_str())
+    }
+
     fn assign(&mut self, it: &AssignmentExpression<'a>) {
-        let AssignmentTarget::StaticMemberExpression(target) = &it.left else {
-            return;
+        let target = match &it.left {
+            AssignmentTarget::StaticMemberExpression(target) => target,
+            // `style["background-image"]`
+            AssignmentTarget::ComputedMemberExpression(target) => {
+                let name = self.fold(&target.expression, 0);
+                if name.complete && self.is_css(&name.text) && self.is_styled(&target.object, 0) {
+                    self.style(&it.right, it.span);
+                }
+                return;
+            }
+            _ => return,
         };
         match target.property.name.as_str() {
             name @ ("innerHTML" | "outerHTML" | "srcdoc") => {
                 self.unknown(Reach::Html, name, Unclear::Text, it.right.span(), it.span);
             }
             name @ ("src" | "srcset" | "poster") => self.addresses(name, &it.right, it.span),
-            "cssText" if !self.is_known(&it.right, 0) => self.style(&it.right, it.span),
-            name if PICTURES.contains(&name)
-                && (self.may_be_live(&target.object, false)
-                    || self.slice(target.object.span()).ends_with("style"))
-                && !self.is_known(&it.right, 0) =>
-            {
+            "cssText" => self.style(&it.right, it.span),
+            // `node.style = text` is the same as its `cssText`.
+            name if self.is_css(name) && self.is_styled(&target.object, 0) => {
                 self.style(&it.right, it.span);
             }
             // The one of a window that is known is read in `used`.
@@ -1853,6 +2005,16 @@ impl<'a> Reader<'_, 'a> {
                 }
                 Some(JSXAttributeValue::ExpressionContainer(value)) => {
                     if let Some(value) = value.expression.as_expression() {
+                        let css = camel(&name);
+                        let element = is_element(&tag) && name != "content";
+                        // A component passes such a property on to a style.
+                        if PICTURES.contains(&css.as_str())
+                            || element && LOOSE.contains(&css.as_str())
+                            || tag == "style" && name == "children"
+                        {
+                            self.style(value, attribute.span);
+                            continue;
+                        }
                         self.property(&tag, &name, value, attribute.span);
                     }
                 }
@@ -1890,6 +2052,12 @@ impl<'a> Reader<'_, 'a> {
         if let Some(props) = self.record(it) {
             return self.properties(tag, props);
         }
+        // An address among the props of a component is told where they are written. A picture or a
+        // frame is there to load one, and always asks.
+        let rarely = !LOADERS.contains(&tag) || matches!(tag, "input" | "form" | "button");
+        if is_element(tag) && rarely && self.is_handed_on(it, true, 0) {
+            return;
+        }
         // An element that loads nothing can still get a text with other ones.
         if LOADERS.contains(&tag) || is_element(tag) && self.may_be_live(it, false) {
             let name = shown(tag, "properties");
@@ -1902,6 +2070,12 @@ impl<'a> Reader<'_, 'a> {
         let text = name == "dangerouslySetInnerHTML" || name.eq_ignore_ascii_case("srcdoc");
         if text || tag == ANY && matches!(name, "innerHTML" | "outerHTML") {
             return self.unknown(Reach::Html, name, Unclear::Text, value.span(), at);
+        }
+        // The rest is read where it is declared.
+        if tag == ANY && (LOOSE.contains(&name) || name == "cssText")
+            || tag == "style" && name == "children"
+        {
+            return self.style(value, at);
         }
         if !is_loaded(tag, name) {
             return;
@@ -1980,6 +2154,13 @@ impl<'a> Reader<'_, 'a> {
     fn resolve(&self, it: &Expression<'a>, depth: usize, all: &mut Vec<Address>) {
         if depth > DEPTH {
             return all.push(Address::Unknown);
+        }
+        let texts = self.texts(it, depth);
+        if !texts.iter().any(|text| text.contains([HOLE, NUMBER])) {
+            let some = texts
+                .iter()
+                .filter(|text| !text.is_empty() && *text != FILE);
+            return all.extend(some.map(|text| address_of(text, true)));
         }
         let Fold { text, complete } = self.fold(it, depth);
         if complete || !text.is_empty() {
@@ -2211,7 +2392,7 @@ impl<'a> Reader<'_, 'a> {
             | AstKind::TSLiteralType(_) => return,
             // Told as a whole.
             AstKind::BinaryExpression(outer) if outer.operator == BinaryOperator::Addition => {
-                return self.css(&value, it.span, it.span);
+                return;
             }
             _ => value,
         };
@@ -2220,7 +2401,10 @@ impl<'a> Reader<'_, 'a> {
     }
 
     /// A text that is put together.
-    fn composed(&mut self, id: NodeId, span: Span) {
+    fn composed(&mut self, id: NodeId, span: Span, texts: &[String]) {
+        for text in texts {
+            self.css(text, span, span);
+        }
         let nodes = self.semantic.nodes();
         if let AstKind::BinaryExpression(outer) = nodes.parent_kind(id)
             && outer.operator == BinaryOperator::Addition
@@ -2326,6 +2510,24 @@ impl<'a> Reader<'_, 'a> {
     }
 }
 
+/// `background-image` as `backgroundImage`. Names of properties of one's own stay.
+fn camel(name: &str) -> String {
+    if name.starts_with("--") || !name.contains('-') {
+        return name.to_owned();
+    }
+    let mut parts = name.trim_start_matches("-").split('-');
+    let mut all = parts.next().unwrap_or_default().to_owned();
+    if name.starts_with('-') {
+        all = all.replacen("webkit", "Webkit", 1);
+    }
+    for part in parts {
+        let mut chars = part.chars();
+        all.extend(chars.next().map(|c| c.to_ascii_uppercase()));
+        all.extend(chars);
+    }
+    all
+}
+
 /// How a tag is written, or its property if nobody can tell the tag.
 fn shown(tag: &str, name: &str) -> String {
     if tag.is_empty() || tag == ANY {
@@ -2397,11 +2599,8 @@ fn is_wrapper(kind: &AstKind) -> bool {
 fn is_loaded(tag: &str, name: &str) -> bool {
     let name = name.to_ascii_lowercase();
     if tag == ANY {
-        return LOADED.contains(&name.as_str())
-            || matches!(
-                name.as_str(),
-                "data" | "href" | "xlink:href" | "location" | "csstext" | "background"
-            );
+        return LOADED.contains(&name.as_str()) && name != "background"
+            || matches!(name.as_str(), "data" | "href" | "xlink:href" | "location");
     }
     let is_component = tag.contains('.') || tag.starts_with(|c: char| c.is_ascii_uppercase());
     match name.as_str() {

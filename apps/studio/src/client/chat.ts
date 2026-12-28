@@ -52,11 +52,13 @@ export type Attachment = { data: string } | { name: string };
 /** Something in the file that has a better place. See `state/tidy.ts`. */
 export type TidyItem = {
   kind: string;
-  /** Each as `n1 Stack`, in the version that the page shows. */
+  /** Each as `n1 Text “Lin Park”`, in the version that the page shows. */
   layers: string[];
   property: string;
   has: string;
   to?: string;
+  /** What `to` is in the screen now, such as `16`. */
+  worth?: string;
   /** Whether the screen looks the same afterwards, and otherwise what is different. */
   look: "exact" | "changes" | "unsure";
   by?: string;

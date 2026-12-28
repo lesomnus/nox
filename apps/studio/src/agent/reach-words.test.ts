@@ -46,6 +46,11 @@ test("does not claim more than a reading of the code can tell", () => {
   expect(wordsFor(worker)).toBe(
     "Runs code that this list cannot read, with Worker",
   );
+  const file = some({ kind: "code", name: "URL.createObjectURL" });
+  expect(wordsFor(file)).toBe("Makes a file in the browser");
+  expect(wordsFor({ ...file, unclear: "elsewhere" })).toBe(
+    "Runs code that this list cannot read, with URL.createObjectURL",
+  );
   expect(permissionFor(worker)).toContain("cannot read (Worker)");
   expect(certaintyOf({ mode: "open", hosts: [] })).toMatch(
     /not a guarantee\. To block the network, set frameNetwork/,

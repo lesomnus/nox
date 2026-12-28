@@ -486,8 +486,10 @@ async fn code_of_an_ai_session_runs_only_after_the_approver_said_yes() {
 
 #[tokio::test]
 async fn taking_a_step_back_runs_no_code_that_nobody_allowed() {
-    let it = delegated(ExecutionPolicy::Ask, json!({ "request": "All of it" })).await;
+    let more = json!({ "request": "All of it", "context": "What was found" });
+    let it = delegated(ExecutionPolicy::Ask, more).await;
     assert_eq!(it.view().await["request"], "All of it");
+    assert_eq!(it.view().await["context"], "What was found");
     let gap = |value: u32| json!([{ "type": "set", "id": "n0", "name": "gap", "value": value }]);
     let (_, coded) = it.batch(&it.file, follow()).await;
     let (_, _) = it.batch(&coded, gap(16)).await;
