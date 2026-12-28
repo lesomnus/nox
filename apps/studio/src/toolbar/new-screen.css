@@ -111,3 +111,19 @@
 .new-screen button {
   font-size: 13px;
 }
+.new-screen.setup-dialog {
+  width: min(620px, calc(100vw - 32px));
+}
+.setup-dialog p {
+  margin: 0;
+  font-size: 13px;
+}
+.setup-dialog pre {
+  max-height: 260px;
+  margin: 0;
+  padding: 10px 12px;
+  overflow: auto;
+  border-radius: 6px;
+  background: var(--ui-hover);
+  font: 12px/18px var(--ui-font-mono);
+}

@@ -78,6 +78,10 @@ export type RowHandlers = {
   release(): void;
   /** Show it while designing, or stop that. */
   expose(id: string): void;
+  /** Let clicks on the canvas through, or stop that. */
+  lock(id: string): void;
+  /** Leave it out of the canvas, or stop that. */
+  hide(id: string): void;
   rename(id: string): void;
   /** Without a name, everything stays. */
   renamed(id: string, name?: string): void;
@@ -103,6 +107,10 @@ type RowProps = Looks & {
   renaming: boolean;
   /** Whether it is shown while designing, if it is something that opens. */
   exposed?: boolean;
+  /** Clicks go through it, and the canvas leaves it out. `around` is about a layer around it. */
+  held: "" | "own" | "around";
+  hidden: "" | "own" | "around";
+  design: boolean;
   /** What the agent did to it. */
   mark?: Mark;
   others: Other[];
@@ -158,6 +166,40 @@ function NameInput({
   );
 }
 
+/** A button that shows once the pointer or the keyboard is on the row, and stays while it is on. */
+function Switch({
+  on,
+  label,
+  title,
+  icon,
+  press,
+}: {
+  on: "" | "own" | "around";
+  label: string;
+  title: string;
+  icon: string;
+  press: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      tabIndex={-1}
+      className="layer-open layer-switch"
+      data-on={on || undefined}
+      aria-pressed={on === "own"}
+      aria-label={label}
+      title={title}
+      onClick={(e) => {
+        e.stopPropagation();
+        press();
+      }}
+      onDoubleClick={(e) => e.stopPropagation()}
+    >
+      <Glyph name={icon} size={12} />
+    </button>
+  );
+}
+
 export const Row = memo(
   function Row({
     id,
@@ -180,6 +222,9 @@ export const Row = memo(
     draggable,
     renaming,
     exposed,
+    held,
+    hidden,
+    design,
     mark,
     others,
     drop,
@@ -196,6 +241,7 @@ export const Row = memo(
           data-moving={moving}
           data-hovered={hovered}
           data-nest={nest}
+          data-out={!!hidden || undefined}
           aria-level={depth + 1}
           aria-selected={selected}
           aria-expanded={parent ? open : undefined}
@@ -267,25 +313,57 @@ export const Row = memo(
               aria-label={code}
               title={code}
             >
-              <Glyph name={repeated ? "repeat" : "lock"} size={12} />
+              <Glyph name={repeated ? "repeat" : "code"} size={12} />
             </span>
           )}
-          {exposed !== undefined && (
-            <button
-              type="button"
-              tabIndex={-1}
-              className="layer-open"
-              aria-pressed={exposed}
-              aria-label={`Show ${name} while designing`}
-              title="Show while designing. This does not change the file."
-              onClick={(e) => {
-                e.stopPropagation();
-                handlers.expose(id);
-              }}
-              onDoubleClick={(e) => e.stopPropagation()}
-            >
-              <Glyph name={exposed ? "eye" : "eyeOff"} size={14} />
-            </button>
+          {!renaming && (design || exposed !== undefined) && (
+            <span className="layer-buttons">
+              {design && (
+                <Switch
+                  on={held}
+                  label={held === "own" ? `Unlock ${name}` : `Lock ${name}`}
+                  title={
+                    held === "around"
+                      ? "A layer around it is locked."
+                      : "Clicks on the canvas go through a locked layer. This does not change the file."
+                  }
+                  icon={held ? "lock" : "unlock"}
+                  press={() => handlers.lock(id)}
+                />
+              )}
+              {design && !(exposed !== undefined && !hidden) && (
+                <Switch
+                  on={hidden}
+                  label={
+                    hidden === "own" ? `Stop hiding ${name}` : `Hide ${name}`
+                  }
+                  title={
+                    hidden === "around"
+                      ? "A layer around it is hidden."
+                      : "Hide while designing. This does not change the file."
+                  }
+                  icon={hidden ? "eyeOff" : "eye"}
+                  press={() => handlers.hide(id)}
+                />
+              )}
+              {exposed !== undefined && !hidden && (
+                <button
+                  type="button"
+                  tabIndex={-1}
+                  className="layer-open"
+                  aria-pressed={exposed}
+                  aria-label={`Show ${name} while designing`}
+                  title="Show while designing. This does not change the file."
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    handlers.expose(id);
+                  }}
+                  onDoubleClick={(e) => e.stopPropagation()}
+                >
+                  <Glyph name={exposed ? "eye" : "eyeOff"} size={14} />
+                </button>
+              )}
+            </span>
           )}
           {others.map((other) => (
             <span

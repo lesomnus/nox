@@ -3,6 +3,7 @@ import { SegmentedControl, ToggleButton } from "@lesomnus/nox";
 import type { Layer } from "../../../../tooling/catalog";
 import { fieldOf } from "../canvas/edits";
 import { Glyph } from "../icons";
+import { alignments } from "../state/align";
 import { isStyled } from "../state/padding";
 import { setProps } from "../state/store";
 import { isMixed } from "./merge";
@@ -121,7 +122,8 @@ export const AutoLayout = memo(function AutoLayout({
                 role="radio"
                 aria-checked={index === active}
                 aria-label={`Align ${down[y]} ${across[x]}`}
-                title={`Align ${down[y]} ${across[x]}`}
+                // The same with the keyboard, when everything in it is selected.
+                title={`Align ${down[y]} ${across[x]} (${keysFor("y", y)}, ${keysFor("x", x)} with all of its children selected)`}
                 tabIndex={index === Math.max(0, active) ? 0 : -1}
                 data-near={
                   // Stretch and space-between only fix one of the two axes.
@@ -169,6 +171,10 @@ export const AutoLayout = memo(function AutoLayout({
     </>
   );
 }, sameLayout);
+const keysFor = (axis: "x" | "y", place: number) =>
+  alignments
+    .find((a) => a.axis === axis && a.to === ends[place])!
+    .keys.join("+");
 const bars = (x: number, y: number, row: boolean): CSSProperties => ({
   flexDirection: row ? "row" : "column",
   alignItems: ends[row ? y : x],

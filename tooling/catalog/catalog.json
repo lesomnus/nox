@@ -3850,6 +3850,18 @@
               "space-evenly"
             ]
           },
+          "justifyItems": {
+            "kind": "choice",
+            "options": [
+              "stretch",
+              "start",
+              "center",
+              "end",
+              "flex-start",
+              "flex-end",
+              "baseline"
+            ]
+          },
           "gridTemplateColumns": { "kind": "text" },
           "gap": { "kind": "number", "unit": "px", "css": true, "values": 2 },
           "rowGap": {
@@ -3882,6 +3894,32 @@
           "maxHeight": { "kind": "number", "unit": "px", "css": true },
           "flexGrow": { "kind": "number", "unit": "ratio" },
           "flexShrink": { "kind": "number", "unit": "ratio" },
+          "alignSelf": {
+            "kind": "choice",
+            "options": [
+              "auto",
+              "stretch",
+              "start",
+              "center",
+              "end",
+              "flex-start",
+              "flex-end",
+              "baseline"
+            ]
+          },
+          "justifySelf": {
+            "kind": "choice",
+            "options": [
+              "auto",
+              "stretch",
+              "start",
+              "center",
+              "end",
+              "flex-start",
+              "flex-end",
+              "baseline"
+            ]
+          },
           "padding": {
             "kind": "number",
             "unit": "px",

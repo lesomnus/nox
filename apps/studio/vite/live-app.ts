@@ -1,3 +1,4 @@
+import { readFile } from "node:fs/promises";
 import { dirname, join, relative, resolve } from "node:path";
 import { Worker } from "node:worker_threads";
 import type { ViteDevServer } from "vite";
@@ -12,17 +13,20 @@ import {
 } from "./components";
 import { formatFiles, isFormatFile, readFormats } from "./format";
 import { aboutTailwind, tailwindOf } from "./tailwind-setting";
+import { importsNox, usesNox } from "./uses-nox";
 import type { Log } from "./edit-server";
 import type { Checked, TypeProblem } from "./type-check";
 
 export type AppOptions = {
-  screen: string;
+  screen?: string;
   request: Request;
   /** The screens there are now. */
   screens: () => string[];
   /** For answers that take long to find, and the catalog of the edit server. */
   directory: string;
   nox?: Pick<AppInfo, "catalog" | "notices">;
+  /** Whether to find out if the app uses Nox at all. */
+  asksForNox?: boolean;
   /** Whether to write classes if the app has Tailwind. See `wantsTailwind`. */
   tailwind?: boolean;
 };
@@ -32,7 +36,7 @@ const formatsOf = (
   opened: Iterable<string>,
 ) =>
   readFormats(root, [
-    screen,
+    ...(screen ? [screen] : []),
     ...[...screens(), ...opened].map((file) => resolve(root, file)),
   ]);
 
@@ -84,10 +88,11 @@ export class LiveApp {
   static async open(options: AppOptions) {
     const { request, directory, nox, screen } = options;
     const { root, viteAlias } = request;
-    const [kept, version, { format, notices }] = await Promise.all([
+    const [kept, version, { format, notices }, has] = await Promise.all([
       readFound(directory, request),
       tailwindOf(root),
       formatsOf(options, []),
+      !options.asksForNox || usesNox(root),
     ]);
     const { tailwind, writes, notice, hint } = aboutTailwind(
       version,
@@ -106,6 +111,7 @@ export class LiveApp {
       hint,
       format,
       notices: [...own, ...(kept?.found.notices ?? []), ...notices],
+      ...(!has && { withoutNox: true }),
       ...(!kept?.fresh && { reading: true }),
     };
     const app = new LiveApp(options, info, writes);
@@ -140,6 +146,7 @@ export class LiveApp {
       if (this.writesClasses && file.endsWith(".css")) void this.retheme();
       // What Studio serves of itself changes only while somebody works on it.
       if (relative(this.options.request.root, given).startsWith("..")) return;
+      if (this.options.asksForNox) void this.lookForNox(event, given);
       if (added ? !/\.[cm]?[jt]sx?$/.test(file) : !this.watched.has(file))
         return;
       this.moved ||= added || SETTINGS.test(file);
@@ -206,6 +213,21 @@ export class LiveApp {
       format,
       notices: [...others, ...notices],
     }).catch((e: Error) => this.log.error(e.message));
+  }
+
+  /** The first file that imports Nox makes the app one that uses it, and the last one ends that. */
+  private async lookForNox(event: string, file: string) {
+    const { root } = this.options.request;
+    const has =
+      event !== "unlink" &&
+      importsNox(await readFile(file, "utf8").catch(() => ""));
+    if (has === !this.info.withoutNox) return;
+    const next = has || (await usesNox(root));
+    if (this.closed || next === !this.info.withoutNox) return;
+    const { withoutNox: _, ...rest } = this.info;
+    await this.replace({ ...rest, ...(!next && { withoutNox: true }) }).catch(
+      (e: Error) => this.log.error(e.message),
+    );
   }
 
   private async retheme() {

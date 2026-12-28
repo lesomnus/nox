@@ -36,7 +36,7 @@ import {
   wrapCommands,
   type Place,
 } from "./arrange";
-import { ownItem } from "./app";
+import { ownItem, usesNox } from "./app";
 import { itemize, summarize } from "./summary";
 import { isRun, keepEdges } from "./runs";
 import {
@@ -233,6 +233,7 @@ export type StudioState = Focus & {
     | "insert"
     | "open"
     | "new"
+    | "setup"
     | "component"
     | "property"
     | "actions"
@@ -1594,8 +1595,10 @@ export type RunOptions = {
   create?: { path: string; source: string };
 };
 
-/** How long the canvas may take to show what an edit selects. It never does if the app throws. */
-const ARRIVAL_MS = 3000;
+/** How long the canvas may take to show what an edit selects. */
+const ARRIVAL_MS = 10_000;
+/** The same once the app is known to have a problem, because it may never do then. */
+const BROKEN_MS = 3000;
 /** Ends when the canvas shows what the last edit selects. */
 let arriving: Promise<void> | undefined;
 /** Actions that wait for that, the last one at the end. */
@@ -1639,11 +1642,14 @@ export function onSelection(action: () => unknown) {
 }
 /** Ends when the canvas shows this version, or a selection made by hand makes that pointless. */
 async function shownOnCanvas(revision: string, picked: number) {
-  const end = Date.now() + ARRIVAL_MS;
+  const start = Date.now();
+  const inTime = () =>
+    Date.now() - start <
+    (session.getState().diagnostics.length ? BROKEN_MS : ARRIVAL_MS);
   const shows = () =>
     state.model.revision === revision ||
     session.getState().revision !== revision;
-  while (!shows() && picked === picks && Date.now() < end)
+  while (!shows() && picked === picks && inTime())
     await new Promise((resolve) => setTimeout(resolve, 10));
 }
 /** Wait for an edit and keep the selection, which moves to something else with `follow`. */
@@ -1883,6 +1889,8 @@ export function undoAnyway() {
   const agreed = { force: true, changed: anyway.changed };
   return finish(session[anyway.op](entry, agreed), here());
 }
+/** Makes the edits that were refused because their file is read-only. */
+export const saveAnyway = () => session.overwrite();
 /** Undoes a step whose new file was changed since, once somebody said what becomes of that. */
 export async function undoChanged(changed: "bring_back" | "keep") {
   const { entry: id } = state.edit.error?.changed ?? {};
@@ -2391,8 +2399,8 @@ export function wayAround(layer: Layer | undefined): Way | undefined {
   // One that shows something is the whole component, and takes others next to it in a container.
   if (by === "root" && !layer.scoped)
     return {
-      label: "Wrap in a Stack",
-      run: () => void wrapLayers([layer.id], "Stack"),
+      label: usesNox() ? "Wrap in a Stack" : "Wrap in a div",
+      run: () => void wrapLayers([layer.id], usesNox() ? "Stack" : "div"),
     };
 }
 const explainFixed = (layer: Layer | undefined) =>

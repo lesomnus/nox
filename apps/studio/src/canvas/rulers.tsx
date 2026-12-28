@@ -2,6 +2,7 @@ import { memo, useEffect, useRef, useState } from "react";
 import { useStudio } from "../state/store";
 import { dom, frameStarts, nodeOf, useGeometry } from "./dom";
 import { say, useFollow } from "./follow";
+import { RulerGuides, useGuideDrag } from "./ruler-guides";
 import { selectionRect } from "./view";
 
 const SIZE = 20;
@@ -72,7 +73,14 @@ const Labels = memo(function Labels(scale: Scale) {
 
 type Range = { from: number; to: number };
 /** `mark` is what the ruler marks now. It moves with a drag, without React. */
-function Ruler({ mark, ...scale }: Scale & { mark: () => Range | undefined }) {
+function Ruler({
+  mark,
+  pull,
+  ...scale
+}: Scale & {
+  mark: () => Range | undefined;
+  pull: ReturnType<typeof useGuideDrag>["start"];
+}) {
   const { axis, origin, zoom, length } = scale;
   const x = axis === "x";
   const root = useRef<SVGSVGElement>(null);
@@ -115,6 +123,12 @@ function Ruler({ mark, ...scale }: Scale & { mark: () => Range | undefined }) {
       data-axis={axis}
       width={x ? length : SIZE}
       height={x ? SIZE : length}
+      onPointerDown={(e) => {
+        if (e.button !== 0) return;
+        e.stopPropagation();
+        // A line lies along the ruler that it comes from.
+        pull(e, x ? "y" : "x");
+      }}
     >
       <rect width="100%" height="100%" />
       <rect
@@ -156,15 +170,23 @@ export const Rulers = memo(function Rulers() {
       ? selection.map((id) => nodeOf(id, selection.length > 1 ? 0 : instance))
       : [],
   );
+  const { moving, start: pull } = useGuideDrag(SIZE);
   if (!shown) return null;
   const start = frameStarts(frames)[frame] ?? 0;
   return (
     <div className="rulers" aria-hidden="true">
+      <RulerGuides
+        origin={{ x: x + start * zoom, y }}
+        zoom={zoom}
+        moving={moving}
+        start={pull}
+      />
       <Ruler
         axis="x"
         origin={x + start * zoom}
         zoom={zoom}
         length={size.width}
+        pull={pull}
         mark={() => {
           const box = selectionRect();
           return box && { from: box.x - start, to: box.x + box.width - start };
@@ -175,6 +197,7 @@ export const Rulers = memo(function Rulers() {
         origin={y}
         zoom={zoom}
         length={size.height}
+        pull={pull}
         mark={() => {
           const box = selectionRect();
           return box && { from: box.y, to: box.y + box.height };

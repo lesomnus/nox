@@ -1492,17 +1492,23 @@ export function inspect(
       const { parent } = node;
       const run = runOf(node, last);
       const item = paletteItem(name);
-      if (!item || !containers.includes(item.component)) throw unavailable();
+      // An element of HTML that begins empty.
+      const html = item ? undefined : htmlInfo(name);
+      if (item ? !containers.includes(item.component) : !html?.container)
+        throw unavailable();
+      const component = item?.component ?? name;
       allow(
         run.flatMap((n) => byElement.get(n)?.layer ?? []).map(placed),
-        holding(item.component),
+        holding(component),
       );
-      allow([{ name: item.component }], (node) => problemAt(info, node));
-      const { tags, changes } = named([item.component], node);
-      let snippet = item.snippet(tags[0]);
+      allow([{ name: component }], (node) => problemAt(info, node));
+      const { tags, changes } = item
+        ? named([item.component], node)
+        : { tags: [name], changes: [] };
+      let snippet = item?.snippet(tags[0]) ?? html?.template ?? "";
       if (text !== undefined) {
         const given = readSnippet(text);
-        if (given.roots.join() !== item.component)
+        if (given.roots.join() !== component)
           throw new EditError(
             "invalid_snippet",
             "Only Nox components with fixed properties can be pasted.",
@@ -1665,14 +1671,29 @@ export function inspect(
       if (name === "children") return exposeChildren(id, as, scope);
       checkProp(as);
       const info = property(id, name, scope);
-      const { node, tag, field, attr, layer, specs } = info;
+      const { node, tag, field, attr, layer, spec, specs } = info;
       // It belongs to the layer in Studio, and means nothing to the app.
       if (name === "data-nox-name") throw refuse("locked_property");
-      const value = field?.value;
+      const set = field?.value;
       const isText = isContent(name) && !specs.has(name);
-      const where = isText ? soleText(node) : attr;
-      if (value === undefined || !where || (isText && name !== "content"))
+      const place: Range | undefined = isText
+        ? soleText(node)
+        : attr && { start: attr.getStart(ast), end: attr.end };
+      if (isText && (!place || name !== "content" || set === undefined))
         throw refuse("invalid_path");
+      if (place && set === undefined)
+        throw new EditError(
+          "needs_scope",
+          `Only a text, a number, a choice or a switch can become a property, and ${name} has several parts. Add the property in the source.`,
+        );
+      // Without a value, the property hands on what a use gives it, and otherwise nothing changes.
+      if (!place && spec.required)
+        throw new EditError(
+          "needs_scope",
+          `This component needs ${name} and does not have it. Set it first.`,
+        );
+      const value = set ?? spec.default;
+      const literal = value === undefined ? undefined : printLiteral(value);
       const owner = ownerAround(node);
       if (node.pos < owner.fn.body!.pos) throw refuse("locked_property");
       let type = word("string");
@@ -1697,18 +1718,19 @@ export function inspect(
       }
       const prop: Prop = {
         ...{ name: as, type, tall: false },
-        value: () => printLiteral(value),
+        ...(literal !== undefined && { value: () => literal }),
       };
-      const range = isText
-        ? (where as Range)
-        : { start: attr!.getStart(ast), end: attr!.end };
       const added = addProp(ast, owner, prop, style);
-      const given = added.value
-        ? `${added.value} ?? ${printLiteral(value)}`
-        : as;
+      const given = [
+        added.value ?? as,
+        ...(added.value && literal !== undefined ? [literal] : []),
+      ].join(" ?? ");
       const text = isText ? `{${given}}` : `${name}={${given}}`;
+      const own = place
+        ? { ...place, text }
+        : addText(source, tag, name, text, [...specs.keys()]);
       return {
-        ...applyChanges(source, withProp(added, { ...range, text })),
+        ...applyChanges(source, withProp(added, own)),
         touched: [node.getStart(ast), ...startsIn(added.deeper)],
       };
     },

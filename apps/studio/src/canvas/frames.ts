@@ -1,3 +1,4 @@
+import { askAround } from "../state/around";
 import {
   knownVersion,
   latestVersion,
@@ -31,13 +32,37 @@ function adopt(link: FrameLink, version: ScreenVersion | undefined) {
   if (link.index !== getState().frame) return;
   const { revision, shows, rendered: works } = link.mirror!.snapshot;
   if (revision) showsExport(shows === undefined ? undefined : String(shows));
-  if (version && revision !== getState().model.revision) showScreen(version);
+  const { model } = getState();
+  const late = ahead?.past.includes(revision) && revision !== latestVersion();
+  // It draws what it began to load, and hears of the version that is shown in a moment.
+  if (late && ahead && ahead.revision === model.revision) {
+    ahead.until ??= Date.now() + CATCH_UP_MS;
+    const rest = ahead.until - Date.now();
+    if (rest > 0) return void setTimeout(adoptActive, rest);
+  }
+  ahead = undefined;
+  if (version && revision !== model.revision) showScreen(version);
+  // One that fails may miss what is around it in the app.
+  if (revision) askAround(getState().model.file);
   if (!works) return void rendered.delete(link);
   if (rendered.get(link) === revision) return;
   rendered.set(link, revision);
   getSession().renderSucceeded(revision);
 }
 const versions = new WeakMap<FrameLink, ScreenVersion>();
+const CATCH_UP_MS = 10_000;
+/**
+ * The version that Studio went on with before the frame had drawn anything. A frame that draws
+ * another one first, and does not get there in time, counts as it is.
+ */
+let ahead:
+  | {
+      revision: string;
+      /** What Studio showed before, which the frame can still draw. */
+      past: readonly string[];
+      until?: number;
+    }
+  | undefined;
 /** Whether the frame that is being edited has any layer of the screen in it. */
 export const drawsScreen = () =>
   !!dom.link?.mirror?.nodes.some((node) => node.id);
@@ -50,7 +75,10 @@ export function followFile() {
   const { model } = getState();
   const version = knownVersion(latestVersion());
   if (version?.model.file !== model.file) return;
-  if (version.model.revision !== model.revision) showScreen(version);
+  const { revision } = version.model;
+  if (revision === model.revision) return;
+  ahead = { revision, past: [...(ahead?.past ?? []), model.revision] };
+  showScreen(version);
 }
 /** The frame that is being edited changed, and may show another version than the last one. */
 export function adoptActive() {
@@ -69,6 +97,7 @@ export function screenSettles() {
 /** Every frame goes on with another screen. */
 export function resetFrames() {
   came = Date.now();
+  ahead = undefined;
   closeSpare();
   for (const link of dom.links) {
     if (!link) continue;
@@ -188,6 +217,11 @@ export const linkEvents: LinkEvents = {
   },
   moved,
   failed(link, revision, message) {
+    if (ahead && drawsScreen()) {
+      // It will not get any further, so what it shows counts.
+      ahead = undefined;
+      adoptActive();
+    }
     rendered.delete(link);
     followFile();
     const session = getSession();

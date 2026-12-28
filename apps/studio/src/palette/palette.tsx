@@ -18,14 +18,14 @@ import {
   nameOfLayer,
 } from "../state/store";
 import { homeless } from "../state/nesting";
-import { useApp } from "../state/app";
-import { items, search } from "./components";
+import { useApp, usesNox } from "../state/app";
+import { isOfNox, items, NEEDS_NOX, search } from "./components";
 import "./palette.css";
 
 /** Components to drag onto the canvas or the layer tree. */
 export function Palette() {
   const [query, setQuery] = useState("");
-  const target = useStudio(() => insertTarget("Text"));
+  const target = useStudio(() => insertTarget(usesNox() ? "Text" : "p"));
   const layers = useStudio((s) => s.model.layers);
   const locked = useStudio(lockedBy);
   const app = useApp();
@@ -42,6 +42,8 @@ export function Palette() {
       ),
     [layers, app],
   );
+  // Said once, above the first of them.
+  const needy = app.withoutNox && found.find(isOfNox)?.category;
   return (
     <div className="palette">
       <FindBar className="panel-search">
@@ -80,6 +82,11 @@ export function Palette() {
         )}
         {groups.map((group) => (
           <section key={group} className="palette-group" aria-label={group}>
+            {group === needy && (
+              <p className="palette-hint" role="note">
+                {NEEDS_NOX}
+              </p>
+            )}
             <h3>{group}</h3>
             <div>
               {found

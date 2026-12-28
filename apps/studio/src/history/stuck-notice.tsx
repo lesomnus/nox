@@ -25,10 +25,10 @@ export function StuckNotice() {
               : `Nothing more to ${op} in this file`}
         </strong>
         <p>
-          {gone
-            ? `${files.join(", ")} was saved outside Studio since.`
-            : lost
-              ? `${files.join(", ")} was deleted since.`
+          {lost
+            ? `${files.join(", ")} was deleted since.`
+            : gone
+              ? `${files.join(", ")} was saved outside Studio since.`
               : `The next step is “${entry.summary}” in ${files.join(", ")}.`}
         </p>
         {!gone && !lost && (

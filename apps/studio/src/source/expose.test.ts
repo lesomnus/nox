@@ -155,7 +155,9 @@ function find(text: string, id: string) {
 const targets = [
   ["text", "content", "label"],
   ["text", "weight", "weight"],
+  ["text", "size", "textSize"],
   ["button", "variant", "look"],
+  ["button", "loading", "isLoading"],
   ["button", "disabled", "isDisabled"],
   ["line", "title", "title"],
   ["line", "tabIndex", "order"],
@@ -212,8 +214,15 @@ describe("a value of an element that becomes a property", () => {
     for (const [index, [name, screen]] of Object.entries(screens).entries()) {
       const own = settings[index % settings.length];
       const source = await pretty(sourceOf(screen), own);
-      for (const { id, scope, fields } of inspect(source).model.layers)
-        for (const field of ["children", ...fields.map((f) => f.name)]) {
+      const { layers } = inspect(source).model;
+      for (const [nth, { id, scope, fields }] of layers.entries()) {
+        const isSet = (f: (typeof fields)[number]) =>
+          f.value !== undefined || f.locked !== undefined;
+        // Every property that is not set would take minutes. One of each layer is enough here.
+        const unset = fields.filter((f) => !isSet(f));
+        const one = unset[nth % unset.length];
+        const some = fields.filter((f) => isSet(f) || f === one);
+        for (const field of ["children", ...some.map((f) => f.name)]) {
           const as = field === "children" ? field : "given";
           const commands = [
             { type: "expose" as const, id, scope, name: field, as },
@@ -237,6 +246,7 @@ describe("a value of an element that becomes a property", () => {
           )
             wrong.push(`${key} is not pretty\n${next}`);
         }
+      }
     }
     wrong.push(...problems(files, 0, true));
     if (process.env.LOG)
@@ -248,6 +258,7 @@ describe("a value of an element that becomes a property", () => {
   it("compiles for every property of Nox", () => {
     const files: Record<string, string> = {};
     const refused = new Set<string>();
+    const unsaid = new Set<string>();
     const done = new Set<string>();
     const add = (text: string, id: string, name: string, as: string) => {
       const next = applyBatch(text, [{ type: "expose", id, name, as }]).source;
@@ -286,6 +297,14 @@ describe("a value of an element that becomes a property", () => {
           } catch {
             refused.add(`${layer.name}.${name}`);
           }
+          // The same for one that nobody has set.
+          if (spec.required) continue;
+          const bare = applyBatch(text, [{ type: "unset", id, name }]).source;
+          try {
+            add(bare, id, name, "unsaid");
+          } catch {
+            unsaid.add(`${layer.name}.${name}`);
+          }
         }
         if (layer.container && jsx.includes("</"))
           try {
@@ -295,7 +314,8 @@ describe("a value of an element that becomes a property", () => {
           }
       }
     }
-    expect(Object.keys(files).length).toBeGreaterThan(300);
+    expect(Object.keys(files).length).toBeGreaterThan(600);
+    expect([...unsaid].sort()).toEqual([...refused].sort());
     expect(
       [...refused].filter((name) => !name.endsWith(".data-nox-name")).sort(),
     ).toEqual([

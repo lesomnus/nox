@@ -34,7 +34,7 @@ export default defineConfig({
 | -------------- | ------------------------------------------------------------------------------------------------------------------------- |
 | `root`         | Only files below it can be opened. Default: the directory of the configuration                                            |
 | `screens`      | Patterns for the menu of screens. Default: every TSX file                                                                 |
-| `screen`       | The screen to start with. `npx nox-studio <file>` does the same                                                           |
+| `screen`       | The screen to start with. Default: the first file that exports a component. `npx nox-studio <file>` does the same         |
 | `setup`        | The module described below                                                                                                |
 | `vite`         | Another Vite configuration, as a path or an object. `false` for none                                                      |
 | `port`         | Default: 6010, or the next free port. Also `--port`                                                                       |
@@ -46,7 +46,9 @@ export default defineConfig({
 
 With `same-origin` or `listed`, Studio asks when a screen tries to reach another host, and writes the hosts that you allow to `frameHosts`. **Network** in the bottom bar changes the mode. Both edit the configuration if its options are written out in a plain object, and show the lines to paste if not.
 
-The setup module runs in the browser, together with the screen. It gives screens what the app has around them: global styles, a session, a router, a theme and data.
+The setup module runs in the browser, together with the screen. It gives screens what the app has around them: global styles, a session, a router, a theme and data. Studio adds the styles and the theme of Nox if a file of the app imports `@lesomnus/nox`, and nothing otherwise.
+
+If there is no setup, Studio reads the module that `index.html` runs, such as `src/main.tsx`. When that imports a style sheet or wraps the app in a component that the screen does not get, Studio says so and offers to write the setup. It copies imports of style sheets, and only lists the components.
 
 ```tsx
 import { defineSetup } from "@lesomnus/nox-studio";

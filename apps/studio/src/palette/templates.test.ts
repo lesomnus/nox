@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { componentIn, fileNameFor } from "./templates";
+import { componentIn, fileNameFor, sourceOf, templatesFor } from "./templates";
 
 it.each([
   ["QA Settings", "qa-settings"],
@@ -14,4 +14,10 @@ it.each([
 });
 it("names the component after the file", () => {
   expect(componentIn("qa-settings.tsx")).toBe("QaSettings");
+});
+it("has templates without Nox for an app without it", () => {
+  for (const { jsx } of templatesFor(false)) {
+    expect(jsx).not.toMatch(/<[A-Z]/);
+    expect(sourceOf(jsx, "Page")).toMatch(/^export default function Page/);
+  }
 });
