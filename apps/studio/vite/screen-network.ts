@@ -19,6 +19,7 @@ import {
   linesFor,
   newConfig,
   variablesFor,
+  type ConfigEdit,
   type NetworkEdit,
 } from "./network-edit";
 import { isOwnPage } from "./proxy";
@@ -59,6 +60,8 @@ export class ScreenNetwork {
   private last: Promise<unknown> = Promise.resolve();
   private stop = () => {};
   private tell: () => void = () => {};
+  /** Hears of every configuration that could be read, also about what else it says. */
+  heard: (config: StudioConfig) => void = () => {};
   private log: Log = { info: () => {}, error: () => {} };
   now: FrameNetwork;
 
@@ -85,6 +88,10 @@ export class ScreenNetwork {
     );
   }
 
+  /** The name of the configuration, also of one that is not there yet. */
+  get fileName() {
+    return basename(this.file ?? findConfig(this.directory) ?? `${NAME}.ts`);
+  }
   about(): AboutNetwork {
     return {
       network: this.now,
@@ -131,6 +138,7 @@ export class ScreenNetwork {
       this.file = file;
       this.settings = config;
       this.now = network;
+      this.heard(config);
       if (JSON.stringify(this.about()) === before) return;
       this.log.info(
         `Network of the screens: ${[network.mode, ...network.hosts].join(" ")}`,
@@ -173,12 +181,29 @@ export class ScreenNetwork {
       await this.load().catch(() => {});
     const hosts = listed?.(this.about().listedHosts);
     const edit: NetworkEdit = { mode: wanted, ...(hosts && { hosts }) };
-    const { file } = this;
-    if (!file) return this.create(edit, !!request.create);
+    return this.put(edit, !!request.create, () => {
+      const { mode, hosts } = this.now;
+      return (
+        mode === wanted && (edit.hosts ?? []).every((h) => hosts.includes(h))
+      );
+    });
+  }
+
+  /** Writes something else into the configuration. `holds` tells whether Studio took it over. */
+  configure(edit: ConfigEdit, agreed: boolean, holds: () => boolean) {
+    return this.next(() => this.put(edit, agreed, holds));
+  }
+  private async put(
+    edit: ConfigEdit,
+    agreed: boolean,
+    holds: () => boolean,
+  ): Promise<Exclude<NetworkAnswer, { state: "environment" }>> {
+    const file = this.file ?? findConfig(this.directory);
+    if (!file) return this.create(edit, agreed);
 
     const name = basename(file);
-    const paste = (why: string): NetworkAnswer => ({
-      state: "paste",
+    const paste = (why: string) => ({
+      state: "paste" as const,
       file: name,
       why,
       code: linesFor(edit),
@@ -196,13 +221,7 @@ export class ScreenNetwork {
     if ((await readFile(file, "utf8")) !== source)
       return paste("it was changed at the same time");
     if (text !== source) await writeFile(file, text);
-    const after = () => {
-      const { mode, hosts } = this.now;
-      return (
-        mode === wanted && (edit.hosts ?? []).every((h) => hosts.includes(h))
-      );
-    };
-    if (await this.load().then(after, () => false))
+    if (await this.load().then(holds, () => false))
       return { state: "changed", file: name };
     await writeFile(file, source);
     await this.load().catch(() => {});
@@ -210,9 +229,9 @@ export class ScreenNetwork {
   }
 
   private async create(
-    edit: NetworkEdit,
+    edit: ConfigEdit,
     agreed: boolean,
-  ): Promise<NetworkAnswer> {
+  ): Promise<Extract<NetworkAnswer, { state: "missing" | "changed" }>> {
     const { directory } = this;
     const name = `${NAME}.ts`;
     let typed = true;
@@ -292,7 +311,10 @@ function requestFrom(
 }
 
 /** Asks the edit server whether a session of a person sends this. The page has its key. */
-async function isPerson(req: IncomingMessage, server: Address | undefined) {
+export async function isPerson(
+  req: IncomingMessage,
+  server: Address | undefined,
+) {
   const key = req.headers["x-nox-session"];
   if (!server || typeof key !== "string" || !key) return false;
   try {

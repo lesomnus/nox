@@ -13,10 +13,30 @@ test("a layer is renamed from its whole row, the canvas and the menu", async ({
   page,
 }) => {
   const name = nameField(page);
-  // On the empty part of the row.
   const row = studio.layers().nth(5);
   const { width, height } = (await row.boundingBox())!;
-  await row.dblclick({ position: { x: width - 40, y: height / 2 } });
+  const lock = row.getByRole("button", { name: "Lock Box" });
+  const hide = row.getByRole("button", { name: "Hide Box" });
+  await page.locator(".viewport").hover();
+  await expect(lock).toBeHidden();
+  await expect(hide).toBeHidden();
+  // The end of the row, next to the buttons that come with the pointer.
+  await row.dblclick({ position: { x: width - 3, y: height / 2 } });
+  await expect(name).toBeFocused();
+  await page.keyboard.press("Escape");
+  // They are for themselves: the second click takes back what the first one did.
+  for (const button of [lock, hide]) {
+    await row.hover();
+    await button.dblclick();
+    await expect(button).toBeVisible();
+    await expect(name).toHaveCount(0);
+  }
+  // Together they leave nearly all of the row to its name.
+  const first = (await lock.boundingBox())!;
+  const start = (await row.boundingBox())!;
+  expect(start.x + width - first.x).toBeLessThanOrEqual(42);
+  // The empty part of the row.
+  await row.dblclick({ position: { x: width - 60, y: height / 2 } });
   await expect(name).toBeFocused();
   await page.keyboard.type("Profile card");
   await page.keyboard.press("Enter");
@@ -57,6 +77,72 @@ test("a layer is renamed from its whole row, the canvas and the menu", async ({
   await name.fill("Third");
   await name.press("Enter");
   await expect(row).toContainText("Third");
+});
+
+test.describe("in the narrowest panel", () => {
+  const depth = 8;
+  const deep = `import { Box, Stack, Text } from "@lesomnus/nox";
+export default function Deep({ gap = 8 }: { gap?: number }) {
+  return (
+    <Stack>
+      ${"<Box>".repeat(depth)}
+        <Stack gap={gap} data-nox-name="A name that is long">
+          <Text>Words that go on for a while</Text>
+        </Stack>
+      ${"</Box>".repeat(depth)}
+    </Stack>
+  );
+}
+`;
+  test.use({ source: deep });
+  test("the buttons of a layer are not cut", async ({ studio, page }) => {
+    const away = () => page.locator(".viewport").hover();
+    const edge = page.getByRole("separator", { name: "Resize left panel" });
+    const line = (await edge.boundingBox())!;
+    await page.mouse.move(line.x + 2, line.y + 300);
+    await page.mouse.down();
+    await page.mouse.move(60, line.y + 300, { steps: 4 });
+    await page.mouse.up();
+    await expect(edge).toHaveAttribute("aria-valuenow", "180");
+    const panel = (await page
+      .locator('.slot[data-slot="left"]')
+      .boundingBox())!;
+    // One that is locked, and others that are not.
+    // The arrow is in the middle of a row that is so deep.
+    const long = studio.layers().nth(depth + 1);
+    await long.locator(":scope > .glyph").click();
+    await expect(long).toHaveAttribute("aria-selected", "true");
+    await page.keyboard.press("Control+Shift+l");
+    for (const index of [1, depth + 1, depth + 2]) {
+      const row = studio.layers().nth(index);
+      await row.hover();
+      const buttons = row.locator(".layer-switch");
+      await expect(buttons).toHaveCount(2);
+      for (const button of await buttons.all()) {
+        const own = (await button.boundingBox())!;
+        expect(own.x + own.width).toBeLessThanOrEqual(panel.x + panel.width);
+        // Whoever points there gets the button, and not something above it.
+        await button.click({ trial: true });
+      }
+      await page.screenshot({
+        path: `/tmp/ad37-row-${index}.png`,
+        clip: { x: 0, y: 40, width: 260, height: 480 },
+      });
+    }
+    // What is above them keeps its buttons as well.
+    for (const name of ["New screen", "Hide left panel"]) {
+      const own = (await studio.button(name).first().boundingBox())!;
+      expect(own.x + own.width).toBeLessThanOrEqual(panel.x + panel.width);
+    }
+    // Without the pointer there is only what is on.
+    await studio.selectLayer(1);
+    await away();
+    await expect(page.locator(".layer-switch:visible")).toHaveCount(1);
+    await page.screenshot({
+      path: "/tmp/ad37-row-away.png",
+      clip: { x: 0, y: 40, width: 260, height: 480 },
+    });
+  });
 });
 
 for (const height of [640, 420])

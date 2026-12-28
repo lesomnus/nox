@@ -8,6 +8,12 @@ What comes after the last tag. Move it into the notes of the next version.
 - **Columns of sections** — A section group takes columns, the width where they stack and their order then, and `/` finds Section columns, Section column, Avatar and Page transition. The arrangement of an image that was called Avatar is Round image.
 - **Properties that take any names** — A property of your own component such as `Record<string, number>` gets members in the inspector. Type a name to add one.
 - **Marks for changes in other files** — A draft that changes something inside of a component, or a rule of a style sheet, has marks on the layers that look different by it. A click opens the component at the change, or shows the rule. What no layer can show is told in words.
+- **Copy and paste properties** — `Ctrl+Alt+C` copies how a layer looks and is laid out, and `Ctrl+Alt+V` gives that to every selected layer in one step, also on another screen. The status bar says what a layer has no property for.
+- **Align and distribute with the keyboard** — `Alt+A`, `H` and `D`, `Alt+W`, `V` and `S`, and `Alt+Shift+H` and `V`, as in Figma. Studio changes the alignment of the container, or of a single child, and never writes a position. Where a container cannot do it, the status bar says why.
+- **Guides from the rulers** — Drag a line out of a ruler, and edges that you drag stop at it. Guides stay in your browser, for each screen.
+- **Opacity with the number keys** — `5` is 50 %, `0` is 100 % and `2` `5` is 25 %, for everything that is selected.
+- **`alignSelf`, `justifySelf` and `justifyItems`** in the `style` of an element can be edited in the inspector.
+- **Lock and hide layers** — `Ctrl+Shift+L` lets clicks on the canvas go through a layer, and `Ctrl+Shift+H` leaves it out while you design. Both are in Layers and in the menu of a right click. They stay in your browser, and the file does not change.
 - The canvas brings the layer into view that a request changed, if it is a single one.
 - **Avatar and name** — An arrangement for the first cell of a members table. `/` finds it as "avatar" and "member".
 - **Ask before a screen reaches another host** — If `frameNetwork` is `same-origin` or `listed`, the first request that is blocked shows a notice with **Allow this host** and **Keep blocked**. Studio writes your answer to `nox-studio.config.ts`, or shows the lines to paste if the file computes its options. The frames follow without a restart. The default is still `open`.
@@ -15,10 +21,17 @@ What comes after the last tag. Move it into the notes of the next version.
 - **Checkbox field and Menu field** — Arrangements of a checkbox and of a menu with a label that everybody sees.
 - **New components go to the others** — "Create component…" puts the file in the folder that most components of your app are in, shows its path, and offers the folder of the screen too.
 - **Broken layouts are noticed** — After an edit, the assistant hears from the page if a word breaks in the middle, something is larger than the room around it, or something is cut off, without taking a picture.
+- **Create a setup file** — If `main.tsx` loads style sheets or wraps the app in components that the screens in Studio do not get, Studio says so once and lists it in Issues. **Create a setup file…** shows the file and the line of the configuration before it writes them. The style sheets are copied; the components are listed for you to decide on.
+- **Apps without Nox** — Studio groups in a plain `div`, starts a new screen with plain HTML, and lists the elements of HTML and your own components first. It says that the components of Nox need the package.
 
 ## Changed
 
-- To make a new component, the assistant asks for the whole file by itself, in one step.
+- To make a new component, the assistant asks for the whole file by itself, in one step. To give one a new property, it asks for that component in the same way.
+- The assistant can make a property of something that an element does not have yet, such as the weight of a text. Every use looks as before until one sets it.
+- If you go on in a conversation with another file open, the assistant is told which file the earlier messages were about.
+- The draft of another conversation stands above the messages, so that it does not hide the newest answer.
+- An arrow key that cannot move the selected layer says why.
+- In Layers, a layer that code decides something about is marked with `< >`. The lock is for layers that you lock.
 - A request for more permissions lists only what is new.
 - The time of a message is the time that the assistant has worked. The wait for you stands apart.
 - The assistant takes no picture while its code may not run, since that would show the version without it.
@@ -27,9 +40,11 @@ What comes after the last tag. Move it into the notes of the next version.
 
 - A link, an icon or a badge in the text of a paragraph, a heading or a `span` moves among the words with the arrow keys and by dragging. A drag along the line never takes it out of the paragraph, unless the pointer clearly leaves that.
 - A layer whose handlers need nothing else from the screen, such as a Switch or a Dialog that Studio has just inserted, can be cut and pasted into another screen.
-- Left and Right move a cell in its table row. An arrow key that does not fit the direction of a container says which ones do.
+- Left and Right move a cell in its table row.
 - A draft of which every change was taken back has nothing to save, and taking a change back leaves the code around it as it was.
 - "Duplicate" goes to a copy that is out of view, and undoing it selects the original again.
+- In a narrow left panel, the buttons at its right edge are no longer cut, such as **New screen** and the lock and the eye of a layer.
+- The canvas shows a screen with exactly the styles of the app. Before, an app without Nox got the font size, the margins and the buttons of Nox, and one with it a font size of 14px for text of its own.
 - Enter right after an insert is about the new layer and opens its text, however slow the app is. It could go to the layer that was selected before, or do nothing. The layers of a new screen no longer go back a version while its first frame loads.
 - Text next to elements has a place like they do. Insert, drag, the arrow keys and Ctrl+[ put an avatar in front of the text of a table cell. Where an element cannot change places, Studio says why.
 - The inspector shows what applies because of `props.label ?? "New"` and `props.look || "solid"` in your own component, as it does for a default in its parameters.

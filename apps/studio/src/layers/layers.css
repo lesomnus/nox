@@ -1,6 +1,7 @@
 .layers,
 .palette {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   grid-template-rows: auto minmax(0, 1fr);
   min-height: 0;
   --ui-scroll-area-content-inset: 0px;
@@ -25,6 +26,7 @@
   padding-bottom: 0;
 }
 .layer-list {
+  container: layers / inline-size;
   padding: 0 6px 24px;
   overflow-anchor: none;
 }
@@ -207,6 +209,47 @@
 }
 .layer-open[aria-pressed="true"] {
   color: var(--studio-accent-text);
+}
+/* A layer that the canvas leaves out. */
+.layer[data-out] > :is(.glyph, .layer-name, .layer-text) {
+  opacity: 0.55;
+}
+/* The rest of the row is for its name, and a double click there changes that. */
+.layer:not(:hover, :focus-visible)
+  > .layer-buttons
+  > .layer-switch:not([data-on="own"]) {
+  display: none;
+}
+.layer-buttons {
+  flex: none;
+  display: flex;
+  align-items: center;
+}
+.layer-buttons:not(:has(> :not(.layer-switch), > [data-on="own"])) {
+  /* Without anything to show there is no gap for it. */
+  margin-left: -6px;
+}
+.layer:is(:hover, :focus-visible) > .layer-buttons {
+  margin-left: 0;
+}
+/* In a narrow panel a deep layer has no room for them, so they are above the end of its name. */
+@container layers (max-width: 220px) {
+  .layer:is(:hover, :focus-visible) > .layer-buttons {
+    position: absolute;
+    right: 6px;
+    border-radius: 4px;
+    background: var(--studio-panel);
+  }
+  .layer[aria-selected="true"]:is(:hover, :focus-visible) > .layer-buttons {
+    background: color-mix(
+      in srgb,
+      var(--studio-accent) 24%,
+      var(--studio-panel)
+    );
+  }
+}
+.layer-switch[data-on="around"] {
+  opacity: 0.45;
 }
 .layer-mark {
   flex: none;

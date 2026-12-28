@@ -198,7 +198,7 @@ test("arrow keys follow the row of a table, and another one says which do", asyn
   await page.locator(".viewport").focus();
   await page.keyboard.press("ArrowUp");
   await expect(page.locator(".studio-status p[role=status]")).toContainText(
-    "Use ← and →",
+    "side by side. Press ← or →",
   );
   expect(studio.read()).toBe(members);
   await page.keyboard.press("ArrowLeft");

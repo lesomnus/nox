@@ -36,7 +36,7 @@ import {
   wrapCommands,
   type Place,
 } from "./arrange";
-import { ownItem } from "./app";
+import { ownItem, usesNox } from "./app";
 import { itemize, summarize } from "./summary";
 import { isRun, keepEdges } from "./runs";
 import {
@@ -233,6 +233,7 @@ export type StudioState = Focus & {
     | "insert"
     | "open"
     | "new"
+    | "setup"
     | "component"
     | "property"
     | "actions"
@@ -2400,8 +2401,8 @@ export function wayAround(layer: Layer | undefined): Way | undefined {
   // One that shows something is the whole component, and takes others next to it in a container.
   if (by === "root" && !layer.scoped)
     return {
-      label: "Wrap in a Stack",
-      run: () => void wrapLayers([layer.id], "Stack"),
+      label: usesNox() ? "Wrap in a Stack" : "Wrap in a div",
+      run: () => void wrapLayers([layer.id], usesNox() ? "Stack" : "div"),
     };
 }
 const explainFixed = (layer: Layer | undefined) =>

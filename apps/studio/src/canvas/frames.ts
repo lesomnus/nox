@@ -1,3 +1,4 @@
+import { askAround } from "../state/around";
 import {
   knownVersion,
   latestVersion,
@@ -41,6 +42,8 @@ function adopt(link: FrameLink, version: ScreenVersion | undefined) {
   }
   ahead = undefined;
   if (version && revision !== model.revision) showScreen(version);
+  // One that fails may miss what is around it in the app.
+  if (revision) askAround(getState().model.file);
   if (!works) return void rendered.delete(link);
   if (rendered.get(link) === revision) return;
   rendered.set(link, revision);

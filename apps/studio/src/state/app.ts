@@ -29,6 +29,8 @@ export async function loadApp() {
   if (now) setApp(now);
 }
 export const appInfo = () => info;
+/** Whether files of the app import Nox. In one that does not, Studio writes plain HTML. */
+export const usesNox = () => !info.withoutNox;
 /** For what has to follow when a component gets another property. */
 export const useApp = () =>
   useSyncExternalStore((notify) => {

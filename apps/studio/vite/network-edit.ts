@@ -4,12 +4,16 @@ import type { Format } from "../src/source/style";
 
 /** What the configuration should say. Without `hosts`, those that it has stay as they are. */
 export type NetworkEdit = { mode: NetworkMode; hosts?: readonly string[] };
+/** The same for the module that surrounds the screens. */
+export type SetupEdit = { setup: string };
+export type ConfigEdit = NetworkEdit | SetupEdit;
 /** The whole text with the edit, or why only a person can make it. */
 export type EditedConfig = { text: string } | { why: string };
 
 const PACKAGE = "@lesomnus/nox-studio";
 const MODE = "frameNetwork";
 const HOSTS = "frameHosts";
+const SETUP = "setup";
 
 const quoted = (text: string, quote: string) => `${quote}${text}${quote}`;
 
@@ -17,11 +21,15 @@ const hasComment = (code: string) =>
   /\/[/*]/.test(code.replace(/(["'`])(?:\\.|(?!\1).)*\1/g, ""));
 
 /** The lines to write by hand. */
-export const linesFor = ({ mode, hosts }: NetworkEdit) =>
-  [
-    `${MODE}: "${mode}",`,
-    ...(hosts ? [`${HOSTS}: [${hosts.map((h) => `"${h}"`).join(", ")}],`] : []),
-  ].join("\n");
+export const linesFor = (edit: ConfigEdit) =>
+  "setup" in edit
+    ? `${SETUP}: "${edit.setup}",`
+    : [
+        `${MODE}: "${edit.mode}",`,
+        ...(edit.hosts
+          ? [`${HOSTS}: [${edit.hosts.map((h) => `"${h}"`).join(", ")}],`]
+          : []),
+      ].join("\n");
 /** The same where the environment decides. */
 export const variablesFor = ({ mode, hosts }: FrameNetwork) =>
   [
@@ -30,7 +38,7 @@ export const variablesFor = ({ mode, hosts }: FrameNetwork) =>
   ].join(" ");
 
 /** A configuration for a project that has none. */
-export function newConfig(edit: NetworkEdit, typed: boolean) {
+export function newConfig(edit: ConfigEdit, typed: boolean) {
   const body = `{\n${linesFor(edit).replace(/^/gm, "  ")}\n}`;
   return typed
     ? `import { defineConfig } from "${PACKAGE}";\n\nexport default defineConfig(${body});\n`
@@ -80,7 +88,7 @@ function configIn(
 }
 
 /**
- * Writes where the screens may go into a configuration, and changes nothing else in it. Only an
+ * Writes an option into a configuration, and changes nothing else in it. Only an
  * object that is written out can be edited: anything that is computed may mean something else
  * tomorrow, or belong to somebody else.
  */
@@ -88,7 +96,7 @@ export function editConfig(
   ts: typeof TS,
   source: string,
   name: string,
-  { mode, hosts }: NetworkEdit,
+  edit: ConfigEdit,
   format: Format = {},
 ): EditedConfig {
   const file = ts.createSourceFile(name, source, ts.ScriptTarget.Latest, true);
@@ -119,6 +127,10 @@ export function editConfig(
   };
   const text = (node: TS.Node): node is TS.StringLiteral =>
     ts.isStringLiteral(node);
+  const { mode, hosts } =
+    "setup" in edit ? { mode: undefined, hosts: undefined } : edit;
+  if ("setup" in edit && valueOf(SETUP) !== undefined)
+    return { why: `it has a ${SETUP} already` };
   const oldMode = valueOf(MODE);
   if (oldMode === null || (oldMode && !text(oldMode)))
     return { why: `it computes ${MODE}` };
@@ -166,7 +178,10 @@ export function editConfig(
 
   const changes: { start: number; end: number; text: string }[] = [];
   const added: string[] = [];
-  if (!oldMode) added.push(`${MODE}: ${quoted(mode, quote)}`);
+  if ("setup" in edit) added.push(`${SETUP}: ${quoted(edit.setup, quote)}`);
+  if (mode === undefined) {
+    // Nothing about the network.
+  } else if (!oldMode) added.push(`${MODE}: ${quoted(mode, quote)}`);
   else if (oldMode.text !== mode)
     changes.push({
       start: oldMode.getStart(file),

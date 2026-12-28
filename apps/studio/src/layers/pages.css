@@ -1,5 +1,7 @@
 .pages-layers {
   display: grid;
+  /* A long name is cut, and never what is next to it. */
+  grid-template-columns: minmax(0, 1fr);
   grid-template-rows: auto minmax(0, 1fr);
   min-height: 0;
   height: 100%;
