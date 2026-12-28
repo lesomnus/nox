@@ -178,6 +178,31 @@ impl<'t> Tidy<'t> {
         (is_tight && !has_break(name)).then(|| (name, right.of(self.source)))
     }
 
+    /// A property of a property, which has lines for the names that have no room next to the others.
+    fn chained(&self, text: &str, indent: &str, end: &str) -> String {
+        let is_letter = |c: char| c.is_alphanumeric() || matches!(c, '_' | '$');
+        let names: Vec<&str> = text.split('.').collect();
+        let is_name = |name: &&str| !name.is_empty() && name.chars().all(is_letter);
+        if names.len() < 3 || !names.iter().all(is_name) {
+            return text.into();
+        }
+        let style = &self.style;
+        let below = format!("{indent}{}", style.step(indent));
+        let mut result = names[0].to_string();
+        let mut line = format!("{indent}{}", names[0]);
+        for (i, name) in names.iter().enumerate().skip(1) {
+            let after = if i + 1 == names.len() { end } else { "" };
+            if style.columns(&format!("{line}.{name}{after}")) > style.width {
+                result += newline(self.source);
+                result += &below;
+                line.clone_from(&below);
+            }
+            result += &format!(".{name}");
+            line += &format!(".{name}");
+        }
+        result
+    }
+
     /// A name or another short value that braces between tags have nothing else than.
     fn short(&self, node: &Element, child: usize) -> Option<&'t str> {
         let Child::Expression(_, inner, literal) = &node.children[child] else {
@@ -221,8 +246,9 @@ impl<'t> Tidy<'t> {
             return if used + style.columns(short) + 2 + after <= style.width {
                 format!("{{{short}}}")
             } else {
-                let step = style.step(indent);
-                format!("{{{newline}{indent}{step}{short}{newline}{indent}}}")
+                let inner = format!("{indent}{}", style.step(indent));
+                let short = self.chained(short, &inner, "");
+                format!("{{{newline}{inner}{short}{newline}{indent}}}")
             };
         }
         let found = match &node.children[child] {
@@ -497,8 +523,9 @@ impl<'t> Tidy<'t> {
                 return Printed {
                     flat: Some(format!("{name}{value}}}")),
                     broken: Box::new(move |indent| {
-                        let step = self.style.step(indent);
-                        format!("{name}{newline}{indent}{step}{value}{newline}{indent}}}")
+                        let inner = format!("{indent}{}", self.style.step(indent));
+                        let value = self.chained(value, &inner, "");
+                        format!("{name}{newline}{inner}{value}{newline}{indent}}}")
                     }),
                 };
             }
@@ -614,12 +641,12 @@ impl<'t> Tidy<'t> {
                 let is_last = index + 1 == parts.len();
                 let end = if is_last { style.last } else { "," };
                 let line = format!("{deeper}{part}{end}");
-                let Some((sign, body)) = function else {
-                    return line;
-                };
                 if style.columns(&line) <= style.width {
                     return line;
                 }
+                let Some((sign, body)) = function else {
+                    return format!("{deeper}{}{end}", self.chained(part, &deeper, end));
+                };
                 let flat = format!("{deeper}{}", sign.flat);
                 if sign.names.is_empty() || style.columns(&flat) <= style.width {
                     return format!("{flat}{below}{body}{end}");

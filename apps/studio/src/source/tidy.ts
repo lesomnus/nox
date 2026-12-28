@@ -409,6 +409,29 @@ export function tidier(
     };
   }
 
+  /** A property of a property, which has lines for the names that have no room next to the others. */
+  function chained(text: string, indent: string, end = "") {
+    if (!/^[\p{L}\p{N}_$]+(\.[\p{L}\p{N}_$]+){2,}$/u.test(text)) return text;
+    const [first, ...names] = text.split(".");
+    let line = indent + first;
+    const lines: string[] = [];
+    names.forEach((name, i) => {
+      const next = `${line}.${name}`;
+      const after = i === names.length - 1 ? end : "";
+      if (columns(next + after) <= width) line = next;
+      else {
+        lines.push(line);
+        line = `${indent}${style.step(indent)}.${name}`;
+      }
+    });
+    return [...lines, line].join(newline).slice(indent.length);
+  }
+  /** The same on a line of its own in braces. */
+  function deeperPath(text: string, indent: string) {
+    const inner = indent + style.step(indent);
+    return inner + chained(text, inner);
+  }
+
   /** The names of parameters between parentheses, which can have lines of their own. */
   function parametersOf({
     parameters: all,
@@ -523,7 +546,8 @@ export function tidier(
                 ...given.map(({ text, sign, body, parameters }, i) => {
                   const end = i < parts.length - 1 ? "," : style.last;
                   const line = deeper + text + end;
-                  if (!sign || columns(line) <= width) return line;
+                  if (columns(line) <= width) return line;
+                  if (!sign) return deeper + chained(text, deeper, end) + end;
                   const below = newline + deeper + style.step(deeper);
                   if (!parameters || columns(deeper + sign) <= width)
                     return deeper + sign + below + body + end;
@@ -608,7 +632,7 @@ export function tidier(
         return {
           flat: `${name}${value}}`,
           broken: (indent) =>
-            `${name}${newline}${indent}${style.step(indent)}${value}${newline}${indent}}`,
+            `${name}${newline}${deeperPath(value, indent)}${newline}${indent}}`,
         };
     }
     return whole(attr);
@@ -620,7 +644,7 @@ export function tidier(
     if (short !== undefined)
       return used + columns(short) + 2 + after <= width
         ? `{${short}}`
-        : `{${newline}${indent}${style.step(indent)}${short}${newline}${indent}}`;
+        : `{${newline}${deeperPath(short, indent)}${newline}${indent}}`;
     const [name, value] = fallbackOf(exprOf(node)) ?? [];
     if (name === undefined || hasBreak(name)) return moved(range(node), indent);
     const flat = `{${name} ?? ${value}}`;
