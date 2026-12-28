@@ -104,12 +104,13 @@ export async function exposeAs(
   await settleEdits();
   const state = getState();
   const scope = scopeOf(layerById(state, id));
+  const mark = getSession().refusalMark;
   const done = await run(
     { type: "expose", id, name, as, ...(scope && { scope }) },
     { at: state.model.revision },
   );
   if (done) return;
-  const { error } = getSession().getState();
-  getSession().dismiss();
-  return error?.message ?? "The component was changed meanwhile. Try again.";
+  const refused = getSession().takeRefusals(mark).at(-1);
+  if (refused && !refused.outside) return refused.problem.message;
+  return "The component was changed meanwhile. Try again.";
 }

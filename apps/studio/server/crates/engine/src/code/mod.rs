@@ -457,9 +457,10 @@ impl<'a> Batch<'a> {
         self.left.extend(document.orphans(&action, &after));
         let difference = difference(&self.source, &step.source);
         self.bytes += match action {
-            Action::Set { .. } | Action::Unset { .. } | Action::Move { .. } => {
-                difference.range.len() + difference.text.len()
-            }
+            Action::Set { .. }
+            | Action::Unset { .. }
+            | Action::Class { .. }
+            | Action::Move { .. } => difference.range.len() + difference.text.len(),
             // The import and the element, or the old and the new place, are far apart.
             _ => step.bytes(),
         };

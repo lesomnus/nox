@@ -397,6 +397,52 @@ async fn structural_commands_change_the_file_and_tell_where_nodes_went() {
 }
 
 #[tokio::test]
+async fn classes_come_and_go_without_the_rest_of_the_list() {
+    const PAGE: &str =
+        "export default function Page() {\n  return <h1 className=\"a b\">One</h1>;\n}\n";
+    let server = Server::tsx(&[("page.tsx", PAGE)]).await;
+    let human = server.client("human").await;
+    let page = human.open("page.tsx").await;
+    let class = |add: Value, remove: Value| json!({ "type": "class", "id": "h0", "add": add, "remove": remove });
+    // The task may only `set`, which is what this does.
+    let lease = json!({ "document": page.id, "token": human.acquire(&page.id).await });
+    let begun = human
+        .ok(
+            "task.begin",
+            json!({
+                "summary": "클래스",
+                "targets": [{ "document": page.id }],
+                "operations": ["set"],
+                "leases": [lease.clone()],
+            }),
+        )
+        .await;
+    let task = begun["task"]["id"].as_str().unwrap();
+    let edits = json!([
+        edit(&page, class(json!(["c"]), json!([]))),
+        edit(&page, class(json!(["x"]), json!(["a"]))),
+    ]);
+    human
+        .ok("task.batch", json!({ "task": task, "edits": edits }))
+        .await;
+    human.commit(task).await;
+    assert_eq!(server.text("page.tsx"), PAGE.replace("a b", "x b c"));
+
+    // One step back takes both.
+    let leases = json!({ "leases": [lease] });
+    human.ok("history.undo", leases.clone()).await;
+    assert_eq!(server.text("page.tsx"), PAGE);
+    human.ok("history.redo", leases).await;
+    assert_eq!(server.text("page.tsx"), PAGE.replace("a b", "x b c"));
+
+    // A class that is there already leaves the version as it is.
+    let page = human.open("page.tsx").await;
+    let same = change(&human, &page, json!([class(json!(["b"]), json!(["gone"]))])).await;
+    assert_eq!(same["revision"], page.revision);
+    assert_eq!(server.text("page.tsx"), PAGE.replace("a b", "x b c"));
+}
+
+#[tokio::test]
 async fn a_batch_needs_permission_for_each_of_its_commands() {
     let server = Server::tsx(&[("pair.tsx", PAIR)]).await;
     let human = server.client("human").await;

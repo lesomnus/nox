@@ -83,6 +83,11 @@ function command(r: Random, source: string): SourceCommand {
     },
     { type: "set", id, name: "style", path: ["paddingTop"], value: 12, scope },
     { type: "unset", id, name: "style", path: ["color"], scope },
+    {
+      ...{ type: "class", id, scope },
+      add: [r.pick(["shadow-md", "[&>p]:content-['x']", "a"])],
+      remove: [r.pick(["a", "gone", "shadow-md"])],
+    },
     { type: "insert", id, name: "/list#List", index, scope },
     {
       type: "insert",

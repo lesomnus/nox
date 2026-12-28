@@ -19,5 +19,8 @@ What comes after the last tag. Move it into the notes of the next version.
 - A handler that Interaction shows is no longer listed a second time under Behavior.
 - The bottom bar says "1 Issue", and the "network" tag has space before it.
 - The inspector shows the properties of your own components also when Studio reads their types while a screen opens. They could stay missing or locked until a reload.
+- Two edits of the classes of an element right after each other, also from two windows, no longer undo one another. Studio and the agents now say which classes come and go instead of sending the whole list.
 - A property that "Make a property…" gives your own component has its choices and tokens at once, also in a draft of the assistant. Before, the assistant could only set one with a text until you had saved.
+- An edit that could not be saved is named, and stays on the screen until you dismiss it or make the same change again. Before, the next edit of something else took the notice away.
+- "Take back" on an element whose classes a draft changed takes back those classes only.
 - A component of the same file takes something inside as soon as its source has `children`. Before, it could land next to the component while Studio still read the types of the app.

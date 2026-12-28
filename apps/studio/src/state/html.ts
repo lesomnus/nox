@@ -18,10 +18,11 @@ import { appInfo, appProject } from "./app";
 import { partName } from "./parts";
 import {
   readUtilities,
+  sameStyle,
   splitClasses,
   unreadable,
   utilityProps,
-  writeUtilities,
+  utilityChanges,
   type TailwindTheme,
 } from "./tailwind";
 
@@ -138,18 +139,23 @@ export function isUtility(layer: Layer | undefined, name: string) {
   if (field.value !== undefined) return false;
   return classes.length > 0 || !layer.fields.some(styled);
 }
-/** The class list with other values for some styles. */
-export const withUtilities = (
+/** What gives some styles other values in the class list. */
+export const utilitiesFor = (
   layer: Layer,
   values: Readonly<Record<string, Value | undefined>>,
 ) =>
-  writeUtilities(
+  utilityChanges(
     classesOf(layer) ?? [],
     Object.fromEntries(
       Object.entries(values).map(([name, value]) => [plainOf(name), value]),
     ),
     appInfo().utilities!,
-  ).join(" ") || undefined;
+  );
+/** Whether two lists have classes that say the same style, which only one of them can. */
+export const clash = (one: readonly string[], other: readonly string[]) => {
+  const { utilities } = appInfo();
+  return !!utilities && sameStyle(one, other, utilities);
+};
 
 const names = new WeakMap<TailwindTheme, string[]>();
 function namesOf(theme: TailwindTheme) {

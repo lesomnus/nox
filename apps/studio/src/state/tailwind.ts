@@ -1,4 +1,5 @@
 import type { Value } from "../../../../tooling/catalog";
+import { changeClasses, type ClassChange } from "../source/classes";
 
 /** What the utilities of a project stand for. Lengths are pixels. */
 export type TailwindTheme = {
@@ -450,38 +451,63 @@ export function utilityFor(prop: string, value: Value, theme: TailwindTheme) {
 }
 
 /**
- * The class list with other values. A utility for the same style is replaced where it is. One that
- * also sets another side stays as it is if the new one wins over it, and is taken apart otherwise.
+ * What gives a class list other values, one change after the other. A utility for the same style is
+ * replaced where it is. One that also sets another side stays as it is if the new one wins over it,
+ * and is taken apart otherwise.
  */
-export function writeUtilities(
+export function utilityChanges(
   classes: readonly string[],
   values: Values,
   theme: TailwindTheme,
-): string[] {
-  let next = [...classes];
+): ClassChange[] {
+  let now = classes;
+  const changes: ClassChange[] = [];
+  const change = (next: ClassChange) => {
+    changes.push(next);
+    now = changeClasses(now, next);
+  };
   for (const [prop, value] of Object.entries(values)) {
     const wanted =
       value === undefined ? undefined : utilityFor(prop, value, theme);
     if (value !== undefined && !wanted) continue;
-    let placed = false;
-    next = next.flatMap((name) => {
+    /** Those that say nothing else. */
+    const alone: string[] = [];
+    for (const name of new Set(now)) {
       const utility = utilityIn(name, theme);
       const styles = utility && meaningOf(utility, theme)?.styles;
-      if (!styles || !Object.hasOwn(styles, prop)) return [name];
+      if (!styles || !Object.hasOwn(styles, prop)) continue;
       const others = Object.entries(styles).filter(([other]) => other !== prop);
-      if (others.length) {
-        if (wanted) return [name];
-        return others.flatMap(
-          ([other, amount]) => utilityFor(other, amount, theme) ?? [],
-        );
-      }
-      if (!wanted || placed) return [];
-      placed = true;
-      return [wanted];
-    });
-    if (wanted && !placed) next.push(wanted);
+      if (!others.length) alone.push(name);
+      else if (!wanted)
+        change({
+          remove: [name],
+          add: others.flatMap(
+            ([other, amount]) => utilityFor(other, amount, theme) ?? [],
+          ),
+        });
+    }
+    if (wanted || alone.length)
+      change({
+        ...(wanted && { add: [wanted] }),
+        ...(alone.length && { remove: alone }),
+      });
   }
-  return next;
+  return changes;
+}
+/** The class list with other values. */
+export const writeUtilities = (
+  classes: readonly string[],
+  values: Values,
+  theme: TailwindTheme,
+) => utilityChanges(classes, values, theme).reduce(changeClasses, [...classes]);
+/** Whether some classes of two lists set the same style. */
+export function sameStyle(
+  one: readonly string[],
+  other: readonly string[],
+  theme: TailwindTheme,
+) {
+  const [a, b] = [one, other].map((names) => readUtilities(names, theme));
+  return [...a.keys()].some((prop) => b.has(prop));
 }
 
 /** The lengths to snap to. */

@@ -204,6 +204,7 @@ export function ErrorNotice() {
   const missed = useStudio((s) => s.edit.missed);
   const notice = useStudio((s) => s.notice);
   const refused = useStudio((s) => s.edit.conflict ?? s.edit.error);
+  const lost = useStudio((s) => s.edit.refused);
   const text =
     refused?.message ?? (notice?.tone === "error" ? notice.text : undefined);
   if (missed) return <MissedNotice missed={missed} />;
@@ -219,9 +220,19 @@ export function ErrorNotice() {
         <strong>
           {travel
             ? "Nothing was undone or redone"
-            : (!refused && title) || "Your change was not saved"}
+            : (!refused && title) ||
+              (lost.length > 1
+                ? `${lost.length} of your changes were not saved`
+                : "Your change was not saved")}
         </strong>
         <p>{text}</p>
+        {lost.length > 0 && (
+          <ul>
+            {lost.map((what, i) => (
+              <li key={i}>{what}</li>
+            ))}
+          </ul>
+        )}
         {anyway && (
           <Button type="button" onClick={() => void undoAnyway()}>
             {anyway.op === "undo" ? "Undo anyway" : "Redo anyway"}

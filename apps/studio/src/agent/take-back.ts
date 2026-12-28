@@ -1,5 +1,6 @@
 import { StudioError, type AnyCommand } from "../client";
 import type { EditCommand, Layer } from "../../../../tooling/catalog";
+import { classChanges, splitClassList } from "../source/classes";
 import { moveCommands } from "../state/arrange";
 import type { LayerChange } from "../state/compare";
 import {
@@ -40,6 +41,57 @@ export const isWhole = ({ before, after }: LayerChange) =>
   !after!.container ||
   (contentOf(before!) !== undefined && contentOf(after!) !== undefined);
 
+/** The classes of an element before and after, or nothing where code chooses them. */
+function classesOf({ before, after }: LayerChange) {
+  if (!before || !after) return undefined;
+  const [old, now] = [before, after].map((layer) => {
+    const field = layer.fields.find((f) => f.name === "className");
+    return field?.locked || field?.source
+      ? undefined
+      : splitClassList(String(field?.value ?? ""));
+  });
+  return old && now && { old, now };
+}
+const named = (names: readonly string[]) =>
+  `class${names.length > 1 ? "es" : ""} ${names.join(" ")}`;
+/** The classes that came to an element and those that went. */
+function classDiff(change: LayerChange) {
+  const { old = [], now = [] } = classesOf(change) ?? {};
+  return {
+    came: now.filter((name) => !old.includes(name)),
+    went: old.filter((name) => !now.includes(name)),
+  };
+}
+/** The same in words. */
+export function classWords(change: LayerChange) {
+  const { came, went } = classDiff(change);
+  return [
+    ...(came.length ? [`Added ${named(came)}`] : []),
+    ...(went.length ? [`Removed ${named(went)}`] : []),
+  ];
+}
+/**
+ * Takes the classes that came and brings back those that went, or nothing if the draft changed
+ * more than the classes of the element. Any other class that it has by then stays.
+ */
+export function oldClasses(change: LayerChange): EditCommand[] | undefined {
+  const { kind, node, before, after } = change;
+  const found = kind === "changed" ? classesOf(change) : undefined;
+  if (!found) return undefined;
+  const rest = (layer: Layer) =>
+    layer.opening
+      .replace(
+        /\sclassName=(?:"[^"]*"|'[^']*'|\{\s*(?:"[^"]*"|'[^']*')\s*\})/,
+        "",
+      )
+      .replace(/\s+/g, "");
+  if (rest(before!) !== rest(after!)) return undefined;
+  if (contentOf(before!) !== contentOf(after!)) return undefined;
+  const steps = classChanges(found.now, found.old);
+  if (!steps?.length) return undefined;
+  return steps.map((step) => ({ type: "class", id: node, ...step }));
+}
+
 /** Whether a change is about a tag, and what is inside of it is there in both versions. */
 export const isTagOnly = (change: LayerChange) =>
   change.kind === "wrapped" ||
@@ -79,6 +131,15 @@ export function oldProperties({ node, before, after }: LayerChange) {
     )
       continue;
     if (locked || old?.locked || old?.source) return undefined;
+    if (name === "className") {
+      const { old: list, now } = classesOf({ before, after } as LayerChange)!;
+      const steps = classChanges(now, list);
+      if (steps?.length) {
+        for (const step of steps)
+          commands.push({ type: "class", id: node, ...step });
+        continue;
+      }
+    }
     commands.push(
       old?.value === undefined
         ? { type: "unset", id: node, name }
@@ -110,11 +171,22 @@ export function whatItTakes(change: LayerChange, requests = 1) {
   if (kind === "wrapped") return "Removes it. What is inside stays.";
   if (kind === "removed") return "Puts it back as it was before this draft.";
   if (kind === "moved") return "Moves it back. What changed in it stays.";
+  const all = requests > 1 ? ", also from earlier requests" : "";
+  if (oldClasses(change)) {
+    const { came, went } = classDiff(change);
+    const does = [
+      ...(came.length ? [`takes away ${named(came)}`] : []),
+      ...(went.length ? [`puts back ${named(went)}`] : []),
+    ].join(" and ");
+    const what = does
+      ? `${does[0].toUpperCase()}${does.slice(1)}`
+      : "Puts the classes back in order";
+    return `${what}: all that this draft changed on this element${all}.`;
+  }
   const names = changedIn(change);
   const what = names.length
     ? names.join(", ").replace(/, ([^,]*)$/, " and $1")
     : "its code";
-  const all = requests > 1 ? ", also from earlier requests" : "";
   return `Resets ${what}: all that this draft changed on this element${all}.`;
 }
 
@@ -179,6 +251,8 @@ export async function takeBack(change: LayerChange, old: string) {
     importFor(code);
     commands.push({ type: "insert_jsx", id: node, code, index });
   } else {
+    const classes = oldClasses(change);
+    if (classes) return run(classes, { at: model.revision, summary });
     const task = edit.pendingTask!.id;
     const { ranges } = await client.call("document.ranges", { document, task });
     const range = ranges.find((r) => r.kind === "element" && r.node === node);
