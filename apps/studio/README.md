@@ -66,7 +66,7 @@ A draft waits for the window that asked for it, and the file is only for viewing
 
 **On the canvas** — With something selected, press Ctrl/Cmd+K, choose **Ask assistant…** in the menu, or click the sparkles next to its size. A box opens beside the selection with ideas for it. It shows what the agent does, a light runs over the layers it works on, and the finished draft has **Save** and **Discard** there, as the banner and the panel have. Write in the box again to refine it. The box opens where it covers nothing that is selected. It is the same conversation as in the panel, so you can go on in either. `↑` in an empty field brings back earlier requests, `/` lists short actions, and Esc puts the box away while the agent goes on.
 
-**One change at a time** — A changed, added or removed layer has a mark above its corner. Click it for the code before and after. In a finished draft, **Take back** removes only this change, and undo brings it back. Saving is always about the whole draft: take back what you do not want, then save. A layer that only moved goes back to its place.
+**One change at a time** — A changed or added layer has a mark above its corner, and a removed one at the gap where it was. Click it for the code before and after. In a finished draft, **Take back** removes only this change, and undo brings it back. Saving is always about the whole draft: take back what you do not want, then save. A layer that only moved goes back to its place, and a rule of a style sheet to its text.
 
 More to give the agent:
 

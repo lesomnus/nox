@@ -324,7 +324,7 @@ To ask without leaving the canvas, select something and press `Ctrl+K`. A box op
 
 ![The box for a request next to the selected element](images/ask.png)
 
-Each changed layer has a small mark above its corner. Click it to see the code before and after. **Take back** undoes only that change and leaves the rest of the draft.
+Each changed layer has a small mark above its corner, and one that was removed at the gap where it was. Click it to see the code before and after. **Take back** undoes only that change and leaves the rest of the draft, also for one rule of a style sheet.
 
 A draft belongs to its screen. If you open another screen meanwhile, the box names the file of the draft and offers to go there. A request that you write on the new screen is about the new screen.
 
@@ -343,7 +343,7 @@ Put values in the quick way: a gap of 14, a color you picked, a `style` here and
 If Studio finds something, **Properties** has a line such as **Tidy · 9**, about the selected layer and everything in it, or about the whole screen with nothing selected. Click it for the list, which is in groups such as **Raw values with a token**. Each line names its layer with its text and says what changes, such as gap 14 → lg (16). Point at a line to see the layer on the canvas, and click it to select the layer. The switch above the list shows only what is exact, or only what changes the screen:
 
 - **Exact** — The screen stays as it is: a gap of 16 is the token `lg`, a `style` says what the component has a property for, a value applies anyway, or a container does nothing. **Apply 7 exact ones** does all of them as one step, without the assistant.
-- **Changes** — A value is near a token, and the line says by how much the screen changes. If two values that differ now would become the same token, both lines say so. Or Studio cannot tell alone, for example with a color that five layers repeat, or a Button with a padding of its own. **Ask the assistant for the other 2** makes a draft of them, which says what moved and by how much. **Save** or **Discard** it like any other.
+- **Changes** — A value is near a token, and the line says by how much the screen changes. If two values that differ now would become the same token, both lines say so. Or Studio cannot tell alone, for example with a color that five layers repeat, or a Button with a padding of its own. For a value that no token comes near, the line names those on both sides, such as "41 is between xl (24) and 2xl (48)", and the assistant chooses. A component of the file that nothing uses any more is listed too, since taking it away is code. **Ask the assistant for the other 2** makes a draft of them, which says what moved and by how much. **Save** or **Discard** it like any other.
 
 You can also ask in your own words with **Tidy this screen**, or `/tidy` in the box of `Ctrl+K`. The assistant then does both kinds in one draft and lists them apart.
 

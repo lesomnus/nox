@@ -28,7 +28,8 @@ const ITEMS_MAX = 100;
 const cut = (text: string) =>
   text.length > 300 ? `${text.slice(0, 299)}…` : text;
 function itemOf(finding: Finding, layers: readonly Layer[]): TidyItem {
-  const { kind, property, has, to, worth, look, note, commands } = finding;
+  const { kind, property, has, to, worth, look, note, choices, commands } =
+    finding;
   const named = finding.layers.slice(0, 50).map((id) => {
     const layer = layers.find((l) => l.id === id);
     const text = textNear(layers, id);
@@ -39,16 +40,27 @@ function itemOf(finding: Finding, layers: readonly Layer[]): TidyItem {
     ...{ kind, layers: named, property, has: cut(has) },
     ...(to && { to: cut(to) }),
     ...(worth && { worth }),
-    look: look === "same" ? "exact" : "check" in look ? "unsure" : "changes",
+    look:
+      look === "same"
+        ? "exact"
+        : "check" in look && !choices
+          ? "unsure"
+          : "changes",
     ...(by && { by }),
     ...(note && { note }),
+    ...(choices && {
+      choices: choices.map(({ to, worth, px, commands }) => ({
+        ...{ to, worth, commands },
+        by: lookText({ look: { px } }),
+      })),
+    }),
     commands,
   };
 }
 /** What goes with a message about these layers of a version, if it asks to tidy up. */
 export function tidyFor(
   prompt: string,
-  model: Pick<Model, "file" | "layers">,
+  model: Pick<Model, "file" | "layers" | "components">,
   source: string,
   selection: readonly string[],
 ): TidyList | undefined {

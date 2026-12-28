@@ -104,6 +104,36 @@ async fn a_finished_draft_moves_on_to_what_something_else_saved() {
 }
 
 #[tokio::test]
+async fn a_draft_without_its_changes_is_the_file_again() {
+    let dense = PAIR
+        .replace(">\n      <Text>one", "><Text>one")
+        .replace("two</Text>\n    ", "two</Text>");
+    let server = Server::tsx(&[("pair.tsx", &dense)]).await;
+    let (human, ai) = (server.client("human").await, server.client("ai").await);
+    let pair = human.open("pair.tsx").await;
+    let task = begin(&human, &ai, &[&pair]).await;
+    let insert = json!({ "type": "insert", "id": "n0", "name": "Button" });
+    let made = ai.batch(&task, json!([edit(&pair, insert)])).await;
+    let step = ai.preview(&task).await["task"]["step"].clone();
+    ai.ok("task.submit", json!({ "task": task, "step": step }))
+        .await;
+    amend(
+        &human,
+        &task,
+        &made[0],
+        json!({ "type": "remove", "id": "n3" }),
+    )
+    .await;
+    let seen = human.task(&task).await;
+    assert_eq!(seen["drafts"][0]["source"], dense);
+    assert_eq!(seen["drafts"][0]["revision"], pair.revision);
+    // It is still known, since this can be undone.
+    human.ok("task.amend.undo", json!({ "task": task })).await;
+    let seen = human.task(&task).await;
+    assert_eq!(seen["drafts"][0]["source"], made[0].source);
+}
+
+#[tokio::test]
 async fn what_the_person_saw_is_not_what_is_saved_after_the_file_changed() {
     let server = Server::tsx(&[("pair.tsx", PAIR)]).await;
     let (human, ai) = (server.client("human").await, server.client("ai").await);
@@ -688,4 +718,50 @@ async fn a_draft_is_looked_at_once_somebody_can() {
     server.clock.advance(60_000);
     server.studio.refresh();
     assert_eq!(human.task(&task).await["types"]["state"], "unknown");
+}
+
+#[tokio::test]
+async fn only_the_person_writes_a_whole_style_sheet() {
+    const CSS: &str = ".a {\n  gap: 4px;\n}\n\n.b {\n  gap: 8px;\n}\n";
+    let server = Server::tsx(&[("card.module.css", CSS)]).await;
+    let (human, ai) = (server.client("human").await, server.client("ai").await);
+    let sheet = human.open("card.module.css").await;
+    let lease = json!({ "document": sheet.id, "token": human.acquire(&sheet.id).await });
+    let params = json!({
+        "summary": "More room",
+        "actor": ai.session,
+        "targets": [{ "document": sheet.id }],
+        "operations": ["set"],
+        "code": ["jsx", "logic"],
+        "review": true,
+        "leases": [lease],
+    });
+    let begun = human.ok("task.begin", params).await;
+    let task = begun["task"]["id"].as_str().unwrap().to_owned();
+    let whole = |code: &str| json!({ "type": "replace_sheet", "code": code });
+    let params = json!({ "task": task, "edits": [edit(&sheet, whole(""))] });
+    assert_eq!(ai.err("task.batch", params).await, "operation_denied");
+    let wide = json!([
+        edit(&sheet, set("r0", "gap", json!(5))),
+        edit(&sheet, set("r1", "gap", json!(9))),
+    ]);
+    let made = ai.batch(&task, wide).await;
+    let step = ai.preview(&task).await["task"]["step"].clone();
+    ai.ok("task.submit", json!({ "task": task, "step": step }))
+        .await;
+
+    let broken =
+        json!({ "task": task, "summary": "by hand", "edits": [edit(&made[0], whole(".a {"))] });
+    assert_eq!(human.err("task.amend", broken).await, "edit_rejected");
+    amend(&human, &task, &made[0], whole(&CSS.replace("8px", "9px"))).await;
+    let source = async || human.task(&task).await["drafts"][0]["source"].clone();
+    assert_eq!(source().await, CSS.replace("8px", "9px"));
+    human.ok("task.amend.undo", json!({ "task": task })).await;
+    assert_eq!(
+        source().await,
+        CSS.replace("4px", "5px").replace("8px", "9px")
+    );
+    human.ok("task.amend.redo", json!({ "task": task })).await;
+    commit(&human, &task).await;
+    assert_eq!(server.text("card.module.css"), CSS.replace("8px", "9px"));
 }

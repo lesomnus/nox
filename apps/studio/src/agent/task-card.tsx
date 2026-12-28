@@ -20,7 +20,8 @@ import { useServerState } from "../client/react";
 import { speakerOf } from "../state/speaker";
 import { Glyph } from "../icons";
 import { reveal } from "../canvas/view";
-import { useMarks, useRuleWords } from "../state/marks";
+import { useDraftLayers, useMarks, useRuleWords } from "../state/marks";
+import { wordsOf } from "./change-words";
 import {
   getSession,
   holderOf,
@@ -36,7 +37,7 @@ import { Changes, useTexts } from "./changes";
 import { Markdown } from "./markdown";
 import { isLost, LostActions } from "./lost";
 import { agreedTo, asksFor, Reach, TICK_FIRST, useUnanswered } from "./reach";
-import { errorsIn, SaveButton, TypeErrors } from "./type-errors";
+import { errorsIn, isNothing, SaveButton, TypeErrors } from "./type-errors";
 import { beyond, endOf, kindsOf, placesOf } from "./words";
 
 export const useServer = () => useServerState(getSession().client);
@@ -112,6 +113,7 @@ export function TaskCard({
   const state = useServer();
   const show = useShowChanges(task);
   const words = useRuleWords(task);
+  const layers = useDraftLayers(task);
   const phase = taskPhase(task);
   if (phase === "saved") return <Saved task={task} />;
   if (task.reason === "answered")
@@ -123,9 +125,15 @@ export function TaskCard({
   if (phase === "discarded" || phase === "cancelled") {
     return answered || leftNothing(task) ? null : <Ended task={task} />;
   }
+  const drawn = task.execution !== "pending" && task.execution !== "denied";
   const files = task.changes.map((changes) => {
     const path = pathIn(state)(changes.document) ?? changes.file;
-    return { path, changes, words: words.get(path) };
+    // The canvas has an earlier version while the code may not run.
+    const now = drawn ? layers.get(path) : undefined;
+    return {
+      ...{ path, changes, words: words.get(path) },
+      layers: now && wordsOf(now.changes, now.before, now.after),
+    };
   });
   const review = phase === "review";
   const asks = phase === "asks_scope";
@@ -149,7 +157,7 @@ export function TaskCard({
         version={task.step}
         show={show}
         read={() => textsOf(task)}
-        drawn={task.execution !== "pending" && task.execution !== "denied"}
+        drawn={drawn}
       />
       {!isMine(task) && (
         <>
@@ -284,17 +292,21 @@ function Decision({ task }: { task: TaskWithDrafts }) {
           <div className="review-what">
             <strong>
               <Glyph name={errorsIn(task) ? "pencil" : "check"} size={14} />
-              {countOf(task)}
+              {isNothing(task) ? "Nothing left to save" : countOf(task)}
             </strong>
             <small>
-              {task.rebased > 0
-                ? "Moved to the version that was saved outside Studio. "
-                : "Not saved to the file yet. "}
-              {yoursOf(task)
-                ? `Includes ${yoursOf(task)}.`
-                : !needsRun(task) &&
-                  paths.includes(file) &&
-                  "You can change it by hand, too."}
+              {isNothing(task)
+                ? "Every change was taken back, so the file stays as it is. Undo brings the last one back. "
+                : task.rebased > 0
+                  ? "Moved to the version that was saved outside Studio. "
+                  : "Not saved to the file yet. "}
+              {isNothing(task)
+                ? ""
+                : yoursOf(task)
+                  ? `Includes ${yoursOf(task)}.`
+                  : !needsRun(task) &&
+                    paths.includes(file) &&
+                    "You can change it by hand, too."}
             </small>
           </div>
           {!paths.includes(file) && paths[0] && (
@@ -364,7 +376,9 @@ export async function saveDraft({ id }: TaskWithDrafts) {
   const { client } = getSession();
   await settleEdits();
   const task = client.state?.tasks.find((t) => t.id === id);
-  if (task && isActive(task)) await commitTask(client, task, agreedTo(task));
+  if (!task || !isActive(task)) return;
+  if (isNothing(task)) await discardTask(client, task);
+  else await commitTask(client, task, agreedTo(task));
 }
 /** Says what became of what the person changed in the draft. */
 export function yoursOf({ byHand }: TaskWithDrafts) {

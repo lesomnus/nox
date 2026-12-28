@@ -62,7 +62,9 @@ export type CodeCommand =
       href?: string;
     }
   | { type: "insert_jsx"; id: string; code: string; index?: number }
-  | { type: "replace_range"; range: string; code: string };
+  | { type: "replace_range"; range: string; code: string }
+  /** The whole text of a style sheet. Only a person may send it. */
+  | { type: "replace_sheet"; code: string };
 /** A single command of either kind. */
 export type AnyCommand = NodeCommand | CodeCommand;
 export type Edit = { document: string; revision: string } & (

@@ -101,6 +101,10 @@ export function TypeErrors({
   );
 }
 
+/** Whether a draft is what the files are already, after every change of it was taken back. */
+export const isNothing = ({ drafts }: TaskWithDrafts) =>
+  drafts.length > 0 && drafts.every((d) => d.revision === d.baseRevision);
+
 /** Saves a draft. One with errors asks once more, since it can break the screen. */
 export function SaveButton({
   task,
@@ -119,6 +123,7 @@ export function SaveButton({
   // Another version is another question.
   const [sure, setSure] = useState<number>();
   const count = errorsIn(task);
+  if (isNothing(task)) return null;
   if (!count || disabled)
     return (
       <Button

@@ -246,6 +246,8 @@ impl Permissions {
                 )
                 .with(json!({ "module": module })));
             }
+            // Only a person writes all of one, to take a rule back.
+            CodeAction::ReplaceSheet { .. } => (false, "a whole style sheet"),
             CodeAction::ReplaceRange { .. } => (
                 !self.code.is_empty() || !self.imports.is_empty(),
                 "jsx, logic or imports",
@@ -634,10 +636,14 @@ impl Task {
         }
     }
 
+    /// The drafts that differ from their files. One whose changes a person took back stays, since
+    /// they can undo that.
     fn changed_drafts(&self) -> Value {
         self.drafts
             .iter()
-            .filter(|(_, draft)| draft.revision != draft.base_revision)
+            .filter(|(document, draft)| {
+                draft.revision != draft.base_revision || self.amended.touch(document)
+            })
             .map(|(document, draft)| draft.view(document))
             .collect()
     }
