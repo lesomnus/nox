@@ -91,8 +91,11 @@ async function widen(page: Page, outside: OutsideAgent, path: string) {
     reason: "It is there.",
     targets: [{ path }],
   });
-  await page.getByRole("button", { name: "Allow", exact: true }).click();
+  const allow = page.getByRole("button", { name: "Allow", exact: true });
+  await allow.click();
   expect((await asked).answer).toBe("approved");
+  // The next question has the same button.
+  await expect(allow).toHaveCount(0);
 }
 const beside = (path: string, name: string) =>
   path.replace(/[^/]*$/, "") + name;
