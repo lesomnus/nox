@@ -40,6 +40,7 @@ What comes after the last tag. Move it into the notes of the next version.
 - History shows the whole reason why a step cannot be undone.
 - An agent that misspells the name of an arrangement, such as `Bage`, is told which one it may have meant.
 - The inspector shows the properties of your own components also when Studio reads their types while a screen opens. They could stay missing or locked until a reload.
+- The window no longer goes white when you restart Studio. It keeps what it shows, with what is not saved yet, and loads again by itself once Studio answers.
 - Two edits of the classes of an element right after each other, also from two windows, no longer undo one another. Studio and the agents now say which classes come and go instead of sending the whole list.
 - A property that "Make a property…" gives your own component has its choices and tokens at once, also in a draft of the assistant. Before, the assistant could only set one with a text until you had saved.
 - An edit that could not be saved is named, and stays on the screen until you dismiss it, make the same change again, or the file has it anyway. That is also so for a choice or an action whose layer is gone by the time that another window is done. Before, the next edit of something else took the notice away.

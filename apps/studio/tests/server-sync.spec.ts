@@ -11,6 +11,7 @@ import type { AddressInfo } from "node:net";
 import { basename, resolve } from "node:path";
 import { createServer, type ViteDevServer } from "vite";
 import type { EditCommand, Gesture } from "../src/client";
+import { freePort } from "./studio";
 
 type Nox = {
   client: import("../src/client").StudioClient;
@@ -40,6 +41,8 @@ const gap = (value: number): EditCommand => ({
   value,
 });
 
+test.describe.configure({ timeout: 240_000 });
+
 let dir: string;
 let file: string;
 let vite: ViteDevServer;
@@ -57,7 +60,7 @@ test.beforeAll(async () => {
     configFile: resolve(root, "vite.config.ts"),
     cacheDir: resolve(dir, "vite"),
     logLevel: "silent",
-    server: { port: 0 },
+    server: { port: await freePort() },
   });
   delete process.env.NOX_STUDIO_STATE_DIR;
   await vite.listen();
@@ -76,8 +79,10 @@ const revision = (page: Page) =>
 
 async function open(page: Page) {
   page.setDefaultTimeout(10_000);
-  await page.goto(url);
-  await expect(card(page)).toHaveText("A나 🎨C", { timeout: 40_000 });
+  // The server starts with an empty cache. On a busy machine, even its first answer can take longer
+  // than 10 s, and the modules after it most of a minute. The card is there once the page is ready.
+  await page.goto(url, { waitUntil: "commit", timeout: 60_000 });
+  await expect(card(page)).toHaveText("A나 🎨C", { timeout: 90_000 });
   await expect(card(page)).toHaveCSS("gap", "8px");
   await page.waitForFunction(() => !window.nox.edit.getState().busy);
 }

@@ -1,4 +1,5 @@
 import { appNews } from "../state/app";
+import { boot } from "./boot";
 import { StudioClient } from "./client";
 import { EditSession } from "./session";
 import { followVersionsOf, type SentVersion } from "./version";
@@ -71,6 +72,7 @@ export async function connectStudio({ label = "Window 1" } = {}) {
   const client = new StudioClient({
     url: "/__nox/server",
     label,
+    leaves: () => !!boot?.leaves(),
     store: {
       load: () => sessionStorage.getItem(KEY),
       save: (value) => {

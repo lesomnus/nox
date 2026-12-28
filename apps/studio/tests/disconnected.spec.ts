@@ -9,7 +9,9 @@ test.use({
   source: board(),
   logs: /__nox\/|ERR_|websocket|WebSocket|502|500/,
 });
-test.describe.configure({ timeout: 180_000 });
+test.describe.configure({ timeout: 240_000 });
+/** A server that starts on a busy machine can take most of a minute for its first answers. */
+const BACK = 90_000;
 
 const type = async (studio: Studio, text: string) => {
   await studio.field("gap").fill(text);
@@ -37,10 +39,10 @@ test("a value that was typed while the dev server was away is saved later", asyn
   const again = await restart(studio);
   try {
     await expect
-      .poll(studio.read, { timeout: 40_000 })
+      .poll(studio.read, { timeout: BACK })
       .toBe(board().replace("gap={8}", "gap={27}"));
     await expect(studio.node(1)).toHaveCSS("row-gap", "27px", {
-      timeout: 40_000,
+      timeout: BACK,
     });
   } finally {
     await page.goto("about:blank");
@@ -85,7 +87,7 @@ test("values are saved into a file that somebody changed elsewhere meanwhile", a
   studio.write(other);
   const again = await restart(studio);
   try {
-    await expect.poll(studio.read, { timeout: 40_000 }).toBe(three(other));
+    await expect.poll(studio.read, { timeout: BACK }).toBe(three(other));
     await studio.saved(three(other));
     await expect(missed(page)).toHaveCount(0);
   } finally {
@@ -112,7 +114,7 @@ test("a value is saved if something else of its layer changed meanwhile", async 
   try {
     const alert = missed(page);
     await expect(alert).toContainText("1 of your 3 changes was not saved", {
-      timeout: 40_000,
+      timeout: BACK,
     });
     await expect(alert.getByRole("listitem")).toHaveText([/, gap: 31$/]);
     await expect(alert).toContainText("The other 2 are saved.");
@@ -139,7 +141,7 @@ test("a value that somebody else changed meanwhile is listed, and the others are
   try {
     const alert = missed(page);
     await expect(alert).toContainText("1 of your 3 changes was not saved", {
-      timeout: 40_000,
+      timeout: BACK,
     });
     await expect(alert.getByRole("listitem")).toHaveText([/, gap: 27$/]);
     await expect(alert).toContainText("The other 2 are saved.");
@@ -245,7 +247,7 @@ test("only values are taken while Studio is disconnected, and each arrives once"
     .replace("gap={20}", "gap={31}");
   const again = await restart(studio);
   try {
-    await expect.poll(studio.read, { timeout: 40_000 }).toBe(after);
+    await expect.poll(studio.read, { timeout: BACK }).toBe(after);
     await studio.saved(after);
     await expect(page.getByRole("alert")).toHaveCount(0);
     // The page can load again after it saved some, and must not do anything twice.
@@ -272,7 +274,7 @@ test("the keys work again once Studio is connected", async ({
   const again = await restart(studio);
   try {
     await expect(page.locator(".save-state")).toContainText("Saved to", {
-      timeout: 40_000,
+      timeout: BACK,
     });
     await expect(page.locator(".offline-notice")).toHaveCount(0);
     await studio.loaded();
@@ -304,7 +306,7 @@ test("a refusal after a disconnection is there until somebody has read it", asyn
   await start.click();
   const alert = missed(page);
   const told = "1 of your 3 changes was not saved";
-  await expect(alert).toContainText(told, { timeout: 40_000 });
+  await expect(alert).toContainText(told, { timeout: BACK });
   // The dev server does this on its own when it was away as well.
   for (let i = 0; i < 2; i++) {
     await page.reload();

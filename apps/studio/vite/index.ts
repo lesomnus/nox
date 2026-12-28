@@ -15,6 +15,7 @@ import { hearLastChange } from "./last-change";
 import { StudioClient } from "../src/client/client";
 import { openNetwork, type FrameNetwork } from "../src/client/network";
 import type { ExecutionPolicy } from "../src/client/protocol";
+import { Boot, SERVER_HEADER } from "./boot";
 import type { DraftClasses } from "./draft-classes";
 import { useEditServer } from "./edit-server";
 import { findImporter } from "./links";
@@ -134,6 +135,7 @@ export function noxStudio({
   let screens: Screens | undefined;
   let runner: AgentRunner | undefined;
   let prebuilt: Prebuilt | undefined;
+  const boot = new Boot();
   let close = async () => {};
   /** What pages know. The layers of the screens are those that follow from it. */
   let told = { ...infoOf(app), network };
@@ -230,10 +232,12 @@ export function noxStudio({
     },
     transformIndexHtml: {
       order: "pre",
-      handler: (html, { path }) =>
-        path === "/index.html"
-          ? (prebuilt?.withoutSources(html) ?? html)
-          : html,
+      handler(html, { path }) {
+        const alive = boot.begin(html, path);
+        return path === "/index.html"
+          ? (prebuilt?.withoutSources(alive) ?? alive)
+          : alive;
+      },
     },
     async load(id) {
       const path = loadedBy(id);
@@ -295,6 +299,10 @@ export function noxStudio({
           vite.ws.send({ type: "full-reload" });
         });
       }
+      vite.middlewares.use((_, res, next) => {
+        res.setHeader(SERVER_HEADER, boot.id);
+        next();
+      });
       vite.middlewares.use(
         PAGE.slice(0, -1),
         (req, res) => void parts.serve(req, res),
@@ -482,7 +490,7 @@ export function noxStudio({
     // Vite looks for the modules of a page before this.
     transformIndexHtml: {
       order: "post",
-      handler: (html) => prebuilt?.withPage(html) ?? html,
+      handler: (html) => boot.end(prebuilt?.withPage(html) ?? html),
     },
     transform(code, id) {
       const tail = files?.tail(id);

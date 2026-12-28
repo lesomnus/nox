@@ -152,7 +152,7 @@ export class Prebuilt {
   withoutSources(html: string) {
     if (!this.page) return html;
     return html.replace(
-      /<script type="module" src="\/src\/main\.tsx"[^>]*><\/script>/,
+      /<script\s+type="module"\s+src="\/src\/main\.tsx"[^>]*><\/script>/,
       PLACE,
     );
   }
@@ -165,9 +165,12 @@ export class Prebuilt {
     const { file, css = [] } = Object.values(manifest).find((e) => e.isEntry)!;
     // Vite gives each module its connection, and this is no module of Vite's.
     const tags = [
-      ...css.map((path) => `<link rel="stylesheet" href="${PAGE}${path}" />`),
+      ...css.map(
+        (path) =>
+          `<link rel="stylesheet" href="${PAGE}${path}" onerror="__noxBoot.failed()" />`,
+      ),
       `<script type="module">import { createHotContext } from "/@vite/client"; globalThis.__noxHot = createHotContext("${PAGE}");</script>`,
-      `<script type="module" src="${PAGE}${file}" onerror="bootFailed()"></script>`,
+      `<script type="module" src="${PAGE}${file}" onerror="__noxBoot.failed()"></script>`,
     ];
     return html.replace(PLACE, () => tags.join("\n    "));
   }

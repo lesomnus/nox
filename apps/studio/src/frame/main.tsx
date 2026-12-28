@@ -13,6 +13,7 @@ import {
 } from "@lesomnus/nox";
 import "@lesomnus/nox/styles.css";
 import type { Layer } from "../../../../tooling/catalog";
+import { boot } from "../client/boot";
 import { connected, keepFresh, screenNow } from "../client/fresh";
 import { ScreenBoundary } from "../client/react";
 import {
@@ -660,6 +661,7 @@ holdFocus(() => state);
 holdNavigation(post);
 const started = new Promise<void>((resolve) => (begin = resolve));
 post({ type: "ready" });
+boot?.started();
 const prepared = loadSetup(() => import("@studio-setup"));
 
 let follower: Follower | undefined;
