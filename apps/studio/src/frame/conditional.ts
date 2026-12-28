@@ -1,5 +1,11 @@
 import type { Condition, Conditional } from "./protocol";
-import { conditionsOf, splitList, withoutStates } from "./conditions";
+import {
+  conditionsOf,
+  isImpossible,
+  isNever,
+  splitList,
+  withoutStates,
+} from "./conditions";
 
 /*
  * The rules of the page that give an element a style only at some widths, on hover and so on. The
@@ -186,6 +192,7 @@ function readRules(): Index {
         layer: around.layer === undefined ? Infinity : rankOf(around.layer),
         weight: weightOf(selector),
       };
+      if (isImpossible(rule.when)) continue;
       found.any ||= rule.when.length > 0;
       if (rule.className === undefined) found.others.push(rule);
       else {
@@ -213,6 +220,7 @@ function readRules(): Index {
         if (rule.cssRules?.length) read(rule.cssRules, next);
       } else if (rule instanceof CSSMediaRule) {
         const text = rule.media.mediaText;
+        if (isNever(text)) continue;
         read(rule.cssRules, {
           ...around,
           media: [...around.media, text],
@@ -250,7 +258,9 @@ function readRules(): Index {
     }
   };
   const enter = (sheet: CSSStyleSheet, around: Around, by?: CSSImportRule) => {
-    if (sheet.disabled) return;
+    const text = (by ?? sheet).media.mediaText;
+    // One that only another screen needs is turned off with its query. See `sheets.ts`.
+    if (sheet.disabled || isNever(text)) return;
     let rules: CSSRuleList;
     try {
       rules = sheet.cssRules;
@@ -258,7 +268,6 @@ function readRules(): Index {
       // It comes from another site.
       return;
     }
-    const text = (by ?? sheet).media.mediaText;
     const layer = by?.layerName ?? undefined;
     read(rules, {
       ...around,

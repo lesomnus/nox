@@ -69,13 +69,38 @@ function featureOf(text: string, of?: "container"): Condition[] | undefined {
   if (/^(?:only\s+)?(?:screen|all)$/.test(text)) return [];
   if (text === "print") return [{ is: "print" }];
 }
-/** When a query applies. One that this does not understand is there with its text. */
+/** Whether no page could match a query. A style sheet that is turned off can have such a one. */
+export const isNever = (query: string) => {
+  const all = splitList(query);
+  return all.length > 0 && all.every((one) => /^not\s+all$/i.test(one));
+};
+/** Whether no page is as wide as all of these ask for. */
+export const isImpossible = (when: readonly Condition[]) => {
+  const page = when.filter((c) => c.is === "width" && !c.of) as Extract<
+    Condition,
+    { is: "width" }
+  >[];
+  const [least, most] = [">", "<"].map((way) =>
+    page.filter((c) => c.than.startsWith(way)),
+  );
+  return least.some((a) =>
+    most.some(
+      (b) =>
+        a.width > b.width ||
+        (a.width === b.width && !(a.than === ">=" && b.than === "<=")),
+    ),
+  );
+};
+/**
+ * When a query applies. One that this does not understand is there with its text, which only tells
+ * it from others.
+ */
 export function conditionsOf(query: string, of?: "container"): Condition[] {
   const text = query.trim().toLowerCase();
   const all = splitList(text, /^\sand\s/).map((part) => featureOf(part, of));
   return splitList(text).length === 1 && all.every((c) => c !== undefined)
     ? all.flat()
-    : [{ is: "query", text: query.trim().slice(0, 120) }];
+    : [{ is: "query", text: query.trim().slice(0, 120), ...(of && { of }) }];
 }
 
 const states: Readonly<Record<string, string>> = {
