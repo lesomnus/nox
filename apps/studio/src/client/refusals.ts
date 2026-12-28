@@ -100,6 +100,10 @@ export class Refusals {
     this.kept = this.kept.filter((r) => r.count <= mark);
     return found;
   }
+  /** Forgets those of which `isDone` says that the file has what they were going to do. */
+  settle(isDone: (refusal: Refusal) => boolean) {
+    this.kept = this.kept.filter((r) => r.sheet || !isDone(r));
+  }
   forget(edit: object) {
     this.kept = this.kept.filter((r) => r.edit !== edit);
   }
