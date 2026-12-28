@@ -481,8 +481,10 @@ test.describe("the files", () => {
       studio,
     }) => {
       const path = join(outside, file);
-      const refused = studio.page.waitForEvent("console", (message) =>
-        message.text().includes("Failed to reload"),
+      // Vite does not always write into the console that the import failed.
+      const refused = studio.page.waitForResponse(
+        (response) =>
+          response.url().includes(file) && response.status() === 403,
       );
       studio.write(
         studio
