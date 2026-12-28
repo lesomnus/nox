@@ -1409,7 +1409,10 @@ export function inspect(
           "not_siblings",
           "Only direct siblings in a container can be reordered.",
         );
-      return move(source, info.slot.parent, info.node, destination);
+      return {
+        ...move(source, info.slot.parent, info.node, destination),
+        touched: [info.slot.parent.getStart(ast)],
+      };
     },
     reparent(
       id: string,
@@ -1448,12 +1451,15 @@ export function inspect(
         // The spaces next to a text stay where they are.
         const group = reorderableChildren(slot.parent);
         if (group.some(({ slot }) => !slot))
-          return exchange(
-            source,
-            group,
-            slot.index,
-            to > slot.index ? to - 1 : to,
-          );
+          return {
+            ...exchange(
+              source,
+              group,
+              slot.index,
+              to > slot.index ? to - 1 : to,
+            ),
+            touched: [at],
+          };
       } else allow([placed(layer)], (node) => problemIn(parent, node));
       if (!isSameScope(range.start, at))
         throw new EditError(

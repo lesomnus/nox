@@ -59,6 +59,12 @@ const isPath = (node: ts.Expression): boolean =>
   (ts.isPropertyAccessExpression(node) &&
     !node.questionDotToken &&
     isPath(node.expression));
+/** One item of a list that has a name, by its number. */
+const isItem = (node: ts.Expression) =>
+  ts.isElementAccessExpression(node) &&
+  !node.questionDotToken &&
+  ts.isNumericLiteral(node.argumentExpression) &&
+  isPath(node.expression);
 /** Something that Prettier would never break. */
 const isShort = (node: ts.Expression): boolean =>
   isPath(node) ||
@@ -102,7 +108,7 @@ function fallbackOf(node: ts.Expression | undefined) {
     !node ||
     !ts.isBinaryExpression(node) ||
     node.operatorToken.kind !== ts.SyntaxKind.QuestionQuestionToken ||
-    !isPath(node.left) ||
+    !(isPath(node.left) || isItem(node.left)) ||
     !isShort(node.right)
   )
     return;
@@ -119,6 +125,39 @@ function fallbackOf(node: ts.Expression | undefined) {
 }
 const exprOf = (node: ts.JsxChild) =>
   ts.isJsxExpression(node) ? node.expression : undefined;
+/** A name or another short value that braces have nothing else than. */
+function shortOf(node: ts.JsxChild) {
+  const expr = exprOf(node);
+  if (
+    !expr ||
+    !isShort(expr) ||
+    ts.isArrowFunction(expr) ||
+    (isString(expr) && isBlank(expr.text))
+  )
+    return;
+  const { text } = node.getSourceFile();
+  const between =
+    text.slice(node.getStart() + 1, expr.getStart()) +
+    text.slice(expr.end, node.end - 1);
+  const short = expr.getText();
+  return isBlank(between) && !hasBreak(short) ? short : undefined;
+}
+/** The function that a call has as its only argument, if that call is a name without another one. */
+function callOf(arrow: ts.ArrowFunction) {
+  const call = arrow.parent;
+  const isName = (node: ts.Expression): boolean =>
+    ts.isPropertyAccessExpression(node)
+      ? isName(node.expression)
+      : ts.isIdentifier(node);
+  return ts.isCallExpression(call) &&
+    call.arguments.length === 1 &&
+    !call.questionDotToken &&
+    !call.typeArguments &&
+    !arrow.type &&
+    isName(call.expression)
+    ? call
+    : undefined;
+}
 
 function contentOf(node: Element): Content {
   if (!isPair(node)) return { kind: "nothing" };
@@ -365,14 +404,38 @@ export function tidier(
         } else
           for (const part of parts) {
             const { flat } = part;
+            const comma = part === parts.at(-1) ? style.comma : ",";
             const fits =
-              flat !== undefined && columns(inner + flat) + 1 <= width;
+              flat !== undefined && columns(inner + flat + comma) <= width;
             lines.push(inner + (fits ? flat : part.broken(inner)) + ",");
           }
         lines.push(lines.pop()!.slice(0, style.comma ? undefined : -1));
         return [open.trim(), ...lines, indent + close.trim()].join(newline);
       },
     };
+  }
+
+  /** A property of a property, which has lines for the names that have no room next to the others. */
+  function chained(text: string, indent: string, end = "") {
+    if (!/^[\p{L}\p{N}_$]+(\.[\p{L}\p{N}_$]+){2,}$/u.test(text)) return text;
+    const [first, ...names] = text.split(".");
+    let line = indent + first;
+    const lines: string[] = [];
+    names.forEach((name, i) => {
+      const next = `${line}.${name}`;
+      const after = i === names.length - 1 ? end : "";
+      if (columns(next + after) <= width) line = next;
+      else {
+        lines.push(line);
+        line = `${indent}${style.step(indent)}.${name}`;
+      }
+    });
+    return [...lines, line].join(newline).slice(indent.length);
+  }
+  /** The same on a line of its own in braces. */
+  function deeperPath(text: string, indent: string) {
+    const inner = indent + style.step(indent);
+    return inner + chained(text, inner);
   }
 
   /** The names of parameters between parentheses, which can have lines of their own. */
@@ -489,7 +552,8 @@ export function tidier(
                 ...given.map(({ text, sign, body, parameters }, i) => {
                   const end = i < parts.length - 1 ? "," : style.last;
                   const line = deeper + text + end;
-                  if (!sign || columns(line) <= width) return line;
+                  if (columns(line) <= width) return line;
+                  if (!sign) return deeper + chained(text, deeper, end) + end;
                   const below = newline + deeper + style.step(deeper);
                   if (!parameters || columns(deeper + sign) <= width)
                     return deeper + sign + below + body + end;
@@ -574,7 +638,7 @@ export function tidier(
         return {
           flat: `${name}${value}}`,
           broken: (indent) =>
-            `${name}${newline}${indent}${style.step(indent)}${value}${newline}${indent}}`,
+            `${name}${newline}${deeperPath(value, indent)}${newline}${indent}}`,
         };
     }
     return whole(attr);
@@ -582,6 +646,11 @@ export function tidier(
 
   /** Braces between tags that start at the column `used`. */
   function braced(node: ts.JsxChild, indent: string, used: number, after = 0) {
+    const short = shortOf(node);
+    if (short !== undefined)
+      return used + columns(short) + 2 + after <= width
+        ? `{${short}}`
+        : `{${newline}${deeperPath(short, indent)}${newline}${indent}}`;
     const [name, value] = fallbackOf(exprOf(node)) ?? [];
     if (name === undefined || hasBreak(name)) return moved(range(node), indent);
     const flat = `{${name} ?? ${value}}`;
@@ -798,6 +867,10 @@ export function tidier(
       node.children.some(isElement) ||
       braces.length > 1 ||
       (content.kind === "flow" && content.parts.includes("line"));
+    const onLine = (node: ts.JsxChild) => {
+      const short = shortOf(node);
+      return short === undefined ? node.getText(ast) : `{${short}}`;
+    };
     const flat =
       content.kind === "flow"
         ? content.parts
@@ -805,13 +878,13 @@ export function tidier(
               typeof part === "string"
                 ? gaps[part]
                 : typeof part.piece === "object"
-                  ? part.piece.getText(ast)
+                  ? onLine(part.piece)
                   : (part.piece ?? ""),
             )
             .join("")
         : content.kind === "mixed"
           ? content.flat
-          : content.items.map((i) => i.node.getText(ast)).join("");
+          : content.items.map((i) => onLine(i.node)).join("");
     if (
       !forced &&
       flat !== undefined &&
@@ -904,6 +977,68 @@ export function tidier(
     return { start, end, text: `${test} ? ${parts[0]} : ${parts[1]}` };
   }
 
+  /**
+   * The arguments of a call in braces that are a function with an element, whose parentheses are at
+   * `body`. The function goes on lines of its own if its start has no room behind the name.
+   */
+  function passing(arrow: ts.ArrowFunction, body: Range) {
+    const call = callOf(arrow);
+    if (!call) return;
+    const braces = range(call.parent).start;
+    const { sign: written } = argumentOf(arrow);
+    if (!written) return;
+    // Names, which can have a type that is a name. They can be on one line or on their own.
+    const list = /^([^()]*)\(([\p{L}\p{N}_$:,\s]+)\)\s*=>$/u.exec(written);
+    const names = list?.[2].replace(/,\s*$/, "").split(",");
+    const named =
+      list && names!.every((n) => /^\s*[^\s:]+(: [^\s:]+)?\s*$/.test(n))
+        ? { before: list[1], names: names!.map((n) => n.trim()) }
+        : undefined;
+    const sign = named
+      ? `${named.before}(${named.names.join(", ")}) =>`
+      : written;
+    const { start } = range(arrow);
+    const open = call.expression.end;
+    if (
+      hasBreak(sign) ||
+      braces + 1 !== range(call).start ||
+      hasBreak(source.slice(braces, open)) ||
+      source.slice(open, start).trim() !== "(" ||
+      !/^[\s,]*\)$/.test(source.slice(body.end, call.end))
+    )
+      return;
+    const before = beforeOnLine(source, braces) + source.slice(braces, open);
+    const indent = indentOf(source, braces);
+    const inner = indent + style.step(indent);
+    const isBeside = columns(`${before}(${sign} (`) <= width;
+    const isShort = columns(`${inner}${sign} (`) <= width;
+    // A single object with nothing but names breaks inside of its braces.
+    const members = /\(\{([\p{L}\p{N}_$, ]+)\}\) =>$/u.exec(sign);
+    // Nothing can break in a name without parentheses, or in empty ones.
+    const isFixed = /^[^()]*(\(\))? =>$/.test(sign);
+    if (!isBeside && !isShort && !named && !members && !isFixed) return;
+    const deeper = isBeside ? inner : inner + style.step(inner);
+    /** The start on lines of its own, where the parameters can need theirs as well. */
+    const head = () => {
+      if (isShort || isFixed) return sign;
+      const before = named?.before ?? sign.slice(0, -members![0].length);
+      const names = named?.names ?? members![1].trim().split(/ *, */);
+      const [open, close] = named
+        ? ["(", `${style.last}${newline}${inner}) =>`]
+        : ["({", `${style.comma}${newline}${inner}}) =>`];
+      const lines = names.join(`,${newline}${deeper}`);
+      return `${before}${open}${newline}${deeper}${lines}${close}`;
+    };
+    return {
+      range: { start: open, end: call.end },
+      place: [deeper, columns(deeper)] as const,
+      around: (text: string) =>
+        isBeside
+          ? `(${sign} (${newline}${inner}${text}${newline}${indent}))`
+          : `(${newline}${inner}${head()} (${newline}${deeper}${text}${newline}${inner})${style.last}${newline}${indent})`,
+    };
+  }
+
   /** Where an element is in the code around it. */
   function lay(node: Element, visits: Visits): Change | undefined {
     const own = range(node);
@@ -971,6 +1106,11 @@ export function tidier(
       columns(before + flat + after) <= width
     )
       return at(region, flat);
+    const passed = always ? passing(parent, region) : undefined;
+    if (passed) {
+      const text = element(node, ...passed.place, 0, visits);
+      return at(passed.range, text && passed.around(text));
+    }
     const inner = indent + style.step(indent);
     const text = element(node, inner, columns(inner), 0, visits);
     return at(region, text && `(${newline}${inner}${text}${newline}${indent})`);

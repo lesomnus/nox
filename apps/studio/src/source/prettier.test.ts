@@ -9,6 +9,7 @@ import {
   difference,
   element,
   imports,
+  lists,
   nested,
   pretty,
   stable,
@@ -201,5 +202,12 @@ describe("layout", () => {
     await compare((seed) =>
       check(seed, seed % 2 ? settings(seed) : undefined, nested),
     );
+  }, 600_000);
+
+  it("breaks the arguments of a call that has no room in its braces", async () => {
+    await compare((seed) => {
+      const width = { printWidth: 36 + (seed % 30) };
+      return check(seed, { ...settings(seed), ...width }, lists);
+    });
   }, 600_000);
 });
