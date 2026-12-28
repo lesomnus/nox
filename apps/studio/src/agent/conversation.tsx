@@ -286,7 +286,12 @@ function Turn({
   children?: React.ReactNode;
 }) {
   const { parts, prompt, selection, status, outcome, usage, thought } = turn;
-  const took = tookText(turn);
+  // A provider that is stopped does not tell what it used, but the time is known.
+  const spent = [
+    usage && `${count(usage.input + usage.output)} tokens`,
+    usage && costOf(usage),
+    tookText(turn),
+  ].filter(Boolean);
   const running = status !== "done";
   const busy = parts.some((p) => p.type === "tool" && p.state === "running");
   const ending = outcome && endings[outcome];
@@ -373,11 +378,9 @@ function Turn({
         <p className="card-line">{ending}</p>
       )}
       {children}
-      {usage && status === "done" && (
-        <p className="usage" title={usageTitle(usage)}>
-          {count(usage.input + usage.output)} tokens
-          {costOf(usage) && ` · ${costOf(usage)}`}
-          {took && ` · ${took}`}
+      {status === "done" && spent.length > 0 && (
+        <p className="usage" title={usage ? usageTitle(usage) : undefined}>
+          {spent.join(" · ")}
         </p>
       )}
     </article>
