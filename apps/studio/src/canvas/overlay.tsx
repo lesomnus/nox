@@ -11,7 +11,7 @@ import { ChangeButton } from "../agent/change-card";
 import { openAsk, useAssistant } from "../agent/state";
 import { Work } from "../agent/work";
 import { Glyph } from "../icons";
-import { subjectOf, useLayerChanges, useMarksShown } from "../state/marks";
+import { markKey, nodesOfMark, useMarked, useMarksShown } from "../state/marks";
 import { colorOf, useOthers } from "../state/others";
 import { takesAny } from "../palette/components";
 import { titleOf } from "../state/component";
@@ -729,7 +729,7 @@ function placeLine(drag: Drag | undefined): Rect | undefined {
 const MARK = 18;
 /** What the agent changed so far, each with a button for its code. */
 function Marks() {
-  const changes = useLayerChanges();
+  const changes = useMarked();
   const view = useStudio((s) => s.view);
   if (!useMarksShown()) return null;
   // Corners meet where one element is in another without a padding. Each button has its own place.
@@ -750,24 +750,26 @@ function Marks() {
   };
   return changes.flatMap((change) => {
     const gone = change.kind === "removed";
-    return nodesOf(change.node).map((node, index) => (
-      <Placed
-        key={`${subjectOf(change)}-${index}`}
-        on={node}
-        className={gone ? "agent-gone" : "agent-mark"}
-        data-mark={
-          gone
-            ? undefined
-            : ["added", "wrapped"].includes(change.kind)
-              ? "added"
-              : "changed"
-        }
-      >
-        {index === 0 && (
-          <ChangeButton change={change} order={placeFor(rectOf(node))} />
-        )}
-      </Placed>
-    ));
+    return nodesOfMark(change)
+      .flatMap((id) => nodesOf(id))
+      .map((node, index) => (
+        <Placed
+          key={`${markKey(change)}-${index}`}
+          on={node}
+          className={gone ? "agent-gone" : "agent-mark"}
+          data-mark={
+            gone
+              ? undefined
+              : ["added", "wrapped"].includes(change.kind)
+                ? "added"
+                : "changed"
+          }
+        >
+          {index === 0 && (
+            <ChangeButton change={change} order={placeFor(rectOf(node))} />
+          )}
+        </Placed>
+      ));
   });
 }
 
@@ -776,7 +778,7 @@ function AskButton({ id, box, zoom }: { id: string; box: Rect; zoom: number }) {
   const offered = useAssistant(
     (s) => !!s.status?.available && !s.external && !s.ask,
   );
-  const changes = useLayerChanges();
+  const changes = useMarked();
   const marked = useMarksShown();
   // The size is in the middle.
   if (!offered || box.width * zoom < 130) return null;
@@ -794,7 +796,7 @@ function AskButton({ id, box, zoom }: { id: string; box: Rect; zoom: number }) {
   // The buttons of changes are in the same corner.
   const marks =
     marked && side === "above"
-      ? changes.filter((c) => c.node === id).length
+      ? changes.filter((c) => nodesOfMark(c)[0] === id).length
       : 0;
   return (
     <button

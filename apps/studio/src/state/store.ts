@@ -24,6 +24,7 @@ import type {
   Session,
   Task,
   AnyCommand,
+  CodeCommand,
 } from "../client";
 import { matchLayers, type Matches } from "../client/match";
 import { knownVersion, type ScreenVersion } from "../client/version";
@@ -2463,6 +2464,8 @@ const isRemoved = (id: string) =>
 export const removeLayers = (
   given: readonly string[],
   next: readonly string[] = [],
+  /** What goes with them in the same step, such as an import. */
+  also: readonly CodeCommand[] = [],
 ) =>
   onOutermost(
     // Pressing Delete twice while another window has the file is about the same layers.
@@ -2477,10 +2480,11 @@ export const removeLayers = (
       doomed.push(mine);
       selectAll(next);
       const chosen = picks;
-      const removed = await run(
-        ids.map((id) => ({ type: "remove", id })),
-        { at: revision, summary: summaryOf("Remove", ids) },
-      );
+      const commands = ids.map((id) => ({ type: "remove" as const, id }));
+      const summary = summaryOf("Remove", ids);
+      const removed = await (also.length
+        ? runCode([...commands, ...also], summary, revision)
+        : run(commands, { at: revision, summary }));
       doomed = doomed.filter((d) => d !== mine);
       if (!removed && chosen === picks)
         selectAll(

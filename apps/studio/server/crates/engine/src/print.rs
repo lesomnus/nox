@@ -1,3 +1,5 @@
+use oxc::syntax::identifier::is_identifier_name;
+
 use crate::model::{Members, Value};
 use crate::text::rewrite_attribute;
 
@@ -41,13 +43,10 @@ pub fn nested(value: &Value) -> String {
     }
 }
 
-/// The name of a member of an object.
+/// The name of a member of an object. Prettier leaves the quotes of rare letters.
 pub fn name(name: &str) -> String {
-    let is_word = |c: char| c.is_ascii_alphanumeric() || matches!(c, '_' | '$');
-    if name.chars().all(is_word)
-        && !name.starts_with(|c: char| c.is_ascii_digit())
-        && !name.is_empty()
-    {
+    let is_rare = |c: char| c > '\u{ffff}' || matches!(c, '\u{200c}' | '\u{200d}');
+    if is_identifier_name(name) && !name.contains(is_rare) {
         name.into()
     } else {
         string(name, None)

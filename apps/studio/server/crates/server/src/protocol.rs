@@ -3,6 +3,7 @@
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
+use crate::conditions::Conditions;
 use crate::engine_api::{self, Action, CodeAction, Diagnostic, EditCommand, LayerScope, leaves};
 use crate::error::Failure;
 
@@ -97,6 +98,10 @@ pub enum Request {
     PreviewReport(PreviewReport),
     #[serde(rename = "selection.publish")]
     SelectionPublish(SelectionPublish),
+    #[serde(rename = "conditions.publish")]
+    ConditionsPublish(ConditionsPublish),
+    #[serde(rename = "conditions.read")]
+    ConditionsRead(DocumentRead),
     #[serde(rename = "capture.request")]
     CaptureRequest(CaptureRequest),
     #[serde(rename = "capture.resolve")]
@@ -132,6 +137,7 @@ impl Request {
                 | Request::DocumentOutline(_)
                 | Request::DocumentExtract(_)
                 | Request::DocumentRanges(_)
+                | Request::ConditionsRead(_)
                 | Request::TaskRead(_)
                 | Request::HistoryRead(_)
                 | Request::CaptureResolve(_)
@@ -218,6 +224,8 @@ pub struct DocumentExtract {
     pub to: Option<String>,
     /// What the component is called.
     pub name: String,
+    /// Where the file will be, as in the command. Next to this one if omitted.
+    pub module: Option<String>,
     pub scope: Option<LayerScope>,
 }
 
@@ -233,6 +241,15 @@ pub struct DocumentRanges {
 #[serde(deny_unknown_fields)]
 pub struct SelectionPublish {
     pub selection: Option<Selection>,
+}
+
+/// What applies to the elements of a version under a condition only.
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ConditionsPublish {
+    pub document: String,
+    pub revision: String,
+    pub nodes: Conditions,
 }
 
 #[derive(Debug, Deserialize)]

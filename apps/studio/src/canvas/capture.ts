@@ -100,16 +100,22 @@ export async function captureScreen(
   // The person does not have to see how something opens and closes again.
   if (frame === Math.round(frameWidth) && !open.length)
     return take(() => dom.link, frame, node, options);
-  const picture = line.then(async () => {
+  return withSpare(() => {
     options.wanted?.();
+    return take(() => spareAt(frame), frame, node, options, open);
+  });
+}
+/** Does something with the frame that nobody sees, once nobody else needs it. */
+export function withSpare<T>(act: () => Promise<T>) {
+  const done = line.then(async () => {
     try {
-      return await take(() => spareAt(frame), frame, node, options, open);
+      return await act();
     } finally {
       restSpare();
     }
   });
-  line = picture.catch(() => {});
-  return picture;
+  line = done.catch(() => {});
+  return done;
 }
 async function take(
   linkNow: () => FrameLink | null,

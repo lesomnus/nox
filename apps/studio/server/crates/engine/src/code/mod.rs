@@ -389,15 +389,18 @@ impl<'a> Batch<'a> {
         let all = (own.iter().copied())
             .chain(catalog.components.iter().map(|c| c.name.as_str()))
             .chain(project.iter().map(|c| c.component.name.as_str()));
-        let near = nearest(name, all);
+        let arrangements: Vec<_> = catalog.arrangements().collect();
+        let short = arrangements.iter().map(|(short, _)| short.as_str());
+        let near = nearest(name, all.chain(short));
         let mut text = String::new();
-        if !near.is_empty() {
+        if !near.is_empty() && near != [name] {
             text += &format!(" Did you mean {}?", near.join(" or "));
         }
-        let ending = format!(".{}", name.to_lowercase());
-        let mut presets = catalog.presets.iter().map(|p| &p.name);
-        if let Some(preset) = presets.find(|p| p.replace('-', "").ends_with(&ending)) {
-            text += &format!(" It is an arrangement: use `insert` with {preset}.");
+        let is_component = |near: &str| catalog.components.iter().any(|c| c.name == near);
+        for (short, id) in &arrangements {
+            if near.first() == Some(&short.as_str()) && !is_component(short) {
+                text += &format!(" {short} is an arrangement: use `insert` with {id}.");
+            }
         }
         if !own.is_empty() {
             text += &format!(" The file has {}.", own.join(", "));

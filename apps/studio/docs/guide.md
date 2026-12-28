@@ -106,6 +106,7 @@ With several elements selected, you change all of them. **Mixed** marks what dif
 **Appearance** and **Typography** have the background, the border, the corners, the shadow, the opacity, and the color, size, weight, alignment and line height of text.
 
 - **Grey values** are not set on the element. They come from the component, a style sheet or an element around it. Type over one to set it here.
+- **Also 32px from 768px up, by md:p-8** — A class or a rule of a style sheet can say something else at some widths, on hover or in the dark theme. The line under the field tells. A value that you set here counts everywhere and wins over that, and the line then says what it **overrides**. The menu beside it has the choice: **At every width** leaves it so, and **Only below 768px** moves the value to where the other one still counts, which is the rule of the class, a class of Tailwind if the project has the setting for it, or a breakpoint of a Stack or a Grid. Where Studio cannot write that, it says why, and **Ask the assistant** begins the request for you.
 - **Colors** — Click the swatch. The colors of the design system come first and look as they do in the theme that the screen shows. Their names are beside them, because dark ones look alike. Below them you can choose any other color.
 - **Border, Corners and Shadow** — A border has a width, a style and a color. The buttons beside **Corners** choose one radius for all or one for each.
 
@@ -241,7 +242,7 @@ If the code of the component does not allow it, Studio says why and changes noth
 
 ### Make a component
 
-Select an element, or several that are next to each other, and choose **Create component…** in the menu of a right click or with `Ctrl+/`. Type a name, such as “order count”, and choose a new file or the file of the screen. The dialog says what the component and its file will be called. Your selection becomes the first use of the new component.
+Select an element, or several that are next to each other, and choose **Create component…** in the menu of a right click or with `Ctrl+/`. Type a name, such as “order count”, and choose a new file or the file of the screen. A new file goes into the folder that most components of your app are in. If that is another one than the folder of the screen, you can also put it next to the screen. The dialog says what the component and its file will be called. Your selection becomes the first use of the new component.
 
 ![The dialog for a new component](images/create-component.png)
 

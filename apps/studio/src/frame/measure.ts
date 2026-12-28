@@ -1,4 +1,5 @@
 import { themeTokens } from "@lesomnus/nox";
+import { conditionalOf, forgetValues } from "./conditional";
 import { instancesIn, ROOTS } from "./instances";
 import type { Box, Look, Measured, Page, Paint, Snapshot } from "./protocol";
 
@@ -56,6 +57,7 @@ function layoutOf(node: Element, style: CSSStyleDeclaration) {
   return layout;
 }
 const paintOf = (node: Element, style: CSSStyleDeclaration): Paint => ({
+  conditional: conditionalOf(node),
   background:
     style.backgroundImage === "none"
       ? style.backgroundColor
@@ -447,7 +449,10 @@ function readTokens() {
 }
 let tokens: Record<string, string> | undefined;
 /** A new theme or stylesheet gives the tokens new values. */
-export const forgetTokens = () => (tokens = undefined);
+export function forgetTokens() {
+  tokens = undefined;
+  forgetValues();
+}
 
 export function takeSnapshot(
   root: HTMLElement,
@@ -462,6 +467,7 @@ export function takeSnapshot(
     ...shown,
     ...readPage(root),
     viewport: innerHeight,
+    width: innerWidth,
     scroll: { y: scrollY, max: Math.max(0, scrollHeight - clientHeight) },
     tokens,
   };

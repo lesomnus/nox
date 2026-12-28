@@ -252,9 +252,13 @@ Design tokens, for the properties that take them, with their pixels unless the a
 - heading: `<Text variant="heading" as="h2">Heading</Text>`
 - text-field: `<FormField label="Label"><input /></FormField>`
 - text-area: `<FormField label="Label"><textarea rows={3} /></FormField>`
-- setting-row: `<Stack direction="row" align="center" justify="space-between" gap="md" />` with Text, Switch
+- checkbox-field: `<FormField label="Option" />` with Checkbox
+- menu-field: `<FormField label="Option" />` with ValueMenu
+- setting-row: `<Stack direction="row" align="center" justify="space-between" gap="md" wrap />` with Text, Switch
 - section-columns: `<SectionGroup columns="2fr 3fr" collapseAt={400} />` with SectionColumn, Section, SectionHeading, Text
 - discussion: `<Stack />` with Comment, Stack, Text, CommentActions, ReactionPicker, CommentReactions, CommentThread, Mention, CommentComposer
+
+Sections in columns get the same height, and a short one then spreads its rows. The sections of `section-columns` have `style={{ alignContent: "start" }}` against that. Start from the preset, and give every `Section` that you write next to a taller one the same.
 
 
 # Tools
@@ -292,7 +296,7 @@ mcp__nox-studio__studio_read: Reads a .tsx file or a style sheet (.css) as your 
 task: {"type":"string","description":"Task ID, such as t-3. Only needed if you have several open tasks."}
 path: {"type":"string","description":"Path of a .tsx or .css file, relative to the workspace."}
 component: {"type":"string","description":"Opens a component that the file declares, to work on what is inside. Without it, the file is a screen, where a component is one element with properties. Default: the only component that the task may change."}
-include: {"type":"array","items":{"enum":["source","layers","outline","ranges"]},"description":"`layers`: the elements with their node IDs. Next to the source each is one line, such as `n1 Text :6` with its line number, and without the source they come with their property values. `outline`: the declarations with their symbol names. `ranges`: what replace_range may replace besides elements. Default: source and layers."}
+include: {"type":"array","items":{"enum":["source","layers","outline","ranges"]},"description":"`layers`: the elements with their node IDs. Next to the source each is one line, such as `n1 Text :6` with its line number, and without the source they come with their property values. `conditional` is what a class or a rule gives a property at some widths or in some states only, as the page shows it; an inline style wins over all of that. `outline`: the declarations with their symbol names. `ranges`: what replace_range may replace besides elements. Default: source and layers."}
 {"type":"object","additionalProperties":false,"required":["path"]}
 
 mcp__nox-studio__studio_request_scope: Asks the person for more files, parts, kinds of change or imports, and waits for the answer. Give a reason they can judge without reading code. Only a person can say yes. Call it again with the same arguments to go on waiting. The same request is not asked twice: it gets the answer it had.

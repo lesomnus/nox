@@ -2,10 +2,12 @@ import { loaded } from "./client/light-react";
 import { createRoot } from "react-dom/client";
 import { ThemeProvider } from "@lesomnus/nox";
 import "@lesomnus/nox/styles.css";
+import { publishConditions } from "./agent/conditions";
 import { startAssistant } from "./agent/state";
 import { Studio } from "./app";
 import { answerCaptures } from "./canvas/capture";
 import { connectStudio } from "./client";
+import { boot } from "./client/boot";
 import { forgetModels } from "./client/models";
 import { fetchVersion, forgetVersions } from "./client/version";
 import "./panels/builtin";
@@ -37,7 +39,9 @@ try {
       <Studio />
     </ThemeProvider>,
   );
+  boot?.started();
   answerCaptures(client);
+  publishConditions();
   followApp();
   followComponents();
   watchUnsent();
@@ -49,8 +53,12 @@ try {
       <div className="studio-failed" role="alert">
         <h1>Studio cannot reach its edit server</h1>
         <p>{e instanceof Error ? e.message : String(e)}</p>
-        <p>Look at the terminal that runs Studio, then reload this page.</p>
+        <p>
+          Look at the terminal that runs Studio. This page loads again by itself
+          once the edit server runs.
+        </p>
       </div>
     </ThemeProvider>,
   );
+  boot?.failed(true);
 }

@@ -129,6 +129,38 @@ describe("chats", options, () => {
     expect(read()).toBe(PROFILE);
   });
 
+  it("begins with what only a browser knows of the styles", async () => {
+    const provider = new Scripted();
+    const run = vi.spyOn(provider, "run");
+    await start(provider);
+    const allowed = await scope();
+    const { documents } = human.state!;
+    const [document] = Object.keys(documents);
+    const { revision } = await human.call("document.preview", { document });
+    const publish = (revision: string) =>
+      human.call("conditions.publish", {
+        ...{ document, revision },
+        nodes: { n1: { p: ["32px from 768px up, by md:p-8"] } },
+      });
+    const asked = async () => {
+      const talk = await startChat(
+        human,
+        { prompt: "Link it to our office", scope: allowed },
+        agent(),
+      );
+      chats.push(talk);
+      await ended(talk);
+      return run.mock.lastCall![0].prompt;
+    };
+    await publish(revision);
+    expect(await asked()).toMatch(
+      /^ *n1 Text .*\[conditional: p 32px from 768px up, by md:p-8\]$/m,
+    );
+    // Of another version, its layers can be others.
+    await publish("other");
+    expect(await asked()).not.toContain("[conditional:");
+  });
+
   it("edits, waits for review, goes on with the same task, and saves once", async () => {
     await start();
     expect(await agentStatus(agent())).toMatchObject({
@@ -174,7 +206,7 @@ describe("chats", options, () => {
       "Added ProfileCard.following",
       "Added ProfileCard.toggleFollow",
       "Changed the layout of ProfileCard",
-      "Imported Button from @lesomnus/nox; useState from react",
+      "Imported useState from react; Button from @lesomnus/nox",
     ]);
     const shown = () =>
       human.call("document.preview", { document: task.attached[0] });

@@ -51,6 +51,9 @@ const quoted = (value: string | number) =>
 
 const PRESET = "nox.preset.";
 type Preset = NonNullable<CatalogFile["presets"]>[number];
+/** A `Section` is a grid that shares spare height among its rows. */
+const BESIDE =
+  '\nSections in columns get the same height, and a short one then spreads its rows. The sections of `section-columns` have `style={{ alignContent: "start" }}` against that. Start from the preset, and give every `Section` that you write next to a taller one the same.\n';
 /** What a preset adds, with only the names of the elements that it begins with inside. */
 function presetText({ name, component = "", template = "", starter }: Preset) {
   const code = template.replaceAll("{tag}", component);
@@ -115,7 +118,7 @@ Design tokens, for the properties that take them${catalog.sizes ? ", with their 
       return `${kind} (${all.join(", ")})`;
     })
     .join("; ")}.
-${presets.length ? `\n\`insert\` also takes presets, with \`${PRESET}\` in front of the name. What each adds:\n\n${presets.map(presetText).join("\n")}\n` : ""}${
+${presets.length ? `\n\`insert\` also takes presets, with \`${PRESET}\` in front of the name. What each adds:\n\n${presets.map(presetText).join("\n")}\n${presets.some((p) => p.name === `${PRESET}section-columns`) ? BESIDE : ""}` : ""}${
     project?.components.length
       ? `\nThe app's own components, which \`insert\` takes by their ID:\n\n${project.components.map((c) => `${line(c)} — \`${c.id}\``).join("\n")}\n`
       : ""
@@ -166,6 +169,8 @@ export function screenText(
   places: string[],
   /** The only component that may change. */
   component?: string,
+  /** What style sheets give the layers under a condition only, as a page published it. */
+  conditions: Record<string, Record<string, string[]>> = {},
 ) {
   const all = model as unknown as Model;
   const named = (name: string) => componentNamed(all, name);
@@ -203,6 +208,8 @@ export function screenText(
     const told = Object.entries(notes)
       .filter(([, note]) => note)
       .map(([kind, note]) => ` [${kind}: ${note}]`);
+    for (const [property, texts] of Object.entries(conditions[id] ?? {}))
+      told.push(...texts.map((t) => ` [conditional: ${property} ${t}]`));
     return `${"  ".repeat(depth)}${id} ${name} :${line}${told.join("")}`;
   });
   return `<screen path="${path}" revision="${revision}">

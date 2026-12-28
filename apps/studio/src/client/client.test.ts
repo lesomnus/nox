@@ -125,7 +125,13 @@ describe.skipIf(process.env.NOX_SKIP_STUDIO_SERVER)("edit session", () => {
   });
   const read = () => readFileSync(join(root, file), "utf8");
 
-  function connect(options: { fetch?: typeof fetch; store?: KeyStore } = {}) {
+  function connect(
+    options: {
+      fetch?: typeof fetch;
+      store?: KeyStore;
+      leaves?: () => boolean;
+    } = {},
+  ) {
     const client = new StudioClient({
       url: () => server.current?.url ?? "http://127.0.0.1:0",
       token: () => server.current!.token,
@@ -772,6 +778,26 @@ describe.skipIf(process.env.NOX_SKIP_STUDIO_SERVER)("edit session", () => {
     await edit.set("n0", "gap", 11);
     expect(read()).toBe(later.replace("gap={8}", "gap={11}"));
   });
+
+  it("leaves what waits to the next page if this one is about to load again", async () => {
+    let leaves = false;
+    const edit = await open({ leaves: () => leaves });
+    const { pid } = server;
+    leaves = true;
+    process.kill(pid!, "SIGKILL");
+    await until(() => !edit.getState().connected);
+    const saving = edit.set("n0", "gap", 10);
+    await until(() => server.pid !== pid || server.status !== "running");
+    await server.restart();
+    await new Promise((resolve) => setTimeout(resolve, 1500));
+    expect(edit.getState()).toMatchObject({ connected: false, unsent: 1 });
+    expect(edit.unsent()).toHaveLength(1);
+    expect(read()).toBe(SCREEN);
+    // The page stayed after all.
+    leaves = false;
+    await saving;
+    expect(read()).toBe(SCREEN.replace("gap={8}", "gap={10}"));
+  }, 20_000);
 
   it("saves an edit that arrives before a new server has the document", async () => {
     let restarted = false;

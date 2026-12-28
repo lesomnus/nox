@@ -852,6 +852,12 @@ fn code_cannot_name_a_component_that_is_nowhere() {
         message.contains("The file has Stack, Text, Page."),
         "{message}"
     );
+    let error = refused(&[insert_jsx("<Bage />")]).error.to_string();
+    assert!(error.contains("Did you mean Badge"), "{error}");
+    assert!(
+        error.contains("Badge is an arrangement: use `insert` with nox.preset.badge."),
+        "{error}"
+    );
     let error = refused(&[insert_jsx("<Card />")]).error.to_string();
     assert!(error.contains("`insert` with nox.preset.card"), "{error}");
     let error = refused(&[insert_jsx("<menu.Item />")]);

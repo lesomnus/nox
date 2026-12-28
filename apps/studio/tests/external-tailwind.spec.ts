@@ -1,5 +1,7 @@
+import { writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { join } from "node:path";
+import { check } from "prettier";
 import { built, layer, test, type App } from "./external";
 import { outsideAgent } from "./pictures";
 import { expect, type Studio } from "./studio";
@@ -212,6 +214,66 @@ test("a draft has the CSS of its classes before it is saved", async ({
   }
 });
 
+test("a frame that is still loading gets the CSS of an edit", async ({
+  app,
+  studio,
+}) => {
+  const { page } = studio;
+  await layer(studio, "main").click();
+  const outside = await agentOf(app, studio);
+  try {
+    const path = await outside.ask("Give it more room");
+    const pad = (name: string, own: string, size: number) =>
+      outside.edit(path, (id) => [
+        {
+          type: "set",
+          id: id(name),
+          name: "className",
+          // Studio draws no variant by itself.
+          value: `${own} min-[1px]:p-[${size}px]`,
+        },
+      ]);
+    await pad("h1", "text-lg", 61);
+    const title = studio.screen().locator("h1");
+    await expect(title).toHaveCSS("padding-top", "61px");
+
+    // The frame has asked for the CSS as it was before the next edit.
+    let release = () => {};
+    const released = new Promise<void>((resolve) => (release = resolve));
+    let hold = () => {};
+    const held = new Promise<void>((resolve) => (hold = resolve));
+    const css = /\/app\.css(\?|$)/;
+    await page.route(css, async (route) => {
+      const response = await route.fetch();
+      hold();
+      await released;
+      await route.fulfill({ response });
+    });
+    // Vite tells it of the change meanwhile, and only once.
+    const told = new Promise<void>((resolve) =>
+      page.on("websocket", (socket) =>
+        socket.on("framereceived", ({ payload }) => {
+          if (/"update".*app\.css/.test(String(payload))) resolve();
+        }),
+      ),
+    );
+    await page.reload();
+    await held;
+    await pad("div", "card", 62);
+    await told;
+    release();
+    await studio.loaded();
+    const card = studio.screen().locator(".card");
+    await expect(card).toHaveCSS("padding-top", "62px");
+    await expect(title).toHaveCSS("padding-top", "61px");
+    const seen = await outside.look();
+    expect(seen.classes_without_css).toBeUndefined();
+    await outside.use("studio_cancel");
+  } finally {
+    await outside.close();
+  }
+});
+
 test("edits that follow each other at once all have their CSS", async ({
   app,
   studio,
@@ -259,4 +321,46 @@ test("edits that follow each other at once all have their CSS", async ({
   } finally {
     await outside.close();
   }
+});
+
+test("a class keeps the ones for a width, and a style can become one", async ({
+  app,
+  studio,
+}) => {
+  const { page } = studio;
+  const card = studio.screen().locator(".card");
+  await page
+    .getByRole("radiogroup", { name: "Frame width" })
+    .first()
+    .getByRole("radio", { name: "960", exact: true })
+    .click();
+  await layer(studio, "div").click();
+  const note = page.locator(".field-conditions").first();
+  await expect(note).toHaveText("32px only from 768px up, by md:p-8");
+  await studio.field("padding").fill("12");
+  await studio.field("padding").press("Enter");
+  await expect.poll(studio.read).toContain("rounded-md p-3 md:p-8");
+  await expect(card).toHaveCSS("padding-top", "32px");
+  await expect(note).toHaveText("32px only from 768px up, by md:p-8");
+
+  // Somebody wrote a style by hand.
+  const file = join(app.root, "src/screens/projects.tsx");
+  const [before] = /<div className="[^"]*"/.exec(studio.read())!;
+  writeFileSync(
+    file,
+    studio.read().replace(before, `${before} style={{ padding: 20 }}`),
+  );
+  await expect(card).toHaveCSS("padding-top", "20px");
+  await layer(studio, "div").click();
+  await expect(note).toContainText("Overrides 32px from 768px up, by md:p-8");
+  await page
+    .getByRole("combobox", { name: "Where the padding counts" })
+    .click();
+  await page.getByRole("option", { name: "Only below 768px" }).click();
+  await expect.poll(studio.read).toContain('rounded-md p-5 md:p-8">');
+  await expect(card).toHaveCSS("padding-top", "32px");
+  const settings = JSON.parse(app.read(".prettierrc.json"));
+  expect(
+    await check(studio.read(), { ...settings, parser: "typescript" }),
+  ).toBe(true);
 });

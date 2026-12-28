@@ -3,7 +3,6 @@ import { Button } from "@lesomnus/nox";
 import { CloseIcon } from "@lesomnus/nox/icons/semantic";
 import { Glyph } from "../icons";
 import { useProblems } from "../state/issues";
-import { useIssueCount } from "./issue-count";
 import { panelsIn } from "../panels/registry";
 import { mod } from "../state/actions";
 import { People } from "./people";
@@ -34,7 +33,6 @@ export function StatusBar() {
   const design = useStudio((s) => s.mode === "design");
   const passing = useStudio((s) => s.passing);
   const problems = useProblems();
-  const issues = useIssueCount();
   const connected = useStudio((s) => s.edit.connected);
   const unsent = useStudio((s) => s.edit.unsent);
   const holder = useStudio((s) => {
@@ -67,7 +65,7 @@ export function StatusBar() {
   return (
     <footer className="studio-status">
       <div className="docked">
-        {panelsIn("bottom").map(({ id, title, icon }) => {
+        {panelsIn("bottom").map(({ id, title, word = title, icon }) => {
           const shown = open && tab === id;
           return (
             <Button
@@ -77,7 +75,7 @@ export function StatusBar() {
               onClick={() => setPanel("bottom", { open: !shown, tab: id })}
             >
               {icon}
-              {id === "issues" && issues === 1 ? "Issue" : title}
+              {word}
             </Button>
           );
         })}

@@ -15,6 +15,8 @@ import {
   swapsOf,
   noProject,
   paletteItem,
+  pathFrom,
+  relativeTo,
   specifierOf,
   fromOf,
   type ComponentName,
@@ -872,13 +874,13 @@ export function inspect(
     return { tag, changes: [createImport(ast, module, names, style)] };
   }
   /** How this file names one in its directory, and that one this file. */
-  function neighbor(path: string) {
+  function neighbor(path: string, from = file) {
     const used = ast.statements.flatMap((s) =>
       ts.isImportDeclaration(s) && ts.isStringLiteral(s.moduleSpecifier)
         ? [s.moduleSpecifier.text]
         : [],
     );
-    return specifierOf(project, file, fromOf(project, path, used), used);
+    return specifierOf(project, from, fromOf(project, path, used), used);
   }
   /** The layers directly inside an element, without those that code puts there. */
   const inside = (node: Element) =>
@@ -1559,7 +1561,7 @@ export function inspect(
       const info = open(id, scope);
       const { node } = info;
       const range = stretchOf(node, last);
-      checkName(ast, name, module);
+      checkName(ast, name, file, module);
       allow([{ name: "" }], (node) => problemAt(info, node));
       const several = last !== node;
       // The instance is the one React looks for a key on now.
@@ -1593,7 +1595,7 @@ export function inspect(
           cut,
           createImport(
             ast,
-            neighbor(file.replace(/[^/]*$/, `${module.slice(2)}.tsx`)),
+            neighbor(pathFrom(file, `${module}.tsx`)),
             [name],
             style,
           ),
@@ -2179,7 +2181,7 @@ export function inspect(
       return source.slice(found.getStart(ast), found.end);
     },
     /** What the component of an extraction needs of the imports. */
-    carried(id: string, to = id) {
+    carried(id: string, to = id, module = "./new") {
       const { node } = find(id);
       const range = stretchOf(node, find(to).node);
       const key = to === id ? keyOf(node) : undefined;
@@ -2199,14 +2201,21 @@ export function inspect(
           break;
         directives.push(s.getText(ast) + newline + newline);
       }
+      const home = pathFrom(file, `${module}.tsx`);
+      const isNear = module.startsWith("./") && !module.includes("/", 2);
+      const called = (module: string) =>
+        isNear || !/^\.\.?(\/|$)/.test(module)
+          ? module
+          : relativeTo(home, pathFrom(file, module));
       const lines = ast.statements.flatMap((s) => {
         const line =
-          ts.isImportDeclaration(s) && carryImport(ast, s, needs, style);
+          ts.isImportDeclaration(s) &&
+          carryImport(ast, s, needs, style, called);
         return line ? [line + newline] : [];
       });
       if (types.size)
         lines.push(
-          importTypes(ast, neighbor(file), [...types], style) + newline,
+          importTypes(ast, neighbor(file, home), [...types], style) + newline,
         );
       return `${directives.join("")}${lines.join("")}${lines.length ? newline : ""}`;
     },

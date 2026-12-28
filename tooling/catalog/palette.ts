@@ -47,7 +47,7 @@ export const presets = {
     'label="Option" value="one" options={[{ value: "one", label: "One" }, { value: "two", label: "Two" }]} choose={() => {}}',
   ),
   DatePicker: empty('label="Date" placeholder="Choose a date"'),
-  Form: element("columns={2}"),
+  Form: element(),
   FormField: element('label="Label"', "<input />"),
   Dialog: element("open={false} onClose={() => {}}"),
   DialogHeader: element(),
@@ -135,7 +135,8 @@ export const starters: Partial<Record<Name, string>> = {
 <Stack gap="sm">
   <Text>Say what this section is about.</Text>
 </Stack>`,
-  SectionColumn: `<Section aria-label="Section">
+  // A section next to a taller one would spread its rows otherwise.
+  SectionColumn: `<Section aria-label="Section" style={{ alignContent: "start" }}>
   <SectionHeading title="Section" />
   <Text>Say what this section is about.</Text>
 </Section>`,
@@ -384,13 +385,33 @@ export const layoutPresets: readonly PaletteItem[] = [
     "Controls",
   ),
   item(
+    "checkbox-field",
+    "Checkbox field",
+    "FormField",
+    "A checkbox with a label that everybody sees",
+    element('label="Option"'),
+    "Controls",
+    `<Checkbox aria-label="Option" />`,
+  ),
+  item(
+    "menu-field",
+    "Menu field",
+    "FormField",
+    "A menu of values with a label that everybody sees",
+    element('label="Option"'),
+    "Controls",
+    `<ValueMenu label="Option" value="one" options={[{ value: "one", label: "One" }, { value: "two", label: "Two" }]} choose={() => {}} />`,
+  ),
+  item(
     "setting-row",
     "Setting row",
     "Stack",
     "A switch with a label that everybody sees",
-    element('direction="row" align="center" justify="space-between" gap="md"'),
+    element(
+      'direction="row" align="center" justify="space-between" gap="md" wrap',
+    ),
     "Controls",
-    `<Text>Setting</Text>
+    `<Text width="fill" minWidth={80}>Setting</Text>
 <Switch label="Setting" checked={false} onChange={() => {}} />`,
   ),
   item(
@@ -401,21 +422,21 @@ export const layoutPresets: readonly PaletteItem[] = [
     element('columns="2fr 3fr" collapseAt={400}'),
     "Sections",
     `<SectionColumn>
-  <Section aria-label="Profile">
+  <Section aria-label="Profile" style={{ alignContent: "start" }}>
     <SectionHeading title="Profile" />
     <Text>Say who this is about.</Text>
   </Section>
-  <Section aria-label="Contact">
+  <Section aria-label="Contact" style={{ alignContent: "start" }}>
     <SectionHeading title="Contact" />
     <Text>Say where they are.</Text>
   </Section>
 </SectionColumn>
 <SectionColumn>
-  <Section aria-label="Activity">
+  <Section aria-label="Activity" style={{ alignContent: "start" }}>
     <SectionHeading title="Activity" />
     <Text>Say what happened last.</Text>
   </Section>
-  <Section aria-label="Notes">
+  <Section aria-label="Notes" style={{ alignContent: "start" }}>
     <SectionHeading title="Notes" />
     <Text>Say what else to know.</Text>
   </Section>

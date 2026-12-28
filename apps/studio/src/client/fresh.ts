@@ -5,6 +5,15 @@ export type ScreenNow = {
   /** The style sheets it needs, as Vite names them, in the order of a page that loads anew. */
   styles: string[];
 };
+/** A style sheet as the dev server has it. */
+export type StyleNow = { id: string; url: string; sum: string };
+export const stylesNow = async (path: string): Promise<StyleNow[]> =>
+  (
+    await (
+      await fetch(`/__nox/screen?sums&path=${encodeURIComponent(path)}`)
+    ).json()
+  ).sums;
+
 export const screenNow = async (path: string): Promise<ScreenNow> =>
   (await fetch(`/__nox/screen?path=${encodeURIComponent(path)}`)).json();
 

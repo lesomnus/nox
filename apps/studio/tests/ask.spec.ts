@@ -177,6 +177,11 @@ test("each change has a mark with its code, and one can be taken back alone", as
   const removed = card("Removed Text");
   await expect(removed).toContainText("One line too many");
   await shoot(page, "6-removed");
+  // The keyboard is still on the mark.
+  await page.keyboard.press("Escape");
+  await expect(removed).toHaveCount(0);
+  await page.keyboard.press("Enter");
+  await expect(removed).toBeVisible();
   await removed.getByRole("button", { name: "Take back" }).click();
   await expect(removed).toHaveCount(0);
   await expect(marks).toHaveCount(2);
@@ -203,6 +208,24 @@ test("each change has a mark with its code, and one can be taken back alone", as
         .replace("import { Stack, Text }", "import { Stack, Text, Divider }")
         .replace("too many</Text>\n", "too many</Text>\n      <Divider />\n"),
     );
+});
+
+test("the changes are listed in words while there is no mark to click", async ({
+  studio,
+  page,
+}) => {
+  const { box, marks, in: button } = parts(page);
+  await studio.selectLayer(0);
+  await polish(page);
+  await expect(box).toContainText("Click a mark to see one change");
+  await button("Hide marks").click();
+  await expect(marks).toHaveCount(0);
+  await expect(box).not.toContainText("Click a mark");
+  await expect(
+    box.getByRole("list", { name: "Changes in this draft" }),
+  ).toContainText("Changed the layout of ProfileCard in profile.tsx");
+  await button("Show marks").click();
+  await expect(box).toContainText("Click a mark to see one change");
 });
 
 test("the panel shows what the agent says and does, and points at the layers", async ({

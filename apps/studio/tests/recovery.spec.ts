@@ -139,4 +139,8 @@ test("a page that still loads shows a shell, and why it cannot load", async ({
   await page.route(script, (route) => route.abort());
   await page.goto(studio.url);
   await expect(shell).toContainText("Studio could not load");
+  await page.unroute(script);
+  await studio.loaded();
+  await expect(studio.layers().first()).toBeVisible({ timeout: 40_000 });
+  await expect(shell).toHaveCount(0);
 });

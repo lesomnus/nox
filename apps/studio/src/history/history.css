@@ -113,6 +113,21 @@
   font-style: normal;
   color: var(--ui-muted);
 }
+/* A reason is read as a whole, below the change. */
+.history-entry[data-stuck] > div:first-child > button:first-child {
+  flex-wrap: wrap;
+  row-gap: 0;
+}
+.history-entry[data-stuck] em {
+  order: 1;
+  flex: 0 0 100%;
+  box-sizing: border-box;
+  padding-left: 42px;
+  white-space: normal;
+}
+.history-entry[data-stuck] em::before {
+  content: none;
+}
 .history-entry em::before {
   content: "· ";
 }
