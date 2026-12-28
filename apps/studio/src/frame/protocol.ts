@@ -60,7 +60,7 @@ export type Condition =
   | { is: "theme"; name: "dark" | "light" }
   | { is: "print" }
   /** A query that only the browser understands. */
-  | { is: "query"; text: string };
+  | { is: "query"; text: string; of?: "container" };
 /** What one rule says about an element, all of its conditions together. */
 export type Conditional = {
   /** The class of the element that the rule is about, or else its selector. */

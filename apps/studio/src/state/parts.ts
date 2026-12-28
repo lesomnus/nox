@@ -145,6 +145,13 @@ export const matching = (rules: readonly Rule[], width: number) =>
   rules
     .filter((r) => r.width !== undefined && width < r.width)
     .sort((a, b) => b.width! - a.width!);
+/** The rule that decides about a property of an element of this width, instead of the property. */
+export function winnerAt(layer: Layer, name: string, width: number) {
+  for (const rule of matching(rulesOf(layer), width).reverse()) {
+    const part = at(rule.part.parts, name);
+    if (part) return { width: rule.width!, value: part.value };
+  }
+}
 
 const usual = [320, 360, 480, 560, 640, 768, 960, 1024, 1280];
 /** A width between those of an element in two frames, so that a rule is for the narrow one only. */
