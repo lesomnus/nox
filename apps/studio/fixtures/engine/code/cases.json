@@ -2147,6 +2147,81 @@
       }
     },
     {
+      "name": "import: adds react above own files without any package",
+      "source": "import { a } from \"./a\";\nimport { b } from \"../b\";\n\nexport default () => <p />;\n",
+      "scope": "card",
+      "commands": [
+        {
+          "type": "add_import",
+          "module": "react",
+          "name": "useState"
+        }
+      ],
+      "expect": {
+        "output": "import { useState } from \"react\";\nimport { a } from \"./a\";\nimport { b } from \"../b\";\n\nexport default () => <p />;\n",
+        "summary": {
+          "importsAdded": [
+            {
+              "module": "react",
+              "name": "useState",
+              "local": "useState"
+            }
+          ],
+          "bytesChanged": 34
+        }
+      }
+    },
+    {
+      "name": "import: adds react above a style sheet without any package",
+      "source": "import \"./page.css\";\n\nexport default () => <p />;\n",
+      "scope": "card",
+      "commands": [
+        {
+          "type": "add_import",
+          "module": "react",
+          "name": "useState"
+        }
+      ],
+      "expect": {
+        "output": "import { useState } from \"react\";\nimport \"./page.css\";\n\nexport default () => <p />;\n",
+        "summary": {
+          "importsAdded": [
+            {
+              "module": "react",
+              "name": "useState",
+              "local": "useState"
+            }
+          ],
+          "bytesChanged": 34
+        }
+      }
+    },
+    {
+      "name": "import: adds react above the types of own files",
+      "source": "import type { A } from \"./a\";\n\nexport default () => <p />;\n",
+      "scope": "card",
+      "commands": [
+        {
+          "type": "add_import",
+          "module": "react",
+          "name": "useState"
+        }
+      ],
+      "expect": {
+        "output": "import { useState } from \"react\";\nimport type { A } from \"./a\";\n\nexport default () => <p />;\n",
+        "summary": {
+          "importsAdded": [
+            {
+              "module": "react",
+              "name": "useState",
+              "local": "useState"
+            }
+          ],
+          "bytesChanged": 34
+        }
+      }
+    },
+    {
       "name": "import: adds react below the last package before it, above the own files",
       "source": "import { Stack } from \"@lesomnus/nox\";\nimport { useQuery } from \"@tanstack/react-query\";\nimport { a } from \"./a\";\n\nexport default () => <p />;\n",
       "scope": "card",
@@ -2172,7 +2247,7 @@
       }
     },
     {
-      "name": "import: adds react above a single package, whatever own files come first",
+      "name": "import: adds react at the top with a single package, also above own files",
       "source": "import { a } from \"@/lib/a\";\nimport { Stack } from \"@lesomnus/nox\";\n\nexport default () => <p />;\n",
       "scope": "card",
       "commands": [
@@ -2183,7 +2258,7 @@
         }
       ],
       "expect": {
-        "output": "import { a } from \"@/lib/a\";\nimport { useState } from \"react\";\nimport { Stack } from \"@lesomnus/nox\";\n\nexport default () => <p />;\n",
+        "output": "import { useState } from \"react\";\nimport { a } from \"@/lib/a\";\nimport { Stack } from \"@lesomnus/nox\";\n\nexport default () => <p />;\n",
         "summary": {
           "importsAdded": [
             {
