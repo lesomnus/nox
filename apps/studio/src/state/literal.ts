@@ -1,6 +1,7 @@
 const scalar =
   /(?:-?(?:\d[\d_]*\.?\d*|\.\d+)(?:e[+-]?\d+)?|true|false|"(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*')(?![\w$.])/iy;
-const key = /(?:[A-Za-z_$][\w$]*|"(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*')\s*:/y;
+const key =
+  /(?:[\p{ID_Start}$_][\p{ID_Continue}$]*|"(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*')\s*:/uy;
 
 /** Where a value without code in it ends, or -1. Arrays and objects can hold others. */
 function literalEnd(text: string, from: number): number {

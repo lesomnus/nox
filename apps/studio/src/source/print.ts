@@ -72,9 +72,12 @@ export const printLiteral = (
   old?: { quote: string; value: string },
 ) => (typeof value === "string" ? printString(value, old) : printScalar(value));
 
-/** The name of a member of an object. */
+/** The name of a member of an object. Prettier leaves the quotes of rare letters. */
 export const printName = (name: string) =>
-  /^[A-Za-z_$][\w$]*$/.test(name) ? name : printString(name);
+  /^[\p{ID_Start}$_][\p{ID_Continue}$]*$/u.test(name) &&
+  !/[^\0-\uffff]/u.test(name)
+    ? name
+    : printString(name);
 /** An array or object literal on one line. */
 export function printNested(value: Nested): string {
   if (Array.isArray(value)) return `[${value.map(printNested).join(", ")}]`;

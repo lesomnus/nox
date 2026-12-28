@@ -218,6 +218,8 @@ pub struct DocumentExtract {
     pub to: Option<String>,
     /// What the component is called.
     pub name: String,
+    /// Where the file will be, as in the command. Next to this one if omitted.
+    pub module: Option<String>,
     pub scope: Option<LayerScope>,
 }
 

@@ -541,6 +541,8 @@ export type Operations = {
       id: string;
       to?: string;
       name: string;
+      /** Where the file will be, as in the command. Next to this one if omitted. */
+      module?: string;
       scope?: LayerScope;
     };
     result: { document: string; source: string };

@@ -11,9 +11,10 @@ import { Glyph } from "../icons";
 import {
   componentFor,
   createComponent,
-  fileFor,
+  placesFor,
   type Home,
 } from "../state/create-component";
+import { useApp } from "../state/app";
 import { forgetField } from "../state/guard";
 import { nameOf, setState, useStudio } from "../state/store";
 import "./new-screen.css";
@@ -22,6 +23,7 @@ import "./new-screen.css";
 export function CreateComponentDialog() {
   const open = useStudio((s) => s.dialog === "component");
   const file = useStudio((s) => s.model.file);
+  const { components } = useApp().project;
   const [name, setName] = useState("");
   const [home, setHome] = useState<Home>("file");
   const [refused, setRefused] = useState<string>();
@@ -50,13 +52,28 @@ export function CreateComponentDialog() {
     // The name was typed for this component.
     forgetField();
   }
+  const places = placesFor(typed ?? "New", file, components);
   const homes = [
     {
       value: "file" as const,
-      label: "A new file",
-      description: typed ? fileFor(typed, file) : "Next to this one",
+      label: places.near ? "With the others" : "A new file",
+      description: typed
+        ? places.file
+        : places.near
+          ? places.folder
+          : "Next to this one",
       glyph: "Layer",
     },
+    ...(places.near
+      ? [
+          {
+            value: "near" as const,
+            label: "Next to this one",
+            description: typed ? places.near : "A new file",
+            glyph: "Layer",
+          },
+        ]
+      : []),
     {
       value: "here" as const,
       label: "This file",
@@ -99,7 +116,7 @@ export function CreateComponentDialog() {
           >
             {wrong ??
               (typed &&
-                `Creates ${typed} in ${home === "file" ? fileFor(typed, file) : nameOf(file)}.`) ??
+                `Creates ${typed} in ${home === "here" ? nameOf(file) : (home === "near" && places.near) || places.file}.`) ??
               "What the layers use of this screen becomes properties of the component."}
           </p>
           <fieldset>

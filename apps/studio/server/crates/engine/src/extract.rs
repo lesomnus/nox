@@ -26,21 +26,29 @@ pub struct Extraction<'e> {
 }
 
 /// Refuses a name that no new component can have.
-pub fn check_name(name: &str, module: Option<&str>) -> Result<(), EditError> {
+pub fn check_name(name: &str, file: &str, module: Option<&str>) -> Result<(), EditError> {
     let is_fine = name.starts_with(|c: char| c.is_ascii_uppercase())
         && name.chars().all(|c| c.is_ascii_alphanumeric());
-    let is_near = module.is_none_or(|module| {
-        module.strip_prefix("./").is_some_and(|file| {
-            let is_part = |c: char| c.is_ascii_alphanumeric() || "_$.-".contains(c);
-            !file.is_empty() && file.chars().all(is_part)
-        })
+    let is_path = module.is_none_or(|module| {
+        let above = module.trim_start_matches("../");
+        let near = module.strip_prefix("./");
+        let path = near.or((above.len() < module.len()).then_some(above));
+        // It cannot be above the root.
+        let is_inside = module.matches("../").count() <= file.matches('/').count();
+        is_inside
+            && path.is_some_and(|path| {
+                path.split('/').all(|part| {
+                    let is_part = |c: char| c.is_ascii_alphanumeric() || "_$.-".contains(c);
+                    !matches!(part, "" | "." | "..") && part.chars().all(is_part)
+                })
+            })
     });
     if !is_fine {
         let why = "Start with a capital letter, and use only letters and digits.";
         return Err(EditError::InvalidName(why.into()));
     }
-    if !is_near {
-        let why = "Choose a file next to this one.";
+    if !is_path {
+        let why = "Choose a file by its path from this one, such as ./card.";
         return Err(EditError::InvalidName(why.into()));
     }
     Ok(())
@@ -192,6 +200,7 @@ fn carry(
     source: &str,
     it: &ImportDeclaration,
     needs: &impl Fn(&str) -> bool,
+    called: &impl Fn(&str) -> String,
     style: &Style,
 ) -> Option<String> {
     let (mut parts, mut names) = (Vec::new(), Vec::new());
@@ -217,6 +226,8 @@ fn carry(
         ""
     };
     let module = Range::from(it.source.span).of(source);
+    let (quote, own) = (&module[..1], &module[1..module.len() - 1]);
+    let module = format!("{quote}{}{quote}", called(own));
     let with = it.with_clause.as_ref().map_or(String::new(), |with| {
         let range = Range {
             start: it.source.span.end as usize,
@@ -245,10 +256,11 @@ fn carry(
 }
 
 /// The top of a new file with the imports of another one that it needs. `types` is the import of
-/// what that has itself.
+/// what that has itself, and `called` tells how the new file names a module.
 pub fn carried(
     source: &str,
     imports: &HashSet<String>,
+    called: &impl Fn(&str) -> String,
     types: Option<String>,
     style: &Style,
 ) -> String {
@@ -266,7 +278,7 @@ pub fn carried(
             text += newline;
         }
         let mut lines = declarations(program)
-            .filter_map(|it| carry(source, it, &needs, style))
+            .filter_map(|it| carry(source, it, &needs, called, style))
             .chain(types)
             .peekable();
         let is_any = lines.peek().is_some();
