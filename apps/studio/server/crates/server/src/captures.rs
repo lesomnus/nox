@@ -53,12 +53,15 @@ impl Captures {
     }
 }
 
+fn short(names: &[String]) -> bool {
+    names.len() <= NAMES_LIMIT && names.iter().all(|n| n.len() <= REASON_LIMIT)
+}
+
 fn is_picture(picture: &Picture) -> bool {
-    let short = |names: &[String]| {
-        names.len() <= NAMES_LIMIT && names.iter().all(|n| n.len() <= REASON_LIMIT)
-    };
     picture.data.starts_with(PNG)
         && short(&picture.past)
+        && short(&picture.broken)
+        && short(&picture.over)
         && short(&picture.outdated)
         && short(&picture.unstyled)
         && picture.data.len() <= DATA_LIMIT
@@ -111,6 +114,7 @@ impl Core {
                 "node": params.node,
                 "width": params.width,
                 "show": params.show,
+                "layout": params.layout,
             }),
         );
         Ok(json!({ "capture": id }))
@@ -124,12 +128,19 @@ impl Core {
         let (_, capture) = self.captures.get(&params.capture, |c| {
             c.approver == actor.id && actor.kind == SessionKind::Human
         })?;
-        capture.answer = Some(match (params.picture, params.problem) {
-            (Some(picture), None) if is_picture(&picture) => json!({
+        capture.answer = Some(match (params.picture, params.layout, params.problem) {
+            (None, Some(layout), None)
+                if [&layout.past, &layout.broken, &layout.over]
+                    .into_iter()
+                    .all(|l| short(l)) =>
+            {
+                json!({ "state": "done", "layout": layout })
+            }
+            (Some(picture), None, None) if is_picture(&picture) => json!({
                 "state": "done",
                 "picture": picture,
             }),
-            (None, Some(problem)) => json!({
+            (None, None, Some(problem)) => json!({
                 "state": "failed",
                 "problem": problem.chars().take(REASON_LIMIT).collect::<String>(),
             }),

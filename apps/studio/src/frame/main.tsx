@@ -556,6 +556,17 @@ function receive(message: ToFrame) {
       return show({ ...screen });
     case "capture": {
       const { key, width, node, classes = [], open = [] } = message;
+      if (message.layout)
+        return void Promise.all([import("./problems"), settle(width, moves)])
+          .then(([{ problemsIn }]) => {
+            settleScreen();
+            const revision = screen?.model.revision ?? "";
+            const layout = problemsIn(document, width);
+            post({ type: "captured", key, revision, layout });
+          })
+          .catch(({ message: problem }: Error) =>
+            post({ type: "captured", key, revision: "", problem }),
+          );
       let revision = "";
       if (open.length) {
         shown = open;

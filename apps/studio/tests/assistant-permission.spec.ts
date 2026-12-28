@@ -31,6 +31,10 @@ test("a question for permission stays until it is answered, and stopping keeps t
   await expect(box.getByRole("status")).toHaveText(WAITS);
   await expect(box.locator(".elapsed")).toHaveText(/^\d+ s$/);
   await expect(box.getByRole("button", { name: "Allow" })).toBeVisible();
+  // Only what the request does not have yet.
+  await expect(box.locator(".scope-list li")).toHaveText([
+    "Add imports from charts",
+  ]);
   await expect(page.locator(".save-state")).toHaveText(
     "The agent waits for your permission",
   );
@@ -46,6 +50,7 @@ test("a question for permission stays until it is answered, and stopping keeps t
 
   await box.getByRole("button", { name: "Stop" }).click();
   await expect(log).toContainText("Stopped before you answered.");
+  await expect(log).toContainText(/ s, and \d+ s waiting for you/);
   await expect(
     page.getByRole("region", { name: "Ready for you to review" }),
   ).toBeVisible();

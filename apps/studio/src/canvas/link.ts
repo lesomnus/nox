@@ -251,6 +251,7 @@ export class FrameLink {
       node?: string;
       classes?: string[];
       open?: string[];
+      layout?: boolean;
     },
     copied = () => {},
   ): Promise<CapturedMessage | undefined> {

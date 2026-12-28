@@ -1,6 +1,7 @@
 // What the agent does, in the words of somebody who does not read code.
 
 import type { StepGroup } from "../src/client/chat";
+import type { Permissions } from "../src/client/protocol";
 import type { WireModel } from "../../../tooling/catalog";
 import { listed, moves, type Answer } from "./prompt";
 
@@ -11,8 +12,20 @@ const list = (items: string[]) =>
 const texts = (value: unknown): string[] =>
   Array.isArray(value) ? value.filter((v) => typeof v === "string") : [];
 
-/** What a request for more permissions is about, such as “changes to PlanCard”. */
-export function askedFor(input: unknown) {
+type Allowed = Pick<Permissions, "operations" | "code" | "imports"> & {
+  targets: {
+    path?: string;
+    components?: string[] | null;
+    functions?: string[];
+    jsx?: string[];
+  }[];
+};
+
+/**
+ * What a request for more permissions is about, such as “changes to PlanCard”, without what the
+ * task may do already.
+ */
+export function askedFor(input: unknown, allowed?: Allowed) {
   const { targets, operations, code, imports } = (input ?? {}) as Record<
     string,
     unknown
@@ -20,14 +33,27 @@ export function askedFor(input: unknown) {
   const places = (Array.isArray(targets) ? targets : []).flatMap((target) => {
     const { path, components, functions, jsx } = target ?? {};
     const parts = [components, functions, jsx].flatMap(texts);
-    if (parts.length) return parts;
+    const known = (allowed?.targets ?? []).filter((t) => t.path === path);
+    const partsOf = (t: (typeof known)[number]) =>
+      [t.components, t.functions, t.jsx].flatMap(texts);
+    if (known.some((t) => !partsOf(t).length)) return [];
+    if (parts.length) {
+      const old = known.flatMap(partsOf);
+      return parts.filter((part) => !old.includes(part));
+    }
     return typeof path === "string" ? [path.split("/").at(-1)!] : [];
   });
-  const kinds = texts(code);
-  const modules = texts(imports);
+  const more = (wanted: unknown, old: readonly string[] = []) =>
+    texts(wanted).filter((w) => !old.includes(w));
+  const kinds = more(code, allowed?.code);
+  const modules = allowed?.imports.includes("*")
+    ? []
+    : more(imports, allowed?.imports);
   const wanted = [
     ...(places.length ? [`changes to ${list([...new Set(places)])}`] : []),
-    ...(texts(operations).length ? ["changes to layout and text"] : []),
+    ...(more(operations, allowed?.operations).length
+      ? ["changes to layout and text"]
+      : []),
     ...(kinds.includes("jsx") ? ["custom elements"] : []),
     ...(kinds.includes("logic") ? ["interactive behavior"] : []),
     ...(modules.length

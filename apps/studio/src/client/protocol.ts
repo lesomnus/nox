@@ -379,17 +379,27 @@ export type CaptureRequested = {
   width: number | null;
   /** A node that is or is in something closed, such as a dialog, to open for the picture. */
   show: string | null;
+  /** Only the problems of the layout, and no picture. */
+  layout: boolean;
 };
+/** Layers with a problem that a page can find by itself. */
+type Problems = {
+  /** They go on past the right edge of the frame, where they are cut off. */
+  past?: string[];
+  /** A word goes on in the next line. */
+  broken?: string[];
+  /** They are larger than the room in the layer around them. */
+  over?: string[];
+};
+export type Layout = Problems & { revision: string; frame: number };
 /** A PNG file in base64. */
-export type Picture = {
+export type Picture = Problems & {
   data: string;
   width: number;
   height: number;
   revision: string;
   frame: number;
   cut: boolean;
-  /** Layers that go on past the right edge of the frame, where they are cut off. */
-  past?: string[];
   /** Files of the screen that the picture has in another version than the task. */
   outdated?: string[];
   /** Classes that the task brought and that no style sheet of the screen has a rule for. */
@@ -741,7 +751,12 @@ export type Operations = {
     result: { selection: Selection | null };
   };
   "capture.resolve": {
-    params: { capture: string; picture?: Picture; problem?: string };
+    params: {
+      capture: string;
+      picture?: Picture;
+      layout?: Layout;
+      problem?: string;
+    };
     result: None;
   };
   /** Tool sessions only, like `check.resolve`. */

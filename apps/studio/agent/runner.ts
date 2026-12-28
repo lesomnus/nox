@@ -556,7 +556,7 @@ export class AgentRunner {
       const asksScope = !!expansion;
       const event = { task: id, state, execution, asksScope };
       const text = JSON.stringify(event);
-      if (text !== shown) emit({ type: "task", ...event });
+      if (text !== shown) emit({ type: "task", ...event, at: Date.now() });
       shown = text;
       // The person took the files back or discarded the task.
       if (state === "cancelled" || (state === "rolled_back" && !answered(now)))
@@ -577,6 +577,16 @@ export class AgentRunner {
       }
     >();
     const layers = new Layers();
+    /** What the task may do already. */
+    const allowed = () => {
+      const { state } = client;
+      const now = state?.tasks.find((t) => t.id === task?.id);
+      const targets = (now?.targets ?? []).map(({ document, ...parts }) => ({
+        ...parts,
+        path: state!.documents[document]?.path,
+      }));
+      return now && { ...now, targets };
+    };
     let failure: string | undefined;
     /** What the agent said by ending its task, if it says nothing after. */
     let answer = "";
@@ -623,7 +633,7 @@ export class AgentRunner {
             said.flush();
             const asks =
               name === "studio_request_scope" && input !== undefined
-                ? askedFor(input)
+                ? askedFor(input, allowed())
                 : undefined;
             const { reason } = (input ?? {}) as { reason?: unknown };
             const { revision } = (input ?? {}) as { revision?: unknown };
@@ -678,6 +688,11 @@ export class AgentRunner {
               type: "tool",
               call,
               ...tool,
+              ...(!failed &&
+                !picture &&
+                tool.name === "studio_screenshot" && {
+                  title: "No picture, because the code has not run",
+                }),
               state: failed ? "failed" : "done",
               ...(places && { places }),
               ...(detail && { detail }),

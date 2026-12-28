@@ -10,6 +10,14 @@ What comes after the last tag. Move it into the notes of the next version.
 - **Avatar and name** — An arrangement for the first cell of a members table. `/` finds it as "avatar" and "member".
 - **Ask before a screen reaches another host** — If `frameNetwork` is `same-origin` or `listed`, the first request that is blocked shows a notice with **Allow this host** and **Keep blocked**. Studio writes your answer to `nox-studio.config.ts`, or shows the lines to paste if the file computes its options. The frames follow without a restart. The default is still `open`.
 - **Network in the bottom bar** — Shows where the code of the screen may go, and changes it: open, only this app, or listed hosts.
+- **Broken layouts are noticed** — After an edit, the assistant hears from the page if a word breaks in the middle, something is larger than the room around it, or something is cut off, without taking a picture.
+
+## Changed
+
+- To make a new component, the assistant asks for the whole file by itself, in one step.
+- A request for more permissions lists only what is new.
+- The time of a message is the time that the assistant has worked. The wait for you stands apart.
+- The assistant takes no picture while its code may not run, since that would show the version without it.
 
 ## Fixed
 

@@ -269,6 +269,8 @@ test("a dying agent gives the file back and its draft goes away", async ({
     await expect(badge).toHaveText("You can edit");
     await expect(gap).toBeEnabled();
     expect(studio.read()).toBe(source);
+    // Slow steps were only for the agent to die between them.
+    delete process.env.NOX_STUDIO_SCRIPTED_PACE;
     await chat.getByRole("button", { name: "Try again" }).click();
     await parts(page).button("Save").first().click();
     await studio.saved(

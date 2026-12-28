@@ -242,6 +242,22 @@ it("says what a request for permission is about", () => {
   ).toBe(
     "changes to PlanCard and theme.css, custom elements, interactive behavior and imports from react",
   );
+  // Without what the task may do already.
+  const allowed = {
+    targets: [{ path: "src/plans.tsx", components: ["Plans"] }],
+    operations: ["set" as const],
+    code: ["jsx" as const],
+    imports: [],
+  };
+  const again = {
+    targets: [{ path: "src/plans.tsx", components: ["PlanCard", "Plans"] }],
+    operations: ["set"],
+    code: ["jsx"],
+  };
+  expect(askedFor(again, allowed)).toBe("changes to PlanCard");
+  expect(askedFor({ code: ["logic"] }, allowed)).toBe("interactive behavior");
+  const file = { targets: [{ path: "src/plans.tsx" }] };
+  expect(askedFor(file, allowed)).toBe("changes to plans.tsx");
   expect(askedFor({})).toBe("more changes");
   expect(askedFor(undefined)).toBe("more changes");
 });

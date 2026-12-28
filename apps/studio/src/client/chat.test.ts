@@ -1,5 +1,11 @@
 import { expect, it } from "vitest";
-import { reduceChat, taskOfTurn, type ChatEvent, type ChatTurn } from "./chat";
+import {
+  reduceChat,
+  workedUntil,
+  taskOfTurn,
+  type ChatEvent,
+  type ChatTurn,
+} from "./chat";
 import type { ServerState } from "./state";
 
 const turn = (number: number, prompt: string, task: string) =>
@@ -77,4 +83,26 @@ it("shows a thought until something is said or done, and how long it took", () =
       { type: "text", text: "Done." },
     ],
   });
+});
+
+it("tells the work of a turn from the waits for the person", () => {
+  const task = { type: "task", task: "t1", state: "editing" };
+  const events = [
+    { type: "turn", prompt: "Go", selection: null, at: 1000 },
+    { ...task, asksScope: false, at: 2000 },
+    { ...task, asksScope: true, at: 5000 },
+    { ...task, asksScope: true, at: 6000 },
+    { ...task, asksScope: false, at: 65_000 },
+    { ...task, asksScope: true, at: 70_000 },
+    { type: "done", outcome: "cancelled", at: 71_000 },
+  ].map((event) => ({ turn: 1, ...event })) as unknown as ChatEvent[];
+  const at = (count: number) =>
+    events.slice(0, count).reduce(reduceChat, [])[0];
+  expect(workedUntil(at(2), 3000)).toBe(2000);
+  // The clock stands while a question is open.
+  expect(at(4)).toMatchObject({ waited: 0, waitsSince: 5000 });
+  expect(workedUntil(at(4), 60_000)).toBe(4000);
+  expect(at(5)).toMatchObject({ waited: 60_000, waitsSince: null });
+  expect(at(7)).toMatchObject({ waited: 61_000, waitsSince: null });
+  expect(workedUntil(at(7), 71_000)).toBe(9000);
 });

@@ -410,32 +410,43 @@ export default function Screen() {
       use("studio_edit", { path, revision, commands: [command], ...more });
 
     const extract = { type: "extract", id: "n2", name: "ProfileName" };
-    const refused = (await edit(extract)).error;
-    expect(refused.code).toBe("out_of_scope");
-    expect(refused.message).toContain("needs the whole file");
-    const wanted = { reason: "A component of its own.", targets: [{ path }] };
-    const asked = use("studio_request_scope", wanted);
-    const open = () => human.state!.tasks.find((t) => t.id === task.id)!;
-    await vi.waitFor(() => expect(open().expansion).toBeTruthy());
+    const open = () => current(human, task.id);
+    // Nobody is asked for a command that is wrong anyway.
+    const { error } = await edit({ ...extract, id: "n99" });
+    expect(error).toBeTruthy();
+    expect(open().expansion).toBeNull();
+    // It needs the whole file, which it asks for by itself.
+    const asked = edit(extract);
+    await vi.waitFor(() => expect(open().expansion).toBeTruthy(), {
+      timeout: 5000,
+    });
+    expect(open().expansion!.reason).toContain("To make ProfileName");
     await approveScope(human, open());
-    expect((await asked).answer).toBe("approved");
+    const extracted = await asked;
+    expect(extracted.error).toBeUndefined();
+    const component = "ProfileName";
+    const { made } = extracted;
+    expect(made).toMatchObject({ component, instance: "x0" });
+    expect(made.note).toContain("`component` as ProfileCard");
+    ({ revision } = extracted);
 
-    const code = "function ProfileName() {\n  return <Text>Name</Text>;\n}";
+    const code = "function Inner() {\n  return <Text>Name</Text>;\n}";
     const nested = { type: "add_function", component: "ProfileCard", code };
     const inside = (await edit(nested)).error;
     expect(inside.details.reason).toBe("nested_component");
     expect(inside.message).toContain("`extract`");
-    const unknown = (await edit({ ...nested, component: "ProfileName" })).error;
-    expect(unknown.message).toContain("The file has: ProfileCard, Footer.");
+    const unknown = (await edit({ ...nested, component: "Missing" })).error;
+    expect(unknown.message).toMatch(
+      /The file has: (?=.*ProfileCard)(?=.*ProfileName).*Footer/,
+    );
 
-    const extracted = await edit(extract);
-    expect(extracted.error).toBeUndefined();
-    ({ revision } = extracted);
-    const component = "ProfileName";
     const { source } = await use("studio_read", { path, component });
     expect(source).toContain("function ProfileName(");
     const include = ["layers"];
     const { layers } = await use("studio_read", { path, component, include });
+    expect(made.layers).toEqual([
+      expect.stringMatching(new RegExp(`^${layers[0].id} Text`)),
+    ]);
     const exposed = await edit(
       { type: "expose", id: layers[0].id, name: "content", as: "label" },
       { component },
@@ -445,6 +456,151 @@ export default function Screen() {
     expect(now.source).toMatch(/label = "[^"]+"/);
     // Neither is code that a person has to let run.
     expect(open().execution).toBe("not_needed");
+  });
+
+  it("does without a component if the person does not give the file", async () => {
+    const human = await start();
+    const { use } = await agent();
+    const path = "profile.tsx";
+    const { task } = await delegate(human);
+    const { revision } = await use("studio_read", { path });
+    const commands = [{ type: "extract", id: "n2", name: "ProfileName" }];
+    const asked = use("studio_edit", { path, revision, commands });
+    const open = () => current(human, task.id);
+    await vi.waitFor(() => expect(open().expansion).toBeTruthy(), {
+      timeout: 5000,
+    });
+    await denyScope(human, open());
+    const { error } = await asked;
+    expect(error.code).toBe("out_of_scope");
+    expect(error.message).toContain("said no");
+  });
+
+  it("puts instances of a new component in place of similar elements", async () => {
+    const human = await start({
+      "profile.tsx": `import { Stack, Text } from "@lesomnus/nox";
+export function ProfileCard() {
+  return (
+    <Stack>
+      <Text color="muted">One</Text>
+      <Text color="brand">Two</Text>
+      <Text color="danger">Three</Text>
+    </Stack>
+  );
+}
+`,
+    });
+    const { use } = await agent();
+    const path = "profile.tsx";
+    const { document } = await human.call("document.open", { path });
+    const actor = await session(human);
+    const scope = defaultScope({ document: document.id });
+    const task = await delegateTask(human, { summary: "Rows", actor, scope });
+    let { revision } = await use("studio_read", { path });
+    const edit = async (commands: object[], more = {}) => {
+      const given = { path, revision, commands, ...more };
+      const view = await use("studio_edit", given);
+      expect(view.error).toBeUndefined();
+      ({ revision } = view);
+      return view;
+    };
+    const { made } = await edit([{ type: "extract", id: "n1", name: "Row" }]);
+    const [id] = made.layers[0].split(" ");
+    const { component, instance } = made;
+    expect(made.note).toBeUndefined();
+    await edit(
+      [
+        { type: "expose", id, name: "content", as: "label" },
+        { type: "expose", id, name: "color", as: "tone" },
+      ],
+      { component },
+    );
+    await edit([
+      { type: "duplicate", id: instance },
+      { type: "duplicate", id: instance },
+    ]);
+    const { layers } = await use("studio_read", { path });
+    const ids = (name: string) =>
+      (layers as string[])
+        .map((l) => l.trim().split(" "))
+        .filter((l) => l[1] === name)
+        .map((l) => l[0]);
+    const [, second, third] = ids("Row");
+    const set = (id: string, name: string, value: string) => ({
+      ...{ type: "set", id, name, value },
+    });
+    await edit([
+      set(second, "label", "Two"),
+      set(second, "tone", "brand"),
+      set(third, "label", "Three"),
+      set(third, "tone", "danger"),
+      ...ids("Text").map((id) => ({ type: "remove", id })),
+    ]);
+    const { source } = await use("studio_read", { path });
+    expect(source.match(/<Row.*/g)).toEqual([
+      "<Row />",
+      '<Row label="Two" tone="brand" />',
+      '<Row label="Three" tone="danger" />',
+    ]);
+    // None of it is code that a person has to let run.
+    await vi.waitFor(() =>
+      expect(current(human, task.id).drafts[0].revision).toBe(revision),
+    );
+    expect(current(human, task.id).execution).toBe("not_needed");
+  });
+
+  it("tells what an edit does to the layout, and takes no picture without the code", async () => {
+    const human = await start();
+    const { use } = await agent();
+    const path = "profile.tsx";
+    const { document } = await delegate(human);
+    const { id } = document;
+    const { revision: first } = document;
+    await publishSelection(human, {
+      ...{ document: id, revision: first, node: "n0" },
+    });
+    // In place of the page of the person.
+    let asked = 0;
+    human.listen((message) => {
+      if (message.type !== "event" || message.event !== "capture.requested")
+        return;
+      const { capture, layout } = message.data;
+      expect(layout).toBe(true);
+      asked++;
+      const draft = human
+        .state!.tasks.flatMap((t) => t.drafts)
+        .find((d) => d.document === id);
+      const revision = draft?.revision ?? first;
+      const found = revision === first ? ["n1"] : ["n1", "n2"];
+      void human.call("capture.resolve", {
+        capture,
+        layout: { revision, frame: 480, broken: found },
+      });
+    });
+    let { revision } = await use("studio_read", { path });
+    const edit = async (commands: object[]) => {
+      const view = await use("studio_edit", { path, revision, commands });
+      expect(view.error).toBeUndefined();
+      ({ revision } = view);
+      return view;
+    };
+    const set = (name: string, value: unknown) => [
+      { type: "set", id: "n0", name, value },
+    ];
+    const { layout_problems } = await edit(set("gap", 24));
+    expect(layout_problems).toEqual({ broken_words: ["n2"], frame: 480 });
+    expect(asked).toBe(2);
+    // The version before is known already, and nothing is new.
+    expect((await edit(set("gap", 28))).layout_problems).toBeUndefined();
+    expect(asked).toBe(3);
+    // A color moves nothing.
+    await edit(set("background", "surface"));
+    expect(asked).toBe(3);
+
+    expect((await edit(FOLLOW)).note).toContain("does not run");
+    const seen = await use("studio_screenshot", { path });
+    expect(seen.shows_your_draft).toBe(false);
+    expect(seen.note).toContain("has not been allowed to run");
   });
 
   it("sets a property that it has made a moment before", async () => {
