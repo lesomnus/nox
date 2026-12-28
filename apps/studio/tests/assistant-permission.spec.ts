@@ -28,7 +28,8 @@ test("a question for permission stays until it is answered, and stopping keeps t
   const field = page.getByRole("textbox", { name: "Ask about the selection" });
   await field.fill(REQUEST);
   await field.press("Enter");
-  await expect(box.getByRole("status")).toHaveText(WAITS);
+  // The agent starts and does a whole step before it asks.
+  await expect(box.getByRole("status")).toHaveText(WAITS, { timeout: 20_000 });
   await expect(box.locator(".elapsed")).toHaveText(/^\d+ s$/);
   await expect(box.getByRole("button", { name: "Allow" })).toBeVisible();
   // Only what the request does not have yet.
@@ -48,9 +49,13 @@ test("a question for permission stays until it is answered, and stopping keeps t
   await expect(log).toContainText("The chart comes from another module.");
   await shoot(page, "waits");
 
+  // Long enough to be named, however fast the rest is.
+  await page.waitForTimeout(1500);
   await box.getByRole("button", { name: "Stop" }).click();
   await expect(log).toContainText("Stopped before you answered.");
-  await expect(log).toContainText(/ s, and \d+ s waiting for you/);
+  await expect(log.locator(".usage")).toHaveText(
+    / · (under 1|\d+) s, and \d+ s waiting for you$/,
+  );
   await expect(
     page.getByRole("region", { name: "Ready for you to review" }),
   ).toBeVisible();
