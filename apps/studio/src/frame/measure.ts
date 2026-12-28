@@ -279,7 +279,8 @@ function readPage(root: HTMLElement) {
   };
   // The body itself can be as tall as the viewport, which says nothing about the page.
   const { body } = document;
-  const look = shared(lookOf(getComputedStyle(body), true, false));
+  const style = getComputedStyle(body);
+  const look = shared(lookOf(style, true, false));
   add(body, -1, { look, empty: false }, boxOf(body));
   for (const child of body.children) visit(child, 0, true);
 
@@ -308,7 +309,9 @@ function readPage(root: HTMLElement) {
     });
   }
   const top = boxOf(root).y;
-  height = content - Math.min(0, top);
+  // An app that does not reset it has a margin below its page as well.
+  const below = Number.parseFloat(style.marginBottom) || 0;
+  height = content - Math.min(0, top) + (content ? below : 0);
   return { page, serial, boxes, covered, content: height };
 }
 const bottomOf = (y: number, height: number) => (height ? y + height : 0);

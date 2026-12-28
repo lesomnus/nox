@@ -179,3 +179,50 @@ export async function open(studio: Studio, name: string) {
   ).toContainText(name);
   await expect(studio.layers().first()).toBeVisible({ timeout: 60_000 });
 }
+
+const TAGS = "body, h1, button, input, a";
+/** Whether the frame draws the elements of a screen as the app does that Vite serves by itself. */
+export async function expectSameLooks(app: App, studio: Studio) {
+  const { page } = studio;
+  const vite = join(app.root, "node_modules/vite/bin/vite.js");
+  const child = spawn("node", [vite, "--port", "0", "--host", "127.0.0.1"], {
+    cwd: app.root,
+    stdio: ["ignore", "pipe", "ignore"],
+  });
+  const own = await page.context().newPage();
+  try {
+    const url = await new Promise<string>((found) =>
+      createInterface({ input: child.stdout }).on("line", (line) => {
+        const text = stripVTControlCharacters(line);
+        const [address] = /http:\/\/127\.0\.0\.1:\d+\//.exec(text) ?? [];
+        if (address) found(address);
+      }),
+    );
+    const width = await studio
+      .screen()
+      .locator("html")
+      .evaluate(() => innerWidth);
+    await own.setViewportSize({ width, height: 900 });
+    await own.goto(url);
+    await expect(own.locator("button").first()).toBeVisible();
+    const looks = (elements: (HTMLElement | SVGElement)[]) =>
+      elements.map((element) => {
+        const style = getComputedStyle(element);
+        const values = [...style]
+          // They follow from the size of the window.
+          .filter((name) => !/^(height|block-size|.*-origin)$/.test(name))
+          .map((name) => `${name}: ${style.getPropertyValue(name)}`)
+          // Variables come in any order.
+          .sort();
+        return [element.tagName, ...values];
+      });
+    const there = await own.locator(TAGS).evaluateAll(looks);
+    expect(there.length).toBeGreaterThan(2);
+    await expect
+      .poll(() => studio.screen().locator(TAGS).evaluateAll(looks))
+      .toEqual(there);
+  } finally {
+    await own.close();
+    child.kill("SIGTERM");
+  }
+}

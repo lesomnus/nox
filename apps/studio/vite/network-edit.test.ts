@@ -154,3 +154,11 @@ test("says what to write by hand", async () => {
     expect("text" in edit(text, listed("a.dev", "b.dev"))).toBe(true);
   }
 });
+
+test("names a setup, in a file that has one and in a new one", async () => {
+  const setup = { setup: "studio/setup.tsx" };
+  expect(await clean(`export default {\n  port: 1,\n};\n`, setup)).toBe(
+    `export default {\n  port: 1,\n  setup: "studio/setup.tsx",\n};\n`,
+  );
+  expect(newConfig(setup, true)).toContain('setup: "studio/setup.tsx"');
+});

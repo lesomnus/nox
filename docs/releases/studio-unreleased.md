@@ -21,6 +21,8 @@ What comes after the last tag. Move it into the notes of the next version.
 - **Checkbox field and Menu field** — Arrangements of a checkbox and of a menu with a label that everybody sees.
 - **New components go to the others** — "Create component…" puts the file in the folder that most components of your app are in, shows its path, and offers the folder of the screen too.
 - **Broken layouts are noticed** — After an edit, the assistant hears from the page if a word breaks in the middle, something is larger than the room around it, or something is cut off, without taking a picture.
+- **Create a setup file** — If `main.tsx` loads style sheets or wraps the app in components that the screens in Studio do not get, Studio says so once and lists it in Issues. **Create a setup file…** shows the file and the line of the configuration before it writes them. The style sheets are copied; the components are listed for you to decide on.
+- **Apps without Nox** — Studio groups in a plain `div`, starts a new screen with plain HTML, and lists the elements of HTML and your own components first. It says that the components of Nox need the package.
 
 ## Changed
 
@@ -36,6 +38,8 @@ What comes after the last tag. Move it into the notes of the next version.
 
 ## Fixed
 
+- In a narrow left panel, the buttons at its right edge are no longer cut, such as **New screen** and the lock and the eye of a layer.
+- The canvas shows a screen with exactly the styles of the app. Before, an app without Nox got the font size, the margins and the buttons of Nox, and one with it a font size of 14px for text of its own.
 - Enter right after an insert is about the new layer and opens its text, however slow the app is. It could go to the layer that was selected before, or do nothing. The layers of a new screen no longer go back a version while its first frame loads.
 - Text next to elements has a place like they do. Insert, drag, the arrow keys and Ctrl+[ put an avatar in front of the text of a table cell. Where an element cannot change places, Studio says why.
 - The inspector shows what applies because of `props.label ?? "New"` and `props.look || "solid"` in your own component, as it does for a default in its parameters.
