@@ -25,7 +25,7 @@ export const chooseScreen = (
 ) =>
   new Promise<Opened>((resolve) => {
     root.render(
-      <ThemeProvider>
+      <ThemeProvider defaultPreference="system">
         <StartPage client={client} problem={problem} onOpened={resolve} />
       </ThemeProvider>,
     );
