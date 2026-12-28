@@ -1594,8 +1594,10 @@ export type RunOptions = {
   create?: { path: string; source: string };
 };
 
-/** How long the canvas may take to show what an edit selects. It never does if the app throws. */
-const ARRIVAL_MS = 3000;
+/** How long the canvas may take to show what an edit selects. */
+const ARRIVAL_MS = 10_000;
+/** The same once the app is known to have a problem, because it may never do then. */
+const BROKEN_MS = 3000;
 /** Ends when the canvas shows what the last edit selects. */
 let arriving: Promise<void> | undefined;
 /** Actions that wait for that, the last one at the end. */
@@ -1639,11 +1641,14 @@ export function onSelection(action: () => unknown) {
 }
 /** Ends when the canvas shows this version, or a selection made by hand makes that pointless. */
 async function shownOnCanvas(revision: string, picked: number) {
-  const end = Date.now() + ARRIVAL_MS;
+  const start = Date.now();
+  const inTime = () =>
+    Date.now() - start <
+    (session.getState().diagnostics.length ? BROKEN_MS : ARRIVAL_MS);
   const shows = () =>
     state.model.revision === revision ||
     session.getState().revision !== revision;
-  while (!shows() && picked === picks && Date.now() < end)
+  while (!shows() && picked === picks && inTime())
     await new Promise((resolve) => setTimeout(resolve, 10));
 }
 /** Wait for an edit and keep the selection, which moves to something else with `follow`. */
