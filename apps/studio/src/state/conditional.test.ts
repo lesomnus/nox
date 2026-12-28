@@ -56,6 +56,16 @@ describe("the line of a field", () => {
     expect(texts([size], "size", "<Text>A</Text>")).toHaveLength(1);
     expect(texts([size], "width", "<img />")).toEqual([]);
   });
+  it("says that there is a query, and not what its code is", () => {
+    const query = { is: "query", text: "(orientation: landscape)" } as const;
+    const when = (condition: Condition) => [rule({ when: [condition] })];
+    expect(texts(when(query), "padding")).toEqual([
+      "Also 32px where a media query applies, by md:p-8",
+    ]);
+    expect(texts(when({ ...query, of: "container" }), "padding")).toEqual([
+      "Also 32px where a container query applies, by md:p-8",
+    ]);
+  });
   it("tells only the last of the rules with the same condition", () => {
     const later = rule({ by: "md:p-4", styles: padding("16px") });
     const other = rule({ by: "hover:p-1", when: [hover] });
