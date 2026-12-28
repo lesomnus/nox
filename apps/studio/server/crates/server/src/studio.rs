@@ -15,6 +15,7 @@ use tokio::sync::broadcast;
 use crate::captures::Captures;
 use crate::checks::Checks;
 use crate::clock::Clock;
+use crate::conditions::Published;
 use crate::disk::{Disk, sync_directory};
 use crate::documents::{Change, Documents, Models};
 use crate::engine_api::{Engine, guarded};
@@ -138,6 +139,7 @@ pub(crate) struct Core {
     pub restored: bool,
     pub reports: Reports,
     pub selections: Selections,
+    pub conditions: Published,
     pub captures: Captures,
     pub checks: Checks,
     pub models: Models,
@@ -207,6 +209,7 @@ impl Studio {
                 restored: false,
                 reports: Reports::default(),
                 selections: Selections::default(),
+                conditions: Published::default(),
                 captures: Captures::default(),
                 checks: Checks::default(),
                 models: Models::default(),
@@ -429,6 +432,7 @@ impl Core {
             self.release_session(id);
             self.withdraw_reports(id);
             self.selections.forget(id);
+            self.conditions.forget(id);
         }
     }
 
@@ -664,6 +668,8 @@ impl Core {
             Request::TaskRestore(p) => self.restore(actor, &p),
             Request::PreviewReport(p) => self.report(actor, p),
             Request::SelectionPublish(p) => self.select(actor, p),
+            Request::ConditionsPublish(p) => self.publish_conditions(actor, p),
+            Request::ConditionsRead(p) => self.read_conditions(&p),
             Request::CaptureRequest(p) => self.request_capture(actor, p),
             Request::CaptureResolve(p) => self.resolve_capture(actor, p),
             Request::CaptureRead(p) => self.read_capture(actor, &p),

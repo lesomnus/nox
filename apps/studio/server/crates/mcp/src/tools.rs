@@ -124,7 +124,7 @@ pub fn list() -> Vec<Value> {
                 "include": {
                     "type": "array",
                     "items": { "enum": ["source", "layers", "outline", "ranges"] },
-                    "description": "`layers`: the elements with their node IDs. Next to the source each is one line, such as `n1 Text :6` with its line number, and without the source they come with their property values. `outline`: the declarations with their symbol names. `ranges`: what replace_range may replace besides elements. Default: source and layers.",
+                    "description": "`layers`: the elements with their node IDs. Next to the source each is one line, such as `n1 Text :6` with its line number, and without the source they come with their property values. `conditional` is what a class or a rule gives a property at some widths or in some states only, as the page shows it; an inline style wins over all of that. `outline`: the declarations with their symbol names. `ranges`: what replace_range may replace besides elements. Default: source and layers.",
                 },
             }),
             json!({ "readOnly": true, "required": ["path"] }),
@@ -944,11 +944,9 @@ async fn read(studio: &Studio, given: &Arguments<'_>) -> Outcome<Vec<String>> {
         if let Some(view) = view.as_object_mut() {
             shown.describe(view);
         }
-        view["layers"] = if include.contains(&"source") {
-            tree(&shown)
-        } else {
-            layers(&shown)
-        };
+        let whole = !include.contains(&"source");
+        view["layers"] = if whole { layers(&shown) } else { tree(&shown) };
+        note_conditions(studio, &id, &content, &mut view["layers"]).await;
     }
     let task_id = task.filter(|_| mine).map(|t| t["id"].clone());
     if include.contains(&"outline") {
@@ -980,6 +978,40 @@ async fn read(studio: &Studio, given: &Arguments<'_>) -> Outcome<Vec<String>> {
         texts.push(content["source"].as_str().unwrap_or_default().to_owned());
     }
     Ok(texts)
+}
+
+/// Adds what a style sheet gives an element under a condition only, if a page shows this version.
+async fn note_conditions(studio: &Studio, document: &Value, content: &Value, layers: &mut Value) {
+    let asked = studio.call("conditions.read", json!({ "document": document }));
+    // Nobody has to know why there is none.
+    let Ok(answer) = asked.await else { return };
+    let known = &answer["conditions"];
+    if known["revision"] == content["revision"] {
+        add_conditions(&known["nodes"], layers);
+    }
+}
+fn add_conditions(nodes: &Value, layers: &mut Value) {
+    for layer in layers.as_array_mut().into_iter().flatten() {
+        if let Some(line) = layer.as_str() {
+            let id = line.split_whitespace().next().unwrap_or_default();
+            let Some(found) = nodes[id].as_object() else {
+                continue;
+            };
+            let notes: String = found
+                .iter()
+                .flat_map(|(name, texts)| items(texts).iter().map(move |t| (name, t)))
+                .map(|(name, t)| {
+                    let text = t.as_str().unwrap_or_default();
+                    format!(" [conditional: {name} {text}]")
+                })
+                .collect();
+            *layer = json!(format!("{line}{notes}"));
+        } else if let Some(found) = layer["id"].as_str().map(|id| nodes[id].clone())
+            && found.is_object()
+        {
+            layer["conditional"] = found;
+        }
+    }
 }
 
 /// A range by the second half of its ID, since the first is the revision, which an edit names.
@@ -1771,6 +1803,24 @@ export default function Screen() {
         };
         assert_eq!(with_scope(Some("Card"), "n0"), Some(json!("definition")));
         assert_eq!(with_scope(None, "n2"), None);
+    }
+
+    #[test]
+    fn notes_what_applies_under_a_condition() {
+        let nodes = json!({ "h1": { "padding": ["32px from 768px up, by md:p-8"] } });
+        let mut lines = json!(["h0 main :3", "  h1 div :4"]);
+        add_conditions(&nodes, &mut lines);
+        assert_eq!(
+            lines,
+            json!([
+                "h0 main :3",
+                "  h1 div :4 [conditional: padding 32px from 768px up, by md:p-8]"
+            ])
+        );
+        let mut layers = json!([{ "id": "h0" }, { "id": "h1" }]);
+        add_conditions(&nodes, &mut layers);
+        assert_eq!(layers[0], json!({ "id": "h0" }));
+        assert_eq!(layers[1]["conditional"], nodes["h1"]);
     }
 
     fn view(model: &Value) -> View<'_> {
