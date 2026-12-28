@@ -29,7 +29,9 @@ use crate::parse::{
     Place, PropType, Props, Range, Slot, Tag, is_reserved, parse,
 };
 use crate::print;
-use crate::project::{Drafted, DraftedProp, ProjectComponent, module_of_file};
+use crate::project::{
+    Drafted, DraftedProp, ProjectComponent, module_of_file, path_from, relative_to,
+};
 use crate::root::{ROOT, Root, is_blank_element};
 use crate::scope::Scopes;
 use crate::snippet::Snippet;
@@ -2062,19 +2064,17 @@ impl<'a> Document<'a> {
         imports::create(&self.source, &self.parsed.head, module, clause, &self.style)
     }
 
-    /// How this file names one in its directory, and that one this file.
-    fn neighbor(&self, path: &str) -> String {
+    /// How a file names another one, in the way of the imports of this one.
+    fn named_in(&self, file: &str, path: &str) -> String {
         let project = &self.catalog.project;
         let used: Vec<&str> = self.parsed.modules.iter().map(String::as_str).collect();
-        project.specifier_of(&self.model.file, &project.from_of(path, &used), &used)
+        project.specifier_of(file, &project.from_of(path, &used), &used)
     }
 
-    /// How this file imports a new one next to it, such as `./card`.
+    /// How this file imports a new one, given its path from here, such as `./card`.
     pub(crate) fn beside(&self, module: &str) -> String {
         let file = &self.model.file;
-        let directory = &file[..file.rfind('/').map_or(0, |at| at + 1)];
-        let near = module.strip_prefix("./").unwrap_or(module);
-        self.neighbor(&format!("{directory}{near}.tsx"))
+        self.named_in(file, &path_from(file, &format!("{module}.tsx")))
     }
 
     /// The name of a component of the app at `at`, and the import it may need.
@@ -2513,8 +2513,14 @@ impl<'a> Document<'a> {
         id: &str,
         name: &str,
         to: &str,
+        module: Option<&str>,
         scope: Option<LayerScope>,
     ) -> Result<String, EditError> {
+        extract::check_name(name, &self.model.file, module)?;
+        let home = path_from(
+            &self.model.file,
+            &format!("{}.tsx", module.unwrap_or("./new")),
+        );
         let extraction = Extraction {
             name,
             to,
@@ -2529,7 +2535,7 @@ impl<'a> Document<'a> {
         let code = extract::function_named(&after.source, name).unwrap_or_default();
         let types: Vec<&str> = needs.types.iter().map(String::as_str).collect();
         let types = (!types.is_empty()).then(|| {
-            let module = self.neighbor(&self.model.file);
+            let module = self.named_in(&home, &self.model.file);
             imports::types(
                 &self.source,
                 &self.parsed.head,
@@ -2538,7 +2544,18 @@ impl<'a> Document<'a> {
                 &self.style,
             )
         });
-        let top = extract::carried(&self.source, &needs.imports, types, &self.style);
+        let folder = |path: &str| path.rfind('/').map(|at| path[..at].to_owned());
+        let is_near = folder(&home) == folder(&self.model.file);
+        let called = |module: &str| {
+            let is_relative = matches!(module, "." | "..")
+                || module.starts_with("./")
+                || module.starts_with("../");
+            if is_near || !is_relative {
+                return module.to_owned();
+            }
+            relative_to(&home, &path_from(&self.model.file, module))
+        };
+        let top = extract::carried(&self.source, &needs.imports, &called, types, &self.style);
         Ok(format!("{top}{code}{}", newline(&self.source)))
     }
 
@@ -2553,7 +2570,7 @@ impl<'a> Document<'a> {
         let element = self.element(layer);
         let (range, key) = self.extracted(layer, given.to)?;
         let name = given.name;
-        extract::check_name(name, given.module)?;
+        extract::check_name(name, &self.model.file, given.module)?;
         if self.parsed.names.contains(name) {
             let why = format!("{name} already means something else in this file.");
             return Err(EditError::NameTaken(why));

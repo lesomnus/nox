@@ -76,3 +76,25 @@ test.describe("tokens", () => {
     await studio.saved(source.replace('"sm"', "{12}"));
   });
 });
+
+test.describe("a default with a fraction", () => {
+  test.use({
+    types: true,
+    source: `import { Meter } from "./meter";
+
+export default () => <Meter />;
+`,
+    files: {
+      "meter.tsx":
+        "export function Meter({ ratio = 0.5 }: { ratio?: number }) {\n  return <p>{ratio}</p>;\n}\n",
+    },
+  });
+  test("keeps it with the arrow keys", async ({ studio }) => {
+    await studio.selectLayer(0);
+    const ratio = studio.field("ratio");
+    await ratio.press("ArrowUp");
+    await expect(ratio).toHaveValue("1.5");
+    await ratio.press("ArrowUp");
+    await expect(ratio).toHaveValue("2.5");
+  });
+});

@@ -242,7 +242,7 @@ If the code of the component does not allow it, Studio says why and changes noth
 
 ### Make a component
 
-Select an element, or several that are next to each other, and choose **Create component…** in the menu of a right click or with `Ctrl+/`. Type a name, such as “order count”, and choose a new file or the file of the screen. The dialog says what the component and its file will be called. Your selection becomes the first use of the new component.
+Select an element, or several that are next to each other, and choose **Create component…** in the menu of a right click or with `Ctrl+/`. Type a name, such as “order count”, and choose a new file or the file of the screen. A new file goes into the folder that most components of your app are in. If that is another one than the folder of the screen, you can also put it next to the screen. The dialog says what the component and its file will be called. Your selection becomes the first use of the new component.
 
 ![The dialog for a new component](images/create-component.png)
 

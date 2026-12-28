@@ -90,8 +90,11 @@ const setting: CSSProperties = {
   display: "flex",
   alignItems: "center",
   justifyContent: "space-between",
+  flexWrap: "wrap",
   gap: 12,
 };
+const settingName: CSSProperties = { flex: "1 1 0", minWidth: 80 };
+const atTop: CSSProperties = { alignContent: "start" };
 const Block = ({ w, h = 20 }: { w: number; h?: number }) => (
   <div style={{ width: w, height: h }} />
 );
@@ -388,13 +391,13 @@ export const handwritten: Record<string, () => ReactNode> = {
   ),
   "setting row": () => (
     <div style={setting}>
-      <span>Setting</span>
+      <span style={settingName}>Setting</span>
       <Switch label="Setting" checked={false} onChange={nothing} />
     </div>
   ),
   "setting row, long": () => (
     <div style={setting}>
-      <span>{long}</span>
+      <span style={settingName}>{long}</span>
       <Switch label="Setting" checked={false} onChange={nothing} />
     </div>
   ),
@@ -505,7 +508,7 @@ export const handwritten: Record<string, () => ReactNode> = {
     </div>
   ),
   form: () => (
-    <Form columns={2}>
+    <Form>
       <FormField label="Label" htmlFor="one">
         <input id="one" />
       </FormField>
@@ -514,6 +517,17 @@ export const handwritten: Record<string, () => ReactNode> = {
       </FormField>
       <FormField label="Label" htmlFor="three">
         <textarea id="three" rows={3} />
+      </FormField>
+      <FormField label="Option">
+        <Checkbox aria-label="Option" />
+      </FormField>
+      <FormField label="Option">
+        <ValueMenu
+          label="Option"
+          value="one"
+          options={options}
+          choose={nothing}
+        />
       </FormField>
     </Form>
   ),
@@ -640,21 +654,21 @@ export const handwritten: Record<string, () => ReactNode> = {
   "section columns": () => (
     <SectionGroup columns="2fr 3fr" collapseAt={400}>
       <SectionColumn>
-        <Section aria-label="Profile">
+        <Section aria-label="Profile" style={atTop}>
           <SectionHeading title="Profile" />
           <span>Say who this is about.</span>
         </Section>
-        <Section aria-label="Contact">
+        <Section aria-label="Contact" style={atTop}>
           <SectionHeading title="Contact" />
           <span>Say where they are.</span>
         </Section>
       </SectionColumn>
       <SectionColumn>
-        <Section aria-label="Activity">
+        <Section aria-label="Activity" style={atTop}>
           <SectionHeading title="Activity" />
           <span>Say what happened last.</span>
         </Section>
-        <Section aria-label="Notes">
+        <Section aria-label="Notes" style={atTop}>
           <SectionHeading title="Notes" />
           <span>Say what else to know.</span>
         </Section>

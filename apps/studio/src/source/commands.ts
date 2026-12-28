@@ -294,6 +294,7 @@ export function extractFile(
     id,
     to,
     name,
+    module,
     scope,
   }: Omit<Extract<NodeCommand, { type: "extract" }>, "type">,
   options?: SourceOptions,
@@ -305,5 +306,7 @@ export function extractFile(
     exported: true,
   });
   const { after } = arrange(file, edited, read);
-  return file.carried(id, to) + after.functionNamed(name) + newlineOf(source);
+  return (
+    file.carried(id, to, module) + after.functionNamed(name) + newlineOf(source)
+  );
 }

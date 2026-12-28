@@ -262,6 +262,8 @@ const alike: Record<string, GlyphName> = {
   "nox.preset.card": "Section",
   "nox.preset.avatar": "Image",
   "nox.preset.section-columns": "SectionColumns",
+  "nox.preset.checkbox-field": "Checkbox",
+  "nox.preset.menu-field": "ValueMenu",
   "nox.preset.setting-row": "Switch",
   "nox.preset.discussion": "CommentThread",
   CommentActions: "Button",

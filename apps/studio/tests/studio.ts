@@ -5,9 +5,15 @@ import {
   type Page,
 } from "@playwright/test";
 import { createHash } from "node:crypto";
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import {
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { createServer as listenOn } from "node:net";
-import { resolve } from "node:path";
+import { dirname, resolve } from "node:path";
 import { createServer } from "vite";
 
 export { expect };
@@ -256,7 +262,7 @@ export const test = base.extend<{
   logs: RegExp | undefined;
   /** Reads the types of the components that the screens import, which takes seconds. */
   types: boolean;
-  /** Other files next to the screen, by name. */
+  /** Other files next to the screen or below, by path. */
   files: Record<string, string>;
   /** Where the code of the screen may go: a mode, and the hosts after it. */
   network: string;
@@ -277,8 +283,10 @@ export const test = base.extend<{
     const dir = mkdtempSync(resolve(root, ".screen-"));
     const file = resolve(dir, "profile.tsx");
     writeFileSync(file, source);
-    for (const [name, text] of Object.entries(files))
+    for (const [name, text] of Object.entries(files)) {
+      mkdirSync(dirname(resolve(dir, name)), { recursive: true });
       writeFileSync(resolve(dir, name), text);
+    }
     process.env.NOX_SCREEN = file;
     // One edit server can run per state directory, and somebody may be using Studio.
     process.env.NOX_STUDIO_STATE_DIR = resolve(dir, "state");

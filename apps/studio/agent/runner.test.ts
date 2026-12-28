@@ -174,7 +174,7 @@ describe("chats", options, () => {
       "Added ProfileCard.following",
       "Added ProfileCard.toggleFollow",
       "Changed the layout of ProfileCard",
-      "Imported Button from @lesomnus/nox; useState from react",
+      "Imported useState from react; Button from @lesomnus/nox",
     ]);
     const shown = () =>
       human.call("document.preview", { document: task.attached[0] });

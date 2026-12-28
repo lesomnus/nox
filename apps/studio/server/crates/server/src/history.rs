@@ -632,11 +632,6 @@ impl Core {
         let ([file], Some(created)) = (entry.files.as_slice(), &entry.created) else {
             return None;
         };
-        let folder = |path: &str| path.rfind('/').map(|at| path[..at].to_owned());
-        // Its imports would be about other files.
-        if folder(&file.path) != folder(&created.path) {
-            return None;
-        }
         let mut command = entry.commands.first()?.clone();
         for name in ["document", "revision"] {
             command.as_object_mut()?.remove(name);
@@ -647,7 +642,7 @@ impl Core {
             name,
             to,
             scope,
-            module: Some(_),
+            module: Some(module),
         } = &command.action
         else {
             return None;
@@ -657,6 +652,7 @@ impl Core {
             file: &file.path,
             to: to.as_deref(),
             scope: *scope,
+            module,
             name,
             id,
         };

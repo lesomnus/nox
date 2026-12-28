@@ -252,9 +252,13 @@ Design tokens, for the properties that take them, with their pixels unless the a
 - heading: `<Text variant="heading" as="h2">Heading</Text>`
 - text-field: `<FormField label="Label"><input /></FormField>`
 - text-area: `<FormField label="Label"><textarea rows={3} /></FormField>`
-- setting-row: `<Stack direction="row" align="center" justify="space-between" gap="md" />` with Text, Switch
+- checkbox-field: `<FormField label="Option" />` with Checkbox
+- menu-field: `<FormField label="Option" />` with ValueMenu
+- setting-row: `<Stack direction="row" align="center" justify="space-between" gap="md" wrap />` with Text, Switch
 - section-columns: `<SectionGroup columns="2fr 3fr" collapseAt={400} />` with SectionColumn, Section, SectionHeading, Text
 - discussion: `<Stack />` with Comment, Stack, Text, CommentActions, ReactionPicker, CommentReactions, CommentThread, Mention, CommentComposer
+
+Sections in columns get the same height, and a short one then spreads its rows. The sections of `section-columns` have `style={{ alignContent: "start" }}` against that. Start from the preset, and give every `Section` that you write next to a taller one the same.
 
 
 # Tools

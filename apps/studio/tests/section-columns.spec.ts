@@ -121,7 +121,7 @@ test("a column goes into a group only, and takes sections", async ({
   await shot(page, "empty-group");
   await layer(studio, "SectionGroup").click();
   expect(await add(studio, page, "section column", "Section column")).toContain(
-    '<SectionColumn>\n          <Section aria-label="Section">',
+    '<SectionColumn>\n          <Section aria-label="Section" style={{ alignContent: "start" }}>',
   );
   await expect(
     studio.screen().getByRole("region", { name: "Section", exact: true }),

@@ -158,6 +158,8 @@ export function carryImport(
   declaration: ts.ImportDeclaration,
   needs: (name: string) => boolean,
   style: Style,
+  /** What the new file calls a module. */
+  called: (module: string) => string,
 ) {
   const { importClause, moduleSpecifier, attributes, end } = declaration;
   if (!importClause) return;
@@ -171,8 +173,10 @@ export function carryImport(
       ? all.elements.filter((e) => needs(e.name.text)).map((e) => e.getText())
       : [];
   if (!parts.length && !names.length) return;
+  const own = moduleSpecifier.getText();
+  const module = own[0] + called(own.slice(1, -1)) + own[0];
   const line = (list?: string) =>
-    `import ${isTypeOnly ? "type " : ""}${[...parts, ...(list ? [list] : [])].join(", ")} from ${moduleSpecifier.getText()}${
+    `import ${isTypeOnly ? "type " : ""}${[...parts, ...(list ? [list] : [])].join(", ")} from ${module}${
       attributes ? text.slice(moduleSpecifier.end, attributes.end) : ""
     }${text[end - 1] === ";" ? ";" : ""}`;
   if (!names.length) return line();

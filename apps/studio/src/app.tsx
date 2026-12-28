@@ -7,6 +7,7 @@ import { AskBox } from "./agent/ask-box";
 import { HolderBanner } from "./agent/banner";
 import { LostBanner } from "./agent/lost";
 import { ChangeCard } from "./agent/change-card";
+import { FollowChange } from "./agent/follow-change";
 import { Canvas } from "./canvas/canvas";
 import { ContextMenu } from "./canvas/context-menu";
 import { ProblemNotice } from "./canvas/problem-notice";
@@ -155,6 +156,7 @@ export function Studio() {
             </div>
             <ErrorNotice />
             <ChangeCard />
+            <FollowChange />
             <AskBox />
           </div>
           {bottom && (

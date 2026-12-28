@@ -33,7 +33,7 @@ import { matchLayers } from "../client/match";
 import { isActive } from "../client/state";
 import { viewOf } from "../state/component";
 import { readModel } from "../state/html";
-import type { LayerChange } from "../state/compare";
+import type { Marked } from "../state/marks";
 import { load, save } from "../state/persist";
 import { openScreen } from "../state/screens";
 import {
@@ -130,12 +130,14 @@ export type AssistantState = {
   asked?: { path: string; ids: readonly string[]; revision: string };
   /** The change of a draft whose code is shown on the canvas. */
   inspected?: Inspected;
+  /** The change to open once the canvas has it. See `markKey`. */
+  target?: string;
 };
 export type Inspected = {
   /** Another one each time that somebody opens a change. */
   serial: number;
   /** As the draft has it now. The next version of the draft has another object for it. */
-  change: LayerChange;
+  change: Marked;
   file: string;
   task: string;
   /** The person takes it back, so nobody has to say that it is gone. */
@@ -228,17 +230,23 @@ export function useAskShows(id: string | undefined) {
   return openTask(getSession().client, chat.getState())?.id === id;
 }
 let opened = 0;
-/** Shows the code of a change, or of none. */
-export function inspect(change: LayerChange | undefined) {
+/** Shows the code of a change, or of none. Its draft need not be one of the open file. */
+export function inspect(
+  change: Marked | undefined,
+  task = holderOf(getState())?.task?.id,
+) {
   const now = getState();
-  const task = holderOf(now)?.task?.id;
   set({
+    target: undefined,
     inspected:
       change && task
         ? { serial: ++opened, change, file: now.model.file, task }
         : undefined,
   });
 }
+/** Shows a change that is on the canvas in a moment. */
+export const inspectSoon = (target: string) =>
+  set({ target, inspected: undefined });
 /**
  * Changes what is open, or closes it, unless the person has opened something else since. What was
  * waited for can take longer than the next click.

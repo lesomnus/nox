@@ -2022,7 +2022,7 @@
       }
     },
     {
-      "name": "import: adds a declaration after the last",
+      "name": "import: adds react above the others",
       "source": "card",
       "scope": "card",
       "commands": [
@@ -2033,7 +2033,82 @@
         }
       ],
       "expect": {
-        "output": "import { Stack, Text } from \"@lesomnus/nox\";\nimport type { Holder } from \"./holder\";\nimport { useState } from \"react\";\n\nconst LIMIT = 3;\n\nexport function ProfileCard({ holder }: { holder: Holder }) {\n  const label = holder.name; // shown first\n  const rename = () => {\n    save(label);\n  };\n\n  return (\n    <Stack gap={8}>\n      <Text>{label}</Text>\n      <Text onClick={rename}>Rename</Text>\n    </Stack>\n  );\n}\n\n// The other card must not change.\nexport function OtherCard() {\n  const rename = () => {};\n  return <Stack onClick={rename}>Other</Stack>;\n}\n\nfunction save(name: string) {\n  if (name.length > LIMIT) console.log(name);\n}\n",
+        "output": "import { useState } from \"react\";\nimport { Stack, Text } from \"@lesomnus/nox\";\nimport type { Holder } from \"./holder\";\n\nconst LIMIT = 3;\n\nexport function ProfileCard({ holder }: { holder: Holder }) {\n  const label = holder.name; // shown first\n  const rename = () => {\n    save(label);\n  };\n\n  return (\n    <Stack gap={8}>\n      <Text>{label}</Text>\n      <Text onClick={rename}>Rename</Text>\n    </Stack>\n  );\n}\n\n// The other card must not change.\nexport function OtherCard() {\n  const rename = () => {};\n  return <Stack onClick={rename}>Other</Stack>;\n}\n\nfunction save(name: string) {\n  if (name.length > LIMIT) console.log(name);\n}\n",
+        "summary": {
+          "importsAdded": [
+            {
+              "module": "react",
+              "name": "useState",
+              "local": "useState"
+            }
+          ],
+          "bytesChanged": 34
+        }
+      }
+    },
+    {
+      "name": "import: adds a declaration after the last",
+      "source": "import { Stack } from \"@lesomnus/nox\";\nimport { z } from \"zod\";\nimport { a } from \"./a\";\n\nexport default () => <p />;\n",
+      "scope": "file",
+      "commands": [
+        {
+          "type": "add_import",
+          "module": "./b",
+          "name": "b"
+        }
+      ],
+      "expect": {
+        "output": "import { Stack } from \"@lesomnus/nox\";\nimport { z } from \"zod\";\nimport { a } from \"./a\";\nimport { b } from \"./b\";\n\nexport default () => <p />;\n",
+        "summary": {
+          "importsAdded": [
+            {
+              "module": "./b",
+              "name": "b",
+              "local": "b"
+            }
+          ],
+          "bytesChanged": 25
+        }
+      }
+    },
+    {
+      "name": "import: adds react in the order of the packages",
+      "source": "import { Stack } from \"@lesomnus/nox\";\nimport { z } from \"zod\";\nimport { a } from \"./a\";\n\nexport default () => <p />;\n",
+      "scope": "card",
+      "commands": [
+        {
+          "type": "add_import",
+          "module": "react",
+          "name": "useState"
+        }
+      ],
+      "expect": {
+        "output": "import { Stack } from \"@lesomnus/nox\";\nimport { useState } from \"react\";\nimport { z } from \"zod\";\nimport { a } from \"./a\";\n\nexport default () => <p />;\n",
+        "summary": {
+          "importsAdded": [
+            {
+              "module": "react",
+              "name": "useState",
+              "local": "useState"
+            }
+          ],
+          "bytesChanged": 34
+        }
+      }
+    },
+    {
+      "name": "import: leaves a comment with the import that it is about",
+      "source": "// @ts-expect-error it has no types\nimport { a } from \"a\";\nimport { z } from \"./z\";\n\nexport default () => <p />;\n",
+      "scope": "card",
+      "commands": [
+        {
+          "type": "add_import",
+          "module": "react",
+          "name": "useState"
+        }
+      ],
+      "expect": {
+        "output": "// @ts-expect-error it has no types\nimport { a } from \"a\";\nimport { z } from \"./z\";\nimport { useState } from \"react\";\n\nexport default () => <p />;\n",
         "summary": {
           "importsAdded": [
             {
@@ -2075,7 +2150,7 @@
         }
       ],
       "expect": {
-        "output": "import { Stack, Text } from \"@lesomnus/nox\";\nimport type { Holder } from \"./holder\";\nimport { useState as useLocal } from \"react\";\n\nconst LIMIT = 3;\n\nexport function ProfileCard({ holder }: { holder: Holder }) {\n  const label = holder.name; // shown first\n  const rename = () => {\n    save(label);\n  };\n\n  return (\n    <Stack gap={8}>\n      <Text>{label}</Text>\n      <Text onClick={rename}>Rename</Text>\n    </Stack>\n  );\n}\n\n// The other card must not change.\nexport function OtherCard() {\n  const rename = () => {};\n  return <Stack onClick={rename}>Other</Stack>;\n}\n\nfunction save(name: string) {\n  if (name.length > LIMIT) console.log(name);\n}\n",
+        "output": "import { useState as useLocal } from \"react\";\nimport { Stack, Text } from \"@lesomnus/nox\";\nimport type { Holder } from \"./holder\";\n\nconst LIMIT = 3;\n\nexport function ProfileCard({ holder }: { holder: Holder }) {\n  const label = holder.name; // shown first\n  const rename = () => {\n    save(label);\n  };\n\n  return (\n    <Stack gap={8}>\n      <Text>{label}</Text>\n      <Text onClick={rename}>Rename</Text>\n    </Stack>\n  );\n}\n\n// The other card must not change.\nexport function OtherCard() {\n  const rename = () => {};\n  return <Stack onClick={rename}>Other</Stack>;\n}\n\nfunction save(name: string) {\n  if (name.length > LIMIT) console.log(name);\n}\n",
         "summary": {
           "importsAdded": [
             {
@@ -2306,7 +2381,7 @@
         }
       ],
       "expect": {
-        "output": "import { Stack, Text } from \"@lesomnus/nox\";\nimport type { Holder } from \"./holder\";\nimport * as React from \"react\";\n\nconst LIMIT = 3;\n\nexport function ProfileCard({ holder }: { holder: Holder }) {\n  const label = holder.name; // shown first\n  const rename = () => {\n    save(label);\n  };\n\n  return (\n    <Stack gap={8}>\n      <Text>{label}</Text>\n      <Text onClick={rename}>Rename</Text>\n    </Stack>\n  );\n}\n\n// The other card must not change.\nexport function OtherCard() {\n  const rename = () => {};\n  return <Stack onClick={rename}>Other</Stack>;\n}\n\nfunction save(name: string) {\n  if (name.length > LIMIT) console.log(name);\n}\n",
+        "output": "import * as React from \"react\";\nimport { Stack, Text } from \"@lesomnus/nox\";\nimport type { Holder } from \"./holder\";\n\nconst LIMIT = 3;\n\nexport function ProfileCard({ holder }: { holder: Holder }) {\n  const label = holder.name; // shown first\n  const rename = () => {\n    save(label);\n  };\n\n  return (\n    <Stack gap={8}>\n      <Text>{label}</Text>\n      <Text onClick={rename}>Rename</Text>\n    </Stack>\n  );\n}\n\n// The other card must not change.\nexport function OtherCard() {\n  const rename = () => {};\n  return <Stack onClick={rename}>Other</Stack>;\n}\n\nfunction save(name: string) {\n  if (name.length > LIMIT) console.log(name);\n}\n",
         "summary": {
           "importsAdded": [
             {
@@ -2516,7 +2591,7 @@
         }
       ],
       "expect": {
-        "output": "import { Stack, Text } from \"@lesomnus/nox\";\nimport type { Holder } from \"./holder\";\nimport { useState } from \"react\";\n\nconst LIMIT = 3;\n\nexport function ProfileCard({ holder }: { holder: Holder }) {\n  const label = holder.name; // shown first\n  const rename = () => {\n    save(label);\n  };\n\n  return (\n    <Stack gap={8}>\n      <Text>{label}</Text>\n      <Text onClick={rename}>Rename</Text>\n    </Stack>\n  );\n}\n\n// The other card must not change.\nexport function OtherCard() {\n  const rename = () => {};\n  return <Stack onClick={rename}>Other</Stack>;\n}\n\nfunction save(name: string) {\n  if (name.length > LIMIT) console.log(name);\n}\n",
+        "output": "import { useState } from \"react\";\nimport { Stack, Text } from \"@lesomnus/nox\";\nimport type { Holder } from \"./holder\";\n\nconst LIMIT = 3;\n\nexport function ProfileCard({ holder }: { holder: Holder }) {\n  const label = holder.name; // shown first\n  const rename = () => {\n    save(label);\n  };\n\n  return (\n    <Stack gap={8}>\n      <Text>{label}</Text>\n      <Text onClick={rename}>Rename</Text>\n    </Stack>\n  );\n}\n\n// The other card must not change.\nexport function OtherCard() {\n  const rename = () => {};\n  return <Stack onClick={rename}>Other</Stack>;\n}\n\nfunction save(name: string) {\n  if (name.length > LIMIT) console.log(name);\n}\n",
         "summary": {
           "importsAdded": [
             {
@@ -4267,7 +4342,7 @@
         }
       ],
       "expect": {
-        "output": "import { Stack, Text } from \"@lesomnus/nox\";\nimport type { Holder } from \"./holder\";\nimport { useState } from \"react\";\n\nconst LIMIT = 3;\n\nexport function ProfileCard({ holder }: { holder: Holder }) {\n  const [open, setOpen] = useState(false);\n  const label = holder.name; // shown first\n  const rename = () => { setOpen(true); };\n\n  return (\n    <Stack gap={8}>\n      <Text>new</Text>\n      <Text hidden={open}>{label}</Text>\n      <Text onClick={rename} title={label}>\n        Rename\n      </Text>\n    </Stack>\n  );\n}\n\n// The other card must not change.\nexport function OtherCard() {\n  const rename = () => {};\n  return <Stack onClick={rename}>Other</Stack>;\n}\n\nfunction save(name: string) {\n  if (name.length > LIMIT) console.log(name);\n}\n",
+        "output": "import { useState } from \"react\";\nimport { Stack, Text } from \"@lesomnus/nox\";\nimport type { Holder } from \"./holder\";\n\nconst LIMIT = 3;\n\nexport function ProfileCard({ holder }: { holder: Holder }) {\n  const [open, setOpen] = useState(false);\n  const label = holder.name; // shown first\n  const rename = () => { setOpen(true); };\n\n  return (\n    <Stack gap={8}>\n      <Text>new</Text>\n      <Text hidden={open}>{label}</Text>\n      <Text onClick={rename} title={label}>\n        Rename\n      </Text>\n    </Stack>\n  );\n}\n\n// The other card must not change.\nexport function OtherCard() {\n  const rename = () => {};\n  return <Stack onClick={rename}>Other</Stack>;\n}\n\nfunction save(name: string) {\n  if (name.length > LIMIT) console.log(name);\n}\n",
         "summary": {
           "symbolsChanged": [
             {
@@ -4626,7 +4701,7 @@
         }
       ],
       "expect": {
-        "output": "import { Stack, Text, Button } from \"@lesomnus/nox\";\nimport type { Holder } from \"./holder\";\nimport { useState } from \"react\";\n\nconst LIMIT = 3;\n\nexport function ProfileCard({ holder }: { holder: Holder }) {\n  const [following, setFollowing] = useState(false);\n  const label = holder.name; // shown first\n  const rename = () => {\n    save(label);\n  };\n  const toggleFollow = () => {\n    setFollowing((value) => !value);\n  };\n\n  return (\n    <Stack gap={8}>\n      <Text>{label}</Text>\n      <Text onClick={rename}>Rename</Text>\n      <Button onClick={toggleFollow}>\n        {following ? \"Following\" : \"Follow\"}\n      </Button>\n    </Stack>\n  );\n}\n\n// The other card must not change.\nexport function OtherCard() {\n  const rename = () => {};\n  return <Stack onClick={rename}>Other</Stack>;\n}\n\nfunction save(name: string) {\n  if (name.length > LIMIT) console.log(name);\n}\n",
+        "output": "import { useState } from \"react\";\nimport { Stack, Text, Button } from \"@lesomnus/nox\";\nimport type { Holder } from \"./holder\";\n\nconst LIMIT = 3;\n\nexport function ProfileCard({ holder }: { holder: Holder }) {\n  const [following, setFollowing] = useState(false);\n  const label = holder.name; // shown first\n  const rename = () => {\n    save(label);\n  };\n  const toggleFollow = () => {\n    setFollowing((value) => !value);\n  };\n\n  return (\n    <Stack gap={8}>\n      <Text>{label}</Text>\n      <Text onClick={rename}>Rename</Text>\n      <Button onClick={toggleFollow}>\n        {following ? \"Following\" : \"Follow\"}\n      </Button>\n    </Stack>\n  );\n}\n\n// The other card must not change.\nexport function OtherCard() {\n  const rename = () => {};\n  return <Stack onClick={rename}>Other</Stack>;\n}\n\nfunction save(name: string) {\n  if (name.length > LIMIT) console.log(name);\n}\n",
         "summary": {
           "symbolsChanged": [
             {
@@ -4644,14 +4719,14 @@
           ],
           "importsAdded": [
             {
-              "module": "@lesomnus/nox",
-              "name": "Button",
-              "local": "Button"
-            },
-            {
               "module": "react",
               "name": "useState",
               "local": "useState"
+            },
+            {
+              "module": "@lesomnus/nox",
+              "name": "Button",
+              "local": "Button"
             }
           ],
           "jsxNodesChanged": 1,
@@ -4706,7 +4781,7 @@
         }
       ],
       "expect": {
-        "output": "import { Button, Dialog, Stack, Switch, Text } from \"@lesomnus/nox\";\nimport { useState } from \"react\";\n\nexport default function Settings() {\n  const [digest, setDigest] = useState(false);\n  return (\n    <Stack gap=\"md\">\n      <Switch label=\"Digest\" checked={digest} onChange={setDigest} />\n      <Button type=\"button\">Details</Button>\n      <Dialog open={false} onClose={() => {}}>\n        <Text>Hi</Text>\n      </Dialog>\n    </Stack>\n  );\n}\n",
+        "output": "import { useState } from \"react\";\nimport { Button, Dialog, Stack, Switch, Text } from \"@lesomnus/nox\";\n\nexport default function Settings() {\n  const [digest, setDigest] = useState(false);\n  return (\n    <Stack gap=\"md\">\n      <Switch label=\"Digest\" checked={digest} onChange={setDigest} />\n      <Button type=\"button\">Details</Button>\n      <Dialog open={false} onClose={() => {}}>\n        <Text>Hi</Text>\n      </Dialog>\n    </Stack>\n  );\n}\n",
         "summary": {
           "symbolsChanged": [
             {
@@ -4746,7 +4821,7 @@
         }
       ],
       "expect": {
-        "output": "import { Button, Dialog, Stack, Switch, Text } from \"@lesomnus/nox\";\nimport { useState } from \"react\";\n\nexport default function Settings() {\n  const [open, setOpen] = useState(false);\n  return (\n    <Stack gap=\"md\">\n      <Switch label=\"Digest\" checked={false} onChange={() => {}} />\n      <Button type=\"button\">Details</Button>\n      <Dialog open={open} onClose={() => setOpen(false)}>\n        <Text>Hi</Text>\n      </Dialog>\n    </Stack>\n  );\n}\n",
+        "output": "import { useState } from \"react\";\nimport { Button, Dialog, Stack, Switch, Text } from \"@lesomnus/nox\";\n\nexport default function Settings() {\n  const [open, setOpen] = useState(false);\n  return (\n    <Stack gap=\"md\">\n      <Switch label=\"Digest\" checked={false} onChange={() => {}} />\n      <Button type=\"button\">Details</Button>\n      <Dialog open={open} onClose={() => setOpen(false)}>\n        <Text>Hi</Text>\n      </Dialog>\n    </Stack>\n  );\n}\n",
         "summary": {
           "symbolsChanged": [
             {
@@ -4786,7 +4861,7 @@
         }
       ],
       "expect": {
-        "output": "import { CommentComposer, Stack } from \"@lesomnus/nox\";\nimport { useState } from \"react\";\n\nexport default function Reply() {\n  const [draft, setDraft] = useState(\"\");\n  return (\n    <Stack>\n      <CommentComposer\n        label=\"Write a reply\"\n        submitLabel=\"Send\"\n        value={draft}\n        onChange={(event) => setDraft(event.currentTarget.value)}\n        onSubmit={() => {}}\n      />\n    </Stack>\n  );\n}\n",
+        "output": "import { useState } from \"react\";\nimport { CommentComposer, Stack } from \"@lesomnus/nox\";\n\nexport default function Reply() {\n  const [draft, setDraft] = useState(\"\");\n  return (\n    <Stack>\n      <CommentComposer\n        label=\"Write a reply\"\n        submitLabel=\"Send\"\n        value={draft}\n        onChange={(event) => setDraft(event.currentTarget.value)}\n        onSubmit={() => {}}\n      />\n    </Stack>\n  );\n}\n",
         "summary": {
           "symbolsChanged": [
             {
@@ -4833,7 +4908,7 @@
         }
       ],
       "expect": {
-        "output": "import { Button, Dialog, Stack, Switch, Text } from \"@lesomnus/nox\";\nimport { useState } from \"react\";\n\nexport default function Settings() {\n  const [open, setOpen] = useState(false);\n  return (\n    <Stack gap=\"md\">\n      <Switch label=\"Digest\" checked={false} onChange={() => {}} />\n      <Button type=\"button\" onClick={() => setOpen(true)}>\n        Details\n      </Button>\n      <Dialog open={open} onClose={() => setOpen(false)}>\n        <Text>Hi</Text>\n      </Dialog>\n    </Stack>\n  );\n}\n",
+        "output": "import { useState } from \"react\";\nimport { Button, Dialog, Stack, Switch, Text } from \"@lesomnus/nox\";\n\nexport default function Settings() {\n  const [open, setOpen] = useState(false);\n  return (\n    <Stack gap=\"md\">\n      <Switch label=\"Digest\" checked={false} onChange={() => {}} />\n      <Button type=\"button\" onClick={() => setOpen(true)}>\n        Details\n      </Button>\n      <Dialog open={open} onClose={() => setOpen(false)}>\n        <Text>Hi</Text>\n      </Dialog>\n    </Stack>\n  );\n}\n",
         "summary": {
           "symbolsChanged": [
             {
