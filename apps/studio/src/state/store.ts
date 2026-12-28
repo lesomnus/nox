@@ -2435,7 +2435,6 @@ export function startRename(id: string, canvas = false) {
     return notify(
       `A use of ${layer.name} is called like its component. Its own properties tell it from others.`,
     );
-  if (state.heldLong && denied()) return;
   if (nameField(layer)?.locked)
     return notify("Code decides this layer's properties, so it has no name.");
   const { left } = state.panels;
