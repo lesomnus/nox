@@ -26,6 +26,7 @@ What comes after the last tag. Move it into the notes of the next version.
 
 ## Fixed
 
+- A draft that gives a component of the same file a property for its color no longer asks about an address, as long as every use there writes its color out.
 - Text next to elements has a place like they do. Insert, drag, the arrow keys and Ctrl+[ put an avatar in front of the text of a table cell. Where an element cannot change places, Studio says why.
 - The inspector shows what applies because of `props.label ?? "New"` and `props.look || "solid"` in your own component, as it does for a default in its parameters.
 - A screen that cannot run, such as one with a wrong import, can be edited. Layers, properties and Tidy follow the file, and Studio says at the top of the canvas that the screen does not run and why.
