@@ -82,6 +82,8 @@ fn version(files: &[Checked]) -> String {
 pub struct Checks {
     open: BTreeMap<u64, Check>,
     issued: u64,
+    /// The development server has nothing to check with, so nobody has to wait for it.
+    unavailable: bool,
 }
 
 impl Checks {
@@ -161,7 +163,7 @@ impl Core {
         let is_there =
             |s: &crate::sessions::Session| s.kind == SessionKind::Tool && s.connections > 0;
         let files: Vec<_> = files.iter().filter(|f| f.source != f.base).collect();
-        if files.is_empty() || !self.sessions.iter().any(is_there) {
+        if files.is_empty() || self.checks.unavailable || !self.sessions.iter().any(is_there) {
             return Ok(Value::Null);
         }
         let mut views = Vec::new();
@@ -234,6 +236,7 @@ impl Core {
 
     /// A development server is there, perhaps again.
     pub(crate) fn look_at_all_types(&mut self) {
+        self.checks.unavailable = false;
         for id in self.tasks.foreign() {
             if let Some(types) = self.tasks.types_of(&id)
                 && types.state == Known::Failed
@@ -278,6 +281,8 @@ impl Core {
 
     pub(crate) fn resolve_check(&mut self, actor: &Actor, params: CheckResolve) -> Outcome<Value> {
         is_tool(actor)?;
+        self.checks.get(&params.check, |_| true)?;
+        self.checks.unavailable = params.unavailable;
         let (number, check) = self.checks.get(&params.check, |_| true)?;
         let count = params.errors.as_ref().map(Vec::len);
         let none = if params.unavailable {

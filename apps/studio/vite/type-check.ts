@@ -68,7 +68,7 @@ export function followChecks(
   const stop = client.listen((message) => {
     if (message.type !== "event" || message.event !== "check.requested") return;
     const { check: id, task } = message.data;
-    if (!task) return enqueue(id);
+    if (!task || !check) return enqueue(id);
     clearTimeout(waiting.get(task));
     const start = () => {
       waiting.delete(task);

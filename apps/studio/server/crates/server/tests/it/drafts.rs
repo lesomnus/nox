@@ -700,4 +700,12 @@ async fn a_draft_is_looked_at_once_somebody_can() {
         tool.ok("check.resolve", params).await;
         assert_eq!(human.task(&task).await["types"]["state"], state);
     }
+    // Nobody waits for it again, until another development server is there.
+    human.ok("task.amend.redo", json!({ "task": task })).await;
+    assert_eq!(human.task(&task).await["types"]["state"], "unknown");
+    drop((tool, events));
+    let tool = server.client("tool").await;
+    let mut events = tool.subscribe().await;
+    answer(&tool, &mut events, json!([])).await;
+    assert_eq!(human.task(&task).await["types"]["state"], "done");
 }
