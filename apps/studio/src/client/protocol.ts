@@ -761,6 +761,16 @@ export type Operations = {
     };
     result: None;
   };
+  /** Null for a document that no page shows. */
+  "conditions.read": {
+    params: { document: string };
+    result: {
+      conditions: {
+        revision: string;
+        nodes: Record<string, Record<string, string[]>>;
+      } | null;
+    };
+  };
   "capture.resolve": {
     params: {
       capture: string;

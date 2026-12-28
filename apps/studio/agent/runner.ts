@@ -779,6 +779,10 @@ export class AgentRunner {
         ? parts.map((part) => `${part} in ${file.path}`)
         : [`all of ${file.path}`];
       const others = targets.filter((t) => t !== target);
+      // Nobody has to know why there are none.
+      const { conditions } = await client
+        .call("conditions.read", { document })
+        .catch(() => ({ conditions: null }));
       const { documents } = client.state!;
       const named = [...(components ?? []), ...(jsx ?? [])];
       return screenText(
@@ -789,6 +793,7 @@ export class AgentRunner {
           ...others.flatMap((t) => documents[t.document]?.path ?? []),
         ],
         named.length === 1 ? named[0] : undefined,
+        conditions?.revision === file.revision ? conditions.nodes : undefined,
       );
     } catch {
       return undefined;
