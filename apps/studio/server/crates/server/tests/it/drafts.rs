@@ -104,6 +104,36 @@ async fn a_finished_draft_moves_on_to_what_something_else_saved() {
 }
 
 #[tokio::test]
+async fn a_draft_without_its_changes_is_the_file_again() {
+    let dense = PAIR
+        .replace(">\n      <Text>one", "><Text>one")
+        .replace("two</Text>\n    ", "two</Text>");
+    let server = Server::tsx(&[("pair.tsx", &dense)]).await;
+    let (human, ai) = (server.client("human").await, server.client("ai").await);
+    let pair = human.open("pair.tsx").await;
+    let task = begin(&human, &ai, &[&pair]).await;
+    let insert = json!({ "type": "insert", "id": "n0", "name": "Button" });
+    let made = ai.batch(&task, json!([edit(&pair, insert)])).await;
+    let step = ai.preview(&task).await["task"]["step"].clone();
+    ai.ok("task.submit", json!({ "task": task, "step": step }))
+        .await;
+    amend(
+        &human,
+        &task,
+        &made[0],
+        json!({ "type": "remove", "id": "n3" }),
+    )
+    .await;
+    let seen = human.task(&task).await;
+    assert_eq!(seen["drafts"][0]["source"], dense);
+    assert_eq!(seen["drafts"][0]["revision"], pair.revision);
+    // It is still known, since this can be undone.
+    human.ok("task.amend.undo", json!({ "task": task })).await;
+    let seen = human.task(&task).await;
+    assert_eq!(seen["drafts"][0]["source"], made[0].source);
+}
+
+#[tokio::test]
 async fn what_the_person_saw_is_not_what_is_saved_after_the_file_changed() {
     let server = Server::tsx(&[("pair.tsx", PAIR)]).await;
     let (human, ai) = (server.client("human").await, server.client("ai").await);

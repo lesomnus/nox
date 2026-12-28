@@ -36,7 +36,7 @@ import { Changes, useTexts } from "./changes";
 import { Markdown } from "./markdown";
 import { isLost, LostActions } from "./lost";
 import { agreedTo, asksFor, Reach, TICK_FIRST, useUnanswered } from "./reach";
-import { errorsIn, SaveButton, TypeErrors } from "./type-errors";
+import { errorsIn, isNothing, SaveButton, TypeErrors } from "./type-errors";
 import { beyond, endOf, kindsOf, placesOf } from "./words";
 
 export const useServer = () => useServerState(getSession().client);
@@ -284,17 +284,21 @@ function Decision({ task }: { task: TaskWithDrafts }) {
           <div className="review-what">
             <strong>
               <Glyph name={errorsIn(task) ? "pencil" : "check"} size={14} />
-              {countOf(task)}
+              {isNothing(task) ? "Nothing left to save" : countOf(task)}
             </strong>
             <small>
-              {task.rebased > 0
-                ? "Moved to the version that was saved outside Studio. "
-                : "Not saved to the file yet. "}
-              {yoursOf(task)
-                ? `Includes ${yoursOf(task)}.`
-                : !needsRun(task) &&
-                  paths.includes(file) &&
-                  "You can change it by hand, too."}
+              {isNothing(task)
+                ? "Every change was taken back, so the file stays as it is. Undo brings the last one back. "
+                : task.rebased > 0
+                  ? "Moved to the version that was saved outside Studio. "
+                  : "Not saved to the file yet. "}
+              {isNothing(task)
+                ? ""
+                : yoursOf(task)
+                  ? `Includes ${yoursOf(task)}.`
+                  : !needsRun(task) &&
+                    paths.includes(file) &&
+                    "You can change it by hand, too."}
             </small>
           </div>
           {!paths.includes(file) && paths[0] && (
@@ -364,7 +368,9 @@ export async function saveDraft({ id }: TaskWithDrafts) {
   const { client } = getSession();
   await settleEdits();
   const task = client.state?.tasks.find((t) => t.id === id);
-  if (task && isActive(task)) await commitTask(client, task, agreedTo(task));
+  if (!task || !isActive(task)) return;
+  if (isNothing(task)) await discardTask(client, task);
+  else await commitTask(client, task, agreedTo(task));
 }
 /** Says what became of what the person changed in the draft. */
 export function yoursOf({ byHand }: TaskWithDrafts) {

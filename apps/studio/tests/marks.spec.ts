@@ -173,8 +173,9 @@ test("another tag has one mark, and goes back with its import", async ({
     await expect(change).toHaveCount(0);
   }
   await expect(marks).toHaveCount(0);
-  await save.click();
+  // Nothing is left of the draft.
   await expect(save).toHaveCount(0);
+  await expect(page.getByText("Nothing left to save").first()).toBeVisible();
   expect(studio.read()).toBe(source);
 });
 
