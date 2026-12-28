@@ -569,6 +569,7 @@ it("finds what is rough on a screen that somebody made by hand", () => {
       "n20 property style/textAlign: "right" -> align="end" (a Text with this property is a block)",
       "n21 default gap: 0 -> nothing, it is the default exact",
       "n22 wrapper : <Box> -> only what is inside exact",
+      "n23 token padding: 20 (it looks different with a token)",
       "x1 override style/padding: 20 (it looks different without)",
       "x1 override style/borderRadius: 12 (it looks different without)",
       "n29 token gap: 12 -> "md" exact",
@@ -619,10 +620,10 @@ it("has little to say about the examples, and what is exact applies as it is", (
       "projects.tsx: ",
       "project-row.tsx: ",
       "detail.tsx: n16 token paddingX: 10 -> "sm" (2 px less)",
-      "gallery.tsx: ",
-      "profile.tsx: n0 token gap: 16 -> "lg" exact; n0 token padding: 24 -> "xl" exact; n0 token background: "#232427" -> "raised" (#232427 → #282828); n0 token border: "1px solid #36373b" -> "line" (#36373b → #303030); n1 token gap: 12 -> "md" exact; n9 token gap: 8 -> "sm" exact",
+      "gallery.tsx: n18 token paddingY: 2 -> "xs" (2 px more); n21 token paddingY: 2 -> "xs" (2 px more)",
+      "profile.tsx: n0 token gap: 16 -> "lg" exact; n0 token padding: 24 -> "xl" exact; n0 token background: "#232427" -> "raised" (#232427 → #282828); n0 token border: "1px solid #36373b" -> "line" (#36373b → #303030); n0 token radius: 20 (it looks different with a token); n1 token gap: 12 -> "md" exact; n2 token gap: 2 -> "xs" (2 px more); n9 token gap: 8 -> "sm" exact",
       "search-list.tsx: ",
-      "settings.tsx: ",
+      "settings.tsx: n12 token gap: 2 -> "xs" (2 px more); n18 token gap: 2 -> "xs" (2 px more)",
     ]
   `);
 });
