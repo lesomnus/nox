@@ -560,13 +560,15 @@ test("a draft without any change left has nothing to save, and is the file as it
   await studio.loaded();
   await page.getByRole("tab", { name: "Assistant" }).click();
   await expect(page.getByText("Nothing left to save").first()).toBeVisible();
-  await expect(page.getByRole("button", { name: "Discard" })).toBeVisible();
+  const review = page.getByRole("region", { name: "Ready for you to review" });
+  await expect(review.getByRole("button", { name: "Discard" })).toBeVisible();
+  // Neither here nor above the canvas.
   const save = page.getByRole("button", { name: "Save", exact: true });
   await expect(save).toHaveCount(0);
   // One change by hand is something to save again, and the only one.
   await page.getByRole("region", { name: "Canvas" }).focus();
   await page.keyboard.press("Control+z");
-  await save.click();
+  await save.first().click();
   await studio.saved(source.replace("gap={16}", "gap={20}"));
 });
 
