@@ -21,8 +21,8 @@ import { dom, onGeometry } from "./dom";
 import { gestureActive } from "./gesture";
 import { reveal } from "./view";
 
-type Kind = "past" | "broken" | "over";
-const kinds: readonly Kind[] = ["broken", "past", "over"];
+type Kind = "past" | "bottom" | "broken" | "over";
+const kinds: readonly Kind[] = ["broken", "past", "bottom", "over"];
 export type LayoutProblem = {
   kind: Kind;
   /** The layer, as a list like that of a finding. */
@@ -178,6 +178,7 @@ function messageOf(
   return {
     broken: `At ${width} px, ${word ? `“${word}”` : what} breaks in the middle of the word.`,
     past: `At ${width} px, ${what} goes on past the right edge, where it is cut off.`,
+    bottom: `At ${width} px, ${what} goes on past the bottom edge, where it is cut off.`,
     over: `At ${width} px, ${what} does not fit into the room that it has.`,
   }[kind];
 }
