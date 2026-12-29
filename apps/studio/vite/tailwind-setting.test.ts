@@ -118,3 +118,19 @@ describe("an app with Tailwind", () => {
     });
   });
 });
+
+it("knows whether the app has settings for the compiler", async () => {
+  const open = async () => {
+    const app = await LiveApp.open({
+      screen: join(root, "a.tsx"),
+      screens: () => [],
+      request: { root, screens: [] },
+      directory: join(root, "state"),
+    });
+    await app.close();
+    return app.info.withoutConfig;
+  };
+  expect(await open()).toBe(true);
+  write("tsconfig.json", "{}");
+  expect(await open()).toBeUndefined();
+});

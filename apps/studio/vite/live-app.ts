@@ -1,3 +1,4 @@
+import { existsSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { dirname, join, relative, resolve } from "node:path";
 import { Worker } from "node:worker_threads";
@@ -46,6 +47,10 @@ const themeOf = async (root: string) =>
 
 /** Saves come in groups, and a search is not free. */
 const QUIET_MS = 250;
+/** The compiler looks for it in the directories around the app as well. */
+const hasConfig = (directory: string): boolean =>
+  existsSync(join(directory, "tsconfig.json")) ||
+  (dirname(directory) !== directory && hasConfig(dirname(directory)));
 const SETTINGS = /(^|\/)(tsconfig[^/]*|package)\.json$/;
 
 /**
@@ -112,6 +117,7 @@ export class LiveApp {
       format,
       notices: [...own, ...(kept?.found.notices ?? []), ...notices],
       ...(!has && { withoutNox: true }),
+      ...(!hasConfig(root) && { withoutConfig: true }),
       ...(!kept?.fresh && { reading: true }),
     };
     const app = new LiveApp(options, info, writes);
@@ -252,8 +258,11 @@ export class LiveApp {
     const started = Date.now();
     // The settings can change while this waits.
     const rest = () => {
-      const { reading: _, ...others } = this.info;
-      return others;
+      const { reading: _, withoutConfig: __, ...others } = this.info;
+      return {
+        ...others,
+        ...(!hasConfig(request.root) && { withoutConfig: true }),
+      };
     };
     let next: AppInfo;
     try {

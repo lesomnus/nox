@@ -35,6 +35,8 @@ export type AppInfo = {
   usualNetwork?: boolean;
   /** No file of the app imports Nox. What needs it says so, and Studio adds none of its styles. */
   withoutNox?: boolean;
+  /** There is no `tsconfig.json`, so the compiler has nothing but its usual settings. */
+  withoutConfig?: boolean;
   /** The module that surrounds the screens, if there is one. */
   setup?: string;
   /** The types are being read. The components are missing, or those of an earlier start. */
