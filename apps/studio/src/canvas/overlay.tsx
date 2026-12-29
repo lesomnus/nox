@@ -51,6 +51,7 @@ import {
   right,
   useGeometry,
   useMeasured,
+  withinFrame,
 } from "./dom";
 import {
   editable,
@@ -853,21 +854,6 @@ function badgeSide(id: string, box: Rect, zoom: number) {
   return box.height > 3 * size.height ? "inside" : "below";
 }
 
-/** The part of an area that is in its frame. What is wider does not reach into the next one. */
-function within(at: Rect, frame = getState().frame): Rect {
-  const { frames } = getState();
-  if (frames.length < 2) return at;
-  const start = frameStarts(frames)[frame] ?? 0;
-  const end = start + (frames[frame] ?? 0);
-  const left = Math.min(end, Math.max(at.x, start));
-  return {
-    ...at,
-    x: left,
-    width: Math.max(0, Math.min(right(at), end) - left),
-  };
-}
-const shownOf = (node: FrameNode) => within(rectOf(node), node.frame);
-
 /** What does not fit or breaks, in the frame where it does. */
 function LayoutMarks() {
   const problems = useLayoutProblems();
@@ -890,7 +876,7 @@ function LayoutMarks() {
       <Placed
         key={key}
         on={node}
-        area={() => shownOf(node)}
+        area={() => withinFrame(rectOf(node), node.frame)}
         className="layout-mark"
       >
         <button
@@ -922,7 +908,7 @@ function Echoes() {
         <Placed
           key={`${i} ${id} ${j}`}
           on={node}
-          area={() => shownOf(node)}
+          area={() => withinFrame(rectOf(node), i)}
           className="twin echo"
         />
       )),
@@ -1019,7 +1005,7 @@ export function Overlay({ alt }: { alt: boolean }) {
                     <Placed
                       key={id}
                       on={node}
-                      area={() => shownOf(node)}
+                      area={() => withinFrame(rectOf(node))}
                       className="member"
                     />
                   )
@@ -1030,7 +1016,7 @@ export function Overlay({ alt }: { alt: boolean }) {
                 data-group="true"
                 area={() => {
                   const all = selectionRect();
-                  return all && within(all);
+                  return all && withinFrame(all);
                 }}
               >
                 {drag?.kind !== "marquee" && (
@@ -1065,7 +1051,7 @@ export function Overlay({ alt }: { alt: boolean }) {
                     <Placed
                       key={index}
                       on={copy}
-                      area={() => shownOf(copy)}
+                      area={() => withinFrame(rectOf(copy))}
                       className="twin"
                     />
                   ))}
@@ -1074,7 +1060,8 @@ export function Overlay({ alt }: { alt: boolean }) {
                 )}
                 <Placed
                   on={node}
-                  area={() => shownOf(node)}
+                  // What is wider than its frame does not reach into the next one.
+                  area={() => withinFrame(rectOf(node))}
                   className="selection"
                   data-layer={selected.name}
                   data-shared={!!scopeOf(selected) || undefined}
@@ -1096,7 +1083,11 @@ export function Overlay({ alt }: { alt: boolean }) {
                     />
                   )}
                   {plain && (
-                    <AskButton id={selected.id} box={within(box)} zoom={zoom} />
+                    <AskButton
+                      id={selected.id}
+                      box={withinFrame(box)}
+                      zoom={zoom}
+                    />
                   )}
                 </Placed>
                 {!locked && !offset && (!room.hidden || drag) && (
@@ -1131,7 +1122,7 @@ export function Overlay({ alt }: { alt: boolean }) {
           ) : (
             over &&
             hovered && (
-              <div className="hover" style={place(shownOf(over))}>
+              <div className="hover" style={place(withinFrame(rectOf(over)))}>
                 <HoverName name={nameOfLayer(hovered)} />
               </div>
             )

@@ -1,10 +1,10 @@
 import { useSyncExternalStore } from "react";
-import { captureScreen } from "../canvas/capture";
+import { captureSaved, captureScreen } from "../canvas/capture";
 import { getState } from "../state/store";
 
 export type Picture = Awaited<ReturnType<typeof captureScreen>>;
 
-/** The canvas shows a version in far less, unless something is wrong with it. */
+/** The canvas shows a version in far less, unless something is wrong with it or the computer is busy. */
 const PATIENCE_MS = 5000;
 let last: (Picture & { file: string }) | undefined;
 const listeners = new Set<() => void>();
@@ -48,4 +48,13 @@ export function usePictureBefore(file: string | undefined, revision: string) {
   return picture && picture.file === file && picture.revision === revision
     ? picture
     : undefined;
+}
+
+/** Takes it when a draft is on the canvas already, because it was not ready before that. */
+export async function pictureLater(file: string, revision: string) {
+  const picture = await captureSaved(revision);
+  if (picture.revision !== revision)
+    throw new Error("The file was saved again meanwhile.");
+  last = { ...picture, file };
+  for (const notify of listeners) notify();
 }

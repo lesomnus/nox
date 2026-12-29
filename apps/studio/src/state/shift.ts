@@ -85,18 +85,21 @@ function commandsFor(
   );
   const to = group[group.indexOf(layer) + by];
   if (to) return [{ type: "move", id: layer.id, to: to.id }];
+  const alone = () =>
+    parent &&
+    notify(
+      parent.fields.some((f) => isContent(f.name) && f.locked)
+        ? `Code in ${nameOfLayer(parent)} is next to ${nameOfLayer(layer)}. Change their order in the source.`
+        : `${nameOfLayer(layer)} is alone in ${nameOfLayer(parent)}, so there is nothing to change places with.`,
+    );
   // Comments and code between siblings split them into groups, which a drag also crosses.
   if (layer.index !== undefined) {
     const commands = shiftCommands(layers, ids, by);
-    if (!commands.length && parent && siblings.length === 1)
-      notify(
-        parent.fields.some((f) => isContent(f.name) && f.locked)
-          ? `Code in ${nameOfLayer(parent)} is next to ${nameOfLayer(layer)}. Change their order in the source.`
-          : `${nameOfLayer(layer)} is alone in ${nameOfLayer(parent)}, so there is nothing to change places with.`,
-      );
+    if (!commands.length && siblings.length === 1) alone();
     else if (!commands.length) sayEnd(layers, ids, by);
     return commands;
   }
   if (siblings.length > 1) areLoose(ids);
+  else alone();
   return [];
 }

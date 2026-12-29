@@ -47,7 +47,6 @@ test("a drag from a ruler makes a line that stays, and leads back out", async ({
   await pull(studio, "y", 60);
   await page.mouse.up();
   await expect(guides(page)).toHaveCount(2);
-  await page.screenshot({ path: "/tmp/ad37-guides.png" });
   expect(studio.read()).toBe(board());
 
   // Escape leaves it where it was.

@@ -113,7 +113,11 @@ A container decides where the elements in it are, so Studio changes what the con
 
 - **Everything in a Stack, a Grid or a flex or grid element** — Its **Align** or **Justify** changes, which is what the control **Alignment** in Properties does.
 - **Some of it** — Those elements get an **Align self** or, in a grid, a **Justify self**. Along the direction of a Stack there is no such thing. Studio then says so.
-- **In anything else**, such as a Box, nothing is aligned. Press `Shift+A` to put a Stack around it first.
+- **An HTML element that puts what is in it one below another**, which most do — One element with a width gets margins of `auto`, and one with text gets a **Text align**. If all of them are selected, the container becomes a flex column with the alignment, in one step. The status bar says what was written. Where that does not work, it says what does.
+- **In a Box** and other components without a direction, nothing is aligned. Press `Shift+A` to put a Stack around it first.
+- **The outermost element** has only the page around it. An HTML element with a width or a max width gets margins of `auto`. Around a component, put something with `Shift+A` first.
+
+A container in the middle is only as wide as what is in it. If that makes it narrower than before, the status bar says so, and **Fill** gives it the full width again.
 
 Distributing puts the free space between the elements, so it needs all of them, and a container that is larger than they are.
 
@@ -121,8 +125,11 @@ Distributing puts the free space between the elements, so it needs all of them, 
 
 `Ctrl+Alt+C` copies the properties of an element, and `Ctrl+Alt+V` gives them to everything that is selected, in one step. Both are in the menu of a right click, too. It works from one screen to another.
 
-- **Copied** are the layout, the size, the spacing, the typography and the appearance that the element has of its own, with the `style` and the classes of HTML. Its text, what is in it, its name, its handlers and its place in a Grid or a Layer stay behind.
+- **Copied** are the layout, the spacing, the typography and the appearance that the element has of its own, with the `style` and the classes of HTML. Its text, what is in it, its name, its handlers and its place in a Grid or a Layer stay behind.
 - **Pasted** is what the other element has a property for. What it has besides stays as it is. The status bar tells what was left out, such as “Pasted 5 properties; Button has no gap.”
+- **The width and the height**, with their limits, stay as they are. **Paste properties with size** in the menu takes them along, from one element to another of the same component.
+- **What would do nothing** is left out, such as a gap in an element that is not a flex or grid one.
+- **Between components and HTML**, the names and values change: `radius` becomes `borderRadius`, `direction` becomes `flexDirection`, and a token such as `md` becomes its pixels where there are no tokens. The status bar tells that, too.
 - A property that code decides is neither copied nor replaced.
 
 ### How it looks
@@ -171,13 +178,13 @@ It does not read Sass and Less.
 - **Insert** — Press `/`, type a name and press Enter. It goes into the selected container, or next to the element you selected. A form field that has its input is full, so the next field goes after it. A new dialog or drawer is open until you select something outside of it. What cannot go there is grey and says why. Other names work as well, such as `card`, `dropdown` or `price`. After a `<`, as in `<table`, the elements of HTML come first. You can also drag from **Components**.
 - **Tables** — A new Table has a header and rows to start with. Select it or a cell, and use **Table** on the right or in the menu of a right click to add and remove rows and columns. A cell from `/` adds a whole column, so that all rows stay equally long.
 - **Text** — `T` inserts a text, and you can type at once.
-- **Containers** — `F` and then a drag on the canvas makes a Stack, and `R` a Box. A Stack puts its children in a row or a column. A Box is one area with a background or padding.
+- **Containers** — `F` and then a drag on the canvas makes a Stack, and `R` a Box. A Stack puts its children in a row or a column. A Box is one area with a background or padding. In an app without Nox both draw a `div`, with its children in a column or a background.
 - **Reorder** — Drag an element, or press the arrow keys. A line shows where it will be. An arrow key that cannot move it says why. Text between elements counts as one of them.
 - **Move into a container** — Drag onto the container and hold still until the bar in the label is full, or hold `Ctrl`. Moving across a container never goes inside.
 - **Group** — `Shift+A` or `Ctrl+G` puts a Stack around the selection. `Ctrl+Shift+G` takes it away again.
 - **Settings** — A Switch does not show its label. **Setting row** is a text with a Switch that has the same label, and when you change one of them, the other follows.
 - **Sections** — The theme decides about the space inside a Section. The Stack in it has a gap and a padding to change. The label of the Section follows its heading.
-- **Copy** — `Ctrl+D` duplicates. Copy and paste work between screens, too.
+- **Copy** — `Ctrl+D` duplicates. Copy and paste work between screens, too. Components of Nox and plain HTML with fixed values can also come from elsewhere, and other text becomes a text.
 - **Delete** — `Del`.
 
 A right click on an element has all of this in a menu.
@@ -421,8 +428,8 @@ While the keyboard is on a control in Properties, shortcuts do not change or sel
 | `P`            | Preview the running screen                             |
 | `Ctrl+E`       | Switch between Design and Preview, also inside the app |
 | `T`            | Insert a text and type                                 |
-| `F`            | Draw a Stack                                           |
-| `R`            | Draw a Box                                             |
+| `F`            | Draw a Stack, or a div without Nox                     |
+| `R`            | Draw a Box, or a div without Nox                       |
 | `/`            | Insert a component                                     |
 | `Ctrl+/`       | Find any command, component or screen                  |
 | `C`            | Show or hide code                                      |
