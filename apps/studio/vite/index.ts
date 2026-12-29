@@ -46,7 +46,7 @@ import { classesOfSheet } from "../src/source/sheet-names";
 import { handleRoutes } from "./routes";
 import { handleFormat, Screens } from "./screens";
 import { followChecks } from "./type-check";
-import { handleStyleUses } from "./style-uses";
+import { handleStyleUses, indexOf } from "./style-uses";
 import { handleComponents } from "./component-home";
 import type { AppSetup } from "./app-setup";
 
@@ -551,6 +551,10 @@ export function noxStudio({
             "cache-control": "no-store",
           })
           .end(JSON.stringify(found));
+        // Somebody who selects one of their rules asks next who else has it.
+        const index = indexOf(resolve(workspace));
+        for (const { path, classes } of found)
+          if (classes.length) await index.names(path, classes).catch(() => {});
       });
       vite.middlewares.use(
         "/__nox/component",

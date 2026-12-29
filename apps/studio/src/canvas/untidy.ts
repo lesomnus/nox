@@ -1,4 +1,4 @@
-import { useDeferredValue, useMemo } from "react";
+import { useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 import {
   themeTokens,
   type ThemeTokenKind,
@@ -113,6 +113,22 @@ function tokenKey() {
   return last.key;
 }
 const none: readonly Finding[] = [];
+/** The frame shows a version sooner than that, unless something is wrong with it. */
+const LATE_MS = 3000;
+/** Whether the frame has a version, which tells what is around an element. */
+function useDrawn({ revision }: Model) {
+  const [late, setLate] = useState("");
+  const drawn = useMeasured(() => {
+    const mirror = dom.link?.mirror;
+    return Number(!mirror || mirror.revision === revision);
+  });
+  useEffect(() => {
+    if (drawn) return;
+    const timer = setTimeout(() => setLate(revision), LATE_MS);
+    return () => clearTimeout(timer);
+  }, [drawn, revision]);
+  return drawn || late === revision;
+}
 // Properties and the box for a request ask the same at the same time.
 let known: { model?: Model; key: string; found: readonly Finding[] } = {
   key: "",
@@ -132,8 +148,17 @@ export function useUntidyNow(selection: readonly string[]): {
   revision: string;
 } {
   // Counting can wait while something is dragged.
-  const model = useDeferredValue(useStudio((s) => s.model));
-  const source = useDeferredValue(useStudio((s) => s.source));
+  const newest = {
+    model: useDeferredValue(useStudio((s) => s.model)),
+    source: useDeferredValue(useStudio((s) => s.source)),
+  };
+  // What is found before the frame has a version is not all of it, or too much. That would show
+  // for a moment, and everything would be read twice.
+  const drawn = useDrawn(newest.model);
+  const before = useRef(newest);
+  if (drawn || before.current.model.file !== newest.model.file)
+    before.current = newest;
+  const { model, source } = before.current;
   const tokens = useMeasured(tokenKey);
   const around = useMeasured(
     () => `${surroundings(model)} ${overridden(model)}`,

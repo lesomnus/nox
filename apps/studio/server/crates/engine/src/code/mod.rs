@@ -38,6 +38,7 @@ use crate::parse::Range;
 use crate::root::ROOT;
 use crate::sheet;
 use crate::style::Style;
+use crate::together;
 use plan::File;
 use syntax::{Syntax, encloses, read};
 use verify::Version;
@@ -86,10 +87,14 @@ impl Engine {
                     return Err(EditError::StaleRevision.into());
                 }
             }
-            for (at, command) in commands.iter().enumerate() {
-                index = at;
-                batch.run(command)?;
-                batch.note_names(at);
+            if batch.make_together(commands)? {
+                batch.note_names(0);
+            } else {
+                for (at, command) in commands.iter().enumerate() {
+                    index = at;
+                    batch.run(command)?;
+                    batch.note_names(at);
+                }
             }
             if let Err((at, error)) = batch.name_all() {
                 index = at;
@@ -439,6 +444,44 @@ impl<'a> Batch<'a> {
             EditCommand::Design(command) => self.design(command),
             EditCommand::Code(command) => self.code(&command.action),
         }
+    }
+
+    /// Makes many changes in one step, if all of them are about one layer each. What is wrong with
+    /// one of them shows when they are made one by one.
+    fn make_together(&mut self, commands: &[EditCommand]) -> Result<bool, CodeError> {
+        let mut actions = Vec::new();
+        for command in commands {
+            let EditCommand::Design(command) = command else {
+                return Ok(false);
+            };
+            sheet::flatten(command, &mut actions);
+        }
+        if together::run_of(&actions) < actions.len() {
+            return Ok(false);
+        }
+        let Some(done) = together::make(&self.document, &self.tracker, &actions) else {
+            return Ok(false);
+        };
+        if let Some(next) = done.document {
+            let source = next.source().to_owned();
+            let syntax = read(&source).ok_or(CodeError::InvalidResult)?;
+            let (before, after) = self.versions(&source, &syntax);
+            let allowed = verify::permissions(before, after, self.scope, |module| {
+                let catalog = &self.engine.catalog;
+                module == catalog.module || catalog.project.has_module(self.file, module)
+            });
+            if allowed.is_err() {
+                return Ok(false);
+            }
+            self.dropped.extend(self.document.dropped(&next));
+            self.bytes += done.bytes;
+            self.steps.push(vec![difference(&self.source, &source)]);
+            self.source = source;
+            self.document = Rc::new(next);
+            self.syntax = syntax;
+        }
+        self.tracker = done.tracker;
+        Ok(true)
     }
 
     fn design(&mut self, command: &Command) -> Result<(), CodeError> {
