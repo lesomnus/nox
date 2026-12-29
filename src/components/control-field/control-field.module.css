@@ -1,0 +1,51 @@
+.field {
+  display: flex;
+  align-items: center;
+  gap: calc(3 * var(--ui-space));
+  box-sizing: border-box;
+  min-inline-size: 0;
+  /* The text starts where the label of a FormField does. */
+  padding: var(--ui-space) var(--ui-form-control-radius);
+  cursor: pointer;
+}
+.field[data-control="end"] {
+  justify-content: space-between;
+}
+.text {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+.field[data-control="end"] > .text {
+  flex: 1 1 0;
+}
+.description {
+  color: var(--ui-muted);
+  font-size: 0.85em;
+}
+.control {
+  display: flex;
+  flex: none;
+}
+/* The box is beside the first line, before a label that can take several. */
+.field[data-control="start"] {
+  align-items: flex-start;
+  gap: calc(2 * var(--ui-space));
+}
+.field[data-control="start"] > .control {
+  order: -1;
+  align-items: center;
+  block-size: 1lh;
+}
+.field[data-disabled] {
+  color: var(--ui-shade-115);
+  cursor: default;
+}
+.field[data-disabled] .description {
+  color: inherit;
+}
+/* The color of a browser for links cannot be read on a dark surface. */
+.text a:not([class]) {
+  color: inherit;
+}

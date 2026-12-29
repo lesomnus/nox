@@ -1,5 +1,5 @@
 {
-  "version": "1.6.0",
+  "version": "1.7.0",
   "module": "@lesomnus/nox",
   "spacing": { "xs": 1, "sm": 2, "md": 3, "lg": 4, "xl": 6 },
   "tokens": {
@@ -10,7 +10,9 @@
       "muted",
       "subtle",
       "brand",
+      "info",
       "success",
+      "warning",
       "danger",
       "canvas",
       "surface",
@@ -3794,6 +3796,460 @@
         "onSelect": { "signature": "(value: string) => void", "required": true }
       },
       "omitted": []
+    },
+    {
+      "name": "Badge",
+      "container": true,
+      "open": false,
+      "text": true,
+      "fields": [
+        {
+          "name": "tone",
+          "kind": "choice",
+          "options": ["neutral", "info", "success", "warning", "danger"],
+          "default": "neutral"
+        },
+        {
+          "name": "size",
+          "kind": "choice",
+          "options": ["xs", "sm", "md"],
+          "default": "sm"
+        },
+        { "name": "dot", "kind": "boolean", "default": false },
+        { "name": "data-nox-name", "kind": "text" },
+        {
+          "name": "icon",
+          "kind": "slot",
+          "accepts": ["Text", "Icon", "Skeleton"]
+        }
+      ],
+      "slots": ["children", "icon"],
+      "bindings": {},
+      "events": {},
+      "omitted": []
+    },
+    {
+      "name": "Stat",
+      "container": false,
+      "open": false,
+      "text": false,
+      "fields": [
+        {
+          "name": "label",
+          "kind": "text",
+          "slot": true,
+          "required": true,
+          "accepts": ["Text", "Icon", "Skeleton"]
+        },
+        {
+          "name": "value",
+          "kind": "text",
+          "slot": true,
+          "accepts": ["Text", "Icon", "Skeleton"]
+        },
+        {
+          "name": "unit",
+          "kind": "text",
+          "slot": true,
+          "accepts": ["Text", "Icon", "Skeleton"]
+        },
+        {
+          "name": "delta",
+          "kind": "text",
+          "slot": true,
+          "accepts": ["Text", "Icon", "Skeleton"]
+        },
+        { "name": "direction", "kind": "choice", "options": ["up", "down"] },
+        {
+          "name": "tone",
+          "kind": "choice",
+          "options": ["neutral", "info", "success", "warning", "danger"],
+          "default": "neutral"
+        },
+        {
+          "name": "description",
+          "kind": "text",
+          "slot": true,
+          "accepts": ["Text", "Icon", "Skeleton"]
+        },
+        { "name": "pending", "kind": "boolean", "default": false },
+        { "name": "data-nox-name", "kind": "text" },
+        { "name": "trailing", "kind": "slot" }
+      ],
+      "slots": ["label", "value", "unit", "delta", "description", "trailing"],
+      "bindings": {
+        "value": { "type": "ReactNode" },
+        "pending": { "type": "boolean" }
+      },
+      "events": {},
+      "omitted": []
+    },
+    {
+      "name": "EmptyState",
+      "container": false,
+      "open": false,
+      "text": false,
+      "fields": [
+        {
+          "name": "title",
+          "kind": "text",
+          "slot": true,
+          "required": true,
+          "accepts": ["Text", "Icon", "Skeleton"]
+        },
+        {
+          "name": "titleAs",
+          "kind": "choice",
+          "options": ["h1", "h2", "h3", "h4", "h5", "h6", "p"],
+          "default": "h3"
+        },
+        { "name": "description", "kind": "text", "slot": true },
+        {
+          "name": "size",
+          "kind": "choice",
+          "options": ["default", "compact"],
+          "default": "default"
+        },
+        { "name": "data-nox-name", "kind": "text" },
+        { "name": "icon", "kind": "slot" },
+        { "name": "actions", "kind": "slot" }
+      ],
+      "slots": ["title", "description", "icon", "actions"],
+      "bindings": {},
+      "events": {},
+      "omitted": []
+    },
+    {
+      "name": "Alert",
+      "container": true,
+      "open": true,
+      "text": true,
+      "fields": [
+        {
+          "name": "tone",
+          "kind": "choice",
+          "options": ["info", "success", "warning", "danger"],
+          "default": "info"
+        },
+        {
+          "name": "title",
+          "kind": "text",
+          "slot": true,
+          "accepts": ["Text", "Icon", "Skeleton"]
+        },
+        { "name": "dismissLabel", "kind": "text", "default": "Dismiss" },
+        { "name": "data-nox-name", "kind": "text" },
+        { "name": "icon", "kind": "slot" },
+        { "name": "actions", "kind": "slot" }
+      ],
+      "slots": ["children", "title", "icon", "actions"],
+      "bindings": {},
+      "events": { "onDismiss": { "signature": "() => void" } },
+      "omitted": []
+    },
+    {
+      "name": "List",
+      "container": true,
+      "open": false,
+      "text": false,
+      "fields": [
+        {
+          "name": "size",
+          "kind": "choice",
+          "options": ["default", "compact"],
+          "default": "default"
+        },
+        { "name": "dividers", "kind": "boolean", "default": false },
+        { "name": "aria-label", "kind": "text" },
+        { "name": "aria-labelledby", "kind": "text" },
+        { "name": "data-nox-name", "kind": "text" }
+      ],
+      "slots": ["children"],
+      "bindings": {},
+      "events": { "onValueChange": { "signature": "(value) => void" } },
+      "omitted": ["selection", "value"]
+    },
+    {
+      "name": "ListItem",
+      "container": false,
+      "open": false,
+      "text": false,
+      "parents": ["List"],
+      "fields": [
+        {
+          "name": "title",
+          "kind": "text",
+          "slot": true,
+          "required": true,
+          "accepts": ["Text", "Icon", "Skeleton"]
+        },
+        {
+          "name": "description",
+          "kind": "text",
+          "slot": true,
+          "accepts": ["Text", "Icon", "Skeleton"]
+        },
+        { "name": "metadata", "kind": "text", "slot": true },
+        { "name": "truncate", "kind": "boolean", "default": true },
+        { "name": "href", "kind": "text" },
+        { "name": "target", "kind": "text" },
+        { "name": "disabled", "kind": "boolean", "default": false },
+        { "name": "value", "kind": "text" },
+        { "name": "data-nox-name", "kind": "text" },
+        { "name": "leading", "kind": "slot" },
+        { "name": "trailing", "kind": "slot" },
+        { "name": "actions", "kind": "slot" }
+      ],
+      "slots": [
+        "title",
+        "description",
+        "leading",
+        "metadata",
+        "trailing",
+        "actions"
+      ],
+      "bindings": {},
+      "events": {
+        "onClick": { "signature": "(event: MouseEvent) => unknown" }
+      },
+      "omitted": ["rel"]
+    },
+    {
+      "name": "MediaCard",
+      "container": false,
+      "open": false,
+      "text": false,
+      "fields": [
+        {
+          "name": "title",
+          "kind": "text",
+          "slot": true,
+          "required": true,
+          "accepts": ["Text", "Icon", "Skeleton"]
+        },
+        {
+          "name": "titleAs",
+          "kind": "choice",
+          "options": ["h1", "h2", "h3", "h4", "h5", "h6"],
+          "default": "h3"
+        },
+        { "name": "src", "kind": "text" },
+        { "name": "alt", "kind": "text" },
+        {
+          "name": "ratio",
+          "kind": "number",
+          "unit": "ratio",
+          "css": true,
+          "syntax": "ratio",
+          "default": "16 / 9"
+        },
+        { "name": "description", "kind": "text", "slot": true },
+        { "name": "metadata", "kind": "text", "slot": true },
+        { "name": "href", "kind": "text" },
+        { "name": "target", "kind": "text" },
+        { "name": "disabled", "kind": "boolean", "default": false },
+        { "name": "data-nox-name", "kind": "text" },
+        { "name": "media", "kind": "slot" },
+        { "name": "topStart", "kind": "slot" },
+        { "name": "topEnd", "kind": "slot" },
+        { "name": "center", "kind": "slot" },
+        { "name": "actions", "kind": "slot" }
+      ],
+      "slots": [
+        "title",
+        "media",
+        "topStart",
+        "topEnd",
+        "center",
+        "description",
+        "metadata",
+        "actions"
+      ],
+      "bindings": { "src": { "type": "string" } },
+      "events": {
+        "onClick": { "signature": "(event: MouseEvent) => unknown" }
+      },
+      "omitted": ["rel"]
+    },
+    {
+      "name": "PageHeader",
+      "container": false,
+      "open": false,
+      "text": false,
+      "fields": [
+        {
+          "name": "title",
+          "kind": "text",
+          "slot": true,
+          "required": true,
+          "accepts": ["Text", "Icon", "Skeleton"]
+        },
+        {
+          "name": "titleAs",
+          "kind": "choice",
+          "options": ["h1", "h2", "h3", "h4", "h5", "h6"],
+          "default": "h1"
+        },
+        { "name": "titleId", "kind": "text" },
+        { "name": "description", "kind": "text", "slot": true },
+        { "name": "metadata", "kind": "text", "slot": true },
+        {
+          "name": "collapseAt",
+          "kind": "number",
+          "unit": "px",
+          "default": 480
+        },
+        { "name": "data-nox-name", "kind": "text" },
+        { "name": "breadcrumb", "kind": "slot" },
+        { "name": "leading", "kind": "slot" },
+        { "name": "actions", "kind": "slot" },
+        { "name": "tabs", "kind": "slot" }
+      ],
+      "slots": [
+        "title",
+        "description",
+        "breadcrumb",
+        "leading",
+        "actions",
+        "metadata",
+        "tabs"
+      ],
+      "bindings": {},
+      "events": {},
+      "omitted": []
+    },
+    {
+      "name": "SwitchField",
+      "container": false,
+      "open": false,
+      "text": false,
+      "controls": true,
+      "fields": [
+        {
+          "name": "label",
+          "kind": "text",
+          "slot": true,
+          "required": true,
+          "accepts": ["Text", "Icon", "Skeleton"]
+        },
+        {
+          "name": "description",
+          "kind": "text",
+          "slot": true,
+          "accepts": ["Text", "Icon", "Skeleton"]
+        },
+        {
+          "name": "variant",
+          "kind": "choice",
+          "options": ["default", "compact"],
+          "default": "default"
+        },
+        { "name": "disabled", "kind": "boolean", "default": false },
+        { "name": "pending", "kind": "boolean", "default": false },
+        { "name": "checked", "kind": "boolean", "required": true },
+        { "name": "data-nox-name", "kind": "text" }
+      ],
+      "slots": ["label", "description"],
+      "bindings": {
+        "checked": { "type": "boolean", "required": true },
+        "controlRef": { "type": "Ref<HTMLButtonElement>" }
+      },
+      "events": {
+        "onChange": {
+          "signature": "(checked: boolean) => void",
+          "required": true
+        }
+      },
+      "omitted": []
+    },
+    {
+      "name": "CheckboxField",
+      "container": false,
+      "open": false,
+      "text": false,
+      "controls": true,
+      "fields": [
+        {
+          "name": "label",
+          "kind": "text",
+          "slot": true,
+          "required": true,
+          "accepts": ["Text", "Icon", "Skeleton"]
+        },
+        {
+          "name": "description",
+          "kind": "text",
+          "slot": true,
+          "accepts": ["Text", "Icon", "Skeleton"]
+        },
+        { "name": "defaultChecked", "kind": "boolean", "default": false },
+        { "name": "disabled", "kind": "boolean", "default": false },
+        { "name": "indeterminate", "kind": "boolean", "default": false },
+        { "name": "name", "kind": "text" },
+        { "name": "value", "kind": "text" },
+        { "name": "required", "kind": "boolean", "default": false },
+        { "name": "form", "kind": "text" },
+        { "name": "data-nox-name", "kind": "text" }
+      ],
+      "slots": ["label", "description"],
+      "bindings": {
+        "checked": { "type": "boolean" },
+        "controlRef": { "type": "Ref<HTMLInputElement>" }
+      },
+      "events": { "onChange": { "signature": "(event: ChangeEvent) => void" } },
+      "omitted": []
+    },
+    {
+      "name": "DangerZone",
+      "container": true,
+      "open": true,
+      "text": true,
+      "fields": [
+        {
+          "name": "title",
+          "kind": "text",
+          "slot": true,
+          "required": true,
+          "accepts": ["Text", "Icon", "Skeleton"]
+        },
+        {
+          "name": "titleAs",
+          "kind": "choice",
+          "options": ["h1", "h2", "h3", "h4", "h5", "h6"],
+          "default": "h2"
+        },
+        { "name": "description", "kind": "text", "slot": true },
+        { "name": "aria-label", "kind": "text" },
+        { "name": "aria-labelledby", "kind": "text" },
+        { "name": "data-nox-name", "kind": "text" }
+      ],
+      "slots": ["children", "title", "description"],
+      "bindings": {},
+      "events": {},
+      "omitted": []
+    },
+    {
+      "name": "DangerZoneRow",
+      "container": false,
+      "open": false,
+      "text": false,
+      "parents": ["DangerZone"],
+      "fields": [
+        {
+          "name": "label",
+          "kind": "text",
+          "slot": true,
+          "required": true,
+          "accepts": ["Text", "Icon", "Skeleton"]
+        },
+        { "name": "description", "kind": "text", "slot": true },
+        { "name": "data-nox-name", "kind": "text" },
+        { "name": "action", "kind": "slot" }
+      ],
+      "slots": ["label", "description", "action"],
+      "bindings": {},
+      "events": {},
+      "omitted": []
     }
   ],
   "html": {
@@ -4779,7 +5235,9 @@
         "PageTransition",
         "Comment",
         "CommentActions",
-        "CommentThread"
+        "CommentThread",
+        "Alert",
+        "DangerZone"
       ]
     },
     {
@@ -4816,7 +5274,9 @@
         "PageTransition",
         "Comment",
         "CommentActions",
-        "CommentThread"
+        "CommentThread",
+        "Alert",
+        "DangerZone"
       ]
     },
     {
@@ -4853,7 +5313,9 @@
         "PageTransition",
         "Comment",
         "CommentActions",
-        "CommentThread"
+        "CommentThread",
+        "Alert",
+        "DangerZone"
       ]
     },
     {
@@ -4890,7 +5352,9 @@
         "PageTransition",
         "Comment",
         "CommentActions",
-        "CommentThread"
+        "CommentThread",
+        "Alert",
+        "DangerZone"
       ]
     },
     {
@@ -4927,7 +5391,9 @@
         "PageTransition",
         "Comment",
         "CommentActions",
-        "CommentThread"
+        "CommentThread",
+        "Alert",
+        "DangerZone"
       ]
     },
     {
@@ -4964,7 +5430,9 @@
         "PageTransition",
         "Comment",
         "CommentActions",
-        "CommentThread"
+        "CommentThread",
+        "Alert",
+        "DangerZone"
       ]
     },
     {
@@ -5001,7 +5469,9 @@
         "PageTransition",
         "Comment",
         "CommentActions",
-        "CommentThread"
+        "CommentThread",
+        "Alert",
+        "DangerZone"
       ]
     },
     {
@@ -5038,7 +5508,9 @@
         "PageTransition",
         "Comment",
         "CommentActions",
-        "CommentThread"
+        "CommentThread",
+        "Alert",
+        "DangerZone"
       ]
     },
     {
@@ -5075,7 +5547,9 @@
         "PageTransition",
         "Comment",
         "CommentActions",
-        "CommentThread"
+        "CommentThread",
+        "Alert",
+        "DangerZone"
       ]
     },
     {
@@ -5111,7 +5585,9 @@
         "PageTransition",
         "Comment",
         "CommentActions",
-        "CommentThread"
+        "CommentThread",
+        "Alert",
+        "DangerZone"
       ]
     },
     {
@@ -5149,7 +5625,9 @@
         "PageTransition",
         "Comment",
         "CommentActions",
-        "CommentThread"
+        "CommentThread",
+        "Alert",
+        "DangerZone"
       ]
     },
     {
@@ -5187,7 +5665,9 @@
         "PageTransition",
         "Comment",
         "CommentActions",
-        "CommentThread"
+        "CommentThread",
+        "Alert",
+        "DangerZone"
       ]
     },
     {
@@ -5234,7 +5714,10 @@
         "ReactionPicker",
         "CommentThread",
         "CommentDateDivider",
-        "Mention"
+        "Mention",
+        "Badge",
+        "Alert",
+        "DangerZone"
       ]
     },
     {
@@ -5270,7 +5753,9 @@
         "PageTransition",
         "Comment",
         "CommentActions",
-        "CommentThread"
+        "CommentThread",
+        "Alert",
+        "DangerZone"
       ]
     },
     {
@@ -5308,7 +5793,9 @@
         "PageTransition",
         "Comment",
         "CommentActions",
-        "CommentThread"
+        "CommentThread",
+        "Alert",
+        "DangerZone"
       ]
     },
     {
@@ -5355,7 +5842,10 @@
         "ReactionPicker",
         "CommentThread",
         "CommentDateDivider",
-        "Mention"
+        "Mention",
+        "Badge",
+        "Alert",
+        "DangerZone"
       ]
     },
     {
@@ -5402,7 +5892,10 @@
         "ReactionPicker",
         "CommentThread",
         "CommentDateDivider",
-        "Mention"
+        "Mention",
+        "Badge",
+        "Alert",
+        "DangerZone"
       ]
     },
     {
@@ -5438,7 +5931,9 @@
         "PageTransition",
         "Comment",
         "CommentActions",
-        "CommentThread"
+        "CommentThread",
+        "Alert",
+        "DangerZone"
       ]
     },
     {
@@ -5474,7 +5969,9 @@
         "PageTransition",
         "Comment",
         "CommentActions",
-        "CommentThread"
+        "CommentThread",
+        "Alert",
+        "DangerZone"
       ]
     },
     {
@@ -5511,7 +6008,9 @@
         "PageTransition",
         "Comment",
         "CommentActions",
-        "CommentThread"
+        "CommentThread",
+        "Alert",
+        "DangerZone"
       ]
     },
     {
@@ -5548,7 +6047,9 @@
         "PageTransition",
         "Comment",
         "CommentActions",
-        "CommentThread"
+        "CommentThread",
+        "Alert",
+        "DangerZone"
       ]
     },
     {
@@ -5586,7 +6087,9 @@
         "PageTransition",
         "Comment",
         "CommentActions",
-        "CommentThread"
+        "CommentThread",
+        "Alert",
+        "DangerZone"
       ]
     },
     {
@@ -5625,7 +6128,48 @@
         "PageTransition",
         "Comment",
         "CommentActions",
-        "CommentThread"
+        "CommentThread",
+        "Alert",
+        "DangerZone"
+      ]
+    },
+    {
+      "id": "nox.preset.figures",
+      "name": "nox.preset.figures",
+      "component": "Grid",
+      "template": "<{tag} columns={3} gap=\"md\" below={[{ width: 560, columns: 2 }, { width: 320, columns: 1 }]} />",
+      "starter": "<Box padding=\"lg\" radius=\"lg\" background=\"surface\">\n  <Stat label=\"Active members\" value=\"1,284\" delta=\"4%\" direction=\"up\" tone=\"success\" description=\"since last week\" />\n</Box>\n<Box padding=\"lg\" radius=\"lg\" background=\"surface\">\n  <Stat label=\"Median response\" value=\"128\" unit=\"min\" delta=\"8%\" direction=\"up\" tone=\"danger\" description=\"since last week\" />\n</Box>\n<Box padding=\"lg\" radius=\"lg\" background=\"surface\">\n  <Stat label=\"Open tickets\" value=\"9\" delta=\"3\" direction=\"down\" tone=\"success\" description=\"since last week\" />\n</Box>",
+      "parents": [
+        "Layer",
+        "LayerItem",
+        "AspectRatio",
+        "Stack",
+        "Box",
+        "Grid",
+        "GridItem",
+        "Container",
+        "Form",
+        "Dialog",
+        "DialogHeader",
+        "DialogBody",
+        "DialogFooter",
+        "Drawer",
+        "AppShell",
+        "PageToolbar",
+        "ListPage",
+        "DetailPage",
+        "SectionLayout",
+        "Section",
+        "SectionScrollArea",
+        "TableHead",
+        "TableCell",
+        "ScrollArea",
+        "PageTransition",
+        "Comment",
+        "CommentActions",
+        "CommentThread",
+        "Alert",
+        "DangerZone"
       ]
     },
     {
@@ -5663,7 +6207,9 @@
         "PageTransition",
         "Comment",
         "CommentActions",
-        "CommentThread"
+        "CommentThread",
+        "Alert",
+        "DangerZone"
       ]
     },
     {
@@ -5698,7 +6244,9 @@
         "PageTransition",
         "Comment",
         "CommentActions",
-        "CommentThread"
+        "CommentThread",
+        "Alert",
+        "DangerZone"
       ]
     },
     {
@@ -5740,7 +6288,9 @@
         "PageTransition",
         "Comment",
         "CommentActions",
-        "CommentThread"
+        "CommentThread",
+        "Alert",
+        "DangerZone"
       ]
     },
     {
@@ -5775,7 +6325,9 @@
         "PageTransition",
         "Comment",
         "CommentActions",
-        "CommentThread"
+        "CommentThread",
+        "Alert",
+        "DangerZone"
       ]
     },
     {
@@ -5811,7 +6363,9 @@
         "PageTransition",
         "Comment",
         "CommentActions",
-        "CommentThread"
+        "CommentThread",
+        "Alert",
+        "DangerZone"
       ]
     },
     {
@@ -5847,7 +6401,9 @@
         "PageTransition",
         "Comment",
         "CommentActions",
-        "CommentThread"
+        "CommentThread",
+        "Alert",
+        "DangerZone"
       ]
     },
     {
@@ -5893,7 +6449,10 @@
         "ReactionPicker",
         "CommentThread",
         "CommentDateDivider",
-        "Mention"
+        "Mention",
+        "Badge",
+        "Alert",
+        "DangerZone"
       ]
     },
     {
@@ -5928,7 +6487,9 @@
         "PageTransition",
         "Comment",
         "CommentActions",
-        "CommentThread"
+        "CommentThread",
+        "Alert",
+        "DangerZone"
       ]
     },
     {
@@ -5977,7 +6538,9 @@
         "PageTransition",
         "Comment",
         "CommentActions",
-        "CommentThread"
+        "CommentThread",
+        "Alert",
+        "DangerZone"
       ]
     },
     {
@@ -6022,7 +6585,10 @@
         "ReactionPicker",
         "CommentThread",
         "CommentDateDivider",
-        "Mention"
+        "Mention",
+        "Badge",
+        "Alert",
+        "DangerZone"
       ]
     },
     {
@@ -6057,7 +6623,9 @@
         "PageTransition",
         "Comment",
         "CommentActions",
-        "CommentThread"
+        "CommentThread",
+        "Alert",
+        "DangerZone"
       ]
     },
     {
@@ -6092,7 +6660,9 @@
         "PageTransition",
         "Comment",
         "CommentActions",
-        "CommentThread"
+        "CommentThread",
+        "Alert",
+        "DangerZone"
       ]
     },
     {
@@ -6128,7 +6698,9 @@
         "PageTransition",
         "Comment",
         "CommentActions",
-        "CommentThread"
+        "CommentThread",
+        "Alert",
+        "DangerZone"
       ]
     },
     {
@@ -6164,7 +6736,9 @@
         "PageTransition",
         "Comment",
         "CommentActions",
-        "CommentThread"
+        "CommentThread",
+        "Alert",
+        "DangerZone"
       ]
     },
     {
@@ -6200,7 +6774,9 @@
         "PageTransition",
         "Comment",
         "CommentActions",
-        "CommentThread"
+        "CommentThread",
+        "Alert",
+        "DangerZone"
       ]
     },
     {
@@ -6236,7 +6812,9 @@
         "PageTransition",
         "Comment",
         "CommentActions",
-        "CommentThread"
+        "CommentThread",
+        "Alert",
+        "DangerZone"
       ]
     },
     {
@@ -6272,7 +6850,9 @@
         "PageTransition",
         "Comment",
         "CommentActions",
-        "CommentThread"
+        "CommentThread",
+        "Alert",
+        "DangerZone"
       ]
     },
     {
@@ -6308,7 +6888,9 @@
         "PageTransition",
         "Comment",
         "CommentActions",
-        "CommentThread"
+        "CommentThread",
+        "Alert",
+        "DangerZone"
       ]
     },
     {
@@ -6344,7 +6926,9 @@
         "PageTransition",
         "Comment",
         "CommentActions",
-        "CommentThread"
+        "CommentThread",
+        "Alert",
+        "DangerZone"
       ]
     },
     {
@@ -6379,7 +6963,9 @@
         "PageTransition",
         "Comment",
         "CommentActions",
-        "CommentThread"
+        "CommentThread",
+        "Alert",
+        "DangerZone"
       ]
     },
     {
@@ -6414,7 +7000,9 @@
         "PageTransition",
         "Comment",
         "CommentActions",
-        "CommentThread"
+        "CommentThread",
+        "Alert",
+        "DangerZone"
       ]
     },
     {
@@ -6450,7 +7038,9 @@
         "PageTransition",
         "Comment",
         "CommentActions",
-        "CommentThread"
+        "CommentThread",
+        "Alert",
+        "DangerZone"
       ]
     },
     {
@@ -6521,7 +7111,9 @@
         "PageTransition",
         "Comment",
         "CommentActions",
-        "CommentThread"
+        "CommentThread",
+        "Alert",
+        "DangerZone"
       ]
     },
     {
@@ -6556,7 +7148,9 @@
         "PageTransition",
         "Comment",
         "CommentActions",
-        "CommentThread"
+        "CommentThread",
+        "Alert",
+        "DangerZone"
       ]
     },
     {
@@ -6591,7 +7185,9 @@
         "PageTransition",
         "Comment",
         "CommentActions",
-        "CommentThread"
+        "CommentThread",
+        "Alert",
+        "DangerZone"
       ]
     },
     {
@@ -6626,7 +7222,9 @@
         "PageTransition",
         "Comment",
         "CommentActions",
-        "CommentThread"
+        "CommentThread",
+        "Alert",
+        "DangerZone"
       ]
     },
     {
@@ -6661,7 +7259,9 @@
         "PageTransition",
         "Comment",
         "CommentActions",
-        "CommentThread"
+        "CommentThread",
+        "Alert",
+        "DangerZone"
       ]
     },
     {
@@ -6696,7 +7296,9 @@
         "PageTransition",
         "Comment",
         "CommentActions",
-        "CommentThread"
+        "CommentThread",
+        "Alert",
+        "DangerZone"
       ]
     },
     {
@@ -6731,7 +7333,9 @@
         "PageTransition",
         "Comment",
         "CommentActions",
-        "CommentThread"
+        "CommentThread",
+        "Alert",
+        "DangerZone"
       ]
     },
     {
@@ -6766,7 +7370,9 @@
         "PageTransition",
         "Comment",
         "CommentActions",
-        "CommentThread"
+        "CommentThread",
+        "Alert",
+        "DangerZone"
       ]
     },
     {
@@ -6803,7 +7409,9 @@
         "PageTransition",
         "Comment",
         "CommentActions",
-        "CommentThread"
+        "CommentThread",
+        "Alert",
+        "DangerZone"
       ]
     },
     {
@@ -6849,7 +7457,9 @@
         "PageTransition",
         "Comment",
         "CommentActions",
-        "CommentThread"
+        "CommentThread",
+        "Alert",
+        "DangerZone"
       ]
     },
     {
@@ -6900,7 +7510,9 @@
         "PageTransition",
         "Comment",
         "CommentActions",
-        "CommentThread"
+        "CommentThread",
+        "Alert",
+        "DangerZone"
       ]
     },
     {
@@ -6936,7 +7548,9 @@
         "PageTransition",
         "Comment",
         "CommentActions",
-        "CommentThread"
+        "CommentThread",
+        "Alert",
+        "DangerZone"
       ]
     },
     {
@@ -6974,7 +7588,9 @@
         "PageTransition",
         "Comment",
         "CommentActions",
-        "CommentThread"
+        "CommentThread",
+        "Alert",
+        "DangerZone"
       ]
     },
     {
@@ -7058,7 +7674,9 @@
         "PageTransition",
         "Comment",
         "CommentActions",
-        "CommentThread"
+        "CommentThread",
+        "Alert",
+        "DangerZone"
       ]
     },
     {
@@ -7093,7 +7711,9 @@
         "PageTransition",
         "Comment",
         "CommentActions",
-        "CommentThread"
+        "CommentThread",
+        "Alert",
+        "DangerZone"
       ]
     },
     {
@@ -7128,7 +7748,9 @@
         "PageTransition",
         "Comment",
         "CommentActions",
-        "CommentThread"
+        "CommentThread",
+        "Alert",
+        "DangerZone"
       ]
     },
     {
@@ -7163,7 +7785,9 @@
         "PageTransition",
         "Comment",
         "CommentActions",
-        "CommentThread"
+        "CommentThread",
+        "Alert",
+        "DangerZone"
       ]
     },
     {
@@ -7207,7 +7831,10 @@
         "ReactionPicker",
         "CommentThread",
         "CommentDateDivider",
-        "Mention"
+        "Mention",
+        "Badge",
+        "Alert",
+        "DangerZone"
       ]
     },
     {
@@ -7242,7 +7869,9 @@
         "PageTransition",
         "Comment",
         "CommentActions",
-        "CommentThread"
+        "CommentThread",
+        "Alert",
+        "DangerZone"
       ]
     },
     {
@@ -7277,7 +7906,9 @@
         "PageTransition",
         "Comment",
         "CommentActions",
-        "CommentThread"
+        "CommentThread",
+        "Alert",
+        "DangerZone"
       ]
     },
     {
@@ -7312,7 +7943,9 @@
         "PageTransition",
         "Comment",
         "CommentActions",
-        "CommentThread"
+        "CommentThread",
+        "Alert",
+        "DangerZone"
       ]
     },
     {
@@ -7347,7 +7980,9 @@
         "PageTransition",
         "Comment",
         "CommentActions",
-        "CommentThread"
+        "CommentThread",
+        "Alert",
+        "DangerZone"
       ]
     },
     {
@@ -7390,7 +8025,9 @@
         "PageTransition",
         "Comment",
         "CommentActions",
-        "CommentThread"
+        "CommentThread",
+        "Alert",
+        "DangerZone"
       ]
     },
     {
@@ -7425,7 +8062,9 @@
         "PageTransition",
         "Comment",
         "CommentActions",
-        "CommentThread"
+        "CommentThread",
+        "Alert",
+        "DangerZone"
       ]
     },
     {
@@ -7461,7 +8100,9 @@
         "PageTransition",
         "Comment",
         "CommentActions",
-        "CommentThread"
+        "CommentThread",
+        "Alert",
+        "DangerZone"
       ]
     },
     {
@@ -7496,7 +8137,9 @@
         "PageTransition",
         "Comment",
         "CommentActions",
-        "CommentThread"
+        "CommentThread",
+        "Alert",
+        "DangerZone"
       ]
     },
     {
@@ -7532,7 +8175,9 @@
         "PageTransition",
         "Comment",
         "CommentActions",
-        "CommentThread"
+        "CommentThread",
+        "Alert",
+        "DangerZone"
       ]
     },
     {
@@ -7566,7 +8211,9 @@
         "PageTransition",
         "Comment",
         "CommentActions",
-        "CommentThread"
+        "CommentThread",
+        "Alert",
+        "DangerZone"
       ]
     },
     {
@@ -7601,8 +8248,396 @@
         "PageTransition",
         "Comment",
         "CommentActions",
-        "CommentThread"
+        "CommentThread",
+        "Alert",
+        "DangerZone"
       ]
+    },
+    {
+      "id": "nox.badge",
+      "name": "Badge",
+      "template": "<{tag}>Active</{tag}>",
+      "parents": [
+        "Layer",
+        "LayerItem",
+        "AspectRatio",
+        "Stack",
+        "Box",
+        "Grid",
+        "GridItem",
+        "Container",
+        "Form",
+        "Dialog",
+        "DialogHeader",
+        "DialogBody",
+        "DialogFooter",
+        "Drawer",
+        "AppShell",
+        "PageToolbar",
+        "ListPage",
+        "DetailPage",
+        "SectionLayout",
+        "Section",
+        "SectionScrollArea",
+        "TableHead",
+        "TableCell",
+        "ScrollArea",
+        "PageTransition",
+        "Comment",
+        "CommentActions",
+        "CommentThread",
+        "Alert",
+        "DangerZone"
+      ]
+    },
+    {
+      "id": "nox.stat",
+      "name": "Stat",
+      "template": "<{tag} label=\"Active members\" value=\"1,284\" delta=\"4%\" direction=\"up\" tone=\"success\" description=\"since last week\" />",
+      "parents": [
+        "Layer",
+        "LayerItem",
+        "AspectRatio",
+        "Stack",
+        "Box",
+        "Grid",
+        "GridItem",
+        "Container",
+        "Form",
+        "Dialog",
+        "DialogHeader",
+        "DialogBody",
+        "DialogFooter",
+        "Drawer",
+        "AppShell",
+        "PageToolbar",
+        "ListPage",
+        "DetailPage",
+        "SectionLayout",
+        "Section",
+        "SectionScrollArea",
+        "TableHead",
+        "TableCell",
+        "ScrollArea",
+        "PageTransition",
+        "Comment",
+        "CommentActions",
+        "CommentThread",
+        "Alert",
+        "DangerZone"
+      ]
+    },
+    {
+      "id": "nox.empty-state",
+      "name": "EmptyState",
+      "template": "<{tag} title=\"Nothing here yet\" description=\"Say what appears here, and how.\" />",
+      "parents": [
+        "Layer",
+        "LayerItem",
+        "AspectRatio",
+        "Stack",
+        "Box",
+        "Grid",
+        "GridItem",
+        "Container",
+        "Form",
+        "Dialog",
+        "DialogHeader",
+        "DialogBody",
+        "DialogFooter",
+        "Drawer",
+        "AppShell",
+        "PageToolbar",
+        "ListPage",
+        "DetailPage",
+        "SectionLayout",
+        "Section",
+        "SectionScrollArea",
+        "TableHead",
+        "TableCell",
+        "ScrollArea",
+        "PageTransition",
+        "Comment",
+        "CommentActions",
+        "CommentThread",
+        "Alert",
+        "DangerZone"
+      ]
+    },
+    {
+      "id": "nox.alert",
+      "name": "Alert",
+      "template": "<{tag} title=\"A new version is ready\">Reload the page to get it.</{tag}>",
+      "parents": [
+        "Layer",
+        "LayerItem",
+        "AspectRatio",
+        "Stack",
+        "Box",
+        "Grid",
+        "GridItem",
+        "Container",
+        "Form",
+        "Dialog",
+        "DialogHeader",
+        "DialogBody",
+        "DialogFooter",
+        "Drawer",
+        "AppShell",
+        "PageToolbar",
+        "ListPage",
+        "DetailPage",
+        "SectionLayout",
+        "Section",
+        "SectionScrollArea",
+        "TableHead",
+        "TableCell",
+        "ScrollArea",
+        "PageTransition",
+        "Comment",
+        "CommentActions",
+        "CommentThread",
+        "Alert",
+        "DangerZone"
+      ]
+    },
+    {
+      "id": "nox.list",
+      "name": "List",
+      "template": "<{tag} aria-label=\"Members\" />",
+      "starter": "<ListItem title=\"Mina\" description=\"mina@example.com\" />\n<ListItem title=\"Alex\" description=\"alex@example.com\" />\n<ListItem title=\"Noor\" description=\"noor@example.com\" />",
+      "parents": [
+        "Layer",
+        "LayerItem",
+        "AspectRatio",
+        "Stack",
+        "Box",
+        "Grid",
+        "GridItem",
+        "Container",
+        "Form",
+        "Dialog",
+        "DialogHeader",
+        "DialogBody",
+        "DialogFooter",
+        "Drawer",
+        "AppShell",
+        "PageToolbar",
+        "ListPage",
+        "DetailPage",
+        "SectionLayout",
+        "Section",
+        "SectionScrollArea",
+        "TableHead",
+        "TableCell",
+        "ScrollArea",
+        "PageTransition",
+        "Comment",
+        "CommentActions",
+        "CommentThread",
+        "Alert",
+        "DangerZone"
+      ]
+    },
+    {
+      "id": "nox.list-item",
+      "name": "ListItem",
+      "template": "<{tag} title=\"Mina\" />",
+      "parents": ["List"],
+      "bound": true
+    },
+    {
+      "id": "nox.media-card",
+      "name": "MediaCard",
+      "template": "<{tag} title=\"Title\" description=\"Say what this is.\" />",
+      "parents": [
+        "Layer",
+        "LayerItem",
+        "AspectRatio",
+        "Stack",
+        "Box",
+        "Grid",
+        "GridItem",
+        "Container",
+        "Form",
+        "Dialog",
+        "DialogHeader",
+        "DialogBody",
+        "DialogFooter",
+        "Drawer",
+        "AppShell",
+        "PageToolbar",
+        "ListPage",
+        "DetailPage",
+        "SectionLayout",
+        "Section",
+        "SectionScrollArea",
+        "TableHead",
+        "TableCell",
+        "ScrollArea",
+        "PageTransition",
+        "Comment",
+        "CommentActions",
+        "CommentThread",
+        "Alert",
+        "DangerZone"
+      ]
+    },
+    {
+      "id": "nox.page-header",
+      "name": "PageHeader",
+      "template": "<{tag} title=\"Page\" description=\"Say what this page is for.\" />",
+      "parents": [
+        "Layer",
+        "LayerItem",
+        "AspectRatio",
+        "Stack",
+        "Box",
+        "Grid",
+        "GridItem",
+        "Container",
+        "Form",
+        "Dialog",
+        "DialogHeader",
+        "DialogBody",
+        "DialogFooter",
+        "Drawer",
+        "AppShell",
+        "PageToolbar",
+        "ListPage",
+        "DetailPage",
+        "SectionLayout",
+        "Section",
+        "SectionScrollArea",
+        "TableHead",
+        "TableCell",
+        "ScrollArea",
+        "PageTransition",
+        "Comment",
+        "CommentActions",
+        "CommentThread",
+        "Alert",
+        "DangerZone"
+      ]
+    },
+    {
+      "id": "nox.switch-field",
+      "name": "SwitchField",
+      "template": "<{tag} label=\"Setting\" checked={false} onChange={() => {}} />",
+      "parents": [
+        "Layer",
+        "LayerItem",
+        "AspectRatio",
+        "Stack",
+        "Box",
+        "Grid",
+        "GridItem",
+        "Container",
+        "Form",
+        "Dialog",
+        "DialogHeader",
+        "DialogBody",
+        "DialogFooter",
+        "Drawer",
+        "AppShell",
+        "PageToolbar",
+        "ListPage",
+        "DetailPage",
+        "SectionLayout",
+        "Section",
+        "SectionScrollArea",
+        "TableHead",
+        "TableCell",
+        "ScrollArea",
+        "PageTransition",
+        "Comment",
+        "CommentActions",
+        "CommentThread",
+        "Alert",
+        "DangerZone"
+      ]
+    },
+    {
+      "id": "nox.checkbox-field",
+      "name": "CheckboxField",
+      "template": "<{tag} label=\"Option\" />",
+      "parents": [
+        "Layer",
+        "LayerItem",
+        "AspectRatio",
+        "Stack",
+        "Box",
+        "Grid",
+        "GridItem",
+        "Container",
+        "Form",
+        "Dialog",
+        "DialogHeader",
+        "DialogBody",
+        "DialogFooter",
+        "Drawer",
+        "AppShell",
+        "PageToolbar",
+        "ListPage",
+        "DetailPage",
+        "SectionLayout",
+        "Section",
+        "SectionScrollArea",
+        "TableHead",
+        "TableCell",
+        "ScrollArea",
+        "PageTransition",
+        "Comment",
+        "CommentActions",
+        "CommentThread",
+        "Alert",
+        "DangerZone"
+      ]
+    },
+    {
+      "id": "nox.danger-zone",
+      "name": "DangerZone",
+      "template": "<{tag} title=\"Danger zone\" />",
+      "starter": "<DangerZoneRow\n  label=\"Delete this workspace\"\n  description=\"Its projects are deleted with it. This cannot be undone.\"\n  action={<Button type=\"button\" variant=\"outline\">Delete</Button>}\n/>",
+      "parents": [
+        "Layer",
+        "LayerItem",
+        "AspectRatio",
+        "Stack",
+        "Box",
+        "Grid",
+        "GridItem",
+        "Container",
+        "Form",
+        "Dialog",
+        "DialogHeader",
+        "DialogBody",
+        "DialogFooter",
+        "Drawer",
+        "AppShell",
+        "PageToolbar",
+        "ListPage",
+        "DetailPage",
+        "SectionLayout",
+        "Section",
+        "SectionScrollArea",
+        "TableHead",
+        "TableCell",
+        "ScrollArea",
+        "PageTransition",
+        "Comment",
+        "CommentActions",
+        "CommentThread",
+        "Alert",
+        "DangerZone"
+      ]
+    },
+    {
+      "id": "nox.danger-zone-row",
+      "name": "DangerZoneRow",
+      "template": "<{tag} label=\"Delete this workspace\" />",
+      "parents": ["DangerZone"],
+      "bound": true
     }
   ]
 }

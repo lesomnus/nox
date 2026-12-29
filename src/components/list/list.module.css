@@ -1,0 +1,125 @@
+.list {
+  --nox-item-padding: calc(2 * var(--ui-space));
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  box-sizing: border-box;
+  min-inline-size: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.list[data-size="compact"] {
+  --nox-item-padding: var(--ui-space);
+}
+.item {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: calc(3 * var(--ui-space));
+  box-sizing: border-box;
+  min-inline-size: 0;
+  padding-block: var(--nox-item-padding);
+  --ui-focus-ring-radius: calc(2.5 * var(--ui-space));
+}
+/* Text that nobody can press is in line with what is above the list. If one row has a
+   background, all of them make room for it. */
+.list:has(> .item[data-press]) > .item {
+  padding-inline: calc(2 * var(--ui-space));
+}
+.list[data-dividers] > .item:not(:first-child) {
+  border-block-start: 1px solid var(--ui-shade-48);
+}
+.item[data-press] {
+  border-radius: var(--ui-focus-ring-radius);
+}
+/* A line does not follow round corners. */
+.list[data-dividers] > .item[data-press] {
+  --ui-focus-ring-radius: 0px;
+}
+.item[role="option"]:not([data-disabled]) {
+  cursor: pointer;
+}
+.item[data-press]:not([data-disabled]):hover {
+  background: var(--ui-hover);
+}
+.item[aria-selected="true"],
+.item[data-current] {
+  background: var(--ui-selected);
+}
+.item:is([aria-selected="true"], [data-current]):not([data-disabled]):hover {
+  background: var(--ui-shade-56);
+}
+/* Not the row itself, which has the line between two rows. */
+.item[data-disabled] > * {
+  opacity: 0.4;
+}
+.leading {
+  display: flex;
+  flex: none;
+}
+/* The end goes below the text before the text gets too short to read. */
+.content {
+  display: flex;
+  flex: 1 1 0;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--ui-space) calc(3 * var(--ui-space));
+  min-inline-size: 0;
+}
+.text {
+  flex: 1 1 min(100%, 11em);
+  min-inline-size: 0;
+}
+.title {
+  font-weight: 500;
+}
+.title,
+.description {
+  overflow-wrap: anywhere;
+}
+.item[data-truncate] :is(.title, .description) {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.description,
+.metadata {
+  /* A date in it is as quiet as the text around it. */
+  --ui-text-value: currentColor;
+  color: var(--ui-muted);
+  font-size: 0.85em;
+}
+.end {
+  display: flex;
+  flex: 0 1 auto;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--ui-space) calc(2 * var(--ui-space));
+  max-inline-size: 100%;
+  min-inline-size: 0;
+}
+.metadata {
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+/* Above the link that covers the row. */
+.actions {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--ui-space);
+}
+.check {
+  flex: none;
+}
+.check[data-selected="false"] {
+  visibility: hidden;
+}
+@media (forced-colors: active) {
+  .item[aria-selected="true"] {
+    outline: 1px solid Highlight;
+    outline-offset: -1px;
+  }
+}

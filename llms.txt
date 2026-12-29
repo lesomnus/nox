@@ -21,12 +21,18 @@ Rules for coding agents:
 - [Form](docs/form.md): FormField and Form
 - [Button variants](docs/button-variants.md) and [loading](docs/button-loading.md)
 - [Menus](docs/menu-surface.md): ActionMenu and ValueMenu, with [CheckboxMenu and RadioMenu](docs/choice-menus.md)
+- [SwitchField and CheckboxField](docs/control-field.md): a control with its label and description
 - [Switch](docs/switch.md), [DatePicker](docs/date-picker.md), [SearchChoice](docs/search-choice.md), [PinInput](docs/pin-input.md)
 
 ## Surfaces and overlays
 
 - [Dialog](docs/dialog.md), [Drawer and page sheet](docs/drawer.md), [Popover](docs/popover.md)
 - [Card](docs/card.md), [Section layout](docs/section-layout.md), [ScrollArea](docs/scroll-area.md)
+
+## Parts of a page
+
+- [PageHeader](docs/page-header.md), [List](docs/list.md), [MediaCard](docs/media-card.md), [DangerZone](docs/danger-zone.md)
+- [Stat](docs/stat.md), [Badge](docs/badge.md), [Alert](docs/alert.md), [EmptyState](docs/empty-state.md)
 
 ## Data and whole apps
 

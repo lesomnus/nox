@@ -335,7 +335,7 @@ test.describe("a setting row", () => {
     page,
   }) => {
     await studio.selectLayer(2);
-    await find(page, "setting");
+    await find(page, "setting row");
     await expect(first(page)).toHaveAttribute("aria-label", "Setting row");
     await page.keyboard.press("Enter");
     await expect
