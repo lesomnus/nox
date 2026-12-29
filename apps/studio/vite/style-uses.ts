@@ -71,8 +71,20 @@ export type StyleUses = {
 const tests = /(\.(test|spec)\.[cm]?[jt]sx?$)|(^|\/)__tests__\//;
 /** Whatever can be in a class. A name with anything else, such as `md:card`, is several words. */
 const WORD = /[^\s"'`(){}[\]<>=;,.:!?+*/|&@#%\\^~$]+/g;
-/** Code with a text between two values, such as `${a}-lg-${b}`, which can be in the middle of a name. */
-const INSIDE = /\}[^\s`${}]+\$\{/;
+/** Where code puts a text and a value together, as in `card-${size}` and `"card-" + size`. */
+const SEAMS = [
+  /(?<=([^\s`{}"']+))\$\{/g,
+  /\}([^\s`{}"']+)/g,
+  /(?<=([^\s"'`]+))["'`][\s)]*\+/g,
+  /\+[\s(]*["'`]([^\s"'`]+)/g,
+];
+/** The same with a value on both sides, such as `${a}-lg-${b}`. */
+const BETWEEN = [
+  /\}([^\s`{}]+)(?=\$\{)/g,
+  /\+[\s(]*["'`]([^\s"'`]+)["'`][\s)]*(?=\+)/g,
+];
+const textsOf = (source: string, patterns: readonly RegExp[]) =>
+  new Set(patterns.flatMap((p) => [...source.matchAll(p)].map((m) => m[1])));
 /** They take objects whose keys are classes, which have no quotes. See `class-names.ts`. */
 const KEYS = /\b(clsx|cx|cn|classnames|twMerge|twJoin|cva|tv)\s*\(/i;
 /**
@@ -99,8 +111,12 @@ const AT_ONCE = 24;
 
 type Known = {
   stamp: string;
-  words: Set<string>;
-  inside: boolean;
+  source: string;
+  /** These take a while, and most files are never asked for them. */
+  words(): Set<string>;
+  /** What code puts together with something else, and what it has between two values. */
+  seams(): Set<string>;
+  between(): Set<string>;
   /** Only for the files that can name a class somebody asked about. */
   names?: Promise<ClassNames>;
 };
@@ -112,6 +128,10 @@ async function each<T>(all: readonly T[], act: (one: T) => Promise<unknown>) {
     while (next < all.length) await act(all[next++]);
   };
   await Promise.all(Array.from({ length: AT_ONCE }, work));
+}
+function once<T extends object>(make: () => T) {
+  let made: T | undefined;
+  return () => (made ??= make());
 }
 const stampOf = async (path: string) => {
   const { mtimeMs, ctimeMs, size } = await stat(path);
@@ -189,8 +209,10 @@ export class ClassIndex {
       if (source === undefined) return;
       const next: Known = {
         stamp: now.stamp,
-        words: wordsOf(source, file),
-        inside: INSIDE.test(source),
+        source,
+        words: once(() => wordsOf(source, file)),
+        seams: once(() => textsOf(source, SEAMS)),
+        between: once(() => textsOf(source, BETWEEN)),
       };
       this.files.set(file, next);
       read.set(file, next);
@@ -203,12 +225,8 @@ export class ClassIndex {
     return { files, partial };
   }
   private namesOf(file: string, known: Known) {
-    return (known.names ??= readFile(file, "utf8")
-      .catch(() => "")
-      .then((source) => {
-        this.compiled++;
-        return classNamesIn(source, file);
-      }));
+    if (!known.names) this.compiled++;
+    return (known.names ??= classNamesIn(known.source, file));
   }
 
   /** What the files name that can name one of the classes. */
@@ -227,10 +245,10 @@ export class ClassIndex {
     return { found, partial };
   }
 }
-const mayImport = ({ words }: Known) => words.has("module") && words.has("css");
+const mayImport = ({ source }: Known) => source.includes(".module.css");
 /**
  * Code can have the name, or put it together from its first or its last part: `card-` and `card` of
- * `card-lg`, and `-lg` and `lg`. See `composes`.
+ * `card-lg`, and `-lg` and `lg`. Those count only where code does that. See `composes`.
  */
 function mayName(classes: readonly string[]) {
   const wanted = new Set<string>();
@@ -243,10 +261,14 @@ function mayName(classes: readonly string[]) {
         for (const part of [name.slice(0, at), name.slice(at)])
           starts.add(part);
   }
-  return ({ words, inside }: Known) =>
-    inside ||
-    [...wanted].some((word) => words.has(word)) ||
-    [...starts].some((part) => words.has(part));
+  const among = (names: Set<string>, source: string, all: () => Set<string>) =>
+    [...names].some((name) => source.includes(name) && all().has(name));
+  return ({ source, words, seams, between }: Known) =>
+    among(wanted, source, words) ||
+    among(starts, source, seams) ||
+    [...between()].some(
+      (text) => /\w/.test(text) && classes.some((c) => c.includes(text)),
+    );
 }
 
 const indexes = new Map<string, ClassIndex>();

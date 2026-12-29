@@ -117,10 +117,11 @@ it("compiles only what can have the class, and only again after a change", async
   write("src/page.css", ".promo-lg { gap: 1px }\n.promo { gap: 1px }");
   write("src/a.tsx", page);
   write("src/late.tsx", `<i className={\`promo-${"$"}{size}\`} />`);
-  // Both are about something else with that name.
+  // They are about something else with that name.
   write("src/names.ts", "export const promo = 1;\n// promo\nuse(promo);");
   write("src/a.test.tsx", page);
   write("src/__tests__/b.tsx", page);
+  write("src/size.ts", `export const size = "lg";`);
   // A class without a quote next to it.
   write("src/long.tsx", `<i className="a\n  promo\n  b" />`);
   write("src/keys.tsx", `<i className={clsx({\n  promo: on,\n})} />`);
