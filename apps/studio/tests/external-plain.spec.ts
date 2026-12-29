@@ -124,6 +124,8 @@ test("the align keys work with plain CSS", async ({ app, studio }) => {
   await row("Everything in the shop").click();
   await page.keyboard.press("Shift+a");
   await expect.poll(() => app.read(file)).toMatch(/<div>\s*<p>/);
+  // It takes the place of the paragraph in the list, where a click would hit it.
+  await expect(studio.layers().filter({ hasText: /^div/ })).toHaveCount(1);
   await row("Everything in the shop").click();
   await page.keyboard.press("Alt+d");
   await expect.poll(() => app.read(file)).toContain('textAlign: "end"');
