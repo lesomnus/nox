@@ -13,18 +13,19 @@ import type { Log } from "./edit-server";
 /** Where the browser gets the page of Studio from. Frames have no access to it. */
 export const PAGE = "/__nox/page/";
 const PLACE = "<!-- The page of Studio. -->";
-type Part = "page" | "nox";
+type Part = "page" | "frame" | "nox";
 /** What each part is made of, from the root of the repository. */
 const SOURCES: Record<Part, string[]> = {
   page: ["apps/studio/src", "tooling/catalog", "src"],
+  frame: ["apps/studio/src", "tooling/catalog", "src/primitives"],
   nox: ["src", "vite.config.ts"],
 };
 const COMMON = ["package-lock.json", "apps/studio/vite/build-part.mjs"];
 const cache = join(packageRoot, "node_modules/.cache/nox-studio");
 const DAY = 86_400_000;
 /** The package has the page, and no sources to build one from. */
-const shipped = join(studioRoot, "page");
-const isRepository = !existsSync(shipped);
+const shipped = (part: Part) => join(studioRoot, part);
+const isRepository = !existsSync(shipped("page"));
 
 /** Changes with every file that a part is made of. */
 function stampOf(part: Part) {
@@ -47,7 +48,7 @@ function stampOf(part: Part) {
 async function prebuild(part: Part, log: Log) {
   const directory = join(cache, `${part}-${stampOf(part)}`);
   if (existsSync(directory)) return directory;
-  const what = part === "page" ? "Studio" : "Nox";
+  const what = { page: "Studio", frame: "the canvas", nox: "Nox" }[part];
   log.info(`Building ${what}, which has changed. The next start is faster.`);
   await mkdir(cache, { recursive: true });
   await promisify(execFile)(
@@ -71,7 +72,9 @@ async function prebuild(part: Part, log: Log) {
 }
 /** For the tests, so that none of them waits. */
 export const prebuildAll = (log: Log) =>
-  Promise.all([prebuild("page", log), prebuild("nox", log)]);
+  Promise.all(
+    (["page", "frame", "nox"] as const).map((part) => prebuild(part, log)),
+  );
 
 const types: Record<string, string> = {
   ".js": "text/javascript",
@@ -94,31 +97,33 @@ export class Prebuilt {
   /** The page from before a source changed. */
   private before: string | undefined;
   private constructor(
-    private page: string | undefined,
-    private nox: string | undefined,
+    private page?: string,
+    private frame?: string,
+    private nox?: string,
   ) {}
 
   /** `ownNox` is for the screens of this repository. Those of an app import the Nox of the app. */
   static async open(log: Log, ownNox = false) {
-    if (process.env.NOX_STUDIO_SOURCE)
-      return new Prebuilt(undefined, undefined);
-    if (!isRepository) return new Prebuilt(shipped, undefined);
+    if (process.env.NOX_STUDIO_SOURCE) return new Prebuilt();
+    if (!isRepository) return new Prebuilt(shipped("page"), shipped("frame"));
     const build = (part: Part) =>
       prebuild(part, log).catch((e: Error) => {
         log.error(`${e.message}\nStudio starts from its sources instead.`);
         return undefined;
       });
-    const [page, nox] = await Promise.all([
+    const [page, frame, nox] = await Promise.all([
       build("page"),
+      build("frame"),
       ownNox ? build("nox") : undefined,
     ]);
-    return new Prebuilt(page, nox);
+    return new Prebuilt(page, frame, nox);
   }
 
   /** The directories to watch for changes. */
   get sources() {
     const parts: Part[] = [];
     if (isRepository && this.page) parts.push("page");
+    if (isRepository && this.frame) parts.push("frame");
     if (this.nox) parts.push("nox");
     return [...new Set(parts.flatMap((p) => SOURCES[p]))].map((path) =>
       join(packageRoot, path),
@@ -133,10 +138,13 @@ export class Prebuilt {
         return file === path || file.startsWith(path + "/");
       });
     if (!isRepository || /\.test\.tsx?$/.test(file)) return false;
-    const [page, nox] = [this.page && isIn("page"), this.nox && isIn("nox")];
+    const page = this.page && isIn("page");
+    const frame = this.frame && isIn("frame");
+    const nox = this.nox && isIn("nox");
     if (page) [this.before, this.page] = [this.page, undefined];
+    if (frame) this.frame = undefined;
     if (nox) this.nox = undefined;
-    return !!(page || nox);
+    return !!(page || frame || nox);
   }
 
   /** The file that an import of Nox means. */
@@ -146,6 +154,15 @@ export class Prebuilt {
     const file = name === "styles.css" ? "style.css" : `${name}.js`;
     const path = join(this.nox, file);
     return existsSync(path) ? normalizePath(path) : undefined;
+  }
+
+  /** A file that a frame runs besides the screen, by its name in `src/frame`. */
+  ofFrame(name: "start.ts" | "main.tsx" | "jsx-dev-runtime.ts") {
+    return normalizePath(
+      this.frame
+        ? join(this.frame, name.replace(/\.tsx?$/, ".js"))
+        : join(studioRoot, "src/frame", name),
+    );
   }
 
   /** Takes the first module out of the document of Studio. */

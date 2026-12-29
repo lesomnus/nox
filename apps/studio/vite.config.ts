@@ -52,6 +52,7 @@ export default defineConfig(async () => ({
       "react-dom",
       "react-dom/client",
       "react/jsx-dev-runtime",
+      "react/jsx-runtime",
     ],
   },
   plugins: [

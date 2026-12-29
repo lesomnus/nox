@@ -1,3 +1,4 @@
+import { existsSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 
 /**
@@ -6,6 +7,9 @@ import { fileURLToPath } from "node:url";
  * like that, with the first chat.
  */
 export async function load(url) {
+  // The package has it compiled, because this takes seconds. See `build-part.mjs`.
+  const built = new URL(url.href.replace(/\.ts$/, ".mjs"));
+  if (existsSync(built)) return import(built.href);
   const { createRunnableDevEnvironment, resolveConfig } = await import("vite");
   const config = await resolveConfig(
     {

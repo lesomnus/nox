@@ -39,6 +39,7 @@ import {
   plainSheets,
   stylesOf,
   versionsOfStyles,
+  urlOf,
 } from "./screen-module";
 import { classesOfSheet } from "../src/source/sheet-names";
 import { handleFormat, Screens } from "./screens";
@@ -98,14 +99,6 @@ const stateOf = (directory: string) => {
     normalizePath(name) + "/**",
   ]);
 };
-/** What a frame runs besides the screen. */
-const frame = normalizePath(
-  fileURLToPath(new URL("../src/frame/main.tsx", import.meta.url)),
-);
-/** Replaces React's JSX runtime in the screen module. See `WorkingFiles`. */
-const runtime = fileURLToPath(
-  new URL("../src/frame/jsx-dev-runtime.ts", import.meta.url),
-);
 
 /**
  * Vite puts an error in front of every page that it serves. That a module has a wrong import is
@@ -160,8 +153,9 @@ export function noxStudio({
   /** A frame that loads from now on resolves the two above again. */
   const forgetFrame = (vite: ViteDevServer) => {
     const { moduleGraph } = vite.environments.client;
-    const module = moduleGraph.getModuleById(frame);
-    if (module) moduleGraph.invalidateModule(module);
+    const modules =
+      prebuilt && moduleGraph.getModulesByFile(prebuilt.ofFrame("main.tsx"));
+    for (const module of modules ?? []) moduleGraph.invalidateModule(module);
   };
   /** What Vite serves files from. */
   let root = "";
@@ -256,7 +250,9 @@ export function noxStudio({
       },
     }),
     resolveId(id) {
-      if (id === `${JSX_SOURCE}/jsx-dev-runtime`) return normalizePath(runtime);
+      // Replaces React's in the screen module. See `WorkingFiles`.
+      if (id === `${JSX_SOURCE}/jsx-dev-runtime`)
+        return prebuilt?.ofFrame("jsx-dev-runtime.ts");
       const built = prebuilt?.resolve(id);
       if (built) return built;
       if (id === "@screen")
@@ -271,9 +267,12 @@ export function noxStudio({
       order: "pre",
       handler(html, { path }) {
         const alive = boot.begin(html, path);
+        if (!prebuilt) return alive;
         return path === "/index.html"
-          ? (prebuilt?.withoutSources(alive) ?? alive)
-          : alive;
+          ? prebuilt.withoutSources(alive)
+          : alive.replace("/src/frame/start.ts", () =>
+              urlOf(root, prebuilt!.ofFrame("start.ts")),
+            );
       },
     },
     async load(id) {
@@ -468,6 +467,7 @@ export function noxStudio({
         const { searchParams } = new URL(req.url ?? "", "http://localhost");
         const left = searchParams.get("left");
         const path = searchParams.get("path") ?? left ?? screens.latest ?? "";
+        const frame = parts.ofFrame("start.ts");
         const ids = [frame, setupId(), files.screenIdOf(path)];
         res.writeHead(200, { "content-type": "application/json" }).end(
           JSON.stringify({

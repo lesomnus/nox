@@ -140,7 +140,9 @@ export class AgentRunner {
   }
 
   async status(): Promise<AgentStatus> {
-    const launcher = fileURLToPath(new URL("mcp.mjs", import.meta.url));
+    const launcher = fileURLToPath(
+      new URL("../agent/mcp.mjs", import.meta.url),
+    );
     const env: Record<string, string> = {
       NOX_STUDIO_STATE_DIR: this.options.stateDir,
     };

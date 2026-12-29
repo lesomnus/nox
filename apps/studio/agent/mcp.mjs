@@ -42,11 +42,9 @@ async function place() {
   const directory = around(from) ?? (installed ? from : home);
   if (!has(directory, configs)) return { root: realpathSync(directory) };
   // It can name another root or state directory.
-  const { runnerImport } = await import("vite");
-  const { module } = await runnerImport(
-    fileURLToPath(new URL("../vite/project.ts", import.meta.url)),
-  );
-  return module.projectPlace(directory);
+  const { load } = await import("../vite/load.mjs");
+  const project = await load(new URL("../vite/project.ts", import.meta.url));
+  return project.projectPlace(directory);
 }
 
 async function main() {
