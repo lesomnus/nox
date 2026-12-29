@@ -96,6 +96,7 @@ export * from "./components/list-detail-pages/list-detail-pages";
 export * from "./components/app-shell/app-shell";
 export * from "./components/resource-page/resource-page";
 export * from "./components/resource-table/resource-table";
+export * from "./components/stat/stat";
 export type { Tone } from "./components/tone/tone";
 export {
   space,
