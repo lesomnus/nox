@@ -9,4 +9,5 @@ What comes after the last tag. Move it into the notes of the next version.
 - The arrow keys move the last of several elements past the end of a sentence. It said "This position does not exist." if only a space was between two of them.
 - A link that is dragged from one paragraph into another lands among the words under the pointer, also if the paragraph has nothing but words. It landed between the paragraphs.
 - Every new import of a package goes to the other packages, above the files of the app, and in the order of their names if the file has that. Only `react` did.
+- The preview keeps what somebody did in it when another program empties the file for a moment to write it. Studio showed the empty file in between.
 - Section columns can be cut and pasted into another screen.

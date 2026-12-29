@@ -511,11 +511,6 @@ impl Tasks {
         })
     }
 
-    /// Whether a finished draft of this document waits for its approver.
-    pub fn submitted_on(&self, document: &str) -> bool {
-        self.on(document).any(|t| t.state == State::Submitted)
-    }
-
     /// Takes over the new token of a lease that its holder kept.
     pub fn renew_token(&mut self, document: &str, token: u64) {
         for task in self.all.values_mut().filter(|t| t.state.active()) {

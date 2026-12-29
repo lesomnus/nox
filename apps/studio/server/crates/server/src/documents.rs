@@ -386,15 +386,15 @@ impl Core {
     }
 
     /// Whether a file that is empty now probably gets its content in a moment. Emptying and writing
-    /// it are two steps for many programs, and in between no draft would fit.
+    /// it are two steps for many programs. In between no draft would fit, and a preview would lose
+    /// what somebody did in it.
     fn being_written(&mut self, id: &str) -> bool {
         let now = self.clock.now();
         let grace = self.settings.missing_grace;
-        let waits = self.tasks.submitted_on(id);
         let Some(document) = self.documents.get_mut(id) else {
             return false;
         };
-        if !waits || document.source.is_empty() {
+        if document.source.is_empty() {
             return false;
         }
         match document.presence {
