@@ -5,6 +5,7 @@ import {
   useRef,
   useState,
   type ReactNode,
+  type Ref,
   type RefObject,
   type HTMLAttributes,
   type UIEvent,
@@ -14,6 +15,7 @@ import {
 } from "react";
 import styles from "./scroll-area.module.css";
 import { WheelScroller } from "./wheel-scroller";
+import { useMergedRef } from "../../primitives/use-below";
 const clamp = (value: number, min: number, max: number) =>
   Math.max(min, Math.min(max, value));
 export type ScrollAreaSlot =
@@ -33,6 +35,8 @@ export type ScrollAreaProps = Omit<
   "onScroll"
 > & {
   children: ReactNode;
+  /** The element around the viewport and the scrollbars. viewportRef is the part that scrolls. */
+  ref?: Ref<HTMLDivElement>;
   scrollbarLabel?: string;
   /** Handle-center offset in pixels: positive inside, negative outside. Defaults to 8px outside vertically and inside horizontally. */
   scrollbarOffset?: number;
@@ -52,10 +56,23 @@ export type ScrollAreaProps = Omit<
   onScroll?: UIEventHandler<HTMLDivElement>;
 };
 
+/** In a column the area takes the free space, which would replace a height of its own. */
+function fixedHeight(style?: CSSProperties): CSSProperties | undefined {
+  const height = style?.height ?? style?.blockSize;
+  // A share of the parent goes on as before, because the area shares it with its siblings.
+  if (
+    typeof height === "number" ||
+    (typeof height === "string" && /^[\d.]+[a-z]+$/i.test(height))
+  )
+    return { minHeight: height, maxHeight: height };
+  return undefined;
+}
+
 // A native viewport preserves touch, focus and keyboard navigation. Callers can
 // opt out of browser wheel animation while retaining the event's own deltas.
 export function ScrollArea({
   children,
+  ref,
   viewportRef,
   scrollbarLabel = "Scroll",
   scrollbarOffset,
@@ -78,7 +95,7 @@ export function ScrollArea({
   const slot = (name: ScrollAreaSlot) =>
     `${styles[name]} ${classNames[name] ?? ""}`;
   const id = useId();
-  const region = useRef<HTMLDivElement>(null);
+  const [region, attachRegion] = useMergedRef(ref);
   const pane = useRef<HTMLDivElement>(null);
   const attachPane = useCallback(
     (node: HTMLDivElement | null) => {
@@ -532,7 +549,7 @@ export function ScrollArea({
   }
   return (
     <div
-      ref={region}
+      ref={attachRegion}
       {...props}
       className={`${styles.area} ${className}`}
       data-scroll-area="root"
@@ -542,6 +559,7 @@ export function ScrollArea({
         {
           "--scrollbar-offset":
             offset === undefined ? undefined : `${offset}px`,
+          ...fixedHeight(style),
           ...style,
         } as CSSProperties
       }

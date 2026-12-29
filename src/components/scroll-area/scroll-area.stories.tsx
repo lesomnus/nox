@@ -171,3 +171,13 @@ export const InstantWheel: StoryObj<typeof meta> = {
   ...OutsideBothAxes,
   args: { ...OutsideBothAxes.args, wheelBehavior: "instant" },
 };
+/** A height of its own wins over the free space of a column. */
+export const HeightInColumn: StoryObj<typeof meta> = {
+  args: { style: { height: 120 } },
+  render: (args) => (
+    <div style={{ display: "flex", flexDirection: "column", height: 300 }}>
+      <ScrollArea {...args} />
+      <span>After</span>
+    </div>
+  ),
+};

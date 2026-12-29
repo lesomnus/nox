@@ -49,3 +49,4 @@ export const Flipping: Story = {
   args: { motion: "flip" },
   render: (args) => <LiveDate {...args} />,
 };
+export const DateOnly: Story = { args: { showTime: false } };
