@@ -17,6 +17,7 @@ import { zoomStep, zoomTo, zoomToFit, zoomToSelection } from "../canvas/view";
 import { Glyph } from "../icons";
 import { selectionActions, selectSiblings } from "../state/actions";
 import { notExposable } from "../state/expose";
+import { usesNox } from "../state/app";
 import { clearGuides, guidesShown, hasGuides } from "../state/guides";
 import { fitsRoot, refusalOfNew } from "../state/nesting";
 import {
@@ -128,8 +129,16 @@ function commands(menus: readonly ActionMenuGroup[]): Finding[] {
     ["Ask the assistant", showAssistant],
     ["Insert a component…", () => openInsert(), design],
     ["Insert a text and type", insertText, design],
-    ["Draw a Stack", () => mayEdit() && pickTool("Stack"), design],
-    ["Draw a Box", () => mayEdit() && pickTool("Box"), design],
+    [
+      usesNox() ? "Draw a Stack" : "Draw a column",
+      () => mayEdit() && pickTool("Stack"),
+      design,
+    ],
+    [
+      usesNox() ? "Draw a Box" : "Draw a div",
+      () => mayEdit() && pickTool("Box"),
+      design,
+    ],
     ["Select all siblings", selectSiblings, design],
     // With a selection it is among the actions for that.
     ["Paste", pasteFromMenu, design && !state.selected && !isStill(state)],

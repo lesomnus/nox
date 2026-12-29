@@ -43,6 +43,15 @@ export function frameStarts(frames: readonly number[]) {
 }
 export const frameStart = (frame: number) =>
   frameStarts(getState().frames)[frame] ?? 0;
+/** The part of a place that is over its own frame, where another frame is next to it. */
+export function withinFrame(at: Rect, frame = getState().frame): Rect {
+  const { frames } = getState();
+  if (frames.length < 2) return at;
+  const start = frameStart(frame);
+  const left = Math.max(at.x, start);
+  const right = Math.min(at.x + at.width, start + frames[frame]);
+  return { ...at, x: left, width: Math.max(0, right - left) };
+}
 
 const known = new WeakMap<object, Set<string>>();
 /**

@@ -72,7 +72,6 @@ test("the menu of a layer has both", async ({ studio, page }) => {
   await expect(status(page)).toContainText("Copied 1 property");
   await studio.selectLayer(6);
   await studio.click(studio.node(6), { button: "right" });
-  await page.screenshot({ path: "/tmp/ad37-paste.png" });
   await page.getByRole("menuitem", { name: "Paste properties" }).click();
   await studio.saved(source.replace("<Text>Delta", '<Text size="sm">Delta'));
 });

@@ -15,8 +15,10 @@ export const screenOrigin = ({ port }: { port: string }) =>
 
 /** Names the screen in the address of the document that runs it. */
 export const SCREEN_QUERY = "nox-screen";
-export const addressFor = (path: string) =>
-  `/?${SCREEN_QUERY}=${encodeURIComponent(path)}`;
+/** With the revision of the saved file, for a frame that shows it below a draft. */
+export const SAVED_QUERY = "nox-saved";
+export const addressFor = (path: string, saved?: string) =>
+  `/?${SCREEN_QUERY}=${encodeURIComponent(path)}${saved ? `&${SAVED_QUERY}=${encodeURIComponent(saved)}` : ""}`;
 
 /** Modules with this name and the path of a screen load that screen. See `vite/screen-module.ts`. */
 export const SCREEN_MODULE = "@nox-studio/open/";

@@ -91,7 +91,7 @@ test("a snippet from another screen brings its imports", async ({
   await studio.saved(board());
 
   for (const [text, reason] of [
-    ["<script>x</script>", "Only Nox components can be pasted."],
+    ["<script>x</script>", "Only Nox components and plain HTML can be pasted."],
     ["<Text>{name}</Text>", "uses its code"],
     ["<GridItem />", "GridItem"],
   ]) {

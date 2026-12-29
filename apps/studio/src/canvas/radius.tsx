@@ -13,7 +13,7 @@ import {
 import { holdRule, saveRule, type ClassRule } from "./class-rule";
 import { radiiIn, showRadius, useRadiusRule, withRadius } from "./radius-rule";
 import { utilityFor } from "../state/tailwind";
-import { dom, rectOf } from "./dom";
+import { dom, rectOf, withinFrame } from "./dom";
 import { dragging, noDrag } from "./edits";
 import { put, setHint, useFollow } from "./follow";
 import { startGesture } from "./gesture";
@@ -122,9 +122,14 @@ export function RadiusHandles({
     const { x, y, width, height } = rectOf(node);
     const { zoom } = view;
     const now = dragged?.id === layer.id ? dragged.radii : radii;
+    const seen = withinFrame({ x, y, width, height });
     corners.forEach((corner, i) => {
       const handle = handles.current.get(corner);
       if (!handle || !now) return;
+      // The frame next to it is in the way of this corner.
+      handle.hidden = isLeft(corner)
+        ? seen.x > x
+        : seen.x + seen.width < x + width;
       const most = (Math.min(width, height) * zoom) / 2;
       const inset = Math.min(
         // Beyond half the side they would change places, and on it they cover each other.

@@ -170,7 +170,10 @@ export function Conversation({ chat }: { chat: Chat }) {
   );
 }
 
-/** Results that wait for this person and belong to no message on the screen. */
+/**
+ * Results that wait for this person and belong to no message on the screen. Next to a conversation
+ * each is one line, because this one is what the person reads.
+ */
 export function OtherTasks({ known }: { known: (string | undefined)[] }) {
   const server = useServer();
   if (!server) return null;
@@ -178,10 +181,12 @@ export function OtherTasks({ known }: { known: (string | undefined)[] }) {
     .filter((t) => isActive(t) && isMine(t) && !known.includes(t.id))
     .map((task) => (
       <article key={task.id} className="turn">
-        <p className="turn-divider">
-          {speakerOf(task.by.label)} · {task.summary}
-        </p>
-        <TaskCard task={task} note />
+        <details className="other-task" open={!known.length}>
+          <summary className="turn-divider">
+            {speakerOf(task.by.label)} · {task.summary}
+          </summary>
+          <TaskCard task={task} note />
+        </details>
       </article>
     ));
 }

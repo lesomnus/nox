@@ -10490,7 +10490,7 @@
   {
     "name": "paste: rejects a plain element",
     "source": "import { Box, Grid, Stack, Text } from \"@lesomnus/nox\";\nexport default function Screen() {\n  return (\n    <Stack gap={16} direction=\"row\">\n      <Text>One</Text>\n      <Text\n        as=\"p\"\n      >\n        Two\n      </Text>\n      <Text>Three</Text>\n      <Box padding={8}>\n        <Text>Four</Text>\n        {/* kept */}\n        <Text>Five</Text>\n      </Box>\n    </Stack>\n  );\n}\n",
-    "command": { "type": "paste", "id": "n0", "source": "<div />" },
+    "command": { "type": "paste", "id": "n0", "source": "<dialog />" },
     "expect": { "error": true, "code": "invalid_snippet" }
   },
   {
@@ -51021,7 +51021,9 @@
       "name": "div",
       "source": "<div style={{ display: \"flex\", gap: 8 }} />"
     },
-    "expect": { "error": true, "code": "invalid_snippet" }
+    "expect": {
+      "output": "export default () => (\n  <main>\n    <div style={{ display: \"flex\", gap: 8 }}>\n      <h1>Hi</h1>\n    </div>\n    <p>There</p>\n    <ul>\n      <li>One</li>\n    </ul>\n  </main>\n);\n"
+    }
   },
   {
     "name": "wrap: refuses a div where HTML has no place for it",
@@ -51064,5 +51066,234 @@
     "source": "export default () => (\n  <main>\n    <h1>Hi</h1>\n    <p>There</p>\n    <ul>\n      <li>One</li>\n    </ul>\n  </main>\n);\n",
     "command": { "type": "wrap", "id": "h1", "name": "marquee" },
     "expect": { "error": true, "code": "unavailable_component" }
+  },
+  {
+    "name": "paste: puts a drawn div of HTML",
+    "source": "export default () => (\n  <main>\n    <h1>Hi</h1>\n  </main>\n);\n",
+    "command": {
+      "type": "paste",
+      "id": "h0",
+      "source": "<div style={{ background: \"#d9d9d9\", width: 80, height: 40 }} />"
+    },
+    "expect": {
+      "output": "export default () => (\n  <main>\n    <h1>Hi</h1>\n    <div style={{ background: \"#d9d9d9\", width: 80, height: 40 }} />\n  </main>\n);\n"
+    }
+  },
+  {
+    "name": "paste: puts a div among components without an import",
+    "source": "import { Stack, Text } from \"@lesomnus/nox\";\nexport default () => (\n  <Stack>\n    <Text>One</Text>\n  </Stack>\n);\n",
+    "command": {
+      "type": "paste",
+      "id": "n0",
+      "source": "<div className=\"card\" title=\"A card\">One {\"two\"} {3}</div>"
+    },
+    "expect": {
+      "output": "import { Stack, Text } from \"@lesomnus/nox\";\nexport default () => (\n  <Stack>\n    <Text>One</Text>\n    <div className=\"card\" title=\"A card\">\n      One {\"two\"} {3}\n    </div>\n  </Stack>\n);\n"
+    }
+  },
+  {
+    "name": "paste: starts an empty screen with HTML",
+    "source": "export default () => null;\n",
+    "command": {
+      "type": "paste",
+      "id": "root",
+      "source": "<main>\n  <h1>New project</h1>\n  <p>\n    <label>Name</label>\n    <input aria-label=\"Name\" name=\"name\" />\n  </p>\n  <button type=\"button\">Save</button>\n</main>"
+    },
+    "expect": {
+      "output": "export default () => (\n  <main>\n    <h1>New project</h1>\n    <p>\n      <label>Name</label>\n      <input aria-label=\"Name\" name=\"name\" />\n    </p>\n    <button type=\"button\">Save</button>\n  </main>\n);\n"
+    }
+  },
+  {
+    "name": "paste: puts two elements of HTML",
+    "source": "export default () => (\n  <main>\n    <h1>Hi</h1>\n  </main>\n);\n",
+    "command": {
+      "type": "paste",
+      "id": "h0",
+      "source": "<p>One</p>\n<p>\n  Two\n</p>",
+      "index": 0
+    },
+    "expect": {
+      "output": "export default () => (\n  <main>\n    <p>One</p>\n    <p>Two</p>\n    <h1>Hi</h1>\n  </main>\n);\n"
+    }
+  },
+  {
+    "name": "paste: puts HTML after a component",
+    "source": "import { Stack, Text } from \"@lesomnus/nox\";\nexport default () => (\n  <Stack>\n    <Text>One</Text>\n  </Stack>\n);\n",
+    "command": {
+      "type": "paste",
+      "id": "n0",
+      "source": "<Text>One</Text><hr />"
+    },
+    "expect": {
+      "output": "import { Stack, Text } from \"@lesomnus/nox\";\nexport default () => (\n  <Stack>\n    <Text>One</Text>\n    <Text>One</Text>\n    <hr />\n  </Stack>\n);\n"
+    }
+  },
+  {
+    "name": "paste: refuses an address in a style",
+    "source": "export default () => (\n  <main>\n    <h1>Hi</h1>\n  </main>\n);\n",
+    "command": {
+      "type": "paste",
+      "id": "h0",
+      "source": "<div style={{ background: \"url(x)\" }} />"
+    },
+    "expect": { "error": true, "code": "invalid_snippet" }
+  },
+  {
+    "name": "paste: refuses an escape in a style",
+    "source": "export default () => (\n  <main>\n    <h1>Hi</h1>\n  </main>\n);\n",
+    "command": {
+      "type": "paste",
+      "id": "h0",
+      "source": "<div style={{ background: \"\\\\75rl(x)\" }} />"
+    },
+    "expect": { "error": true, "code": "invalid_snippet" }
+  },
+  {
+    "name": "paste: refuses a style from code",
+    "source": "export default () => (\n  <main>\n    <h1>Hi</h1>\n  </main>\n);\n",
+    "command": {
+      "type": "paste",
+      "id": "h0",
+      "source": "<div style={style} />"
+    },
+    "expect": { "error": true, "code": "invalid_snippet" }
+  },
+  {
+    "name": "paste: refuses a spread in a style",
+    "source": "export default () => (\n  <main>\n    <h1>Hi</h1>\n  </main>\n);\n",
+    "command": {
+      "type": "paste",
+      "id": "h0",
+      "source": "<div style={{ ...style }} />"
+    },
+    "expect": { "error": true, "code": "invalid_snippet" }
+  },
+  {
+    "name": "paste: refuses a style that is a text",
+    "source": "export default () => (\n  <main>\n    <h1>Hi</h1>\n  </main>\n);\n",
+    "command": {
+      "type": "paste",
+      "id": "h0",
+      "source": "<div style=\"color: red\" />"
+    },
+    "expect": { "error": true, "code": "invalid_snippet" }
+  },
+  {
+    "name": "paste: refuses a handler of HTML",
+    "source": "export default () => (\n  <main>\n    <h1>Hi</h1>\n  </main>\n);\n",
+    "command": {
+      "type": "paste",
+      "id": "h0",
+      "source": "<button type=\"button\" onClick={() => {}}>Go</button>"
+    },
+    "expect": { "error": true, "code": "invalid_snippet" }
+  },
+  {
+    "name": "paste: refuses an address of a link",
+    "source": "export default () => (\n  <main>\n    <h1>Hi</h1>\n  </main>\n);\n",
+    "command": {
+      "type": "paste",
+      "id": "h0",
+      "source": "<a href=\"https://example.com\">Go</a>"
+    },
+    "expect": { "error": true, "code": "invalid_snippet" }
+  },
+  {
+    "name": "paste: refuses a picture with an address",
+    "source": "export default () => (\n  <main>\n    <h1>Hi</h1>\n  </main>\n);\n",
+    "command": {
+      "type": "paste",
+      "id": "h0",
+      "source": "<img src=\"https://example.com/a.png\" />"
+    },
+    "expect": { "error": true, "code": "invalid_snippet" }
+  },
+  {
+    "name": "paste: refuses HTML that is set as text",
+    "source": "export default () => (\n  <main>\n    <h1>Hi</h1>\n  </main>\n);\n",
+    "command": {
+      "type": "paste",
+      "id": "h0",
+      "source": "<div dangerouslySetInnerHTML={{ __html: \"x\" }} />"
+    },
+    "expect": { "error": true, "code": "invalid_snippet" }
+  },
+  {
+    "name": "paste: refuses a script in a div",
+    "source": "export default () => (\n  <main>\n    <h1>Hi</h1>\n  </main>\n);\n",
+    "command": {
+      "type": "paste",
+      "id": "h0",
+      "source": "<div><script>x</script></div>"
+    },
+    "expect": { "error": true, "code": "invalid_snippet" }
+  },
+  {
+    "name": "paste: refuses a frame in a div",
+    "source": "export default () => (\n  <main>\n    <h1>Hi</h1>\n  </main>\n);\n",
+    "command": {
+      "type": "paste",
+      "id": "h0",
+      "source": "<div><iframe /></div>"
+    },
+    "expect": { "error": true, "code": "invalid_snippet" }
+  },
+  {
+    "name": "paste: refuses code in a div",
+    "source": "export default () => (\n  <main>\n    <h1>Hi</h1>\n  </main>\n);\n",
+    "command": { "type": "paste", "id": "h0", "source": "<div>{name}</div>" },
+    "expect": { "error": true, "code": "invalid_snippet" }
+  },
+  {
+    "name": "paste: refuses a component in HTML",
+    "source": "export default () => (\n  <main>\n    <h1>Hi</h1>\n  </main>\n);\n",
+    "command": {
+      "type": "paste",
+      "id": "h0",
+      "source": "<div><Text>One</Text></div>"
+    },
+    "expect": { "error": true, "code": "invalid_snippet" }
+  },
+  {
+    "name": "paste: refuses a fragment in HTML",
+    "source": "export default () => (\n  <main>\n    <h1>Hi</h1>\n  </main>\n);\n",
+    "command": { "type": "paste", "id": "h0", "source": "<div><>One</></div>" },
+    "expect": { "error": true, "code": "invalid_snippet" }
+  },
+  {
+    "name": "paste: refuses something in a tag that holds nothing",
+    "source": "export default () => (\n  <main>\n    <h1>Hi</h1>\n  </main>\n);\n",
+    "command": { "type": "paste", "id": "h0", "source": "<hr>One</hr>" },
+    "expect": { "error": true, "code": "invalid_snippet" }
+  },
+  {
+    "name": "paste: refuses a text in a row",
+    "source": "export default () => (\n  <main>\n    <h1>Hi</h1>\n  </main>\n);\n",
+    "command": {
+      "type": "paste",
+      "id": "h0",
+      "source": "<table><tbody><tr>One</tr></tbody></table>"
+    },
+    "expect": { "error": true, "code": "invalid_snippet" }
+  },
+  {
+    "name": "paste: refuses a block in a paragraph",
+    "source": "export default () => (\n  <main>\n    <h1>Hi</h1>\n  </main>\n);\n",
+    "command": { "type": "paste", "id": "h0", "source": "<p>One<div /></p>" },
+    "expect": {
+      "error": true,
+      "code": "unavailable_component",
+      "message": "div cannot be inside a p, which ends where a block begins."
+    }
+  },
+  {
+    "name": "paste: refuses an attribute twice",
+    "source": "export default () => (\n  <main>\n    <h1>Hi</h1>\n  </main>\n);\n",
+    "command": {
+      "type": "paste",
+      "id": "h0",
+      "source": "<div title=\"a\" title=\"b\" />"
+    },
+    "expect": { "error": true, "code": "invalid_snippet" }
   }
 ]
