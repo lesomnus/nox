@@ -142,10 +142,11 @@ test.describe("elements of HTML", () => {
     );
     await studio.saved(cell);
     await studio.selectLayer(0);
-    await find(page, "li");
-    await expect(first(page)).toHaveAttribute("aria-label", "<li>");
-    await expect(first(page)).toContainText("directly inside ul or ol");
-    await page.keyboard.press("Enter");
+    await find(page, "<li>");
+    const item = page.getByRole("option", { name: "<li>", exact: true });
+    await expect(item).toHaveAttribute("aria-disabled", "true");
+    await expect(item).toContainText("directly inside ul or ol");
+    await item.click();
     expect(studio.read()).toBe(cell);
     await page
       .getByRole("combobox", { name: "Find a component" })
@@ -157,6 +158,23 @@ test.describe("elements of HTML", () => {
         "      </table>\n      <ol>\n        <li>One</li>\n        <li>Two</li>\n        <li>Three</li>\n      </ol>\n",
       ),
     );
+  });
+
+  test("what cannot go in is never what Enter takes", async ({
+    studio,
+    page,
+  }) => {
+    await studio.selectLayer(0);
+    await find(page, "row");
+    await expect(first(page)).not.toHaveAttribute("aria-disabled");
+    await expect(first(page)).toHaveAttribute("aria-selected", "true");
+    // Its reason can still be read.
+    await expect(
+      page.getByRole("option", { name: "<tr>", exact: true }),
+    ).toHaveAttribute("aria-disabled", "true");
+    await page.keyboard.press("Enter");
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+    await expect.poll(studio.read).not.toBe(source);
   });
 
   test("a line break goes into the text", async ({ studio, page }) => {

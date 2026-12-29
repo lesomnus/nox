@@ -41,7 +41,7 @@ import { pathTo } from "../state/tree";
 import { toggleCompare } from "../toolbar/frame-width";
 import { toggleCompareStates } from "../toolbar/state-menu";
 import { showPreview, statesOf } from "../state/preview-states";
-import { search } from "./components";
+import { addsNox, search } from "./components";
 import { Finder, type Finding } from "./finder";
 
 /** The menus of the toolbar say in their heading what their entries are about. */
@@ -186,9 +186,11 @@ function inserts(query: string): Finding[] {
         fitsRoot(layers, name) ||
         around.some((l) => !refusalOfNew(layers, l, name)),
     )
-    .map(({ name, label }) => ({
+    .map((item) => ({ ...item, detail: addsNox(item) }))
+    .map(({ name, label, detail }) => ({
       key: `insert-${name}`,
       label: `Insert ${label}`,
+      detail,
       icon: <Glyph name={name} />,
       group: "Insert",
       run: () => insertAtSelection(name),

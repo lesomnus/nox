@@ -61,6 +61,19 @@ test("what Studio adds is plain HTML", async ({ app, studio }) => {
   await expect(palette.getByRole("note")).toContainText("@lesomnus/nox");
   await page.getByRole("tab", { name: "Layers" }).click();
   await studio.layers().filter({ hasText: "Welcome" }).first().click();
+  // What would bring Nox into the app says so where it is chosen, and comes after what does not.
+  await page.keyboard.press("/");
+  await page.getByRole("combobox", { name: "Find a component" }).fill("row");
+  const row = page.getByRole("option", { name: "Row", exact: true });
+  await expect(row).toContainText("adds @lesomnus/nox to this app");
+  await expect(page.getByRole("option").first()).not.toHaveAttribute(
+    "aria-disabled",
+  );
+  await expect(
+    page.getByRole("option", { name: "<tr>", exact: true }),
+  ).not.toContainText("@lesomnus/nox");
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog")).toHaveCount(0);
   await page.keyboard.press("ControlOrMeta+g");
   await expect
     .poll(() => app.read("src/screens/welcome.tsx"))

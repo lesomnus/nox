@@ -76,6 +76,9 @@ export const isOfNox = ({ name, component, category }: Item) =>
   category !== "HTML" && !name.includes("#") && catalogNames.has(component);
 export const NEEDS_NOX =
   "The components below are from @lesomnus/nox, which this app does not import yet. Inserting one adds the import, and the app needs the package and its style sheet.";
+/** The same where there is one line for it. */
+export const addsNox = (item: Item) =>
+  !usesNox() && isOfNox(item) ? "adds @lesomnus/nox to this app" : undefined;
 let known: { app: unknown; items: Item[] } | undefined;
 /** Everything that can be inserted, what belongs to the app first. Presets have their id as name. */
 export const items = () => {
