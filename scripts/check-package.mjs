@@ -383,6 +383,29 @@ try {
   run(process.execPath, ["node_modules/typescript/bin/tsc", "--noEmit"]);
   console.log("PASS packed dist: NodeNext types; Monaco remains optional");
 
+  // The guide in the archive is what a coding agent reads. Its samples are
+  // complete files, so they have to compile with the packed types.
+  const guide = await readFile(
+    join(temporary, "node_modules", pkg.name, "docs/primitives.md"),
+    "utf8",
+  );
+  const samples = [...guide.matchAll(/^```tsx\n([\s\S]*?)^```/gm)];
+  assert(samples.length > 0);
+  await mkdir(join(temporary, "samples"));
+  for (const [index, [, code]] of samples.entries())
+    await writeFile(join(temporary, "samples", `sample${index}.tsx`), code);
+  await writeFile(
+    join(temporary, "tsconfig.samples.json"),
+    JSON.stringify({ compilerOptions, include: ["samples"] }),
+  );
+  run(process.execPath, [
+    "node_modules/typescript/bin/tsc",
+    "-p",
+    "tsconfig.samples.json",
+  ]);
+  assert(archive.files.some(({ path }) => path === "llms.txt"));
+  console.log(`PASS packed guide: ${samples.length} samples compile`);
+
   // The screens a designer edits are plain TSX. Build them in an app that has
   // only the packed library, React and a bundler.
   const names = ["profile", "search-list", "detail", "settings", "gallery"];

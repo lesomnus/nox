@@ -28,13 +28,28 @@ Design values live in the CSS and theme tokens.
 ```
 
 `columns` selects a single or double column layout. `FormField.fullWidth` spans
-the available columns. Use `htmlFor` with the native control's `id`; composed
-controls such as `ValueMenu` retain their own accessible label.
+the available columns. A native `input`, `textarea` or `select` that is the only
+child is labelled without further props. Use `htmlFor` with the control's `id`
+when there is more than one child; composed controls such as `ValueMenu` retain
+their own accessible label, and the visible label is then plain text.
 `FormField.required` adds a star next to the label. Apply `required` to a
 native input to enable its validation.
 
 Use `as="fieldset"` to group fields inside an existing form, including a native
 `disabled` group. Native form attributes, event handlers and refs are forwarded.
+FormField also works outside Form, for example in a [Stack or a Grid](primitives.md).
+There the controls use the font of the page, and in Form a 12px fixed-width one.
+It has no property for a hint or an error. Put that text below the field and
+connect it with `aria-describedby`, as in [a form page](primitives.md#a-form-page).
+
+The control's background is almost the color of the page (`canvas`). Put fields on
+a `surface`, such as a Card, a Section or `<Stack background="surface">`.
+
+The [sizing properties](primitives.md#wrapping-rows) of FormField do not include its
+10px padding on each side: `width={200}` is 220px wide. Leave the width out in a
+column or a Grid, where the field fills by itself. In a row use `width="fill"`, and
+in a row that wraps `grow={1} basis={200}`. `minWidth` has no effect.
+
 Submission, validation, values, network requests and error messages belong to
 the caller. No form state or schema library is required.
 
@@ -61,37 +76,25 @@ than between fields. For example, with 12px between fields, use
 action row. Keep the gap between the buttons small.
 
 ```tsx
-<div className="settings">
-  <Form id="settings" onSubmit={save}>
-    <FormField label="Name" htmlFor="name">
-      <input id="name" name="name" />
+<Stack gap="var(--ui-form-actions-gap)">
+  <Form
+    id="settings"
+    onSubmit={save}
+    style={{ marginBlock: 0, rowGap: "calc(3 * var(--ui-space))" }}
+  >
+    <FormField label="Name">
+      <input name="name" />
     </FormField>
   </Form>
-  <div className="actions">
+  <Stack direction="row" justify="end" gap="xs">
     <Button type="reset" form="settings">
       Cancel
     </Button>
-    <Button type="submit" form="settings">
+    <Button type="submit" form="settings" variant="solid">
       Save
     </Button>
-  </div>
-</div>
-```
-
-```css
-.settings {
-  display: grid;
-  row-gap: var(--ui-form-actions-gap);
-}
-.settings > form {
-  margin-block: 0;
-  row-gap: calc(3 * var(--ui-space));
-}
-.settings > .actions {
-  display: flex;
-  justify-content: end;
-  gap: var(--ui-space);
-}
+  </Stack>
+</Stack>
 ```
 
 Count any existing section gap and form margins toward the total. Keep dialog

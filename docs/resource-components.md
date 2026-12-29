@@ -43,8 +43,8 @@ Escape. Help labels can be translated through `UIProvider`.
 `DescriptionList` renders rows as a semantic `dl` with consistent label and value
 typography. Each row has `label`, `value`, optional `description` and optional
 stable `id`. Values can contain controls, dates, identifiers or arbitrary React
-content. Missing values use `empty`; numeric zero remains visible. Choose one
-or two `columns` to fit the containing view.
+content. Missing values use `empty`; numeric zero remains visible. `columns` is
+1, 2, 3 or a list of weights, and stays the same when the view is narrow.
 
 `EditableValue` aligns its text with a plain value without adding layout space
 for its padded hit area. Its own styles extend that padding around the text,

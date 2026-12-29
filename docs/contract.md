@@ -1,6 +1,6 @@
 # Component contract
 
-What an app can rely on when it takes a commit of Nox, and what may still change. The full list of exports with every property and type is in [`tooling/api/surface.txt`](https://github.com/lesomnus/nox/blob/main/tooling/api/surface.txt). A test fails when the code no longer matches it.
+What an app can rely on when it takes a commit of Nox, and what may still change. The full list of exports with every property and type is in [`tooling/api/surface.txt`](https://github.com/lesomnus/nox/blob/main/tooling/api/surface.txt) of the repository. In the package, `dist/index.d.ts` leads to the same types. A test fails when the code no longer matches it.
 
 **In short.** You can update the UI of an app against recent commits. The components that Nox had before Studio keep their exports, properties, defaults and styles. The [layout primitives](primitives.md) are new, and their names and properties may change until the first tagged release. Pin a commit either way, because no version has been published yet.
 
@@ -72,7 +72,7 @@ Studio finds what an element rendered by the first one, so every component in it
 ### Styles
 
 - Import `@lesomnus/nox/styles.css` once.
-- **Restyle with theme tokens.** The custom properties named `--ui-*` in `src/theme/tokens.css` are public. Set them on `:root`, or on an element for one part of the page. `data-ui-theme="light"` on the root selects the light values, which [ThemeProvider](theme.md) does for you.
+- **Restyle with theme tokens.** The custom properties named `--ui-*` in `src/theme/tokens.css` are public. The package has that file, and [Tokens](primitives.md#tokens) lists the values that the primitives use. Set them on `:root`, or on an element for one part of the page. `data-ui-theme="light"` on the root selects the light values, which [ThemeProvider](theme.md) does for you.
 - **Restyle one element with `className` or `style`.** A primitive adds one class and one custom property for each property that is set, and nothing for the others. Your class wins if it has the same specificity and its style sheet comes later. `style` always wins.
 - **`--nox-*` properties carry values** from a component to its own style sheet. They are not public, and neither are the generated class names. Do not set or select them.
 - `data-nox-focus-ring` and `data-nox-focus-group` are public, and [Focus rings](theme.md#focus-rings) describes them.

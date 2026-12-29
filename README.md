@@ -8,10 +8,16 @@ Package: `@lesomnus/nox` · Repository: [lesomnus/nox](https://github.com/lesomn
 
 [Browse Storybook](https://lesomnus.github.io/nox/)
 
-Try the [layout primitives](docs/primitives.md) with `npm run dev:studio` in a checkout.
+**Building an app with Nox?** Start with [Layout primitives](docs/primitives.md) and the [component index](docs/components.md), for people and for coding agents. [`llms.txt`](llms.txt) is a short list of the guides. Three rules for agents:
+
+1. Primitives arrange a page. For everything that is a thing, use the component that Nox has.
+2. Do not create components unless a person asks for one. Write the page inline.
+3. If Nox has nothing for a part, use the nearest and tell the person what was missing.
+
+To arrange a screen on a canvas, run `npm run dev:studio` in a checkout.
 [Nox Studio](https://github.com/lesomnus/nox/tree/main/apps/studio) writes changes directly to the selected TSX file. You make them on the canvas or ask an AI assistant, and review its result in the running screen before it is saved.
 
-The [component contract](docs/contract.md) says what an app can rely on, and the [changelog](CHANGELOG.md) what is new.
+The [component contract](docs/contract.md) says what an app can rely on, and the [changelog](https://github.com/lesomnus/nox/blob/main/CHANGELOG.md) what is new.
 
 Start a console with [App layout and resource pages](docs/app-layout.md). The guide includes a checklist for developers and coding agents.
 
@@ -117,13 +123,15 @@ switch the same imports between compiled JS and TSX, and make upstream PRs from
 inside a consuming project. The explicit `nox-source` condition selects source;
 ordinary app development does not silently switch a package to source mode.
 
-The base components inherit the host font and text color. Fixed-width UI text uses
+The base components inherit the host font and text color. The stylesheet sets Geist
+on `html` and Geist Mono on `code`, `kbd`, `pre` and `samp`, with a specificity of
+zero, so any rule of the host wins. Fixed-width UI text uses
 `--ui-font-mono`, including elapsed times, numeric metrics, aliases and status
 values. `monospaceFont()` resolves the same CSS token for canvas terminals and
 editor defaults; explicit editor font settings still take precedence. The
-stylesheet defines only namespaced tokens and styles for library component
+stylesheet otherwise defines only namespaced tokens and styles for library component
 classes; it does not reset the host's body, buttons or form fields. Dark is the
-default palette. `ThemeProvider` adds light/dark/system controls and a reactive
+default palette, so [give the page a background and a text color](docs/primitives.md#set-up-a-page). `ThemeProvider` adds light/dark/system controls and a reactive
 `useTheme()` hook. Persistence defaults to localStorage (`nox.theme`), with an
 injectable synchronous or asynchronous storage backend. See [themes](docs/theme.md).
 Set `data-ui-theme="light"` on the document root for CSS-only use.

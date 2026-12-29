@@ -1,4 +1,18 @@
-# Switch transitions
+# Switch
+
+`label` is the accessible name and is not visible. Show the text beside the
+switch as well. The app owns the value.
+
+```tsx
+<Stack direction="row" align="center" gap="md">
+  <Text width="fill">Security alerts</Text>
+  <Switch label="Security alerts" checked={alerts} onChange={setAlerts} />
+</Stack>
+```
+
+[A form page](primitives.md#a-form-page) shows it with other fields.
+
+## Transitions
 
 The default switch is 40×22px. Set `variant="compact"` for a 28×16px rail that
 fits alongside 14px body text. Its 12px handle has 2px clearance from the rail;

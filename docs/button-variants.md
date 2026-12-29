@@ -18,6 +18,9 @@
 - `outline`: transparent surface with a thin inset border.
 - `toolbar`: existing compact icon-button dimensions.
 
+Button sets no `type`, so inside a form it submits unless you write
+`type="button"`.
+
 `default`, `solid` and `outline` share dimensions and label alignment. The inset
 border adds no width or padding. All variants share keyboard focus, native
 disabled behavior, the pressed content scale and the controlled `loading` state.
@@ -67,3 +70,29 @@ normal, loading and disabled states; **Solid** and **Outline** allow interactive
 prop controls.
 **No Effect**, **Custom Ink** and **Effect Interaction** demonstrate opting out,
 customizing playback and preserving event/form/ref behavior.
+
+## Destructive actions and toggles
+
+There is no variant for destructive actions. Color the label, and ask before
+something that cannot be undone, with a [Dialog](dialog.md) or a `ConfirmButton`.
+
+```tsx
+<Button type="button" variant="outline" onClick={() => setOpen(true)}>
+  <Text color="danger">Delete account</Text>
+</Button>
+<ConfirmButton
+  type="button"
+  confirmationLabel="Press again to remove Lin Wu"
+  onConfirm={remove}
+>
+  Remove
+</ConfirmButton>
+```
+
+The first press of `ConfirmButton` changes its color, and `confirmationLabel`
+becomes its name and its hint. The second press calls `onConfirm`. Leaving the
+button or Escape cancels. The visible text stays the same, so use a Dialog when the
+consequences need words.
+
+`ToggleButton` stays pressed. It takes `pressed` and `onPressedChange`, or
+`defaultPressed`.
