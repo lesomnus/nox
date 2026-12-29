@@ -1,3 +1,4 @@
+import type { Locator } from "@playwright/test";
 import { board } from "./board";
 import { expect, test } from "./studio";
 
@@ -49,6 +50,49 @@ test("frames of several widths show and edit the same screen", async ({
     .getByRole("button", { name: "Compare widths" })
     .click();
   await expect(arts).toHaveCount(1);
+});
+
+test.describe("something wider than its frame", () => {
+  test.use({
+    source: `import { Stack, Text } from "@lesomnus/nox";
+
+export default function Wide() {
+  return (
+    <Stack width={900} radius="md" background="surface">
+      <Text>One</Text>
+    </Stack>
+  );
+}
+`,
+  });
+  test("has no outline over the next frame", async ({ studio, page }) => {
+    await page
+      .getByRole("toolbar", { name: "Studio" })
+      .getByRole("button", { name: "Compare widths" })
+      .click();
+    await studio.loaded();
+    await studio.selectLayer(0);
+    const art = page.locator('.art[data-active="true"]');
+    await expect(art).toHaveCSS("width", "480px");
+    const end = async (of: Locator) => {
+      const { x, width } = (await of.boundingBox())!;
+      return x + width;
+    };
+    await expect
+      .poll(async () =>
+        Math.abs((await end(studio.selection())) - (await end(art))),
+      )
+      .toBeLessThan(1);
+    // It says how wide the layer is.
+    await expect(studio.selection()).toContainText("900 ×");
+    await expect(
+      page.getByRole("button", { name: "Radius top right" }),
+    ).toBeHidden();
+    await studio.button("Compare widths").first().click();
+    await expect
+      .poll(async () => (await end(studio.selection())) - (await end(art)))
+      .toBeGreaterThan(100);
+  });
 });
 
 test("rulers measure from the frame and mark the selection", async ({
