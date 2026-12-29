@@ -381,7 +381,7 @@ test.describe("681 layers", () => {
   });
   test("a click selects soon", async ({ studio, page }, info) => {
     const times = await selects(studio, page);
-    expect.soft(record(info, "681 layers, select", times)).toBeLessThan(500);
+    expect.soft(record(info, "681 layers, select", times)).toBeLessThan(300);
   });
   test("an edit is done soon", async ({ studio, page }, info) => {
     const times = await edits(studio, page);
@@ -421,7 +421,7 @@ test("Studio starts from few files, and another screen opens in the same page", 
     // There were more than 700, one for each module.
     expect.soft(requests.length).toBeLessThan(150);
   }
-  expect.soft(record(info, "start", starts)).toBeLessThan(10_000);
+  expect.soft(record(info, "start", starts)).toBeLessThan(6000);
 
   const pages = page.getByRole("list", { name: "Open screens" });
   await page.getByRole("combobox", { name: "Screen" }).click();
@@ -442,7 +442,7 @@ test("Studio starts from few files, and another screen opens in the same page", 
     times.push(performance.now() - started);
     expect.soft(requests.length).toBeLessThan(30);
   }
-  expect.soft(record(info, "another screen", times)).toBeLessThan(3000);
+  expect.soft(record(info, "another screen", times)).toBeLessThan(2500);
 });
 
 test.describe("14 layers", () => {
