@@ -4,6 +4,8 @@ import type {
   Value as AnyValue,
 } from "../../../../tooling/catalog";
 import { isNox } from "../inspector/sections";
+import { planBlock, planOutermost } from "./align-block";
+import { nameOfLayer } from "./store";
 import { childrenOf, parentOf } from "./tree";
 
 /*
@@ -21,8 +23,26 @@ export type Shown = {
   direction: string;
   /** How much larger it is than what is in it, along the direction, in pixels. */
   room?: number;
+  /** It has text of its own, which is no layer. */
+  text?: boolean;
+  textAlign?: string;
+  /** What is in it, by layer. */
+  children?: Readonly<Record<string, ShownChild>>;
 };
-type Values = Record<string, AnyValue | undefined>;
+/** What the canvas shows of a layer in a container. */
+export type ShownChild = {
+  display: string;
+  /** It is out of the flow, where `left` and `top` say where it is. */
+  placed?: boolean;
+  /** There is no room beside it, and nothing of its own says how wide it is. */
+  fills?: boolean;
+  /** What is in it are words, which `textAlign` is about. */
+  words?: boolean;
+  textAlign?: string;
+  /** How far it is from the left edge of the container, in pixels. */
+  from?: number;
+};
+export type Values = Record<string, AnyValue | undefined>;
 export type Plan = {
   /** What to write, by layer. */
   set: [id: string, values: Values][];
@@ -42,7 +62,7 @@ type Layout = {
   along: string;
   across: string;
 };
-const fieldOf = (layer: Layer, name: string): Property | undefined =>
+export const fieldOf = (layer: Layer, name: string): Property | undefined =>
   layer.fields.find((f) => f.name === name);
 const textOf = (layer: Layer, name: string) => {
   const value = fieldOf(layer, name)?.value;
@@ -85,22 +105,25 @@ const sides = {
   y: ["top", "middle", "bottom"],
 };
 /** What the property is called in the inspector. */
-const labelOf = (name: string) =>
-  name[0].toUpperCase() +
-  name.slice(1).replace(/[A-Z]/g, (c) => ` ${c.toLowerCase()}`);
-const called = (layer: Layer) => layer.project ?? layer.name;
+const labelOf = (given: string) => {
+  const name = given.replace(/^style\//, "");
+  return (
+    name[0].toUpperCase() +
+    name.slice(1).replace(/[A-Z]/g, (c) => ` ${c.toLowerCase()}`)
+  );
+};
 
 /** Whether a value can be written, or why not. */
-function lacks(layer: Layer, name: string, value: string) {
+export function lacks(layer: Layer, name: string, value: string) {
   const field = fieldOf(layer, name);
   const options = field && "options" in field ? field.options : undefined;
   if (!field || (options && !options.includes(value)))
-    return `${called(layer)} has no ${labelOf(name).toLowerCase()}`;
+    return `${nameOfLayer(layer)} has no ${labelOf(name).toLowerCase()}`;
   if (field.locked !== undefined)
-    return `code decides ${labelOf(name).toLowerCase()} of ${called(layer)} in line ${field.line ?? layer.line}`;
+    return `code decides ${labelOf(name).toLowerCase()} of ${nameOfLayer(layer)} in line ${field.line ?? layer.line}`;
 }
 /** A tag such as `p` keeps its spelling. */
-const sentence = (text: string) => `${text.replace(/^code /, "Code ")}.`;
+export const sentence = (text: string) => `${text.replace(/^code /, "Code ")}.`;
 
 /** What aligns some layers, or why their container cannot. */
 export function planAlign(
@@ -115,13 +138,10 @@ export function planAlign(
   const chosen = ids.flatMap((id) => layers.find((l) => l.id === id) ?? []);
   const parents = new Set(chosen.map((l) => parentOf(layers, l.id)?.id));
   const parent = chosen[0] && parentOf(layers, chosen[0].id);
-  if (!parent)
-    return refuse(
-      "The outermost layer has nothing around it to be aligned in.",
-    );
+  if (!parent) return planOutermost(chosen, { axis, to });
   if (parents.size > 1)
     return refuse("Select layers of one container to align them.");
-  const name = called(parent);
+  const name = nameOfLayer(parent);
   const inSlot = chosen.find((l) => l.prop !== undefined);
   if (inSlot)
     return refuse(
@@ -133,9 +153,11 @@ export function planAlign(
     );
   const shown = shownOf(parent);
   const layout = layoutOf(parent, shown);
+  if (!layout && parent.html)
+    return planBlock(layers, parent, chosen, { axis, to }, shown, isHidden);
   if (!layout)
     return refuse(
-      parent.html || (isNox(parent) && parent.container)
+      isNox(parent) && parent.container
         ? `${name} does not lay out what is in it in a row or a column. Wrap it in a Stack with Shift+A to align it.`
         : `${name} arranges what is in it by itself.`,
     );

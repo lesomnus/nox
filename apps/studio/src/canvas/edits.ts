@@ -1135,9 +1135,21 @@ export function nudge(layer: Layer, dx: number, dy: number, large: boolean) {
     return notify(
       `${nameOfLayer(layer)} is the outermost layer, so there is nowhere to move it.`,
     );
+  // Where nothing is beside it, there is no direction either.
+  if (
+    container &&
+    chosen.length === 1 &&
+    siblingsOf(layers, layer.id).length < 2 &&
+    !textPlaces(layers, container).length
+  )
+    return shiftSelection(dx + dy < 0 ? -1 : 1);
   const parent = nodeOf(layer.id)?.parent;
   // Between two versions nothing is measured. The container is the one from before.
-  if (parent) nudged = flowAxis(parent);
+  if (parent)
+    nudged =
+      parent.look.display.includes("grid") && !parent.look.columns.includes(" ")
+        ? "y"
+        : flowAxis(parent);
   const along = nudged === "x" ? dx : dy;
   if (along) return shiftSelection(along < 0 ? -1 : 1);
   notify(

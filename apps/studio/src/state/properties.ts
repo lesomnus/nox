@@ -7,6 +7,13 @@ import {
   type PropField,
   type Value as AnyValue,
 } from "../../../../tooling/catalog";
+import { sizes } from "../../../../tooling/catalog/sizes";
+import {
+  themeTokens,
+  type ThemeTokenKind,
+} from "../../../../src/primitives/tokens";
+import { nodeOf } from "../canvas/dom";
+import { measure } from "../canvas/preview";
 import {
   isNox,
   sectionOf,
@@ -23,6 +30,7 @@ import {
   getState,
   layerById,
   layerNow,
+  nameOfLayer,
   notify,
   propCommands,
   runChoice,
@@ -42,10 +50,14 @@ type Copied = {
   value: AnyValue;
   /** What a person calls it. */
   said: string;
+  /** The tokens that it can be, for a layer without them. */
+  tokens?: ThemeTokenKind;
 };
 export type Look = {
   /** The component or the element that it is from. */
   from: string;
+  /** What Layers calls that layer. */
+  called?: string;
   /** Where its names are from. A `style` means the same everywhere, a property only by its name. */
   kind: "html" | "primitive" | "other";
   values: Copied[];
@@ -80,6 +92,46 @@ export function isDesign(layer: Layer, field: Property) {
   return section === "Behavior" && kind === "choice" && !isNox(layer);
 }
 
+/** What only fits where it is from, and is pasted only when somebody asks for it. */
+const sizeNames: ReadonlySet<string> = new Set(
+  "width height minWidth maxWidth minHeight maxHeight".split(" "),
+);
+const isSize = (name: string) => sizeNames.has(plain(name));
+/** What the components of Nox and CSS have other names for. */
+const pairs = [
+  ["radius", "borderRadius"],
+  ["direction", "flexDirection"],
+  ["align", "alignItems"],
+  ["justify", "justifyContent"],
+] as const;
+const cssName = new Map<string, string>(pairs);
+const noxName = new Map<string, string>(pairs.map(([nox, css]) => [css, nox]));
+
+/** How the canvas lays out a layer and what is around it. */
+export type Around = { display: string; parent: string };
+const flex = (display: string) => display.includes("flex");
+const lays = (display: string) => flex(display) || display.includes("grid");
+/** Whether CSS does anything with a style there. */
+function works(name: string, display: string, parent: string) {
+  if (/^(gap|rowGap|columnGap|alignItems|justifyContent)$/.test(name))
+    return lays(display);
+  if (/^(flexDirection|flexWrap)$/.test(name)) return flex(display);
+  if (/^(gridTemplateColumns|justifyItems)$/.test(name))
+    return display.includes("grid");
+  if (/^(flexGrow|flexShrink)$/.test(name)) return flex(parent);
+  if (name === "alignSelf") return lays(parent);
+  return name !== "justifySelf" || parent.includes("grid");
+}
+/** What a token is in pixels. */
+export type Pixels = (
+  token: string,
+  kind: ThemeTokenKind,
+) => number | undefined;
+const usualPixels: Pixels = (token, kind) =>
+  (sizes as Readonly<Record<string, Readonly<Record<string, number>>>>)[kind]?.[
+    token
+  ];
+
 const styles: Readonly<Record<string, PropField>> = styleFields;
 
 const isCode = (part: Part): boolean =>
@@ -90,8 +142,16 @@ const valueOf = (part: Part): AnyValue | undefined =>
     ? Object.fromEntries(part.parts.map((p) => [p.name, valueOf(p)!]))
     : part.parts?.map((p) => valueOf(p)!));
 
-/** What people call the kind of a layer. */
-const called = (layer: Layer) => layer.project ?? layer.name;
+/** One rule can stand by itself or in a list, and stays as somebody wrote it. */
+function asWritten(layer: Layer, field: Property) {
+  const value = valueOf(field);
+  if (field.kind !== "breakpoints" || !Array.isArray(value)) return value;
+  const single = new RegExp(`\\s${field.name}=\\{\\s*\\{`);
+  return value.length === 1 && single.test(layer.opening) ? value[0] : value;
+}
+
+/** Tells one component from another, also if both have the same name. */
+const kindOf = (layer: Layer) => layer.project ?? layer.name;
 
 /** What a layer has of its own, and what of that only its code knows. */
 export function lookOf(layer: Layer): { look: Look; code: string[] } {
@@ -104,25 +164,40 @@ export function lookOf(layer: Layer): { look: Look; code: string[] } {
       code.push(said);
       return [];
     }
-    const value = valueOf(field);
+    const value = asWritten(layer, field);
     if (value === undefined || value === "") return [];
     return [
-      { name: field.name, section: sectionOf(layer, field), value, said },
+      {
+        ...{ name: field.name, section: sectionOf(layer, field), value, said },
+        ...(field.tokens && { tokens: field.tokens }),
+      },
     ];
   });
   const kind = layer.html ? "html" : isPrimitive(layer) ? "primitive" : "other";
-  return { look: { from: called(layer), kind, values }, code };
+  return {
+    look: { from: kindOf(layer), called: nameOfLayer(layer), kind, values },
+    code,
+  };
 }
 
 /** The field of a layer that means the same as one that was copied. */
 function fieldFor(layer: Layer, look: Look, copied: Copied) {
   const { name, section } = copied;
+  const css = cssName.get(name);
+  const nox = noxName.get(plain(name));
   const names =
     look.kind === "html" && name !== "className"
-      ? [plain(name), partName("style", plain(name))]
-      : name.startsWith("style/") && layer.html
+      ? layer.html
         ? [plainStyle(layer, plain(name))]
-        : [name];
+        : [
+            ...(nox && isNox(layer) ? [nox] : []),
+            ...[plain(name), partName("style", plain(name))],
+          ]
+      : layer.html && name.startsWith("style/")
+        ? [plainStyle(layer, plain(name))]
+        : layer.html && look.kind === "primitive" && css
+          ? [plainStyle(layer, css)]
+          : [name];
   const found = names
     .map((name) => layer.fields.find((f) => f.name === name))
     .find(
@@ -142,6 +217,22 @@ function fieldFor(layer: Layer, look: Look, copied: Copied) {
 const takes = (field: PropField, value: AnyValue, alike: boolean) =>
   typeof value === "object" ? alike : valid(field, value);
 
+/** The value in the words of another layer: pixels for a token, or the token for its pixels. */
+function translated(
+  field: Property,
+  { value, tokens }: Copied,
+  pixels: Pixels,
+  html: boolean,
+) {
+  if (typeof value === "string" && tokens && html && !valid(field, value))
+    return pixels(value, tokens);
+  const kind = field.tokens;
+  const plain = typeof value === "string" ? /^([\d.]+)px$/.exec(value) : null;
+  const px = plain ? Number(plain[1]) : value;
+  if (typeof px !== "number" || !kind || html) return;
+  return Object.keys(themeTokens[kind]).find((t) => pixels(t, kind) === px);
+}
+
 export type Fit = {
   values: Record<string, AnyValue | undefined>;
   /** How many of the copied properties the layer can have, also if it has them already. */
@@ -150,12 +241,48 @@ export type Fit = {
   missing: string[];
   code: string[];
   other: string[];
+  /** What CSS would do nothing with, and the sizes that stay as they are. */
+  idle: string[];
+  sizes: string[];
+  /** What has another name or another value there, such as `radius became border radius`. */
+  changed: string[];
 };
-/** What a look changes about a layer. `below` leaves out what a rule for narrow elements cannot say. */
-export function fitTo(layer: Layer, look: Look, below = false): Fit {
-  const fit: Fit = { values: {}, fits: [], missing: [], code: [], other: [] };
+export type FitOptions = {
+  /** Leaves out what a rule for narrow elements cannot say. */
+  below?: boolean;
+  /** Takes the size along, to a layer of the same kind. */
+  sized?: boolean;
+  /** Without it, nothing is known about the layout. */
+  around?: Around;
+  pixels?: Pixels;
+};
+/** What a look changes about a layer. */
+export function fitTo(
+  layer: Layer,
+  look: Look,
+  {
+    below = false,
+    sized = false,
+    around,
+    pixels = usualPixels,
+  }: FitOptions = {},
+): Fit {
+  const fit: Fit = {
+    ...{ values: {}, fits: [], missing: [], code: [], other: [] },
+    ...{ idle: [], sizes: [], changed: [] },
+  };
+  const alike = kindOf(layer) === look.from;
+  // It can come along, and then the rest of the layout works.
+  const display = look.values.find(({ name }) => plain(name) === "display");
+  const own = display && fieldFor(layer, look, display);
+  const shown =
+    own && own.locked === undefined ? String(display.value) : around?.display;
   for (const copied of look.values) {
-    const { value, said, name } = copied;
+    const { said, name } = copied;
+    if (isSize(name) && !(sized && alike)) {
+      fit.sizes.push(said);
+      continue;
+    }
     const field = fieldFor(layer, look, copied);
     if (!field || (below && field.kind === "breakpoints")) {
       fit.missing.push(said);
@@ -165,11 +292,36 @@ export function fitTo(layer: Layer, look: Look, below = false): Fit {
       fit.code.push(said);
       continue;
     }
-    if (!takes(field, value, called(layer) === look.from)) {
+    const css = layer.html || field.name.startsWith("style/");
+    if (
+      css &&
+      around &&
+      shown !== undefined &&
+      !works(plain(field.name), shown, around.parent)
+    ) {
+      fit.idle.push(said);
+      continue;
+    }
+    const other =
+      !alike && (layer.html ? look.kind === "primitive" : look.kind === "html")
+        ? translated(field, copied, pixels, !!layer.html)
+        : undefined;
+    const value = other ?? copied.value;
+    if (!takes(field, value, alike)) {
       fit.other.push(said);
       continue;
     }
     fit.fits.push(name);
+    const label = spokenWithin(field.name, layer);
+    const renamed = plain(field.name) !== plain(name);
+    if (renamed || other !== undefined) {
+      const unit = (v: AnyValue) => (typeof v === "number" ? `${v} px` : v);
+      fit.changed.push(
+        other !== undefined
+          ? `${said} ${unit(copied.value)} became ${renamed ? `${label} ` : ""}${unit(other)}`
+          : `${said} became ${label}`,
+      );
+    }
     // What applies anyway leaves nothing in the code.
     const usual =
       !below &&
@@ -177,10 +329,21 @@ export function fitTo(layer: Layer, look: Look, below = false): Fit {
       field.default !== undefined &&
       value === field.default;
     const next = usual ? undefined : value;
-    if (JSON.stringify(valueOf(field)) !== JSON.stringify(next))
-      fit.values[field.name] = next;
+    if (!isSame(field, valueOf(field), next)) fit.values[field.name] = next;
   }
   return fit;
+}
+/** A rule by itself says the same as a list with only that. */
+function isSame(
+  { kind }: Property,
+  a: AnyValue | undefined,
+  b: AnyValue | undefined,
+) {
+  const text = (value: AnyValue | undefined) =>
+    JSON.stringify(
+      kind === "breakpoints" && value !== undefined ? [value].flat() : value,
+    );
+  return text(a) === text(b);
 }
 
 const counted = (n: number) => (n === 1 ? "1 property" : `${n} properties`);
@@ -196,6 +359,8 @@ export function listed(names: readonly string[], most = 3) {
 /** What was pasted and what was not, for the status bar. */
 export function pasteReport(
   results: readonly { name: string; fit: Fit }[],
+  /** The kind of layer that the size is only for, if somebody asked for the size. */
+  sized?: string,
 ): string {
   const applied = new Set(results.flatMap(({ fit }) => fit.fits)).size;
   const reasons = (
@@ -203,6 +368,7 @@ export function pasteReport(
       ["missing", (name, what) => `${name} has no ${what}`],
       ["other", (name, what) => `${name} takes other values for ${what}`],
       ["code", (name, what) => `code decides ${what} of ${name}`],
+      ["idle", (name, what) => `${what} would do nothing in ${name}`],
     ] as const satisfies readonly [
       keyof Fit,
       (name: string, what: string) => string,
@@ -217,19 +383,38 @@ export function pasteReport(
     );
   });
   const said = applied ? `Pasted ${counted(applied)}` : "Nothing was pasted";
-  return `${[said, ...reasons].join("; ")}.`;
+  const changed = [...new Set(results.flatMap(({ fit }) => fit.changed))];
+  const left = [...new Set(results.flatMap(({ fit }) => fit.sizes))];
+  const size = !left.length
+    ? []
+    : [
+        sized
+          ? `${listed(left)} only ${left.length > 1 ? "go" : "goes"} to another ${sized}`
+          : `${listed(left)} ${left.length > 1 ? "stay as they are" : "stays as it is"}`,
+      ];
+  return `${[said, ...changed, ...reasons, ...size].join("; ")}.`;
 }
 
 /** The storage of the browser can be denied. */
 let latest: Look | undefined;
 /** What was copied last, also in another window or before Studio was loaded again. */
 function copiedLook(): Look | undefined {
-  const { from, kind, values } = load<Look>("look");
+  const { from, called, kind, values } = load<Look>("look");
   return from && kind && Array.isArray(values)
-    ? { from, kind, values }
+    ? { from, called, kind, values }
     : latest;
 }
+const calledIn = ({ called, from }: Look) =>
+  called ?? from.slice(from.lastIndexOf("#") + 1);
 export const hasLook = () => !!copiedLook();
+/** Whether a size was copied that one of these layers can take. */
+export function hasSizeFor(layers: readonly Layer[]) {
+  const look = copiedLook();
+  return (
+    !!look?.values.some(({ name }) => isSize(name)) &&
+    layers.some((l) => kindOf(l) === look.from)
+  );
+}
 
 /** Remember how the layer looks that was selected last. */
 export function copyProperties() {
@@ -238,14 +423,24 @@ export function copyProperties() {
   const { look, code } = lookOf(withPending(layer));
   const left = code.length ? ` Code decides its ${listed(code)}.` : "";
   if (!look.values.length)
-    return notify(`${look.from} has no properties to copy.${left}`);
+    return notify(`${calledIn(look)} has no properties to copy.${left}`);
   latest = look;
   save("look", look);
-  notify(`Copied ${counted(look.values.length)} of ${look.from}.${left}`);
+  notify(`Copied ${counted(look.values.length)} of ${calledIn(look)}.${left}`);
 }
 
+/** What the canvas shows, or nothing while it shows another version. */
+function aroundOf(layer: Layer): Around | undefined {
+  const node = nodeOf(layer.id);
+  return (
+    node && {
+      display: node.look.display,
+      parent: node.parent?.look.display ?? "block",
+    }
+  );
+}
 /** Give every selected layer the properties that were copied, as far as it has them. */
-export function pasteProperties() {
+export function pasteProperties(sized = false) {
   const look = copiedLook();
   if (!look)
     return notify("Copy the properties of a layer first, with its menu.");
@@ -257,15 +452,20 @@ export function pasteProperties() {
       const layer = layerById(getState(), id);
       if (!layer) return [];
       const now = layerNow(withPending(layer));
-      const fit = fitTo(now, look, below !== undefined);
-      return [{ id, name: called(layer), fit }];
+      const fit = fitTo(now, look, {
+        ...{ below: below !== undefined, sized },
+        around: aroundOf(now),
+        pixels: (token, kind) =>
+          measure(token, kind) ?? usualPixels(token, kind),
+      });
+      return [{ id, name: nameOfLayer(layer), fit }];
     });
     const commands = results.flatMap(({ id, fit }): NodeCommand[] =>
       Object.keys(fit.values).length
         ? propCommands(id, fit.values as Record<string, AnyValue>)
         : [],
     );
-    const text = pasteReport(results);
+    const text = pasteReport(results, sized ? calledIn(look) : undefined);
     if (!commands.length)
       return notify(
         results.some(({ fit }) => fit.fits.length)

@@ -63,10 +63,49 @@ test("one child says it for itself, and only across", async ({
   await expect(status(page)).toContainText("Wrap it in a Stack with Shift+A");
   await studio.selectLayer(0);
   await page.keyboard.press("Alt+h");
-  await expect(status(page)).toContainText("The outermost layer");
+  await expect(status(page)).toContainText(
+    "Stack is the outermost layer. Put something around it with Shift+A",
+  );
   await studio.saved(
     source.replace("<Text>Beta", '<Text alignSelf="end">Beta'),
   );
+});
+
+test("what gets narrower offers the full width", async ({ studio, page }) => {
+  await studio.selectLayer(0);
+  await page.keyboard.press("Alt+h");
+  await expect(status(page)).toContainText("outermost layer");
+  await studio.selectLayer(5);
+  await page.keyboard.press("Alt+h");
+  await expect
+    .poll(() => studio.read())
+    .toMatch(/<Box[^>]* alignSelf="center"/);
+  await expect(status(page)).toContainText(
+    "Box is only as wide as what is in it now.",
+  );
+  await page.screenshot({ path: "/tmp/ad37-fill.png" });
+  await page.getByRole("button", { name: "Fill", exact: true }).click();
+  await expect.poll(() => studio.read()).toMatch(/<Box[^>]* width="fill"/);
+  expect((await studio.box(studio.node(5))).width).toBeGreaterThan(300);
+  await page.keyboard.press("Control+z");
+  await page.keyboard.press("Control+z");
+  await studio.saved(source);
+});
+
+test("a message goes once the next action has worked", async ({
+  studio,
+  page,
+}) => {
+  await studio.selectLayer(0);
+  await page.keyboard.press("Alt+h");
+  await expect(status(page)).toContainText("outermost layer");
+  await studio.selectLayer(3);
+  await page.keyboard.press("Alt+s");
+  await studio.saved(
+    source.replace("<Text>Beta", '<Text alignSelf="end">Beta'),
+  );
+  // Sooner than it would go by itself.
+  await expect(status(page)).toHaveText("", { timeout: 1000 });
 });
 
 test("a container without room says that nothing moves", async ({

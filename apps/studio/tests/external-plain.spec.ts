@@ -78,3 +78,54 @@ test("what Studio adds is plain HTML", async ({ app, studio }) => {
     expect(app.read(`src/screens/${file}.tsx`)).not.toContain("@lesomnus");
   rmSync(join(app.root, "src/screens/orders.tsx"));
 });
+
+test("the align keys work with plain CSS", async ({ app, studio }) => {
+  const { page } = studio;
+  await open(studio, "welcome");
+  const file = "src/screens/welcome.tsx";
+  const before = app.read(file);
+  const status = page.locator("p[role=status]");
+  const row = (text: string) =>
+    studio.layers().filter({ hasText: text }).first();
+  const undone = async () => {
+    await page.keyboard.press("ControlOrMeta+z");
+    await expect.poll(() => app.read(file)).toBe(before);
+  };
+  // One of them is aligned by itself.
+  await row("Everything in the shop").click();
+  await page.keyboard.press("Alt+h");
+  await expect
+    .poll(() => app.read(file))
+    .toContain('<p style={{ textAlign: "center" }}>');
+  await expect(status).toHaveText("Text align of p is center now.");
+  await undone();
+
+  // One that shares its line cannot, and what the message says works.
+  await row("Help").click();
+  await page.keyboard.press("Alt+h");
+  await expect(status).toHaveText(
+    "a is on a line with others in main. Select all 6 layers in main to align them together.",
+  );
+  await page.keyboard.press("ControlOrMeta+a");
+  await page.keyboard.press("Alt+h");
+  await expect
+    .poll(() => app.read(file).replace(/\s+/g, " "))
+    .toMatch(
+      /<main style=\{\{ display: "flex", flexDirection: "column", alignItems: "center",? \}\}/,
+    );
+  await expect(status).toContainText(
+    "main is a flex column now, with align items center.",
+  );
+  await page.screenshot({ path: "/tmp/ad37-plain.png" });
+  // All of it was one step.
+  await undone();
+
+  // Something around it is no dead end either.
+  await row("Everything in the shop").click();
+  await page.keyboard.press("Shift+a");
+  await expect.poll(() => app.read(file)).toMatch(/<div>\s*<p>/);
+  await row("Everything in the shop").click();
+  await page.keyboard.press("Alt+d");
+  await expect.poll(() => app.read(file)).toContain('textAlign: "end"');
+  await expect(status).not.toContainText("Shift+A");
+});
