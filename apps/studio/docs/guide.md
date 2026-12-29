@@ -419,7 +419,7 @@ While the keyboard is on a control in Properties, shortcuts do not change or sel
 | `P`            | Preview the running screen                             |
 | `Ctrl+E`       | Switch between Design and Preview, also inside the app |
 | `T`            | Insert a text and type                                 |
-| `F`            | Draw a Stack, or a div with a column without Nox       |
+| `F`            | Draw a Stack, or a div without Nox                     |
 | `R`            | Draw a Box, or a div without Nox                       |
 | `/`            | Insert a component                                     |
 | `Ctrl+/`       | Find any command, component or screen                  |
