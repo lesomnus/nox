@@ -215,7 +215,10 @@ test.describe("words of several paragraphs", () => {
   );
   test.use({ source });
   const flat = (text: string) =>
-    text.replace(/\s+/g, " ").replace(/> | </g, (at) => at.trim());
+    text
+      .replaceAll('{" "}', " ")
+      .replace(/\s+/g, " ")
+      .replace(/> | </g, (at) => at.trim());
 
   test("the last of two elements goes past the end of the text", async ({
     studio,
@@ -239,10 +242,10 @@ test.describe("words of several paragraphs", () => {
   });
 
   for (const [name, words, part, said] of [
-    ["among the words", "Alpha", 0.02, `<p>${link}Alpha <i>it</i>`],
-    ["at the end of the words", "Alpha", 1, `gamma${link}</p>`],
-    ["in front of plain words", "Plain", 0.02, `<p>${link}Plain words</p>`],
-    ["after plain words", "Plain", 1, `<p>Plain words${link}</p>`],
+    ["among the words", "Alpha", 0.02, `<p>${link} Alpha <i>it</i>`],
+    ["at the end of the words", "Alpha", 1, `gamma ${link}</p>`],
+    ["in front of plain words", "Plain", 0.02, `<p>${link} Plain words</p>`],
+    ["after plain words", "Plain", 1, `<p>Plain words ${link}</p>`],
   ] as const)
     test(`a link is dragged into another paragraph, ${name}`, async ({
       studio,
@@ -263,4 +266,51 @@ test.describe("words of several paragraphs", () => {
       await expect.poll(() => flat(studio.read())).toContain(flat(said));
       expect(flat(studio.read())).toMatch(/<p>One two\.<\/p>/);
     });
+});
+
+test.describe("a text becomes a link", () => {
+  const source = said("<p>See the docs now</p>");
+  test.use({ source });
+  const flat = (text: string) =>
+    text
+      .replaceAll('{" "}', " ")
+      .replace(/\s+/g, " ")
+      .replace(/(<p>) | (?=<\/p>)/g, "$1");
+
+  test("as a whole, in one step", async ({ studio, page }) => {
+    await studio.layers().filter({ hasText: "See the" }).click({
+      button: "right",
+    });
+    await page.getByRole("menuitem", { name: "Make it a link" }).click();
+    await expect
+      .poll(() => flat(studio.read()))
+      .toContain('<p><a href="#">See the docs now</a></p>');
+    await expect(studio.layers().filter({ hasText: /^a/ })).toHaveAttribute(
+      "aria-selected",
+      "true",
+    );
+    await page.keyboard.press("Control+z");
+    await studio.saved(source);
+  });
+
+  test("in the part that is selected, with what was typed before", async ({
+    studio,
+    page,
+  }) => {
+    await studio.layers().filter({ hasText: "See the" }).click();
+    await page.locator(".viewport").focus();
+    await page.keyboard.press("Enter");
+    const editor = page.locator("textarea.text-editor");
+    await editor.fill("Read the docs now");
+    await editor.evaluate((e: HTMLTextAreaElement) =>
+      e.setSelectionRange(9, 13),
+    );
+    await studio.button("Make it a link").click();
+    await expect
+      .poll(() => flat(studio.read()))
+      .toContain('<p>Read the <a href="#">docs</a> now</p>');
+    await expect(editor).toHaveCount(0);
+    await page.keyboard.press("Control+z");
+    await studio.saved(source);
+  });
 });

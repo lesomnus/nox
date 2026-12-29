@@ -62,7 +62,7 @@ import { useOthers } from "../state/others";
 import { useMarks } from "../state/marks";
 import type { NodeCommand } from "../../../../tooling/catalog";
 import { selectParent, toggleShown } from "../state/actions";
-import { moveCommands } from "../state/arrange";
+import { moveCommands, withSpaces } from "../state/arrange";
 import { fits } from "../state/nesting";
 import { emptySlots } from "../state/slots";
 import { componentNamed } from "../state/component";
@@ -267,7 +267,7 @@ export function Layers() {
   const commands: NodeCommand[] = !drag
     ? []
     : nest
-      ? moveCommands(layers, drag.ids, nest)
+      ? withSpaces(layers, moveCommands(layers, drag.ids, nest))
       : destination !== undefined
         ? [{ type: "move", id: drag.id, to: rows[destination].id }]
         : [];
