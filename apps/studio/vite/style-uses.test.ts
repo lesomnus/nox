@@ -1,9 +1,9 @@
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { dirname, join } from "node:path";
+import { dirname, join, resolve } from "node:path";
 import { afterEach, beforeEach, expect, it } from "vitest";
 import { noProject } from "../../../tooling/catalog";
-import { styleUses } from "./style-uses";
+import { ClassIndex, indexOf, styleUses } from "./style-uses";
 
 let root: string;
 const write = (path: string, text: string) => {
@@ -110,4 +110,64 @@ it("says that a file was too large to read", async () => {
   write("src/page.css", ".promo {}");
   write("src/a.ts", `"${"x".repeat(1_000_001)}"`);
   expect((await usesOf("src/page.css")).partial).toBe(true);
+});
+
+it("compiles only what can have the class, and only again after a change", async () => {
+  const page = `<i className="promo" />`;
+  write("src/page.css", ".promo-lg { gap: 1px }\n.promo { gap: 1px }");
+  write("src/a.tsx", page);
+  write("src/late.tsx", `<i className={\`promo-${"$"}{size}\`} />`);
+  // They are about something else with that name.
+  write("src/names.ts", "export const promo = 1;\n// promo\nuse(promo);");
+  write("src/a.test.tsx", page);
+  write("src/__tests__/b.tsx", page);
+  write("src/size.ts", `export const size = "lg";`);
+  // A class without a quote next to it.
+  write("src/long.tsx", `<i className="a\n  promo\n  b" />`);
+  write("src/keys.tsx", `<i className={clsx({\n  promo: on,\n})} />`);
+  const count = async () =>
+    Object.fromEntries(
+      ((await usesOf("src/page.css")).classes.promo ?? []).map((u) => [
+        u.path,
+        u.count,
+      ]),
+    );
+  const all = { "src/a.tsx": 1, "src/long.tsx": 1, "src/keys.tsx": 1 };
+  expect(await count()).toEqual(all);
+  const index = indexOf(root);
+  expect(index.compiled).toBe(4);
+  // A file that is only a moment old counts as new.
+  await new Promise((resolve) => setTimeout(resolve, 80));
+  await count();
+  const { compiled } = index;
+  expect(await count()).toEqual(all);
+  expect(index.compiled).toBe(compiled);
+
+  write("src/a.tsx", `<p>${page}${page}</p>`);
+  write("src/new/c.tsx", page);
+  rmSync(join(root, "src/keys.tsx"));
+  expect(await count()).toEqual({
+    "src/a.tsx": 2,
+    "src/long.tsx": 1,
+    "src/new/c.tsx": 1,
+  });
+});
+
+it("reads a large app once", async () => {
+  const index = new ClassIndex(resolve("."));
+  const names = async () => {
+    const { user, system } = process.cpuUsage();
+    const { found } = await index.names("apps/studio/src/x.css", ["page"]);
+    const now = process.cpuUsage();
+    return { found, ms: (now.user + now.system - user - system) / 1000 };
+  };
+  const first = await names();
+  expect(first.found.length).toBeGreaterThan(20);
+  const { compiled } = index;
+  const again = await names();
+  expect(index.compiled - compiled).toBeLessThan(5);
+  expect(again.found.length).toBe(first.found.length);
+  // What it takes of a processor, which other work on the machine does not change much.
+  expect(again.ms).toBeLessThan(400);
+  expect(again.ms).toBeLessThan(first.ms / 3);
 });

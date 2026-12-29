@@ -28,8 +28,8 @@ import {
   isToken,
   measure,
   nearestToken,
-  previewProps,
   toPixels,
+  typeProps,
   tokensOf,
 } from "../canvas/preview";
 import { showCode } from "../code/reveal";
@@ -755,8 +755,7 @@ export const NumberField = memo(function NumberField({
     start(text);
     explain("");
     const next = parse(text);
-    if (next === undefined) clearPreview();
-    else previewProps(layer.id, { [name]: next });
+    typeProps(layer.id, next === undefined ? undefined : { [name]: next });
   };
   /**
    * Save what was typed. A value that is refused goes away together with the focus. Tells whether
