@@ -9,6 +9,7 @@ export * from "./hooks/use-range-selection";
 export * from "./hooks/use-value-motion";
 export * from "./effects/shake/use-shake";
 export * from "./effects/shake/shake-presets";
+export * from "./components/alert/alert";
 export * from "./components/avatar/avatar";
 export * from "./components/badge/badge";
 export * from "./components/action-error/action-error";
