@@ -58,9 +58,11 @@ test("a layer that cannot take a property keeps out of it", async ({
   await studio.selectLayer(5);
   await page.keyboard.press("Control+Alt+v");
   await studio.saved(
-    source.replace("<Box padding={16}>", "<Box width={400} padding={20}>"),
+    source.replace("<Box padding={16}>", "<Box padding={20}>"),
   );
-  await expect(status(page)).toHaveText("Pasted 2 properties; Box has no gap.");
+  await expect(status(page)).toHaveText(
+    "Pasted 1 property; Box has no gap; width stays as it is.",
+  );
 });
 
 test("the menu of a layer has both", async ({ studio, page }) => {
@@ -73,6 +75,40 @@ test("the menu of a layer has both", async ({ studio, page }) => {
   await page.screenshot({ path: "/tmp/ad37-paste.png" });
   await page.getByRole("menuitem", { name: "Paste properties" }).click();
   await studio.saved(source.replace("<Text>Delta", '<Text size="sm">Delta'));
+});
+
+test.describe("a size", () => {
+  const sized = board(line("Alpha", ' size="sm" width={120}') + line("Beta"));
+  test.use({ source: sized });
+  test("comes along only where somebody asks for it", async ({
+    studio,
+    page,
+  }) => {
+    await studio.selectLayer(2);
+    await page.keyboard.press("Control+Alt+c");
+    await expect(status(page)).toContainText("Copied 2 properties");
+    await studio.selectLayer(3);
+    await page.keyboard.press("Control+Alt+v");
+    await studio.saved(sized.replace("<Text>Beta", '<Text size="sm">Beta'));
+    await expect(status(page)).toHaveText(
+      "Pasted 1 property; width stays as it is.",
+    );
+    // Something else has another size, so the menu does not have it there.
+    const item = page.getByRole("menuitem", {
+      name: "Paste properties with size",
+    });
+    await studio.selectLayer(4);
+    await studio.click(studio.node(4), { button: "right" });
+    await expect(
+      page.getByRole("menuitem", { name: "Paste properties" }),
+    ).toBeVisible();
+    await expect(item).toHaveCount(0);
+    await page.keyboard.press("Escape");
+    await studio.selectLayer(3);
+    await studio.click(studio.node(3), { button: "right" });
+    await item.click();
+    await expect.poll(() => studio.read()).toMatch(/width=\{120\}>\s*Beta/);
+  });
 });
 
 test("a field with the keyboard keeps these keys", async ({ studio, page }) => {
@@ -95,7 +131,7 @@ test("properties go to another screen", async ({ studio, page }) => {
   const second = `export default function Second() {
   return (
     <main className="page">
-      <p style={{ gap: 2 }}>Other screen</p>
+      <p style={{ display: "flex", gap: 2 }}>Other screen</p>
     </main>
   );
 }
