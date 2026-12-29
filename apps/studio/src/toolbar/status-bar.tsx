@@ -219,12 +219,25 @@ function MissedNotice({ missed }: { missed: Missed }) {
   );
 }
 
-/** A rejected edit needs attention, so it stays until dismissed. */
+/** A rejected edit needs attention, so it stays until dismissed. That undo did nothing does not. */
 export function ErrorNotice() {
   const missed = useStudio((s) => s.edit.missed);
   const notice = useStudio((s) => s.notice);
   const refused = useStudio((s) => s.edit.conflict ?? s.edit.error);
   const lost = useStudio((s) => s.edit.refused);
+  // Undo that did nothing leaves nothing to do, unless it offers something.
+  const passes =
+    !missed &&
+    !!refused?.code.startsWith("history_") &&
+    !refused.anyway &&
+    !refused.changed &&
+    !refused.overwrites &&
+    !lost.length;
+  useEffect(() => {
+    if (!passes) return;
+    const timer = setTimeout(dismiss, 8000);
+    return () => clearTimeout(timer);
+  }, [passes, refused]);
   const text =
     refused?.message ?? (notice?.tone === "error" ? notice.text : undefined);
   if (missed) return <MissedNotice missed={missed} />;

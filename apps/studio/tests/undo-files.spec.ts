@@ -112,6 +112,8 @@ test("undo stops at a save from outside and says so", async ({
     ".screen-second.tsx was saved outside Studio since",
   );
   await expect(notice.getByRole("button")).toHaveCount(1);
+  // It has nothing to offer, so nobody has to put it away. History still says it.
+  await expect(notice).toHaveCount(0, { timeout: 15_000 });
   expect(second.read()).toBe(formatted);
   expect(studio.read()).toBe(at(430));
   // A later step is there again, and the notice is over.
