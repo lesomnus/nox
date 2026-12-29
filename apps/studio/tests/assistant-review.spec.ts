@@ -254,7 +254,9 @@ test.describe("a tall screen", () => {
   }) => {
     const { dock, draft } = parts(page);
     // Longer than the agent takes to change something.
-    await page.route(/\/frame\/capture/, async (route) => {
+    let slowed = false;
+    await page.route(/\/frame[^/]*\/capture\./, async (route) => {
+      slowed = true;
       await new Promise((resolve) => setTimeout(resolve, 3000));
       await route.continue();
     });
@@ -274,6 +276,7 @@ test.describe("a tall screen", () => {
     const height = async (name: string) =>
       Number(await picture(name).getAttribute("height"));
     expect(await height("before")).toBeGreaterThan(await height("after"));
+    expect(slowed).toBe(true);
   });
 
   test("a picture that was not ready is taken below the draft", async ({
@@ -283,7 +286,7 @@ test.describe("a tall screen", () => {
     const { dock, draft, art } = parts(page);
     let go = () => {};
     const held = new Promise<void>((resolve) => (go = resolve));
-    await page.route(/\/frame\/capture/, async (route) => {
+    await page.route(/\/frame[^/]*\/capture\./, async (route) => {
       await held;
       await route.continue();
     });
