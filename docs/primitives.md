@@ -115,25 +115,25 @@ The model of the layout:
 The usual ones. The [component index](components.md) has all of them, and
 [what Nox does not have](components.md#what-nox-does-not-have).
 
-| Part of a page                                      | Use                                                                               |
-| --------------------------------------------------- | --------------------------------------------------------------------------------- |
-| A button                                            | `Button` with `variant` `default`, `solid`, `outline` or `toolbar`                |
-| Commands behind a "more" button                     | `ActionMenu`                                                                      |
-| A labelled input, textarea or select                | [`FormField`](form.md) around the native element                                  |
-| A menu to choose a value                            | `ValueMenu`. A native `select` in FormField if a form sends the value             |
-| On and off                                          | [`Switch`](switch.md) applies at once, `Checkbox` belongs to a form               |
-| A question before a deletion                        | [`Dialog`](dialog.md), or `ConfirmButton` for something small                     |
-| A panel from the side                               | [`Drawer`](drawer.md) with a `Card fill`                                          |
-| A card with a title bar, a close button or a footer | [`Card`](card.md). Not for pictures or plain surfaces                             |
-| Titled sections, one below the other                | [`SectionLayout`, `SectionGroup`, `Section`, `SectionHeading`](section-layout.md) |
-| Records in columns                                  | `ResourceTable` in [an app layout](app-layout.md), or [`Table`](table.md)         |
-| Label and value pairs                               | `DescriptionList`                                                                 |
-| A person                                            | `Avatar`                                                                          |
-| Dates                                               | `DateTime`, `RelativeTime`                                                        |
-| Tabs, or one of a few                               | [`Tabs`](tabs.md), `SegmentedControl`                                             |
-| A part that scrolls                                 | [`ScrollArea`](scroll-area.md)                                                    |
-| Loading                                             | [`Skeleton`](skeleton.md), [`Progress`](progress.md)                              |
-| A failed action                                     | [`ActionError`](handler-failures.md)                                              |
+| Part of a page                                      | Use                                                                                |
+| --------------------------------------------------- | ---------------------------------------------------------------------------------- |
+| A button                                            | `Button` with `variant` `default`, `solid`, `outline` or `toolbar`                 |
+| Commands behind a "more" button                     | `ActionMenu`                                                                       |
+| A labelled input, textarea or select                | [`FormField`](form.md) around the native element                                   |
+| A menu to choose a value                            | `ValueMenu`. A native `select` in FormField if a form sends the value              |
+| On and off                                          | [`Switch`](switch.md), also in a form. `Checkbox` for consent, or several of a few |
+| A question before a deletion                        | [`Dialog`](dialog.md), or `ConfirmButton` for something small                      |
+| A panel from the side                               | [`Drawer`](drawer.md) with a `Card fill`                                           |
+| A card with a title bar, a close button or a footer | [`Card`](card.md). Not for pictures or plain surfaces                              |
+| Titled sections, one below the other                | [`SectionLayout`, `SectionGroup`, `Section`, `SectionHeading`](section-layout.md)  |
+| Records in columns                                  | `ResourceTable` in [an app layout](app-layout.md), or [`Table`](table.md)          |
+| Label and value pairs                               | `DescriptionList`                                                                  |
+| A person                                            | `Avatar`                                                                           |
+| Dates                                               | `DateTime`, `RelativeTime`                                                         |
+| Tabs, or one of a few                               | [`Tabs`](tabs.md), `SegmentedControl`                                              |
+| A part that scrolls                                 | [`ScrollArea`](scroll-area.md)                                                     |
+| Loading                                             | [`Skeleton`](skeleton.md), [`Progress`](progress.md)                               |
+| A failed action                                     | [`ActionError`](handler-failures.md)                                               |
 
 How those without an example in their guide are used:
 
@@ -306,14 +306,21 @@ export default function FiguresPage() {
 
 ### A list page
 
-A toolbar that wraps, rows, and an empty state. For records in columns use
-ResourceTable instead, which has an empty state of its own.
+A toolbar that wraps, rows that open a record, and an empty state. PanelItemAnchor
+makes a whole row a link. Rows that open nothing are a Stack with
+`role="listitem"`. Do not put a button or a second link into a row that is a link.
+
+ResourceTable shows records in columns, with an empty state of its own. On a narrow
+screen it scrolls sideways, so use rows like these if a phone has to show
+everything. A Grid in the row, with `below`, gives columns that stack.
 
 ```tsx
 import {
   Avatar,
+  Box,
   Button,
   FormField,
+  PanelItemAnchor,
   Stack,
   Text,
   ValueMenu,
@@ -361,26 +368,30 @@ export default function PeoplePage() {
         </FormField>
       </Stack>
       {shown.length > 0 ? (
-        <Stack role="list" aria-label="People" gap="md">
+        <Stack role="list" aria-label="People" gap="xs">
           {shown.map((person) => (
-            <Stack
-              key={person.email}
-              role="listitem"
-              direction="row"
-              align="center"
-              gap="md"
-            >
-              <Avatar name={person.name} size={40} aria-hidden />
-              <Stack width="fill">
-                <Text weight="semibold" truncate title={person.name}>
-                  {person.name}
-                </Text>
-                <Text variant="caption" truncate title={person.email}>
-                  {person.email}
-                </Text>
-              </Stack>
-              <Text variant="muted">{person.state}</Text>
-            </Stack>
+            <Box key={person.email} role="listitem">
+              <PanelItemAnchor href={`#/people/${person.email}`}>
+                <Stack
+                  direction="row"
+                  align="center"
+                  gap="md"
+                  width="fill"
+                  paddingY="xs"
+                >
+                  <Avatar name={person.name} size={40} aria-hidden />
+                  <Stack width="fill">
+                    <Text weight="semibold" truncate title={person.name}>
+                      {person.name}
+                    </Text>
+                    <Text variant="caption" truncate title={person.email}>
+                      {person.email}
+                    </Text>
+                  </Stack>
+                  <Text variant="muted">{person.state}</Text>
+                </Stack>
+              </PanelItemAnchor>
+            </Box>
           ))}
         </Stack>
       ) : (
@@ -406,7 +417,8 @@ export default function PeoplePage() {
 ### A form page
 
 Two columns that stack, a hint and an error, and actions that stay in sight.
-FormField has no prop for a hint: put a Text below it and connect it. The label of
+FormField has no prop for a hint: put a Text below it and connect it. The look of a
+control does not change with `aria-invalid`, so the message has to say it. The label of
 a field starts 10px from the edge of the control, which is
 `--ui-form-control-radius`. Text beside it uses the same. `label` of Switch is only
 for screen readers, so show the text as well.
@@ -497,6 +509,10 @@ export default function ContactPage() {
   );
 }
 ```
+
+The bar at the bottom can cover a field that gets the focus. If the form is longer
+than a screen, give its controls `style={{ scrollMarginBlock: 72 }}`. To ask before
+a deletion, see [Confirm a deletion](dialog.md#confirm-a-deletion).
 
 ### A detail page with a sidebar
 
@@ -627,6 +643,9 @@ export default function ClipPage({ src }: { src: string }) {
 }
 ```
 
+- **Facts in columns that stack.** `columns` of DescriptionList stays the same at
+  every width. For two columns that become one, set the tracks yourself:
+  `style={{ gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, max(240px, 40%)), 1fr))" }}`.
 - **Scrolling.** The page scrolls by itself. For a part of it, give a Stack a
   `height` and put a [ScrollArea](scroll-area.md) into it. A `height` in the
   `style` of the ScrollArea has no effect inside a Stack. Its handle is 8px outside
@@ -1398,6 +1417,34 @@ The rules, and what each prevents:
    `lines`, or space to wrap. Try a 60-letter name.
 7. **Set `padding`, not `paddingX` and `paddingY`, where they are equal.** Otherwise
    the `padding` of a page has no effect, because an axis overrides it.
+
+### Form actions
+
+```tsx
+import { Button, Stack, type StackProps } from "@lesomnus/nox";
+
+export type FormActionsProps = Omit<StackProps, "children"> & {
+  changed: boolean;
+  onCancel: () => void;
+};
+
+/** Put it inside the form: Save submits it. */
+export function FormActions({ changed, onCancel, ...props }: FormActionsProps) {
+  return (
+    <Stack direction="row" justify="end" gap="sm" {...props}>
+      <Button type="button" onClick={onCancel}>
+        Cancel
+      </Button>
+      <Button type="submit" variant="solid" disabled={!changed}>
+        Save
+      </Button>
+    </Stack>
+  );
+}
+```
+
+A bar that stays at the bottom belongs to the page, as in
+[A form page](#a-form-page), and not to this component.
 
 ### A wrapper: page header
 

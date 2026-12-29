@@ -2,6 +2,7 @@
 
 `label` is the accessible name and is not visible. Show the text beside the
 switch as well. The app owns the value.
+Switch is a button and adds nothing to `FormData`.
 
 ```tsx
 <Stack direction="row" align="center" gap="md">

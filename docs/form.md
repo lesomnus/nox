@@ -33,7 +33,8 @@ child is labelled without further props. Use `htmlFor` with the control's `id`
 when there is more than one child; composed controls such as `ValueMenu` retain
 their own accessible label, and the visible label is then plain text.
 `FormField.required` adds a star next to the label. Apply `required` to a
-native input to enable its validation.
+native input to enable its validation. `FormField.dirty` gives the control the
+border of a changed value.
 
 Use `as="fieldset"` to group fields inside an existing form, including a native
 `disabled` group. Native form attributes, event handlers and refs are forwarded.

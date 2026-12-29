@@ -77,8 +77,8 @@ To arrange the parts of a navigation panel yourself: `NavigationPanelRoot`
 | ------------------------------------------------ | ------------------------------------------------------------ | ---------------------------------------- |
 | A labelled input, textarea or select             | `FormField` around the native element                        | [Form](form.md)                          |
 | A form with fields in one or more columns        | `Form`                                                       | [Form](form.md)                          |
-| On and off, applied at once                      | `Switch`                                                     | [Switch](switch.md)                      |
-| Yes and no in a form, several of a few           | `Checkbox`                                                   | [Record details](resource-components.md) |
+| On and off, one setting                          | `Switch`                                                     | [Switch](switch.md)                      |
+| Consent in a form, several of a few              | `Checkbox`                                                   | [Record details](resource-components.md) |
 | One of a few, all visible                        | `Radio`, or `SegmentedControl` for two to five short options | [README](../README.md)                   |
 | One of several from a menu                       | `ValueMenu`. Its options are `{ value, label }`              | [Menus](menu-surface.md)                 |
 | The same with an icon or text in front           | `PrefixValueMenu`. `IconValueMenu` is its old name           | [Menus](menu-surface.md)                 |
@@ -197,3 +197,5 @@ Compose these inline from primitives, and say so in your answer.
 | Accordion                                | `RevealPanel` with a Button                                                     |
 | File upload, number field, time field    | `FormField` with a native `input`                                               |
 | Charts                                   | None, except `ActivityHeatmap`                                                  |
+| A date without a time                    | A native `<time>` with a text that you format                                   |
+| Menu icon, icon-only round button        | `Button` with a word, or your own SVG and `aria-label`                          |

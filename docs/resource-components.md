@@ -30,7 +30,7 @@ containers while keeping the original text origin and baseline.
 
 ## Dates and information fields
 
-`DateTime` accepts a `Date`, epoch milliseconds, or a date string. It displays the
+`DateTime` always shows a time, and hides the offset with `showOffset={false}`. It accepts a `Date`, epoch milliseconds, or a date string. It displays the
 viewer's local calendar time and numeric UTC offset for that instant, including
 daylight-saving changes. Separators are muted. A native `time` element retains
 the UTC instant in `datetime`; absent or invalid values use `empty`.
@@ -45,6 +45,7 @@ typography. Each row has `label`, `value`, optional `description` and optional
 stable `id`. Values can contain controls, dates, identifiers or arbitrary React
 content. Missing values use `empty`; numeric zero remains visible. `columns` is
 1, 2, 3 or a list of weights, and stays the same when the view is narrow.
+See [facts that stack](primitives.md#a-detail-page-with-a-sidebar) for one column on a phone.
 
 `EditableValue` aligns its text with a plain value without adding layout space
 for its padded hit area. Its own styles extend that padding around the text,
