@@ -12,7 +12,7 @@ use serde::{Deserialize, Deserializer, Serialize, de::Error};
 pub use nox_studio_engine::{
     Action, Allow, ByteRange, Capability, ChangeSummary, CodeAction, Command, EditCommand, Edited,
     Extraction, Layer, LayerScope, Load, Merge, Model, NodeRemap, Outline, Property, RangeHandle,
-    RangeKind, Reach, Scope, Target as ScopeTarget, Value as Scalar, is_sheet, package_of,
+    RangeKind, Reach, Scope, Shown, Target as ScopeTarget, Value as Scalar, is_sheet, package_of,
 };
 
 use crate::error::{Code, Failure, Outcome};

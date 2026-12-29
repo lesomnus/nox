@@ -12,7 +12,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
 use crate::checks::{Checked, Types};
-use crate::documents::{Change, SOURCE_LIMIT, check_size, document_id};
+use crate::documents::{Change, SOURCE_LIMIT, check_size, document_id, in_json};
 use crate::engine_api::{
     Action, Allow, ChangeSummary, CodeAction, EditCommand, Edited, Scope, ScopeTarget, guarded,
     is_sheet, leaves,
@@ -1060,7 +1060,7 @@ impl Core {
             let others = task.changed().filter(|(id, _)| !known(id));
             let beside = self.beside(document, others.chain(made))?;
             let engine = beside.as_ref().unwrap_or(&self.engine);
-            let edited =
+            let mut edited =
                 guarded(|| engine.edit(start, path, &scope, commands))?.map_err(|failed| {
                     let index = indices.get(failed.index).copied().unwrap_or(indices[0]);
                     let reason = failed.error.code;
@@ -1077,7 +1077,15 @@ impl Core {
                     )
                 })?;
             check_size(edited.source.len())?;
-            let model = self.model_beside(beside.as_ref(), &edited.source, path)?;
+            let model = match (edited.shown.take(), &beside) {
+                (Some(shown), Some(_)) => in_json(&shown.model)?,
+                (shown, _) => {
+                    if let Some(shown) = shown {
+                        self.know(&edited.source, path, shown);
+                    }
+                    self.model_beside(beside.as_ref(), &edited.source, path)?
+                }
+            };
             let total = if start == draft.base {
                 Some(edited.summary.clone())
             } else {
@@ -1102,8 +1110,23 @@ impl Core {
                 made.or_else(|| Some(task.drafts.get(id)?.source.as_str()))
             };
             let first = grouped.get(document.as_str()).map_or(0, |(i, _)| i[0]);
-            self.expect_no_circle(document, (before, &edited.source), *code, &own)
-                .map_err(|f| at(f, first))?;
+            // A value puts nothing into anything.
+            let adds = |c: &EditCommand| match c {
+                EditCommand::Code(_) => true,
+                EditCommand::Design(c) => !leaves(&c.action).iter().all(|a| {
+                    matches!(
+                        a,
+                        Action::Set { .. } | Action::Unset { .. } | Action::Class { .. }
+                    )
+                }),
+            };
+            if grouped
+                .get(document.as_str())
+                .is_some_and(|(_, c)| c.iter().any(adds))
+            {
+                self.expect_no_circle(document, (before, &edited.source), *code, &own)
+                    .map_err(|f| at(f, first))?;
+            }
         }
 
         let made = |(document, _, edited, ..): &(String, _, Edited, _, _, _)| {

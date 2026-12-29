@@ -19,17 +19,18 @@ mod wiring;
 pub use error::{BatchError, CodeError};
 pub use model::{
     Allow, ByteRange, ChangeKind, ChangeSummary, CodeAction, CodeCommand, EditCommand, Edited,
-    ImportRef, Outline, RangeHandle, RangeKind, Scope, Symbol, SymbolChange, SymbolKind, Target,
-    Turn,
+    ImportRef, Outline, RangeHandle, RangeKind, Scope, Shown, Symbol, SymbolChange, SymbolKind,
+    Target, Turn,
 };
 pub use outline::outline;
 pub use restore::{Extraction, Merge};
 
 use std::collections::HashMap;
+use std::rc::Rc;
 
 use crate::Engine;
 use crate::catalog::nearest;
-use crate::document::{Tracker, revision};
+use crate::document::{Document, Tracker, revision};
 use crate::edit::{Change, Edited as Step};
 use crate::error::EditError;
 use crate::model::{Action, Command, NodeRemap};
@@ -124,6 +125,7 @@ impl Engine {
             return Ok(Edited {
                 summary: sheet::summarize(source, code, file, bytes),
                 nodes,
+                shown: None,
                 source: code.clone(),
             });
         }
@@ -153,6 +155,7 @@ impl Engine {
         Ok(Edited {
             summary: sheet::summarize(source, &output, file, bytes),
             nodes,
+            shown: None,
             source: output,
         })
     }
@@ -299,6 +302,8 @@ struct Batch<'a> {
     original_syntax: Syntax,
     revision: String,
     source: String,
+    /// What the engine reads in `source`, which takes the most time of all.
+    document: Rc<Document<'a>>,
     syntax: Syntax,
     scope: &'a Scope,
     file: &'a str,
@@ -329,24 +334,26 @@ impl<'a> Batch<'a> {
         engine: &'a Engine,
     ) -> Result<Self, CodeError> {
         let syntax = || read(source).ok_or(EditError::Syntax);
-        let document = engine.document(source, file);
+        let document = Rc::new(engine.document(source, file));
+        let syntaxes = (syntax()?, syntax()?);
         Ok(Self {
             original: source,
-            original_syntax: syntax()?,
+            unknown: unknown_names(source, &syntaxes.0),
+            original_syntax: syntaxes.0,
             revision: document.model.revision.clone(),
             source: source.into(),
-            syntax: syntax()?,
+            syntax: syntaxes.1,
             scope,
             file,
             engine,
             tracker: Tracker::new(&document.model),
+            document,
             steps: Vec::new(),
             bytes: 0,
             dropped: Vec::new(),
             left: Vec::new(),
             made: None,
             unnamed: Vec::new(),
-            unknown: unknown_names(source, &syntax()?),
             own_import: false,
         })
     }
@@ -439,13 +446,13 @@ impl<'a> Batch<'a> {
             return commands.iter().try_for_each(|command| self.design(command));
         }
         let action = self.tracker.translate(&command.action)?;
-        let document = self.engine.document(self.source.as_str(), self.file);
-        let step = document.perform(&action)?;
-        if step.source == self.source {
+        let document = Rc::clone(&self.document);
+        let (step, next) = document.perform(&action)?;
+        let Some(next) = next else {
             // Two equal siblings can still have changed places.
             self.tracker.follow(document.remap(&step, &document));
             return Ok(());
-        }
+        };
         let syntax = read(&step.source).ok_or(CodeError::InvalidResult)?;
         let (mut before, mut after) = self.versions(&step.source, &syntax);
         before.vacant = document.vacant(&action);
@@ -473,10 +480,9 @@ impl<'a> Batch<'a> {
                 if document.beside(new) == module);
             is_new || module == catalog.module || catalog.project.has_module(self.file, module)
         })?;
-        let after = self.engine.document(step.source.as_str(), self.file);
-        self.tracker.follow(document.remap(&step, &after));
-        self.dropped.extend(document.dropped(&after));
-        self.left.extend(document.orphans(&action, &after));
+        self.tracker.follow(document.remap(&step, &next));
+        self.dropped.extend(document.dropped(&next));
+        self.left.extend(document.orphans(&action, &next));
         let difference = difference(&self.source, &step.source);
         self.bytes += match action {
             Action::Set { .. }
@@ -488,6 +494,7 @@ impl<'a> Batch<'a> {
         };
         self.steps.push(vec![difference]);
         self.source = step.source;
+        self.document = Rc::new(next);
         self.syntax = syntax;
         Ok(())
     }
@@ -498,11 +505,10 @@ impl<'a> Batch<'a> {
         let dropped = std::mem::take(&mut self.dropped).into_iter();
         let all = (left.map(|name| (name, true))).chain(dropped.map(|name| (name, false)));
         for (name, any) in all {
-            let document = self.engine.document(self.source.as_str(), self.file);
             let found = if any {
-                document.without_name(&name)
+                self.document.without_name(&name)
             } else {
-                document.without_import(&name)
+                self.document.without_import(&name)
             };
             let Some(source) = found else {
                 continue;
@@ -515,6 +521,7 @@ impl<'a> Batch<'a> {
             let difference = difference(&self.source, &source);
             self.bytes += difference.range.len() + difference.text.len();
             self.steps.push(vec![difference]);
+            self.document = Rc::new(self.engine.document(source.clone(), self.file));
             self.source = source;
             self.syntax = syntax;
         }
@@ -584,7 +591,7 @@ impl<'a> Batch<'a> {
             }
             self.made = new.items.into_iter().flat_map(|item| item.names).next();
         }
-        let document = self.engine.document(self.source.as_str(), self.file);
+        let document = Rc::clone(&self.document);
         let mut vacant = None;
         let touched = match action {
             CodeAction::InsertJsx { id, .. } if id == ROOT => {
@@ -647,7 +654,7 @@ impl<'a> Batch<'a> {
         verify::nesting(before.syntax, after.syntax)?;
         verify::permissions(before, after, self.scope, |module| self.is_own(module))?;
 
-        let document = self.engine.document(self.source.as_str(), self.file);
+        let document = Rc::clone(&self.document);
         let (step, next, syntax) = if style.is_some() {
             let (step, next) = document.arranged(step.touching(touched));
             let syntax = read(&step.source).ok_or(CodeError::InvalidResult)?;
@@ -663,7 +670,7 @@ impl<'a> Batch<'a> {
         self.expect_known_attributes((&document, &self.syntax), (&next, &syntax))?;
         let mut moved = document.remap(&step, &next);
         // Something else can now be where a replaced node was.
-        for (node, start) in nodes(self.engine, &self.source) {
+        for (node, start) in document.starts() {
             if changes.iter().any(|c| c.range.contains(start)) {
                 let replaced = moved.iter_mut().filter(|n: &&mut NodeRemap| n.from == node);
                 replaced.for_each(|n| n.to = None);
@@ -676,6 +683,7 @@ impl<'a> Batch<'a> {
         }
         self.steps.push(changes);
         self.source = step.source;
+        self.document = Rc::new(next);
         self.syntax = syntax;
         Ok(())
     }
@@ -762,8 +770,8 @@ impl<'a> Batch<'a> {
         let Action::Insert { id, .. } = self.tracker.translate(&action)? else {
             return Err(EditError::UnknownNode.into());
         };
-        nodes(self.engine, &self.source)
-            .into_iter()
+        self.document
+            .starts()
             .find(|(node, _)| *node == id)
             .map(|(_, start)| start)
             .ok_or(CodeError::Edit(EditError::UnknownNode))
@@ -821,8 +829,7 @@ impl<'a> Batch<'a> {
                 file.set_attribute(self.node(id)?, name, code)
             }
             CodeAction::InsertJsx { id, index, code } if id == ROOT => {
-                let document = self.engine.document(self.source.as_str(), self.file);
-                file.put_jsx(&document.root_place(*index)?.0, code)
+                file.put_jsx(&self.document.root_place(*index)?.0, code)
             }
             CodeAction::InsertJsx { id, index, code } => {
                 file.insert_jsx(self.node(id)?, *index, code)
@@ -888,6 +895,10 @@ impl<'a> Batch<'a> {
         Edited {
             summary: verify::summary(before, after, file, self.bytes),
             nodes: self.tracker.finish(),
+            shown: Some(Shown {
+                preview: self.document.preview(),
+                model: self.document.model.clone(),
+            }),
             source: self.source,
         }
     }

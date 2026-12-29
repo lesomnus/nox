@@ -46,7 +46,7 @@ pub use circle::Load;
 pub use code::{
     Allow, BatchError, ByteRange, ChangeKind, ChangeSummary, CodeAction, CodeCommand, CodeError,
     EditCommand, Edited, Extraction, ImportRef, Merge, Outline, RangeHandle, RangeKind, Scope,
-    Symbol, SymbolChange, SymbolKind, Target, Turn, edit_batch, edit_code, outline, ranges,
+    Shown, Symbol, SymbolChange, SymbolKind, Target, Turn, edit_batch, edit_code, outline, ranges,
     replace, summarize,
 };
 pub use css::Syntax;
@@ -142,7 +142,7 @@ impl Engine {
         // The same for anything that is imported, as other files have their own.
         let mut left: Vec<String> = Vec::new();
         for action in steps {
-            let (edited, after) = document.perform_with_next(&tracker.translate(action)?)?;
+            let (edited, after) = document.perform(&tracker.translate(action)?)?;
             let Some(after) = after else {
                 // Two equal siblings can still have changed places.
                 tracker.follow(document.remap(&edited, &document));

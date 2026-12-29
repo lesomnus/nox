@@ -1097,16 +1097,9 @@ impl<'a> Document<'a> {
         &self.parsed.elements[self.elements[layer]]
     }
 
-    /// Edits the source and lays out what changed, the way it was laid out before.
-    pub fn perform(&self, action: &Action) -> Result<Edited, EditError> {
-        self.perform_with_next(action).map(|(edited, _)| edited)
-    }
-
-    /// The same with the new document, if the source changed.
-    pub fn perform_with_next(
-        &self,
-        action: &Action,
-    ) -> Result<(Edited, Option<Document<'a>>), EditError> {
+    /// Edits the source and lays out what changed, the way it was laid out before. With the new
+    /// document, if the source changed.
+    pub fn perform(&self, action: &Action) -> Result<(Edited, Option<Document<'a>>), EditError> {
         let edited = self.edit(action)?;
         if edited.source == self.source {
             return Ok((edited, None));

@@ -84,7 +84,7 @@ impl Core {
             )
             .with(json!({ "document": id, "revision": working.revision })));
         }
-        let code = guarded(|| self.engine.preview(working.source, path))?;
+        let code = self.marked(working.source, path)?;
         let diagnostics = guarded(|| self.engine.diagnose(working.source, path))?;
         let beside = match working.task {
             Some((task, _)) => self.beside(id, self.tasks.get(task)?.changed())?,
@@ -103,7 +103,7 @@ impl Core {
             })),
             "ran": self.reports.ran.get(id).is_some_and(|r| r == working.revision),
             "source": working.source,
-            "code": code,
+            "code": &*code,
             "model": self.model_beside(beside.as_ref(), working.source, path)?,
             "diagnostics": diagnostics,
         }))

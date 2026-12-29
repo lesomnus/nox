@@ -10,7 +10,7 @@ use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
 
 use crate::disk::sync_directory;
-use crate::engine_api::{Engine, Model, guarded};
+use crate::engine_api::{Engine, Model, Shown, guarded};
 use crate::error::{Code, Failure, Outcome};
 use crate::history::FileChange;
 use crate::journal::{Entry, Record, Recovered, Recovery, staged_name};
@@ -61,19 +61,28 @@ const MODEL_LIMIT: usize = 8;
 
 /// The latest models, by revision and file.
 #[derive(Default)]
-pub struct Models(RefCell<VecDeque<(String, String, Arc<Model>)>>);
+pub struct Models(RefCell<VecDeque<Known>>);
+
+struct Known {
+    revision: String,
+    file: String,
+    model: Arc<Model>,
+    /// The code with the marks of the editor, if an edit gave it.
+    preview: Option<Arc<str>>,
+}
 
 impl Models {
-    fn find(&self, revision: &str, file: &str) -> Option<Arc<Model>> {
+    fn find<T>(&self, revision: &str, file: &str, get: impl Fn(&Known) -> T) -> Option<T> {
         let models = self.0.borrow();
         let mut known = models.iter();
-        let (_, _, model) = known.find(|(r, f, _)| r == revision && f == file)?;
-        Some(model.clone())
+        let found = known.find(|k| k.revision == revision && k.file == file)?;
+        Some(get(found))
     }
 
-    fn keep(&self, revision: String, file: &str, model: &Arc<Model>) {
+    fn keep(&self, known: Known) {
         let mut models = self.0.borrow_mut();
-        models.push_front((revision, file.to_owned(), model.clone()));
+        models.retain(|k| k.revision != known.revision || k.file != known.file);
+        models.push_front(known);
         models.truncate(MODEL_LIMIT);
     }
 }
@@ -266,12 +275,36 @@ impl Core {
     /// The model of any version. The latest ones are kept, because several requests ask for each.
     pub(crate) fn inspect(&self, source: &str, file: &str) -> Outcome<Arc<Model>> {
         let revision = revision(source);
-        if let Some(known) = self.models.find(&revision, file) {
+        if let Some(known) = self.models.find(&revision, file, |k| k.model.clone()) {
             return Ok(known);
         }
         let model = Arc::new(guarded(|| self.engine.inspect(source, file))?);
-        self.models.keep(revision, file, &model);
+        self.models.keep(Known {
+            revision,
+            file: file.to_owned(),
+            model: model.clone(),
+            preview: None,
+        });
         Ok(model)
+    }
+
+    /// Takes over what an edit found out about its result.
+    pub(crate) fn know(&self, source: &str, file: &str, shown: Shown) {
+        self.models.keep(Known {
+            revision: revision(source),
+            file: file.to_owned(),
+            model: Arc::new(shown.model),
+            preview: Some(shown.preview.into()),
+        });
+    }
+
+    /// A version as the development server should run it.
+    pub(crate) fn marked(&self, source: &str, file: &str) -> Outcome<Arc<str>> {
+        let known = (self.models).find(&revision(source), file, |k| k.preview.clone());
+        match known.flatten() {
+            Some(code) => Ok(code),
+            None => Ok(guarded(|| self.engine.preview(source, file))?.into()),
+        }
     }
 
     /// The engine for a document of a draft, whose other files can have components with properties
@@ -663,7 +696,7 @@ pub(crate) fn check_size(length: usize) -> Outcome<()> {
     Ok(())
 }
 
-fn in_json(model: &Model) -> Outcome<Value> {
+pub(crate) fn in_json(model: &Model) -> Outcome<Value> {
     serde_json::to_value(model)
         .map_err(|_| Failure::new(Code::EngineFailed, "The engine returned an invalid model."))
 }
