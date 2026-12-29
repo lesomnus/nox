@@ -1577,6 +1577,9 @@ p.card-hint.card-hint {
   gap: 16px;
   padding: 16px;
 }
+.diff-pictures .card-line p {
+  margin: 0;
+}
 .diff-pictures figure {
   min-width: 0;
   margin: 0;

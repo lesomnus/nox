@@ -10,3 +10,4 @@ What comes after the last tag. Move it into the notes of the next version.
 ## Fixed
 
 - **Compare widths.** The outline and the handles of a layer that is wider than its frame do not reach over the next frame any more.
+- **Pictures in Compare.** A picture of the screen before a request that was not ready in time is not left out any more. Studio says so, and takes it later, as long as the draft changes only this file.
