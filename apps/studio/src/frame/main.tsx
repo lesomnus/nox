@@ -2,6 +2,7 @@
 // session and the files are out of its reach. See `protocol.ts`.
 import "./violations";
 import { loaded } from "../client/light-react";
+import "./hook";
 import "./endless";
 import { useLayoutEffect, useRef, useSyncExternalStore } from "react";
 import { flushSync } from "react-dom";
@@ -63,6 +64,7 @@ import {
 } from "./measure";
 import { holdMenus, keepOpen, openedNow } from "./opened";
 import { dressPage, themeForPage } from "./page-theme";
+import { forgetValues, showValues } from "./values";
 import { settle } from "./settle";
 import { refreshStyles, showStyles, someHidden } from "./sheets";
 import { Traces } from "./traces";
@@ -226,6 +228,7 @@ function redraw() {
   const plan = planFor(revision);
   if (plan) keepOpen([...plan.opened, ...shown]);
   clearLive();
+  showValues(container, plan?.commands ?? []);
   slot = draw(plan);
   outline(plan);
 }
@@ -656,6 +659,7 @@ function show(next: RunningScreen) {
 function leave() {
   clearLive();
   undraw();
+  forgetValues();
   between = true;
   rendered = false;
   const next = evaluatedModel();
@@ -809,6 +813,7 @@ async function open(path: string) {
     // Nothing of the one before may stay, also if the new one does not get as far as rendering.
     clearLive();
     undraw();
+    forgetValues();
     keepOpen([]);
     blank = true;
     flushSync(render);
