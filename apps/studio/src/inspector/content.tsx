@@ -3,7 +3,7 @@ import { Glyph } from "../icons";
 import { keepEdges, runsOf } from "../state/runs";
 import { attributeLine } from "../state/source";
 import { useStudio } from "../state/store";
-import { previewProps } from "../canvas/preview";
+import { typeProps } from "../canvas/preview";
 import {
   enterField,
   keepsValue,
@@ -48,7 +48,7 @@ function TextArea({
         const text = e.target.value.replace(/\s*\n\s*/g, " ");
         start(text);
         // The canvas shows it at once, and the file gets it at the end.
-        previewProps(layer.id, {
+        typeProps(layer.id, {
           [field.name]: run ? keepEdges(value, text) : text,
         });
       }}

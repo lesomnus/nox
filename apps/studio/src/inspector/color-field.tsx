@@ -6,6 +6,7 @@ import {
   cssOf,
   isToken,
   previewProps,
+  typeProps,
   resolveCss,
   tokensOf,
 } from "../canvas/preview";
@@ -210,9 +211,8 @@ export function ColorField({
               const text = e.target.value;
               start(text);
               explain("");
-              if (allowed(text.trim()))
-                previewProps(layer.id, { [name]: written(text.trim()) });
-              else clearPreview();
+              const color = allowed(text.trim()) && written(text.trim());
+              typeProps(layer.id, color ? { [name]: color } : undefined);
             }}
             onKeyDown={(e) => {
               if (e.key === "Enter") {

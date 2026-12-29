@@ -1,8 +1,13 @@
-import { useEffect, useRef, useState, type KeyboardEvent } from "react";
+import {
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type KeyboardEvent,
+} from "react";
 import { Button, SegmentedControl } from "@lesomnus/nox";
 import { askToTidy, useAssistant } from "../agent/state";
 import { openPrompt, tidyPrompt } from "../agent/tidy";
-import { dom } from "../canvas/dom";
 import {
   distinct,
   showProblem,
@@ -80,6 +85,7 @@ export function Tidy({ selection }: { selection: readonly string[] }) {
   const section = useRef<HTMLElement>(null);
   /** The row to go to once a version without the applied one is there. */
   const next = useRef<{ index: number; at: string }>(undefined);
+  const { held, ...keeping } = useKeptFocus(section);
   useEffect(() => {
     const to = next.current;
     if (!to || to.at === revision) return;
@@ -93,10 +99,23 @@ export function Tidy({ selection }: { selection: readonly string[] }) {
       return;
     const rows = rowsIn(section.current);
     const row = rows[Math.min(to.index, rows.length - 1)];
-    (row ?? dom.viewport)?.focus();
+    row?.focus();
   });
   const count = findings.length + problems.length;
-  if (!count || still) return null;
+  // Whoever has the keyboard in it goes on pressing keys, which must not reach the layers.
+  if ((!count || still) && !held) return null;
+  if (!count)
+    return (
+      <section
+        {...keeping}
+        ref={section}
+        className="inspector-section tidy"
+        aria-label="Tidy"
+        tabIndex={-1}
+      >
+        <p role="status">Nothing is left to tidy up.</p>
+      </section>
+    );
   const exact = findings.filter(isExact);
   const others = findings.filter((f) => !isExact(f));
   // The choice is only there while there is something to choose.
@@ -109,7 +128,7 @@ export function Tidy({ selection }: { selection: readonly string[] }) {
     selected: selection.length,
     apply(findings, from, one) {
       // The same key again, before the screen shows the first one.
-      if (next.current?.at === revision) return;
+      if (still || next.current?.at === revision) return;
       const row = (from.closest("li") ?? from.closest("[role=group]"))!;
       const index = rowsIn(section.current).indexOf(rowsIn(row)[0]);
       const to = (next.current = { index, at: revision });
@@ -130,7 +149,12 @@ export function Tidy({ selection }: { selection: readonly string[] }) {
     }),
   };
   return (
-    <section ref={section} className="inspector-section tidy" aria-label="Tidy">
+    <section
+      {...keeping}
+      ref={section}
+      className="inspector-section tidy"
+      aria-label="Tidy"
+    >
       <button
         type="button"
         className="tidy-toggle"
@@ -177,7 +201,7 @@ export function Tidy({ selection }: { selection: readonly string[] }) {
                 <Button
                   type="button"
                   variant="outline"
-                  onClick={() => void applyAll(exact, revision)}
+                  onClick={() => still || void applyAll(exact, revision)}
                 >
                   {exact.length === 1
                     ? "Apply the exact one"
@@ -196,6 +220,64 @@ export function Tidy({ selection }: { selection: readonly string[] }) {
     </section>
   );
 }
+/**
+ * Keeps the keyboard in the list while an edit makes a new one of it. The element that had it can be
+ * gone with its row, and the page would get the next keys, which change layers there.
+ */
+function useKeptFocus(section: { readonly current: HTMLElement | null }) {
+  const [held, setHeld] = useState(false);
+  const last = useRef<{ row?: string; index: number; button: string }>(
+    undefined,
+  );
+  useLayoutEffect(() => {
+    const { current } = section;
+    if (!last.current || !current || document.activeElement !== document.body)
+      return;
+    const { row, index, button } = last.current;
+    const rows = rowsIn(current);
+    const same = rows.find((r) => r.closest("li")!.dataset.row === row);
+    const named = [
+      ...((row ? same?.closest("li") : current)?.querySelectorAll("button") ??
+        []),
+    ].find((b) => nameOf(b) === button);
+    const to =
+      named ??
+      same ??
+      rows[Math.min(index, rows.length - 1)] ??
+      current.querySelector("button") ??
+      current;
+    to.focus({ preventScroll: to === current });
+  });
+  return {
+    held,
+    onFocus({ target }: { target: Element }) {
+      const item = target.closest("li");
+      const own = item?.querySelector(".tidy-row");
+      last.current = {
+        row: item?.dataset.row,
+        index: Math.max(0, rowsIn(section.current).indexOf(own as HTMLElement)),
+        button: nameOf(target),
+      };
+      setHeld(true);
+    },
+    onBlur({ target }: { target: Element }) {
+      // One that is taken away has not been left.
+      setTimeout(() => {
+        const { activeElement } = document;
+        if (!target.isConnected && activeElement === document.body) return;
+        if (section.current?.contains(activeElement)) return;
+        last.current = undefined;
+        setHeld(false);
+      });
+    },
+  };
+}
+/** What a button is called, however many there are of something by now. */
+const nameOf = (button: Element) =>
+  (button.getAttribute("aria-label") ?? button.textContent ?? "").replace(
+    /\d+/g,
+    "",
+  );
 const rowsIn = (node: Element | null) => [
   ...(node?.querySelectorAll<HTMLElement>(".tidy-row") ?? []),
 ];
@@ -252,6 +334,7 @@ function Group({
         {of.map((finding) => (
           <Row
             key={`${finding.layers} ${finding.property} ${finding.to}`}
+            id={`${kind} ${finding.layers} ${finding.property}`}
             finding={finding}
             acts={acts}
           />
@@ -265,7 +348,15 @@ const sentence = (text: string) => text[0].toUpperCase() + text.slice(1);
 const bare = (text: string) => text.replace(/"/g, "");
 const goalOf = ({ to, worth }: { to?: string; worth?: string }) =>
   to && `${bare(to)}${worth ? ` (${worth})` : ""}`;
-function Row({ finding, acts }: { finding: Finding; acts: Acts }) {
+function Row({
+  id,
+  finding,
+  acts,
+}: {
+  id: string;
+  finding: Finding;
+  acts: Acts;
+}) {
   const { kind, layers, property, has, to, look, note } = finding;
   const layer = useStudio((s) => layerById(s, layers[0]));
   const text = useStudio((s) => textNear(s.model.layers, layers[0]));
@@ -298,7 +389,7 @@ function Row({ finding, acts }: { finding: Finding; acts: Acts }) {
       ?.focus();
   };
   return (
-    <li>
+    <li data-row={id}>
       <button
         type="button"
         className="tidy-row"
@@ -431,7 +522,7 @@ function WidthRow({
   const layer = useStudio((s) => layerById(s, id));
   if (!layer) return null;
   return (
-    <li>
+    <li data-row={`${problem.kind} ${id} ${problem.width}`}>
       <button
         type="button"
         className="tidy-row"

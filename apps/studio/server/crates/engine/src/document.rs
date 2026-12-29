@@ -1279,7 +1279,7 @@ impl<'a> Document<'a> {
         }
     }
 
-    fn edit(&self, action: &Action) -> Result<Edited, EditError> {
+    pub(crate) fn edit(&self, action: &Action) -> Result<Edited, EditError> {
         match action {
             Action::Set {
                 id,
@@ -3526,6 +3526,7 @@ impl Lines {
 }
 
 /// IDs of the original source and what they are called after the commands so far.
+#[derive(Clone)]
 pub struct Tracker {
     nodes: Vec<NodeRemap>,
 }

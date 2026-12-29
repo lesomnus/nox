@@ -71,3 +71,7 @@ What comes after the last tag. Move it into the notes of the next version.
 - **Grid template columns** shows in grey how many columns a class gives, where it said None.
 - A mistake in `nox-studio.config.ts` that you save while Studio runs is told in the page, with the line, and in **Issues**. Before, only the terminal had it. Studio goes on with the last settings that worked.
 - If the file of a window is gone, Studio opens the `screen` of the configuration, or else one that could be drawn. It could open one that does not run.
+- Typing the text or a value of a layer stays smooth on a screen with thousands of layers and with several widths next to each other. Each key measured the whole screen before.
+- More than 200 layers get a value, go away or are tidied up in one step, which one undo takes back. Studio said that a batch must have 1 to 200 edits.
+- **Tidy** keeps the keyboard while an edit is saved, also on a large screen, and its count goes down once for each edit. The next Enter could change the layers of the canvas.
+- How many elements use a class of plain CSS is there at once, also in a large project.

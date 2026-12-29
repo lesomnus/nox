@@ -35,6 +35,7 @@ mod snippet;
 mod style;
 mod text;
 mod tidy;
+mod together;
 mod types;
 mod values;
 
@@ -123,17 +124,30 @@ impl Engine {
         let mut dropped = Vec::new();
         // The same for anything that is imported, as other files have their own.
         let mut left: Vec<String> = Vec::new();
-        for action in steps {
-            let (edited, after) = document.perform(&tracker.translate(action)?)?;
-            let Some(after) = after else {
-                // Two equal siblings can still have changed places.
-                tracker.follow(document.remap(&edited, &document));
+        let mut steps = &steps[..];
+        while !steps.is_empty() {
+            let (own, later) = steps.split_at(together::run_of(steps).max(1));
+            steps = later;
+            if let Some(done) = together::make(&document, &tracker, own) {
+                tracker = done.tracker;
+                if let Some(after) = done.document {
+                    dropped.extend(document.dropped(&after));
+                    document = after;
+                }
                 continue;
-            };
-            tracker.follow(document.remap(&edited, &after));
-            dropped.extend(document.dropped(&after));
-            left.extend(document.orphans(action, &after));
-            document = after;
+            }
+            for action in own {
+                let (edited, after) = document.perform(&tracker.translate(action)?)?;
+                let Some(after) = after else {
+                    // Two equal siblings can still have changed places.
+                    tracker.follow(document.remap(&edited, &document));
+                    continue;
+                };
+                tracker.follow(document.remap(&edited, &after));
+                dropped.extend(document.dropped(&after));
+                left.extend(document.orphans(action, &after));
+                document = after;
+            }
         }
         for name in left {
             if let Some(source) = document.without_name(&name) {

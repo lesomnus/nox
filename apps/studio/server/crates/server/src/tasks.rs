@@ -43,7 +43,23 @@ use undo::{Made, Turned};
 const NOTE_LIMIT: usize = 8_000;
 /// How many finished tasks can still be looked up.
 const CLOSED_LIMIT: usize = 100;
+/// How many edits an agent sends at once.
 const BATCH_LIMIT: usize = 200;
+/// A person changes as many layers as are selected, in one step. A request cannot hold many more.
+const SELECTION_LIMIT: usize = 20_000;
+
+/// Refuses an edit of nothing, and one of too much.
+fn expect_size(edits: &[Edit], caller: &Actor, what: &str) -> Outcome<()> {
+    let count: usize = edits.iter().map(Edit::size).sum();
+    let limit = match caller.kind {
+        SessionKind::Ai => BATCH_LIMIT,
+        SessionKind::Human | SessionKind::Tool => SELECTION_LIMIT,
+    };
+    if count == 0 || count > limit {
+        return Err(invalid(&format!("{what} must have 1 to {limit} edits.")));
+    }
+    Ok(())
+}
 /// The bytes of a request to an AI session.
 const REQUEST_LIMIT: usize = 64_000;
 
@@ -996,10 +1012,7 @@ impl Core {
 
     /// Applies all edits or none. Every edit is checked and computed before a draft changes.
     pub(crate) fn batch(&mut self, caller: &Actor, params: TaskBatch) -> Outcome<Value> {
-        let count: usize = params.edits.iter().map(Edit::size).sum();
-        if count == 0 || count > BATCH_LIMIT {
-            return Err(invalid("A batch must have 1 to 200 edits."));
-        }
+        expect_size(&params.edits, caller, "A batch")?;
         self.guard(caller, &params.task)?;
         let task = self.tasks.get(&params.task)?;
         let mut grouped: BTreeMap<&str, (Vec<usize>, Vec<EditCommand>)> = BTreeMap::new();

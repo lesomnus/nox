@@ -164,7 +164,7 @@ export class FrameLink {
     const { next, mirror } = this;
     this.next = this.flying = undefined;
     if (!next || !mirror) return;
-    const { plans, watch } = next();
+    const { plans, watch, typed } = next();
     const { serial } = mirror.snapshot;
     const timer = window.setTimeout(() => {
       this.events.moved(this);
@@ -173,7 +173,7 @@ export class FrameLink {
     this.flying = { watch, timer };
     // The next state has to be sent, whatever was sent before.
     this.sent = "";
-    this.post({ type: "live", live: { plans, watch, serial } });
+    this.post({ type: "live", live: { plans, watch, typed, serial } });
   }
   private landed(moved: Moved) {
     const { flying, mirror } = this;
