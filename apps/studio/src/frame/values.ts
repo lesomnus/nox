@@ -16,7 +16,30 @@ type Shown = Given & { before: unknown };
 /** By layer and path. */
 let shown = new Map<string, Shown & { id: string }>();
 /** The next version of the screen has other elements, which have what the file says. */
-export const forgetValues = () => void (shown = new Map());
+export function forgetValues() {
+  shown = new Map();
+  found = new Map();
+}
+/** What React shows for the layers with such a value. Looking for that takes a walk through all. */
+let found = new Map<string, Fiber[]>();
+/** React has two of each and swaps them. The one in use has what was shown last. */
+function usesOf(container: Element, id: string) {
+  const own = [...shown.values()].filter((s) => s.id === id);
+  const now = own.length
+    ? found
+        .get(id)
+        ?.map((fiber) =>
+          [fiber, fiber.alternate].find(
+            (f) => f?.return && own.every((s) => at(f, s.path) === s.value),
+          ),
+        )
+    : undefined;
+  const uses = now?.every((f) => !!f)
+    ? (now as Fiber[])
+    : (fibersOf(container, new Set([id])).get(id) ?? []);
+  found.set(id, uses);
+  return uses;
+}
 
 const at = (fiber: Fiber, path: readonly (string | number)[]) =>
   path.reduce<unknown>(
@@ -85,7 +108,12 @@ export function showValues(
     }),
   ];
   if (!changes.length) return;
-  const fibers = fibersOf(container, new Set(changes.map(([, c]) => c.id)));
+  const ids = new Set(changes.map(([, c]) => c.id));
+  // With many layers selected, one walk is less than one for each.
+  const fibers =
+    ids.size > 1
+      ? fibersOf(container, ids)
+      : new Map([...ids].map((id) => [id, usesOf(container, id)]));
   const next = new Map([...shown].filter(([key]) => wanted.has(key)));
   const apply = () => {
     for (const [key, change] of changes) {

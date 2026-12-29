@@ -328,6 +328,65 @@ async function choices(studio: Studio, page: Page) {
   return { canvas: canvas.slice(2), file: file.slice(2) };
 }
 
+/** The time between the frames that Studio and a screen draw while something is done. */
+async function gapsDuring(page: Page, act: () => Promise<void>) {
+  const screen = page
+    .frames()
+    .find((f) => f !== page.mainFrame() && f.url().includes("screen."))!;
+  const both = [page.mainFrame(), screen];
+  for (const frame of both)
+    await frame.evaluate(() => {
+      const gaps: number[] = [];
+      let last = performance.now();
+      const next = (now: number) => {
+        gaps.push(now - last);
+        last = now;
+        if (!("stopped" in gaps)) requestAnimationFrame(next);
+      };
+      requestAnimationFrame(next);
+      Object.assign(window, { gaps });
+    });
+  await act();
+  const all = both.map((frame) =>
+    frame.evaluate(() => {
+      const { gaps } = window as unknown as { gaps: number[] };
+      Object.assign(gaps, { stopped: true });
+      return gaps.slice(1);
+    }),
+  );
+  const [ours, theirs] = await Promise.all(all);
+  return { Studio: ours, "the screen": theirs };
+}
+/** Types into the text of a layer and compares the frames with those of a page that rests. */
+async function types(studio: Studio, page: Page, info: TestInfo, what: string) {
+  await studio.selectLayer(2);
+  const field = page.getByRole("textbox", { name: "Text", exact: true });
+  await field.click();
+  await page.keyboard.press("End");
+  await page.waitForTimeout(2500);
+  const rest = await gapsDuring(page, () => page.waitForTimeout(1500));
+  const text = " and some more words";
+  const typed = await gapsDuring(page, () =>
+    page.keyboard.type(text, { delay: 80 }),
+  );
+  await expect(studio.node(2)).toHaveText(`Row 0${text}`);
+  const mean = (gaps: number[]) =>
+    gaps.reduce((sum, gap) => sum + gap, 0) / gaps.length;
+  for (const [where, gaps] of Object.entries(typed)) {
+    const still = rest[where as keyof typeof rest];
+    record(info, `${what}, typing, ${where}`, gaps);
+    const [each, most] = [mean(gaps), Math.max(...gaps)];
+    console.log(
+      `${(1000 / each).toFixed(0)} frames a second, at rest ${(1000 / mean(still)).toFixed(0)}, worst ${most.toFixed(0)} ms`,
+    );
+    // 17 ms is every frame. It was 140 ms, with some of 400, when each key measured the screen.
+    expect.soft(each, `mean of ${where}`).toBeLessThan(6 + 1.4 * mean(still));
+    expect
+      .soft(most, `worst of ${where}`)
+      .toBeLessThan(120 + Math.max(...still));
+  }
+}
+
 /** Moves the pointer where nothing is to do, which tells how busy the machine is. */
 async function idle(page: Page) {
   const box = (await page.locator(".viewport").boundingBox())!;
@@ -401,6 +460,24 @@ test.describe("501 layers", () => {
     expect
       .soft(record(info, "501 layers, choice to file", file))
       .toBeLessThan(700);
+  });
+});
+
+test.describe("typing a text", () => {
+  test.describe.configure({ timeout: 240_000, retries: 2 });
+  test.describe("in 3,481 layers", () => {
+    test.use({ source: listOf(870) });
+    test("draws every frame", async ({ studio, page }, info) => {
+      await types(studio, page, info, "3,481 layers");
+    });
+  });
+  test.describe("in 501 layers at several widths", () => {
+    test.use({ source: listOf(125) });
+    test("draws every frame", async ({ studio, page }, info) => {
+      await studio.button("Compare widths").first().click();
+      await expect(page.locator(".art[data-ready]")).toHaveCount(3);
+      await types(studio, page, info, "501 layers, compared");
+    });
   });
 });
 

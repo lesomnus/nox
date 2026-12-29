@@ -8,7 +8,7 @@ use std::sync::Arc;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
-use super::{BATCH_LIMIT, Draft, Execution, Permissions, State, Task, asks, invalid};
+use super::{Draft, Execution, Permissions, State, Task, asks, expect_size, invalid};
 use crate::documents::check_size;
 use crate::engine_api::{ChangeSummary, Engine, guarded};
 use crate::error::{Code, Failure, Outcome};
@@ -194,10 +194,7 @@ impl Core {
 
     /// Changes one file of a submitted draft by hand, as one step.
     pub(crate) fn amend(&mut self, caller: &Actor, params: TaskAmend) -> Outcome<Value> {
-        let count: usize = params.edits.iter().map(Edit::size).sum();
-        if count == 0 || count > BATCH_LIMIT {
-            return Err(invalid("An edit must have 1 to 200 commands."));
-        }
+        expect_size(&params.edits, caller, "An edit")?;
         if params.summary.is_empty() || params.summary.len() > 2_000 {
             return Err(invalid("The summary must have 1 to 2000 bytes."));
         }

@@ -5,6 +5,8 @@ export type Fiber = {
   memoizedProps: Record<string, unknown> | null;
   child: Fiber | null;
   sibling: Fiber | null;
+  return: Fiber | null;
+  alternate: Fiber | null;
 };
 /** One component on the screen. Its elements have the same `key`. */
 export type Instance = { id: string; key: object };
