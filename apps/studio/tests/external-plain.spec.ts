@@ -175,6 +175,8 @@ test("the align keys work with plain CSS", async ({ app, studio }) => {
   await row("Everything in the shop").click();
   await page.keyboard.press("Shift+a");
   await expect.poll(() => app.read(file)).toMatch(/<div>\s*<p>/);
+  // It is selected once Layers has it, which would take the place of an earlier click.
+  await expect(row("div")).toHaveAttribute("aria-selected", "true");
   await row("Everything in the shop").click();
   await page.keyboard.press("Alt+d");
   await expect.poll(() => app.read(file)).toContain('textAlign: "end"');
