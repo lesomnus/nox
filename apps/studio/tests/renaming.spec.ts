@@ -124,10 +124,6 @@ export default function Deep({ gap = 8 }: { gap?: number }) {
         // Whoever points there gets the button, and not something above it.
         await button.click({ trial: true });
       }
-      await page.screenshot({
-        path: `/tmp/ad37-row-${index}.png`,
-        clip: { x: 0, y: 40, width: 260, height: 480 },
-      });
     }
     // What is above them keeps its buttons as well.
     for (const name of ["New screen", "Hide left panel"]) {
@@ -138,10 +134,6 @@ export default function Deep({ gap = 8 }: { gap?: number }) {
     await studio.selectLayer(1);
     await away();
     await expect(page.locator(".layer-switch:visible")).toHaveCount(1);
-    await page.screenshot({
-      path: "/tmp/ad37-row-away.png",
-      clip: { x: 0, y: 40, width: 260, height: 480 },
-    });
   });
 });
 

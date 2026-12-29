@@ -83,7 +83,6 @@ test("hidden layers leave the canvas and stay in the file", async ({
   await expect(studio.node(3)).toBeVisible();
   // History has its key without the others.
   await expect(page.getByRole("region", { name: "History" })).toHaveCount(0);
-  await page.screenshot({ path: "/tmp/ad37-hide.png" });
   expect(studio.read()).toBe(source);
 
   // Preview shows the screen as it is.

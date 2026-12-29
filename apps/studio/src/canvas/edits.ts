@@ -873,15 +873,22 @@ function move(press: Press, layer: Layer) {
   });
 }
 
-/** Takes a tool that draws a container of Nox, which an app without it does not have. */
-export const pickTool = (tool: Tool) =>
-  usesNox()
-    ? setState({ tool, hovered: "" })
-    : notify(
-        `This app does not use Nox, so there is no ${tool} to draw. Insert a div instead.`,
-      );
+export const pickTool = (tool: Tool) => setState({ tool, hovered: "" });
+/** A container as it is drawn. An app without Nox gets a plain `div` that looks alike. */
+function drawnAs(tool: Tool, width: number, height: number) {
+  if (usesNox()) {
+    const own = tool === "Stack" ? 'gap="sm"' : `background="${drawn}"`;
+    return `<${tool} width={${width}} height={${height}} ${own} />`;
+  }
+  const own =
+    tool === "Stack"
+      ? 'display: "flex", flexDirection: "column", gap: 8'
+      : 'background: "#d9d9d9"';
+  return `<div style={{ ${own}, width: ${width}, height: ${height} }} />`;
+}
 /** Draw a container on the canvas. It goes where the press was, with the size of the rectangle. */
-export function startDraw(press: Press, name: Tool) {
+export function startDraw(press: Press, tool: Tool) {
+  const name = usesNox() ? tool : "div";
   const origin = pointIn(press);
   let place = locateInsert(press, name);
   const none = { ...origin, width: 0, height: 0 };
@@ -920,14 +927,14 @@ export function startDraw(press: Press, name: Tool) {
       done();
       if (!place?.parent)
         return notify(
-          place?.reason ?? "Draw inside a container, such as a Stack or Box.",
+          place?.reason ??
+            `Draw inside a container, such as a ${usesNox() ? "Stack or Box" : "div"}.`,
         );
       const size = (length: number) => Math.max(1, Math.round(length));
       const [width, height] = moved
         ? [size(rect.width), size(rect.height)]
         : [100, 100];
-      const own = name === "Stack" ? 'gap="sm"' : `background="${drawn}"`;
-      const source = `<${name} width={${width}} height={${height}} ${own} />`;
+      const source = drawnAs(tool, width, height);
       const { parent, index } = place;
       void run(
         { type: "paste", id: parent, index, source },

@@ -92,7 +92,7 @@ impl fmt::Display for EditError {
             Self::RequiredProperty => "This component needs the property.",
             Self::InvalidIndex => "This position does not exist.",
             Self::InvalidSnippet => {
-                "Only Nox components with fixed properties can be pasted."
+                "Only Nox components and plain HTML with fixed properties can be pasted."
             }
             Self::NotContainer => "Choose a container.",
             Self::NoRoot => {

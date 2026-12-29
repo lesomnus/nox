@@ -235,7 +235,7 @@ export function Dock() {
   return (
     <div className="dock">
       {waiting.map((task) => (
-        <Decision key={task.id} task={task} />
+        <Decision key={task.id} task={task} several={waiting.length > 1} />
       ))}
     </div>
   );
@@ -276,13 +276,46 @@ export const needsRun = ({ execution }: TaskWithDrafts) =>
 export const isAsking = (task: TaskWithDrafts) =>
   needsRun(task) || asksFor(task).length > 0;
 
-function Decision({ task }: { task: TaskWithDrafts }) {
+function Decision({
+  task,
+  several,
+}: {
+  task: TaskWithDrafts;
+  /** Another one waits as well, so that of another screen takes a line only. */
+  several: boolean;
+}) {
+  const [wanted, setWanted] = useState(false);
   // The agent can go on with a draft that it finished before, and that one is not the last then.
   const works = useStudio((s) => s.agentTask === task.id);
   const file = useStudio((s) => s.model.file);
   if (task.expansion) return <ScopeRequest task={task} />;
   const review = task.state === "submitted" && !works;
   const paths = pathsOf(task);
+  const away = !paths.includes(file) && paths[0];
+  const go = away && (
+    <Button type="button" onClick={() => goTo(away)}>
+      Go to {screenOf(away)}
+    </Button>
+  );
+  if (review && several && away && !wanted)
+    return (
+      <section
+        className="review-bar"
+        data-line=""
+        aria-label="Ready for you to review"
+      >
+        <strong title={countOf(task)}>{countOf(task)}</strong>
+        {go}
+        <Button
+          type="button"
+          className="icon-button"
+          aria-label="Show what to decide"
+          onClick={() => setWanted(true)}
+        >
+          <Glyph name="down" size={14} />
+        </Button>
+      </section>
+    );
   return (
     <>
       <RunCard task={task} />
@@ -309,11 +342,7 @@ function Decision({ task }: { task: TaskWithDrafts }) {
                     "You can change it by hand, too."}
             </small>
           </div>
-          {!paths.includes(file) && paths[0] && (
-            <Button type="button" onClick={() => goTo(paths[0])}>
-              Go to {screenOf(paths[0])}
-            </Button>
-          )}
+          {go}
           <Decide task={task} />
         </section>
       )}
