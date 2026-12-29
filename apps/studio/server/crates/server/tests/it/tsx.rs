@@ -1202,3 +1202,51 @@ export function Inner({ more }: { more?: boolean }) {
     ai.ok("task.batch", batch("<Stack>{more && <Outer />}</Stack>"))
         .await;
 }
+
+#[tokio::test]
+async fn a_person_can_change_thousands_of_layers_in_one_step() {
+    let rows = 2_000;
+    let source = |padding: &str, rows: usize| {
+        let row = format!("      <Box padding={padding} />\n").repeat(rows);
+        format!(
+            "import {{ Box, Stack }} from \"@lesomnus/nox\";\n\nexport default function Rows() {{\n  return (\n    <Stack gap={{8}}>\n{row}    </Stack>\n  );\n}}\n"
+        )
+    };
+    let before = source("{8}", rows);
+    let server = Server::tsx(&[("rows.tsx", &before)]).await;
+    let human = server.client("human").await;
+    let opened = human
+        .ok("document.open", json!({ "path": "rows.tsx" }))
+        .await;
+    let card = Document::from(&opened["document"]);
+    let all = |command: fn(usize) -> Value, count| (1..=count).map(command).collect::<Value>();
+
+    let started = std::time::Instant::now();
+    let pad = |i| json!({ "type": "set", "id": format!("n{i}"), "name": "padding", "value": 12 });
+    change(&human, &card, all(pad, rows)).await;
+    let took = started.elapsed();
+    println!("{rows} edits: {took:?}");
+    assert!(took.as_secs() < 10, "{took:?}");
+    assert_eq!(server.text("rows.tsx"), source("{12}", rows));
+
+    // It is one step of the history.
+    let card = human.read(&card.id).await;
+    let lease = json!({ "document": card.id, "token": human.acquire(&card.id).await });
+    human.ok("history.undo", json!({ "leases": [lease] })).await;
+    assert_eq!(server.text("rows.tsx"), before);
+
+    let card = human.read(&card.id).await;
+    let remove = |i| json!({ "type": "remove", "id": format!("n{i}") });
+    change(&human, &card, all(remove, rows - 3)).await;
+    assert_eq!(server.text("rows.tsx"), source("{8}", 3));
+
+    // An agent gets a limit, so that one call stays something that a person can review.
+    let ai = server.client("ai").await;
+    let card = ai.read(&card.id).await;
+    let task = begin(&human, &ai, &[&card]).await;
+    let edits: Vec<_> = (0..201).map(|_| edit(&card, pad(1))).collect();
+    let refused = ai
+        .err("task.batch", json!({ "task": task, "edits": edits }))
+        .await;
+    assert_eq!(refused, "invalid_request");
+}
