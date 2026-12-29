@@ -53,7 +53,7 @@ test("does not claim more than a reading of the code can tell", () => {
   );
   expect(permissionFor(worker)).toContain("cannot read (Worker)");
   expect(certaintyOf({ mode: "open", hosts: [] })).toMatch(
-    /not a guarantee\. To block the network, set frameNetwork/,
+    /not a guarantee\. To keep it at home, choose “Only this app”/,
   );
   expect(certaintyOf({ mode: "same-origin", hosts: [] })).toMatch(
     /blocks every address but this app’s own server/,
@@ -67,10 +67,10 @@ test("a tick does not widen the policy, and the card says so", () => {
   expect(limitOf(host, { mode: "open", hosts: [] })).toBeUndefined();
   expect(limitOf(host, { mode: "listed", hosts: ["a.dev"] })).toBeUndefined();
   expect(limitOf(host, { mode: "same-origin", hosts: [] })).toContain(
-    "blocks a.dev",
+    "keeps the screen from reaching a.dev",
   );
   expect(limitOf(host, { mode: "listed", hosts: ["b.dev"] })).toContain(
-    "blocks a.dev",
+    "keeps the screen from reaching a.dev",
   );
 });
 

@@ -3,6 +3,7 @@ import { useAround } from "../state/around";
 import { useBlocked } from "../state/blocked";
 import { useHint } from "../state/hint";
 import { useNetworkState } from "../state/network";
+import { useConfigProblem } from "../state/notices";
 import { useIssues } from "../state/issues";
 import { groupIssues } from "../state/lint";
 
@@ -15,7 +16,8 @@ export function useIssueCount() {
     groupIssues(useIssues()).length +
     blocked.length +
     (useHint() ? 1 : 0) +
-    (useAround() ? 1 : 0)
+    (useAround() ? 1 : 0) +
+    (useConfigProblem() ? 1 : 0)
   );
 }
 /** The icon of the Issues panel, which also tells whether there are any. */
