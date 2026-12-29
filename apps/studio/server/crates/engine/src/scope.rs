@@ -1,5 +1,5 @@
 use crate::defaults::Defaults;
-use crate::parse::{Parsed, Props, Range};
+use crate::parse::{Every, Parsed, Props, Range};
 
 #[derive(Debug)]
 pub struct Declaration {
@@ -11,6 +11,8 @@ pub struct Declaration {
     pub scope: Range,
     /// The type of the props if it is a component.
     pub props: Option<Props>,
+    /// The names of all its props, if the source tells them.
+    pub every: Option<Every>,
     /// What it gives its props if nobody passes them.
     pub defaults: Defaults,
     pub is_component: bool,

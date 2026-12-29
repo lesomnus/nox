@@ -3,6 +3,7 @@ import { copyCommands, moveCommands, textPlaces } from "../state/arrange";
 import { shift } from "../state/shift";
 import { appInfo, usesNox } from "../state/app";
 import { isLockedLayer, whyHeld } from "../state/aside";
+import { isUnsure, onceKnown } from "../state/known";
 import { guidesNow, guidesShown } from "../state/guides";
 import { isUtility } from "../state/html";
 import { stepsOf, utilityFor } from "../state/tailwind";
@@ -1157,8 +1158,8 @@ export function locateInsert(
   return refusedBy;
 }
 /** The selection, or its closest ancestor, that accepts a component, or anything at all. */
-export function insertTarget(name?: string) {
-  const { model, selected } = getState();
+export function insertTarget(name?: string, selected = getState().selected) {
+  const { model } = getState();
   const { layers } = model;
   let layer = layers.find((l) => l.id === selected) ?? layers[0];
   const takes = (layer: Layer) =>
@@ -1189,12 +1190,19 @@ function takesAnyOnce(layers: readonly Layer[], layer: Layer) {
   if (!known.has(layer)) known.set(layer, takesAny(layers, layer));
   return known.get(layer)!;
 }
-/** Insert next to the selection. */
+/** Insert next to the selection, or into it. */
 export function insertAtSelection(name: string) {
+  const { model, selected } = getState();
+  const layer = layerById(getState(), selected) ?? model.layers[0];
+  return isUnsure(layer)
+    ? onceKnown(layer, (id) => insertAt(name, id))
+    : insertAt(name, selected);
+}
+function insertAt(name: string, selected: string) {
   if (fitsRoot(getState().model.layers, name)) return insertShown(ROOT, name);
-  const target = insertTarget(name);
+  const target = insertTarget(name, selected);
   if (!target) {
-    const { layers, selected } = { ...getState(), ...getState().model };
+    const { layers } = getState().model;
     const layer = layers.find((l) => l.id === selected) ?? layers[0];
     notify(
       homeless(layers, name) ??
@@ -1205,7 +1213,7 @@ export function insertAtSelection(name: string) {
   }
   // Next to the selection when it is a direct child, at the end otherwise.
   const { layers } = getState().model;
-  let child = layers.find((l) => l.id === getState().selected);
+  let child = layers.find((l) => l.id === selected);
   while (child && parentOf(layers, child.id) !== target)
     child = parentOf(layers, child.id);
   return insertShown(

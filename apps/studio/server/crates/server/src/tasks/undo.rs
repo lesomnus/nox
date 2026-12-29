@@ -139,7 +139,7 @@ impl Core {
                 }
             }
             let others = changed.iter().map(|(id, s)| (id.as_str(), s.as_str()));
-            let beside = self.beside(document, others)?;
+            let beside = self.beside((&draft.source, path), others)?;
             files.push(json!({
                 "document": document,
                 "revision": draft.revision,

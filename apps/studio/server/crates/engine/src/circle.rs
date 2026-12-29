@@ -137,6 +137,7 @@ struct Files<'a> {
     /// By module, with their paths.
     modules: HashMap<String, Option<String>>,
     files: HashMap<String, Rc<File>>,
+    sources: HashMap<String, String>,
 }
 
 impl Files<'_> {
@@ -149,6 +150,7 @@ impl Files<'_> {
             // The file of the edit is there already, as it is after it.
             let file = self.files.entry(path.clone());
             file.or_insert_with(|| Rc::new(read(&source)));
+            self.sources.insert(path.clone(), source);
             path
         });
         self.modules.insert(module.into(), path.clone());
@@ -212,7 +214,97 @@ impl Files<'_> {
     }
 }
 
+/// Whether a file can export what another one declares.
+fn passes_on(source: &str) -> bool {
+    (source.match_indices("export")).any(|(at, word)| {
+        source[at + word.len()..]
+            .trim_start()
+            .starts_with(['{', '*'])
+    })
+}
+
 impl Engine {
+    /// The same engine for a file that uses components whose files changed since the types of the
+    /// app were read, so that it knows what they take now. Nothing if there are none.
+    pub fn beside(&self, source: &str, file: &str, load: Load) -> Option<Self> {
+        if crate::is_sheet(file) {
+            return None;
+        }
+        let project = &self.catalog.project;
+        let parsed = parse(source);
+        let mut files = Files {
+            engine: self,
+            load,
+            modules: HashMap::new(),
+            files: HashMap::new(),
+            sources: HashMap::new(),
+        };
+        let mut used: Vec<(&str, &str)> = Vec::new();
+        for (local, module, name) in &parsed.bindings {
+            if name != "*" {
+                if is_component(local) {
+                    used.push((module, name));
+                }
+                continue;
+            }
+            for element in &parsed.elements {
+                if let Tag::Member(object, name) = &element.tag
+                    && object == local
+                {
+                    used.push((module, name));
+                }
+            }
+        }
+        used.sort_unstable();
+        used.dedup();
+        let mut drafts = Vec::new();
+        for (specifier, name) in used {
+            let module = project.module_of(file, specifier);
+            if !module.starts_with('/') {
+                continue;
+            }
+            let Some((path, text)) = load(&module) else {
+                continue;
+            };
+            if !project.is_news(&path, &crate::document::revision(&text)) && !passes_on(&text) {
+                continue;
+            }
+            let target = Target::There {
+                module: specifier.into(),
+                name: name.into(),
+            };
+            let Some((path, own)) = files.find(file, &target, DEPTH) else {
+                continue;
+            };
+            let Some(text) = files.sources.get(&path) else {
+                continue;
+            };
+            if !project.is_news(&path, &crate::document::revision(text)) {
+                continue;
+            }
+            let found = self.document(text, &path).drafted_as(&own);
+            drafts.extend(found.map(|it| crate::project::Drafted {
+                module,
+                export: name.into(),
+                ..it
+            }));
+        }
+        if drafts.is_empty() {
+            return None;
+        }
+        let mut next = self.clone();
+        next.catalog.project.drafts = drafts;
+        Some(next)
+    }
+
+    /// What the components that a file exports take, to compare it with another version.
+    pub fn shape(&self, source: &str, file: &str) -> String {
+        if crate::is_sheet(file) {
+            return String::new();
+        }
+        format!("{:?}", self.document(source, file).drafted())
+    }
+
     /// Why an edit of `file` lets a component render itself without end, if it does. Two of them
     /// may have rendered each other before, which is not up to the edit.
     ///
@@ -236,6 +328,7 @@ impl Engine {
             load,
             modules: HashMap::new(),
             files: HashMap::from([(file.to_owned(), now.clone())]),
+            sources: HashMap::new(),
         };
         for (name, uses) in &now.components {
             let before = known.iter().find(|(own, _)| own == name);

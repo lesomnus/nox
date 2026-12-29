@@ -3,6 +3,7 @@ import { fitsRoot, isPart, refusal, ROOT } from "./nesting";
 import type { Place } from "./arrange";
 import { appProject, ownFrom } from "./app";
 import { circleAmong, namedIn, usedIn } from "./circle";
+import { isUnsure, onceKnown } from "./known";
 import { bring, needsOf } from "./foreign";
 import { hasCode, isPlain, rootsOf, textSnippet, tsxOf } from "./snippet";
 import {
@@ -133,6 +134,15 @@ function placeFor(
 /** Paste TSX from any Studio, or plain text as a Text. Without text, what was copied here. */
 export function paste(given = clip?.text) {
   if (!given?.trim()) return;
+  const { selection } = getState();
+  const only = selection.length === 1 ? byId(selection[0]) : undefined;
+  // A copy goes next to the element itself, whatever that takes.
+  const isItself = clip?.text === given && clip.ids.includes(only?.id ?? "");
+  if (!isItself && isUnsure(only))
+    return onceKnown(only, () => pasteNow(given));
+  return pasteNow(given);
+}
+function pasteNow(given: string) {
   const { model } = getState();
   const { layers, revision, file } = model;
   const same = clip && clip.text === given.replace(/\r\n/g, "\n");

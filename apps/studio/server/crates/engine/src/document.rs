@@ -1,6 +1,6 @@
 use std::borrow::Cow;
 use std::cell::RefCell;
-use std::collections::{HashMap, HashSet};
+use std::collections::{BTreeSet, HashMap, HashSet};
 
 use sha2::{Digest, Sha256};
 
@@ -25,8 +25,8 @@ use crate::model::{
 };
 use crate::nesting::Placed;
 use crate::parse::{
-    Around, Attribute, Child, Context, Element, Held, Initializer, Inside, Like, Literal, Parsed,
-    Place, PropType, Props, Range, Slot, Tag, is_reserved, parse,
+    Around, Attribute, CHILDREN, Child, Context, Element, Held, Initializer, Inside, Like, Literal,
+    Parsed, Place, PropType, Props, Range, Slot, Tag, is_reserved, parse,
 };
 use crate::print;
 use crate::project::{
@@ -88,15 +88,29 @@ const REPEATS: [&str; 5] = ["map", "flatMap", "forEach", "from", "reduce"];
 /// Every property an element can have, in the order of the catalog.
 type Specs<'d> = Vec<(&'d str, &'d Spec)>;
 
-/// `more` in place of what is known, unless only its source tells what it is.
+/// Whether the source has given a property another type than the one that is known.
+fn is_other(known: &Spec, now: &Spec) -> bool {
+    let simple = |it: &Spec| matches!(it.kind, Kind::Choice | Kind::Number | Kind::Boolean);
+    let options =
+        |it: &Spec| -> BTreeSet<String> { it.options.iter().flatten().cloned().collect() };
+    match (simple(known), simple(now)) {
+        (false, false) => false,
+        (true, true) if known.kind == now.kind => options(known) != options(now),
+        _ => true,
+    }
+}
+
+/// `more` in place of what is known, unless only its source tells what it is. `newer` is what the
+/// source says after it changed.
 fn learn<'d>(
     specs: &mut Specs<'d>,
     more: impl Iterator<Item = (&'d str, &'d Spec, Option<&'d str>)>,
+    newer: bool,
 ) {
     for (name, spec, like) in more {
         match specs.iter_mut().find(|(n, _)| *n == name) {
             // The catalog says more about a property than the types of the app do.
-            Some(known) if like.is_some() => known.1 = spec,
+            Some(known) if like.is_some() || (newer && is_other(known.1, spec)) => known.1 = spec,
             Some(_) => {}
             None => specs.push((name, spec)),
         }
@@ -298,56 +312,113 @@ impl<'a> Document<'a> {
         }
     }
 
+    /// The names of all props of a component, if the source tells them.
+    fn every(&self, index: usize) -> Option<Vec<String>> {
+        let own = self.parsed.declarations[index].every.as_ref()?;
+        let mut names = own.names.clone();
+        let mut rest = own.rest.as_ref();
+        // A type can name another one, which would not end if they named each other.
+        for _ in 0..8 {
+            let Some(name) = rest else {
+                return Some(names);
+            };
+            let next = self.parsed.complete.get(name)?;
+            names.extend(next.names.iter().cloned());
+            rest = next.rest.as_ref();
+        }
+        None
+    }
+
+    fn draft(&self, origin: &Origin) -> Option<&'a Drafted> {
+        let Origin::External { drafted, .. } = origin else {
+            return None;
+        };
+        self.catalog.project.drafts.get((*drafted)?)
+    }
+
+    /// Whether the source of a component changed since the types of the app were read.
+    fn is_newer(&self, origin: &Origin) -> bool {
+        match origin {
+            Origin::Local(_) => {
+                let read = &self.catalog.project.read;
+                (read.get(&self.model.file)).is_some_and(|known| *known != self.model.revision)
+            }
+            _ => self.draft(origin).is_some(),
+        }
+    }
+
+    /// The names of all props of a component whose types are not read yet.
+    fn every_now(&self, origin: &Origin) -> Option<Vec<String>> {
+        if !self.is_newer(origin) {
+            return None;
+        }
+        match origin {
+            Origin::Local(index) => self.every(*index),
+            _ => self.draft(origin)?.every.clone(),
+        }
+    }
+
     /// What goes between the tags of a component of the app. The types of the app are read some
-    /// time after the source, which can take more by now.
+    /// time after the source, which can take more or less by now.
     fn taken(&self, origin: &Origin) -> Option<Inside> {
-        let known = self.own(origin).and_then(|c| match &c.component {
+        let own = self.own(origin);
+        let known = own.and_then(|c| match &c.component {
             it if it.container => Some(Inside::Any),
             it => it.text.then_some(Inside::Text),
         });
-        known.or_else(|| match origin {
+        if own.is_some_and(|c| c.decided) {
+            return known;
+        }
+        let now = match origin {
             Origin::Local(index) => self.takes(*index),
-            Origin::External { drafted, .. } => {
-                self.catalog.project.drafts.get((*drafted)?)?.inside
-            }
-            _ => None,
-        })
+            _ => self.draft(origin).and_then(|d| d.inside),
+        };
+        if !self.is_newer(origin) {
+            return known.or(now);
+        }
+        let takes = |names: Vec<String>| names.iter().any(|name| name == CHILDREN);
+        if now.is_none() && !self.every_now(origin).is_none_or(takes) {
+            return None;
+        }
+        now.or(known)
     }
 
     /// The components that the file exports, for the files that use them.
     pub(crate) fn drafted(&self) -> Vec<Drafted> {
-        let mut found = Vec::new();
-        for (index, declared) in self.parsed.declarations.iter().enumerate() {
-            if !declared.is_top {
-                continue;
+        let exports = self.parsed.exports.iter();
+        let drafted = |(local, export): &(String, String)| {
+            Some(Drafted {
+                export: export.clone(),
+                ..self.drafted_as(local)?
+            })
+        };
+        exports.filter_map(drafted).collect()
+    }
+
+    /// What the source says about a component by its name in the file.
+    pub(crate) fn drafted_as(&self, name: &str) -> Option<Drafted> {
+        let mut declarations = self.parsed.declarations.iter().enumerate();
+        let (index, declared) = declarations.find(|(_, d)| d.is_top && d.name == name)?;
+        let props = self.declared(index).map(|it| {
+            let given = declared.defaults.iter().rev().find(|(n, _)| *n == it.name);
+            let mut spec = it.spec.clone();
+            if let Some((_, value)) = given {
+                spec.default.clone_from(value);
+                spec.coded = value.is_none();
             }
-            let props = || {
-                let props = self.declared(index).map(|it| {
-                    let given = declared.defaults.iter().rev().find(|(n, _)| *n == it.name);
-                    let mut spec = it.spec.clone();
-                    if let Some((_, value)) = given {
-                        spec.default.clone_from(value);
-                        spec.coded = value.is_none();
-                    }
-                    DraftedProp {
-                        name: it.name.clone(),
-                        spec,
-                        like: it.like.clone(),
-                    }
-                });
-                props.collect()
-            };
-            let exports = self.parsed.exports.iter();
-            for (_, export) in exports.filter(|(local, _)| *local == declared.name) {
-                found.push(Drafted {
-                    module: module_of_file(&self.model.file),
-                    export: export.clone(),
-                    props: props(),
-                    inside: self.takes(index),
-                });
+            DraftedProp {
+                name: it.name.clone(),
+                spec,
+                like: it.like.clone(),
             }
-        }
-        found
+        });
+        Some(Drafted {
+            module: module_of_file(&self.model.file),
+            export: name.into(),
+            props: props.collect(),
+            inside: self.takes(index),
+            every: self.every(index),
+        })
     }
 
     /// Where each layer starts, in bytes.
@@ -581,11 +652,7 @@ impl<'a> Document<'a> {
     }
 
     fn drafted_props(&self, origin: &Origin) -> &'a [DraftedProp] {
-        let Origin::External { drafted, .. } = origin else {
-            return &[];
-        };
-        let drafted = drafted.and_then(|index| self.catalog.project.drafts.get(index));
-        drafted.map_or(&[], |d| d.props.as_slice())
+        self.draft(origin).map_or(&[], |d| d.props.as_slice())
     }
 
     /// The property of an element whose type a property has, by the source of the component.
@@ -633,17 +700,23 @@ impl<'a> Document<'a> {
                 let own = self.own(origin).map(|c| c.component.fields.as_slice());
                 let fields = own.unwrap_or_default().iter();
                 let mut specs: Specs = fields.map(|f| (f.name.as_str(), &f.spec)).collect();
+                let newer = self.is_newer(origin);
+                if let Some(names) = self.every_now(origin) {
+                    specs.retain(|(name, _)| names.iter().any(|n| n == name));
+                }
                 if let Origin::Local(index) = origin {
                     let declared = self.declared(*index);
                     learn(
                         &mut specs,
                         declared.map(|it| (it.name.as_str(), &it.spec, it.like.as_deref())),
+                        newer,
                     );
                 }
                 let drafted = self.drafted_props(origin).iter();
                 learn(
                     &mut specs,
                     drafted.map(|it| (it.name.as_str(), &it.spec, it.like.as_deref())),
+                    newer,
                 );
                 specs
             }

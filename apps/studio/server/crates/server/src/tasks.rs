@@ -12,7 +12,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
 use crate::checks::{Checked, Types};
-use crate::documents::{Change, SOURCE_LIMIT, check_size, document_id};
+use crate::documents::{Change, check_size};
 use crate::engine_api::{
     Action, Allow, ChangeSummary, CodeAction, EditCommand, Edited, Scope, ScopeTarget, guarded,
     is_sheet, leaves,
@@ -971,24 +971,10 @@ impl Core {
     ) -> Outcome<()> {
         let path = &self.document(document)?.relative;
         let load = |module: &str| {
-            let module = module.trim_start_matches('/');
-            let names = ["", "/index"].into_iter().flat_map(|index| {
-                let ends = ["tsx", "ts", "jsx", "js"].into_iter();
-                ends.map(move |end| format!("{module}{index}.{end}"))
-            });
-            for path in names {
-                let id = document_id(&path);
-                let known = own(&id).or_else(|| Some(self.working(&id).ok()?.source));
-                if let Some(source) = known {
-                    return Some((path, source.to_owned()));
-                }
-                let file = self.workspace.root().join(&path);
-                let is_small = |m: std::fs::Metadata| m.is_file() && m.len() <= SOURCE_LIMIT as u64;
-                if file.metadata().is_ok_and(is_small) {
-                    return Some((path, std::fs::read_to_string(file).ok()?));
-                }
-            }
-            None
+            self.file_of(module, &|id| {
+                let known = own(id).or_else(|| Some(self.working(id).ok()?.source));
+                known.map(str::to_owned)
+            })
         };
         let reason = guarded(|| self.engine.circle(path, versions, code, &load))?;
         let details = json!({ "document": document, "reason": "circle" });
@@ -1051,14 +1037,16 @@ impl Core {
             let (_, start) = draft.start(params.from_base);
             let path = &self.document(document)?.relative;
             let scope = task.allowed.scope(document, !code);
-            let made = results
-                .iter()
-                .map(|(d, _, edited, ..): &(String, _, Edited, _, _, _)| {
-                    (d.as_str(), edited.source.as_str())
-                });
+            let made = || {
+                results
+                    .iter()
+                    .map(|(d, _, edited, ..): &(String, _, Edited, _, _, _)| {
+                        (d.as_str(), edited.source.as_str())
+                    })
+            };
             let known = |id: &str| results.iter().any(|(d, ..)| d == id);
-            let others = task.changed().filter(|(id, _)| !known(id));
-            let beside = self.beside(document, others.chain(made))?;
+            let others = || task.changed().filter(|(id, _)| !known(id)).chain(made());
+            let beside = self.beside((start, path), others())?;
             let engine = beside.as_ref().unwrap_or(&self.engine);
             let edited =
                 guarded(|| engine.edit(start, path, &scope, commands))?.map_err(|failed| {
@@ -1077,6 +1065,8 @@ impl Core {
                     )
                 })?;
             check_size(edited.source.len())?;
+            // It can use another component now.
+            let beside = self.beside((&edited.source, path), others())?;
             let model = self.model_beside(beside.as_ref(), &edited.source, path)?;
             let total = if start == draft.base {
                 Some(edited.summary.clone())
@@ -1217,7 +1207,7 @@ impl Core {
             let mut file = draft.view(document);
             file["path"] = json!(path);
             file["baseSource"] = json!(draft.base);
-            let beside = self.beside(document, task.changed())?;
+            let beside = self.beside((&draft.source, path), task.changed())?;
             file["model"] = self.model_beside(beside.as_ref(), &draft.source, path)?;
             file["summary"] = json!(draft.changes);
             files.push(file);

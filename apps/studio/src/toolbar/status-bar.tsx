@@ -31,6 +31,7 @@ export function StatusBar() {
   const file = useStudio((s) => nameOf(s.model.file));
   const notice = useStudio((s) => s.notice);
   const { reading } = useApp();
+  const settling = useStudio((s) => s.settling);
   const busy = useStudio(isBusy);
   const design = useStudio((s) => s.mode === "design");
   const passing = useStudio((s) => s.passing);
@@ -86,8 +87,8 @@ export function StatusBar() {
       <p role="status" data-tone={notice?.tone}>
         {notice?.tone === "info" && !problems.length
           ? notice.text
-          : reading
-            ? "Reading the project’s components…"
+          : (settling ?? reading)
+            ? (settling ?? "Reading the project’s components…")
             : actions.length && other
               ? `${other} is editing this file. ${actions.map((w) => w.said).join(", ")} ${actions.length > 1 ? "wait" : "waits"} until that is done.`
               : ""}
