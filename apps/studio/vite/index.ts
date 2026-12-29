@@ -43,6 +43,7 @@ import {
   urlOf,
 } from "./screen-module";
 import { classesOfSheet } from "../src/source/sheet-names";
+import { handleRoutes } from "./routes";
 import { handleFormat, Screens } from "./screens";
 import { followChecks } from "./type-check";
 import { handleStyleUses } from "./style-uses";
@@ -565,6 +566,14 @@ export function noxStudio({
       vite.middlewares.use(
         "/__nox/format",
         (req, res) => void handleFormat(req, res, resolve(workspace)),
+      );
+      // The addresses of the app, for links and for what a preview opens.
+      vite.middlewares.use(
+        "/__nox/routes",
+        (_, res) =>
+          void handleRoutes(res, resolve(workspace), infoOf(app).project, () =>
+            screens.offered(),
+          ).catch(() => res.writeHead(500).end()),
       );
       vite.middlewares.use("/__nox/screens", (req, res) =>
         screens.handle(req, res).then(() => {
