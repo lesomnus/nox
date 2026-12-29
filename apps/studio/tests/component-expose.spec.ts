@@ -258,6 +258,10 @@ test.describe("with the types of the app", () => {
     await studio.choose("variant", "outline");
     let now = source.replace("<Offer />", '<Offer variant="outline" />');
     await studio.saved(now);
+    // Studio reads the types of the app again after each change, and knows of the content last.
+    await expect(
+      page.getByRole("button", { name: "Insert into Offer", exact: true }),
+    ).toBeVisible({ timeout: 60_000 });
     await page.locator(".viewport").focus();
     await page.keyboard.press("/");
     const find = page.getByRole("combobox", { name: "Find a component" });

@@ -1248,8 +1248,17 @@ function rememberSelection() {
   ids.set(state.model.revision, state.selection);
   if (ids.size > VERSIONS) ids.delete(ids.keys().next().value!);
 }
-const selectedBefore = (revision: string) =>
-  selectedIn.picks === picks ? selectedIn.ids.get(revision) : undefined;
+/**
+ * What was selected in a version that an undo or a discard went back to. The canvas also shows an
+ * older version while a newer one is on its way, and what is selected there must not get lost.
+ */
+const selectedBefore = (model: Model) => {
+  if (selectedIn.picks !== picks) return;
+  if (session.getState().revision !== model.revision) return;
+  const ids = selectedIn.ids.get(model.revision);
+  const known = ids?.filter((id) => indexOf(model.layers, id) >= 0);
+  return known?.length ? known : undefined;
+};
 
 /** What the selected layers are called in the version on the canvas. */
 function selectionIn(model: Model): readonly string[] {
@@ -1290,7 +1299,10 @@ function settled({ busy }: EditState) {
   const { revision } = state.model;
   if (anchor.revision === revision) return;
   if (session.connects(anchor.revision, revision)) {
-    const next = selectionIn(state.model);
+    let next = selectionIn(state.model);
+    // The canvas went back before the answer to an undo was here.
+    const had = next.length ? undefined : selectedBefore(state.model);
+    if (had) anchor = { ids: (next = had), revision };
     return next.join() === state.selection.join() ? undefined : selecting(next);
   }
   if (!busy) anchor = { ids: state.selection, revision };
@@ -1437,7 +1449,7 @@ export function showScreen({ model: shown, source }: ScreenVersion) {
   // What is inside of another component now cannot stay selected.
   const isThere = (id: string) => indexOf(model.layers, id) >= 0;
   const found = selectionIn(model).filter(isThere);
-  const had = found.length ? undefined : selectedBefore(model.revision);
+  const had = found.length ? undefined : selectedBefore(model);
   if (had) anchor = { ids: had, revision: model.revision };
   const selection = had ?? found;
   const openedIn = (ids: readonly string[]) =>
