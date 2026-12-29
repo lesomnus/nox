@@ -7,7 +7,10 @@ What comes after the last tag. Move it into the notes of the next version.
 - **Apply a suggestion of Tidy on its own** — Every line that has an answer gets **Apply**, also if it changes the look, and `Enter` on a line applies it and goes on to the next one. Where two values would do, each has a button, such as `lg (16)` and `xl (24)`. A group has **Apply all**. Each is one step for undo. What only the assistant can do has **Ask the assistant** per line and per group.
 - **Words that break and what does not fit** — Issues lists them for every width on the canvas, such as "At 320 px, “Visa” breaks in the middle of the word", with a dashed mark on the layer in that frame. With **Compare widths** on, Tidy has them in a group of their own.
 - **Apps without Nox.** `F` and `R` draw a `div`, and an empty screen has the same templates as a new one, made of plain HTML. A text that is pasted becomes a `p`.
-- **HTML from the clipboard.** Plain HTML with fixed values can be pasted, also through `paste` of the agents. Nothing that runs or loads something gets in, such as a handler, an address or a `url()` in a style.
+- **HTML from the clipboard.** Plain HTML with fixed values can be pasted, also through `paste` of the agents. Links and pictures with an address of the app get in as well. Nothing that runs or loads something from elsewhere does, such as a handler or a `url()` in a style, and the message names the element and the property.
+- **Make it a link** — In the menu of a text, or with `Ctrl+K` for the words that are selected while you edit it. A file that has the `Link` of its router gets another one of those.
+- **Screens instead of addresses** — **Go to a page** and links list the screens of the app and fill in the address, from the router or from the name of the file. If a preview goes to one of them, the notice offers **Open**.
+- **Cells of a table** — The menu of a cell selects all cells of its column, of its row, or of the table.
 - **Values for some widths change in place** — **Style sheet** shows the rules inside `@media` under a heading such as "Up to 640px" or "From 768px up", and their values can be edited, in a CSS Module and in plain CSS. If the frame is too wide or too narrow for a rule, its fields say so, and **Show at 800px** changes the width of the frame. A second click returns. Studio makes no new rules for a width. Rules inside `@container`, `@layer` or `@supports`, for `:hover` and nested ones stay locked, and so does a class that two rules for the same query set.
 - The line at a field, such as "Also 32px from 768px up, by .card", leads to that rule.
 - **Both sides of a width** — The menu at a value that wins over a rule for some widths now has both: "Only above 640px" and "Only up to 640px". The second writes the value into the rule, or into a class such as `md:p-8` if the project has the setting for Tailwind.
@@ -30,6 +33,12 @@ What comes after the last tag. Move it into the notes of the next version.
 
 ## Fixed
 
+- **Redo over several files** — Redo repeats the steps of a screen and its style sheets in the order in which they were taken back, also after a restart. A new edit in one of them ends what could be redone in all of them.
+- A `url()` in a property of a Nox component is refused when it is pasted, as in plain HTML.
+- If Studio restarts while an action waits for the connection, it says afterwards that this was not done.
+- What goes into an element whose text was emptied takes the place of the `{""}` there.
+- A link that is dragged into another paragraph gets a space next to a word.
+- The Form template without Nox connects each label with its field, and the table of the List template has the heading as its name, so both follow a new text.
 - Placeholders, small print, links and the colors of code have a contrast of 4.5:1 or more in both themes.
 - A screen reader hears the size of the panels on the right and at the bottom, which was a negative number.
 - The tab Components does not touch the button next to it at 200% zoom.
