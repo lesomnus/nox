@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { hasCode, isPlain, isSelfContained } from "./snippet";
+import { hasCode, isPlain, isSelfContained, rootsOf } from "./snippet";
 
 describe("a handler that needs nothing around it", () => {
   it.each([
@@ -30,5 +30,19 @@ describe("a handler that needs nothing around it", () => {
     expect(hasCode("<Row icon={<Icon name={name} />} />")).toBe(true);
     expect(hasCode("<Text>{() => {}}</Text>")).toBe(true);
     expect(isPlain("<Box padding={4} />")).toBe(true);
+  });
+});
+
+describe("the outermost elements", () => {
+  it("are of HTML only where that may come in", () => {
+    const html = "<section><h2>Orders</h2></section><p>Two</p>";
+    expect(rootsOf(html)).toBeUndefined();
+    expect(rootsOf(html, true)).toEqual(["section", "p"]);
+    expect(rootsOf("<Text>One</Text>", true)).toEqual(["Text"]);
+  });
+  it("are never what no design has", () => {
+    expect(rootsOf("<script>x</script>", true)).toBeUndefined();
+    expect(rootsOf("<div><iframe /></div>", true)).toBeUndefined();
+    expect(rootsOf("<Unknown />", true)).toBeUndefined();
   });
 });

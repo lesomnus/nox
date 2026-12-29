@@ -3,17 +3,14 @@ import { Button } from "@lesomnus/nox";
 import { Glyph } from "../icons";
 import { dom, frameStarts } from "./dom";
 import { templatesFor, type Template } from "../palette/templates";
-import { useApp, usesNox } from "../state/app";
+import { useApp } from "../state/app";
 import { useProblems } from "../state/issues";
 import { isEmpty, ROOT } from "../state/nesting";
 import { openInsert, run, useStudio } from "../state/store";
 
 const start = ({ jsx, label }: Template) =>
   run(
-    // Only components of Nox can be pasted. The other templates are for a new file.
-    usesNox()
-      ? { type: "paste", id: ROOT, source: jsx }
-      : { type: "insert", id: ROOT, name: "main" },
+    { type: "paste", id: ROOT, source: jsx },
     { follow: "new", summary: `Start with ${label}` },
   );
 
@@ -124,29 +121,24 @@ function Card() {
     <section className="empty-screen" aria-label="Empty screen">
       <div ref={card} style={style} onPointerDown={(e) => e.stopPropagation()}>
         <strong>This screen is empty</strong>
-        <p>
-          Start with {first},{withoutNox ? "" : " pick a template,"} or drag in
-          a component.
-        </p>
+        <p>Start with {first}, pick a template, or drag in a component.</p>
         <Button type="button" variant="solid" onClick={() => void start(blank)}>
           Start with {first}
         </Button>
-        {!withoutNox && (
-          <div role="group" aria-label="Templates">
-            {others.map((template) => (
-              <button
-                key={template.id}
-                type="button"
-                data-nox-focus-ring=""
-                title={template.description}
-                onClick={() => void start(template)}
-              >
-                <Glyph name={template.glyph} size={18} />
-                {template.label}
-              </button>
-            ))}
-          </div>
-        )}
+        <div role="group" aria-label="Templates">
+          {others.map((template) => (
+            <button
+              key={template.id}
+              type="button"
+              data-nox-focus-ring=""
+              title={template.description}
+              onClick={() => void start(template)}
+            >
+              <Glyph name={template.glyph} size={18} />
+              {template.label}
+            </button>
+          ))}
+        </div>
         <button
           type="button"
           className="empty-screen-more"

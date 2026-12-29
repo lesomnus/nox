@@ -1,4 +1,4 @@
-import { components, type Layer } from "../../../../tooling/catalog";
+import { components, htmlInfo, type Layer } from "../../../../tooling/catalog";
 import { closing } from "./lint";
 import { isLiteral } from "./literal";
 import { indexOf, subtreeEnd } from "./tree";
@@ -98,8 +98,11 @@ export function hasCode(tsx: string, strict = false): boolean {
   return false;
 }
 
-/** The outermost components of a snippet, or undefined for text that is not made of Nox components. */
-export function rootsOf(tsx: string): string[] | undefined {
+/**
+ * The outermost elements of a snippet, or undefined for text that is not made of components of Nox,
+ * and with `html` of the tags that can be inserted either.
+ */
+export function rootsOf(tsx: string, html = false): string[] | undefined {
   const roots: string[] = [];
   const controls = ["input", "textarea"];
   let depth = 0;
@@ -118,6 +121,7 @@ export function rootsOf(tsx: string): string[] | undefined {
     // The edit server looks closer at what a native control is in and has.
     if (
       !Object.hasOwn(components, tag[2]) &&
+      !(html && htmlInfo(tag[2])?.template) &&
       !(depth && controls.includes(tag[2]))
     )
       return;
@@ -137,9 +141,9 @@ export function rootsOf(tsx: string): string[] | undefined {
 }
 
 /** Plain text as the element a designer expects from pasting it. */
-export function textSnippet(text: string) {
+export function textSnippet(text: string, tag = "Text") {
   const line = text.trim().replace(/\s+/g, " ").slice(0, 512);
   // A string expression needs no JSX escapes.
   const content = /[{}<>&]/.test(line) ? `{${JSON.stringify(line)}}` : line;
-  return line && `<Text>${content}</Text>`;
+  return line && `<${tag}>${content}</${tag}>`;
 }
