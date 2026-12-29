@@ -29,6 +29,7 @@ import {
   select,
   setFrame,
   setFrames,
+  setPanel,
   useStudio,
   type Drag,
   type Guide,
@@ -70,6 +71,11 @@ import { useSpacingRules } from "./spacing-rule";
 import { hintNow, put, say, useFollow } from "./follow";
 import { startGesture } from "./gesture";
 import { TALLEST, type FrameNode } from "./mirror";
+import {
+  showProblem,
+  useLayoutProblems,
+  type LayoutProblem,
+} from "./layout-problems";
 import { useNear } from "./near";
 import { pickAt } from "./pick";
 import { lineOfGone } from "./gone";
@@ -847,27 +853,76 @@ function badgeSide(id: string, box: Rect, zoom: number) {
   return box.height > 3 * size.height ? "inside" : "below";
 }
 
+/** The part of an area that is in its frame. What is wider does not reach into the next one. */
+function within(at: Rect, frame = getState().frame): Rect {
+  const { frames } = getState();
+  if (frames.length < 2) return at;
+  const start = frameStarts(frames)[frame] ?? 0;
+  const end = start + (frames[frame] ?? 0);
+  const left = Math.min(end, Math.max(at.x, start));
+  return {
+    ...at,
+    x: left,
+    width: Math.max(0, Math.min(right(at), end) - left),
+  };
+}
+const shownOf = (node: FrameNode) => within(rectOf(node), node.frame);
+
+/** What does not fit or breaks, in the frame where it does. */
+function LayoutMarks() {
+  const problems = useLayoutProblems();
+  const marks = new Map<string, { node: FrameNode; all: LayoutProblem[] }>();
+  for (const problem of problems) {
+    const { frame, copies, layers } = problem;
+    const nodes = nodesOf(layers[0], frame);
+    for (const copy of copies) {
+      const node = nodes[copy];
+      if (!node) continue;
+      const key = `${frame} ${layers[0]} ${copy}`;
+      const mark = marks.get(key);
+      if (mark) mark.all.push(problem);
+      else marks.set(key, { node, all: [problem] });
+    }
+  }
+  return [...marks].map(([key, { node, all }]) => {
+    const text = all.map((p) => p.message).join(" ");
+    return (
+      <Placed
+        key={key}
+        on={node}
+        area={() => shownOf(node)}
+        className="layout-mark"
+      >
+        <button
+          type="button"
+          aria-label={text}
+          title={text}
+          onPointerDown={(e) => e.stopPropagation()}
+          onClick={() => {
+            showProblem(all[0]);
+            setPanel("bottom", { open: true, tab: "issues" });
+          }}
+        >
+          <Glyph name="alert" size={12} />
+        </button>
+      </Placed>
+    );
+  });
+}
+
 /** The same elements in the other frames. */
 function Echoes() {
   const frame = useStudio((s) => s.frame);
   const selection = useStudio((s) => s.selection);
   const frames = useStudio((s) => s.frames);
-  const starts = frameStarts(frames);
-  return frames.flatMap((width, i) => {
+  return frames.flatMap((_, i) => {
     if (i === frame) return [];
-    /** What is wider than its frame does not reach into the next one. */
-    const within = (node: FrameNode): Rect => {
-      const at = rectOf(node);
-      const left = Math.max(at.x, starts[i]);
-      const right = Math.min(at.x + at.width, starts[i] + width);
-      return { ...at, x: left, width: Math.max(0, right - left) };
-    };
     return selection.flatMap((id) =>
       nodesOf(id, i).map((node, j) => (
         <Placed
           key={`${i} ${id} ${j}`}
           on={node}
-          area={() => within(node)}
+          area={() => shownOf(node)}
           className="twin echo"
         />
       )),
@@ -950,6 +1005,7 @@ export function Overlay({ alt }: { alt: boolean }) {
       ))}
       {design && (
         <>
+          {!drag && <LayoutMarks />}
           <Marks />
           <Work />
           <Visitors />
@@ -958,12 +1014,24 @@ export function Overlay({ alt }: { alt: boolean }) {
             <>
               {selection.map((id) => {
                 const node = nodeOf(id);
-                return node && <Placed key={id} on={node} className="member" />;
+                return (
+                  node && (
+                    <Placed
+                      key={id}
+                      on={node}
+                      area={() => shownOf(node)}
+                      className="member"
+                    />
+                  )
+                );
               })}
               <Placed
                 className="selection"
                 data-group="true"
-                area={selectionRect}
+                area={() => {
+                  const all = selectionRect();
+                  return all && within(all);
+                }}
               >
                 {drag?.kind !== "marquee" && (
                   <SizeBadge size={() => selectionRect() ?? box} />
@@ -994,13 +1062,19 @@ export function Overlay({ alt }: { alt: boolean }) {
                 {copies
                   .filter((copy) => copy !== node)
                   .map((copy, index) => (
-                    <Placed key={index} on={copy} className="twin" />
+                    <Placed
+                      key={index}
+                      on={copy}
+                      area={() => shownOf(copy)}
+                      className="twin"
+                    />
                   ))}
                 {!alt && !locked && drag?.kind !== "insert" && (
                   <Spacing layer={selected} node={node} />
                 )}
                 <Placed
                   on={node}
+                  area={() => shownOf(node)}
                   className="selection"
                   data-layer={selected.name}
                   data-shared={!!scopeOf(selected) || undefined}
@@ -1009,22 +1083,12 @@ export function Overlay({ alt }: { alt: boolean }) {
                   )}
                   style={
                     {
-                      "--in-x": `${room.x.inside}px`,
                       "--in-y": `${room.y.inside}px`,
-                      "--size-x": `${room.x.size}px`,
-                      "--size-y": `${room.y.size}px`,
                       // Below the distance to the side, which is next to the middle.
                       "--clear": `${offset ? Math.max(0, 22 - (box.height * zoom) / 2) : 0}px`,
                     } as CSSProperties
                   }
                 >
-                  {!locked && !offset && (!room.hidden || drag) && (
-                    <Handles
-                      id={selected.id}
-                      width={editable(selected, sizeName(selected, "width"))}
-                      height={editable(selected, sizeName(selected, "height"))}
-                    />
-                  )}
                   {!(alt && over) && (
                     <SizeBadge
                       size={() => rectOf(node)}
@@ -1032,9 +1096,30 @@ export function Overlay({ alt }: { alt: boolean }) {
                     />
                   )}
                   {plain && (
-                    <AskButton id={selected.id} box={box} zoom={zoom} />
+                    <AskButton id={selected.id} box={within(box)} zoom={zoom} />
                   )}
                 </Placed>
+                {!locked && !offset && (!room.hidden || drag) && (
+                  // At the real edges, also where the outline ends with the frame.
+                  <Placed
+                    on={node}
+                    className="handles"
+                    style={
+                      {
+                        "--in-x": `${room.x.inside}px`,
+                        "--in-y": `${room.y.inside}px`,
+                        "--size-x": `${room.x.size}px`,
+                        "--size-y": `${room.y.size}px`,
+                      } as CSSProperties
+                    }
+                  >
+                    <Handles
+                      id={selected.id}
+                      width={editable(selected, sizeName(selected, "width"))}
+                      height={editable(selected, sizeName(selected, "height"))}
+                    />
+                  </Placed>
+                )}
                 {!locked && !offset && drag?.kind !== "insert" && (
                   <RadiusHandles layer={selected} node={node} />
                 )}
@@ -1046,7 +1131,7 @@ export function Overlay({ alt }: { alt: boolean }) {
           ) : (
             over &&
             hovered && (
-              <div className="hover" style={place(rectOf(over))}>
+              <div className="hover" style={place(shownOf(over))}>
                 <HoverName name={nameOfLayer(hovered)} />
               </div>
             )

@@ -6,6 +6,7 @@ import { getState, useStudio } from "../state/store";
 import { dom, frameStarts, useMeasured } from "./dom";
 import { followFile, adoptActive, leaveScreen, linkEvents } from "./frames";
 import { useFollow } from "./follow";
+import { watchLayout } from "./layout-problems";
 import { FrameLink } from "./link";
 import { newHeight } from "./mirror";
 import { draw } from "./preview";
@@ -124,6 +125,7 @@ export function Artboard() {
     frameStates,
   ]);
   useLayoutEffect(adoptActive, [frame]);
+  useEffect(watchLayout, []);
   useLayoutEffect(() => {
     if (mode === "design" && !passing) leaveScreen();
   }, [mode, passing]);

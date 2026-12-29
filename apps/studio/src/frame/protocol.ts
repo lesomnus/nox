@@ -286,6 +286,14 @@ export type LayoutProblems = {
   broken?: string[];
   /** They are larger than the room in the layer around them. */
   over?: string[];
+  /** By the name of the layer. Only Studio needs this. */
+  where?: Record<string, ProblemPlace>;
+};
+export type ProblemPlace = {
+  /** Which elements of the layer have it, counted from 0. */
+  copies: number[];
+  /** The one that breaks. */
+  word?: string;
 };
 /** A PNG file in base64, with its size in pixels. */
 export type Captured = LayoutProblems & {

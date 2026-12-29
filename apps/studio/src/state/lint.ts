@@ -30,6 +30,8 @@ export type Issue = {
   line: number;
   message: string;
   fix?: Fix;
+  /** Leads there in another way than by the layer. */
+  show?: () => void;
 };
 
 /** Issues that say the same about different places. */

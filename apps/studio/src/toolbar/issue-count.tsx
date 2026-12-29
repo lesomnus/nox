@@ -1,3 +1,4 @@
+import { useLayoutIssues } from "../canvas/layout-problems";
 import { Glyph } from "../icons";
 import { useAround } from "../state/around";
 import { useBlocked } from "../state/blocked";
@@ -12,7 +13,7 @@ export function useIssueCount() {
   // The person has answered the others.
   const blocked = useBlocked().filter((b) => !b.host || !kept.includes(b.host));
   return (
-    groupIssues(useIssues()).length +
+    groupIssues([...useIssues(), ...useLayoutIssues()]).length +
     blocked.length +
     (useHint() ? 1 : 0) +
     (useAround() ? 1 : 0)

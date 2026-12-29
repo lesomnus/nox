@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { Button, ScrollArea } from "@lesomnus/nox";
+import { useLayoutIssues } from "../canvas/layout-problems";
 import { HostName } from "../canvas/network-notice";
 import { readHost } from "../client/host-name";
 import { reveal } from "../canvas/view";
@@ -39,7 +40,9 @@ const whatIs = (host: string) => {
 
 /** What to finish before the screen is used, linked to the layers. */
 export function IssuesPanel() {
-  const issues = useIssues();
+  const code = useIssues();
+  const layout = useLayoutIssues();
+  const issues = [...code, ...layout];
   const state = useStudio((s) => s);
   const problems = useProblems();
   const locked = useStudio(isStill);
@@ -52,7 +55,7 @@ export function IssuesPanel() {
   const around = useAround();
   /** One place, which only says what is wrong if no heading does. */
   function entry(issue: Issue, index = 0, all: readonly Issue[] = [issue]) {
-    const { layer: id, line, message, fix } = issue;
+    const { layer: id, line, message, fix, show } = issue;
     const layer = id ? layerById(state, id) : undefined;
     const key = keyOf(issue);
     // With the index as its key, a button that is pressed would go on as that of the next issue
@@ -65,6 +68,7 @@ export function IssuesPanel() {
           type="button"
           data-nox-focus-ring="inset"
           onClick={() => {
+            if (show) return show();
             if (!layer) return showCode(line);
             setMode("design");
             select(layer.id);
@@ -229,8 +233,9 @@ export function IssuesPanel() {
         </ul>
       ) : (
         <p className="panel-empty">
-          No issues. Labels, IDs, alternative text, handlers, nesting and
-          imports are checked after every change.
+          No issues. Labels, IDs, alternative text, handlers, nesting, imports
+          and the layout at the widths on the canvas are checked after every
+          change.
         </p>
       )}
     </ScrollArea>

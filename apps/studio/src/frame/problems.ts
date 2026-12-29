@@ -1,16 +1,22 @@
 // What a page can tell about its layout without a picture. The page can be the one in the frame or a
 // copy of it that is laid out elsewhere.
 
+import type { ProblemPlace } from "./protocol";
+
 export const LAYER = "[data-nox-node],[data-nox-root]";
 const NAMES_MAX = 20;
 
+type Found = Map<string, { elements: Element[]; word?: string }>;
 /** Adds the layer that an element is or is in. */
-function add(found: Set<string>, element: Element) {
+function add(found: Found, element: Element, word?: string) {
   const layer = element.closest(LAYER);
   const id =
     layer?.getAttribute("data-nox-node") ??
     layer?.getAttribute("data-nox-root")?.split(" ")[0];
-  if (id) found.add(id);
+  if (!id) return;
+  const known = found.get(id);
+  if (known) known.elements.push(layer!);
+  else found.set(id, { elements: [layer!], word });
 }
 
 /**
@@ -20,7 +26,7 @@ function add(found: Set<string>, element: Element) {
  */
 function pastRight(page: Document, width: number, within?: Element | null) {
   const view = page.defaultView!;
-  const found = new Set<string>();
+  const found: Found = new Map();
   const range = page.createRange();
   const isPast = ({ left, right, width: own }: DOMRect, end: number) =>
     own > 1 && Math.min(right, end) > width + 1 && left < end;
@@ -60,7 +66,7 @@ function pastRight(page: Document, width: number, within?: Element | null) {
     [clip, e] = [Math.min(clip, clipOf(e)), e.parentElement];
   if (within) visit(within, clip);
   else for (const child of body.children) visit(child, clip);
-  return [...found];
+  return found;
 }
 
 /** Scripts that go on in the next line anywhere have no words that could break. */
@@ -70,7 +76,7 @@ const words =
 /** The layers with a word that goes on in the next line, which looks like a mistake. */
 function brokenWords(page: Document, within: Element) {
   const view = page.defaultView!;
-  const found = new Set<string>();
+  const found: Found = new Map();
   const range = page.createRange();
   const lines = () => {
     const tops: number[] = [];
@@ -94,11 +100,11 @@ function brokenWords(page: Document, within: Element) {
       range.setStart(text, index);
       range.setEnd(text, index + word.length);
       if (lines() < 2) continue;
-      add(found, element);
+      add(found, element, word);
       break;
     }
   }
-  return [...found];
+  return found;
 }
 
 /**
@@ -107,7 +113,7 @@ function brokenWords(page: Document, within: Element) {
  */
 function pastParent(page: Document, within: Element) {
   const view = page.defaultView!;
-  const found = new Set<string>();
+  const found: Found = new Map();
   const range = page.createRange();
   const isOut = (inner: DOMRect, outer: DOMRect) =>
     inner.width > 1 &&
@@ -171,7 +177,27 @@ function pastParent(page: Document, within: Element) {
     if ((layer !== within && sticksOut(layer)) || isTooLong(layer))
       add(found, layer);
   }
-  return [...found];
+  return found;
+}
+
+/** Tells the rows of a list apart, which are elements of the same layer. */
+function placesIn(page: Document, all: readonly Found[]) {
+  const where: Record<string, ProblemPlace> = {};
+  for (const found of all)
+    for (const [id, { elements, word }] of [...found].slice(0, NAMES_MAX)) {
+      const same = [
+        ...page.querySelectorAll(`[data-nox-node="${CSS.escape(id)}"]`),
+      ];
+      const copies = elements
+        .slice(0, NAMES_MAX)
+        .map((element) => Math.max(0, same.indexOf(element)));
+      const known = where[id]?.copies ?? [];
+      where[id] = {
+        copies: [...new Set([...known, ...copies])],
+        ...(word && { word }),
+      };
+    }
+  return where;
 }
 
 /** The layers of a page, or of one element, with something wrong. Each is named once. */
@@ -183,10 +209,11 @@ export function problemsIn(
   const body = page.querySelector("body")!;
   const past = pastRight(page, width, within);
   const over = pastParent(page, within ?? body);
-  const few = (names: string[]) => names.slice(0, NAMES_MAX);
+  const broken = brokenWords(page, within ?? body);
+  const few = (found: Found) => [...found.keys()].slice(0, NAMES_MAX);
+  for (const id of past.keys()) over.delete(id);
   return {
-    past: few(past),
-    broken: few(brokenWords(page, within ?? body)),
-    over: few(over.filter((id) => !past.includes(id))),
+    ...{ past: few(past), broken: few(broken), over: few(over) },
+    where: placesIn(page, [past, over, broken]),
   };
 }

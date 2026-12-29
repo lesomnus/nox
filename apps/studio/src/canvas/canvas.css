@@ -345,13 +345,13 @@
 .overlay > .radius-handle {
   z-index: var(--z-radius);
 }
-.overlay > .selection {
+.overlay > :is(.selection, .handles) {
   z-index: var(--z-selection);
 }
 .overlay > :is(.hover, .measured, .distance) {
   z-index: var(--z-hover);
 }
-.overlay > :is(.agent-mark, .agent-gone) {
+.overlay > :is(.agent-mark, .agent-gone, .layout-mark) {
   z-index: var(--z-mark);
 }
 .overlay
@@ -365,7 +365,7 @@
 .overlay {
   contain: layout style;
 }
-.overlay > :is(.selection, .drop-slot, .guides) {
+.overlay > :is(.selection, .handles, .drop-slot, .guides) {
   will-change: transform;
 }
 .overlay button {
@@ -390,6 +390,25 @@
   border-radius: 2px;
   outline: 1.5px solid var(--studio-agent);
   outline-offset: 1px;
+}
+.layout-mark {
+  outline: 1.5px dashed var(--studio-warning);
+  outline-offset: 1px;
+}
+/* On the other side than the button of a change. */
+.overlay .layout-mark button {
+  position: absolute;
+  bottom: calc(100% + 3px);
+  left: 0;
+  display: grid;
+  place-items: center;
+  width: 16px;
+  height: 16px;
+  border-radius: 4px;
+  background: var(--studio-frame);
+  color: var(--studio-warning);
+  cursor: pointer;
+  pointer-events: auto;
 }
 /* Above the corner, which has a handle while the layer is selected. */
 .mark-open.mark-open {
@@ -599,7 +618,7 @@
   border-radius: 1px;
 }
 /* A single dimension has no corners, so mark the edges that can be dragged. */
-.selection:not(:has([data-corner="true"])) .handle::after {
+.handles:not(:has([data-corner="true"])) .handle::after {
   content: "";
   position: absolute;
   inset: 0;
@@ -610,7 +629,7 @@
   border: 1px solid var(--studio-accent);
   border-radius: 3px;
 }
-.selection:not(:has([data-corner="true"])) .handle[data-x="0"]::after {
+.handles:not(:has([data-corner="true"])) .handle[data-x="0"]::after {
   width: 14px;
   height: 5px;
 }
