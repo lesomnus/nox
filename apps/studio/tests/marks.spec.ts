@@ -62,6 +62,11 @@ const css = `.list {
 .none {
   gap: 2px;
 }
+@media (min-width: 200px) {
+  .item {
+    margin: 1px;
+  }
+}
 `;
 const test = base.extend<{ outside: OutsideAgent }>({
   outside: async ({ studio, page }, use) => {
@@ -361,6 +366,39 @@ test("changes in other files have marks where they show", async ({
   await page.getByRole("button", { name: /^Changed inside Row: / }).click();
   await expect(card("Changed Stack")).toContainText("gap={10}");
   await expect(studio.screen().getByText("In a row")).toBeVisible();
+});
+
+test("a rule in a media query is taken back on its own", async ({
+  studio,
+  page,
+  outside,
+}) => {
+  const { card, draft } = parts(page);
+  const item = studio.screen().getByRole("listitem");
+  const path = await outside.ask("More room around the items");
+  const sheet = beside(path, "list.module.css");
+  await widen(page, outside, sheet);
+  await outside.edit(sheet, () => [
+    { type: "set", id: "r1", name: "padding", value: 7 },
+    { type: "set", id: "r4", name: "margin", value: 9 },
+  ]);
+  await finish(page, outside);
+  await expect(item).toHaveCSS("margin-top", "9px");
+  const said = ".item at @media (min-width: 200px) margin 1px → 9px";
+  await expect(draft).toContainText(said);
+  await page.getByRole("button", { name: /^Changed \.item at @media/ }).click();
+  await card("Changed .item at @media (min-width: 200px)")
+    .getByRole("button", { name: "Take back" })
+    .click();
+  await expect(draft).not.toContainText(said);
+  // The rule for every width stays as the draft has it.
+  await expect(draft).toContainText(".item padding 4px → 7px");
+  await expect(item).toHaveCSS("margin-top", "1px");
+  await expect(item).toHaveCSS("padding-top", "7px");
+  await page.locator(".viewport").focus();
+  await page.keyboard.press("Control+z");
+  await expect(draft).toContainText(said);
+  await expect(item).toHaveCSS("margin-top", "9px");
 });
 
 test("a draft that nothing on the canvas shows is told in words", async ({

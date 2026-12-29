@@ -2,18 +2,27 @@ import { useMemo, useState } from "react";
 import { Button, ValueMenu } from "@lesomnus/nox";
 import type { Layer, Property } from "../../../../tooling/catalog";
 import { askAbout } from "../agent/state";
+import { showSheet } from "../code/reveal";
 import { conditionalFrom, useConditional } from "../canvas/conditional";
 import { contentWidth, nodeOf, useMeasured } from "../canvas/dom";
 import {
+  classIn,
   nameIn,
   notesFor,
   noteText,
   otherwise,
+  partsOfField,
   type Note,
 } from "../state/conditional";
 import { moveValue, placeFor, usePlaces } from "../state/give-way";
 import { winnerAt } from "../state/parts";
-import { useSheetClasses, type SheetClass } from "../state/sheets";
+import { declarationFor, queryOf, whenOf } from "../state/queries";
+import {
+  useOpenedFiles,
+  useSheetClasses,
+  type SheetClass,
+  type SheetFile,
+} from "../state/sheets";
 import { layerById, useStudio } from "../state/store";
 import { labelOf } from "./sections";
 
@@ -78,6 +87,48 @@ export function PairConditions({ layer, fields }: Props) {
   );
 }
 
+/** The rule of a note in the style sheets that are open, if somebody can change it there. */
+function ruleOf(
+  { rule: { when }, rule }: Note,
+  classes: readonly SheetClass[],
+  files: readonly SheetFile[],
+) {
+  const own = classIn(rule, classes);
+  const file = files.find((f) => f.path === own?.path);
+  const found = file?.rules.find((r) => {
+    const query = queryOf(file.rules, r);
+    return (
+      !r.locked &&
+      r.name === `.${own!.name}` &&
+      !!query &&
+      JSON.stringify(whenOf(query)) === JSON.stringify(when)
+    );
+  });
+  return file && found && { file, rule: found };
+}
+/** Goes to the field of a declaration in the section Style sheet. */
+function goToRule(
+  { file, rule }: NonNullable<ReturnType<typeof ruleOf>>,
+  styles: readonly string[],
+) {
+  const group = document.querySelector(
+    `[data-rule="${CSS.escape(`${file.path} ${rule.id}`)}"]`,
+  );
+  if (!group) return showSheet(file.document, rule.line);
+  const fields = [
+    ...group.querySelectorAll<HTMLInputElement>("[data-declaration]"),
+  ];
+  const name = declarationFor(
+    fields.map((f) => f.dataset.declaration!),
+    styles,
+  );
+  const field = fields.find((f) => f.dataset.declaration === name);
+  if (field) {
+    field.focus();
+    field.select();
+  } else group.querySelector("button")?.focus();
+}
+
 const none: readonly SheetClass[] = [];
 function Notes({ layer, fields, text, named }: Props & { text: string }) {
   const classes = useSheetClasses(layer) ?? none;
@@ -91,6 +142,9 @@ function Notes({ layer, fields, text, named }: Props & { text: string }) {
       ),
     [text, layer, fields, classes],
   );
+  const files = useOpenedFiles(
+    useMemo(() => [...new Set(classes.map((c) => c.path))], [classes]),
+  );
   const set = fields.filter(says);
   const shown = notes.filter((n) => !n.beaten || set.length);
   if (!shown.length) return null;
@@ -99,12 +153,31 @@ function Notes({ layer, fields, text, named }: Props & { text: string }) {
   const about = named && only ? `${labelOf(only.name, layer)}: ` : "";
   return (
     <div className="field-conditions">
-      {shown.map((note) => (
-        <p key={noteText(note)}>
-          {about}
-          {noteText(note)}
-        </p>
-      ))}
+      {shown.map((note) => {
+        const text = `${about}${noteText(note)}`;
+        const rule = ruleOf(note, classes, files);
+        const go = () =>
+          goToRule(
+            rule!,
+            fields.flatMap((f) => partsOfField(layer, f.name)),
+          );
+        return (
+          <p key={text}>
+            {rule ? (
+              <button
+                type="button"
+                data-nox-focus-ring=""
+                title="Go to the rule in Style sheet"
+                onClick={go}
+              >
+                {text}
+              </button>
+            ) : (
+              text
+            )}
+          </p>
+        );
+      })}
       {beaten.length > 0 && set.length === 1 && !only.locked && (
         <Choice layer={layer} field={only} notes={beaten} classes={classes} />
       )}

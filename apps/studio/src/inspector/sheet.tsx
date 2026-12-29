@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState } from "react";
+import { Fragment, useEffect, useId, useRef, useState } from "react";
 import {
   Button,
   ColorPicker,
@@ -28,7 +28,7 @@ import {
   declared,
   reachOf,
   RELOAD_MS,
-  rulesOf,
+  rulesByQuery,
   setDeclarations,
   settleRule,
   useSheetClasses,
@@ -38,7 +38,14 @@ import {
   type SheetFile,
   type SheetUses,
 } from "../state/sheets";
-import { useStudio, type Value } from "../state/store";
+import {
+  appliesAt,
+  queryHeading,
+  queryWords,
+  whenOf,
+  widthFor,
+} from "../state/queries";
+import { setState, useStudio, type Value } from "../state/store";
 import { channelsOf, hexOf, spelled, ThemeColors } from "./color-field";
 import { calculate } from "./math";
 import {
@@ -119,8 +126,8 @@ function Rules({
         . Fix it to see its rules.
       </p>
     );
-  const rules = rulesOf(file, name);
-  if (!rules.length)
+  const all = rulesByQuery(file, name);
+  if (!all.some(({ rules }) => rules.length))
     return (
       <p className="inspector-hint">
         {file.path} has no rule for .{name}.
@@ -129,15 +136,76 @@ function Rules({
   return (
     <>
       <Uses {...{ file, name, uses }} />
-      {rules.map((rule) => (
-        <RuleFields
-          key={rule.id}
-          {...{ layer, file, rule }}
-          className={name}
-          counting={!uses}
-        />
+      {all.map(({ query, rules }) => (
+        <Fragment key={query ?? ""}>
+          {query && <QueryHeading query={query} />}
+          {rules.map((rule) => (
+            <RuleFields
+              key={rule.id}
+              {...{ layer, file, rule, query }}
+              className={name}
+              counting={!uses}
+            />
+          ))}
+        </Fragment>
       ))}
     </>
+  );
+}
+
+/** Tells when the rules under it count. */
+function QueryHeading({ query }: { query: string }) {
+  const { words, code } = queryHeading(query);
+  return (
+    <h4 className="sheet-query" title={query}>
+      {words}
+      {code && <code>{code}</code>}
+    </h4>
+  );
+}
+function scrollerOf(node: HTMLElement) {
+  let around = node.parentElement;
+  while (around && !/auto|scroll/.test(getComputedStyle(around).overflowY))
+    around = around.parentElement;
+  return around;
+}
+/** Next to a value that the frame does not show, as it is too wide or too narrow for its rule. */
+function AtWidth({ query }: { query: string }) {
+  const now = useStudio((s) => s.frameWidth);
+  const visit = useStudio((s) => s.visit);
+  const when = whenOf(query);
+  const back =
+    visit?.query === query && visit.width === now ? visit.back : undefined;
+  const isShown = appliesAt(when, now) !== false;
+  const width = isShown ? back : widthFor(when, now);
+  if (isShown && width === undefined) return null;
+  const go = (button: HTMLElement) => {
+    const { top } = button.getBoundingClientRect();
+    setState({
+      frameWidth: width,
+      visit: isShown ? undefined : { query, width: width!, back: now },
+    });
+    // The lines of other rules come and go. It stays under the pointer for a click that returns.
+    requestAnimationFrame(() => {
+      const pane = scrollerOf(button);
+      if (pane) pane.scrollTop += button.getBoundingClientRect().top - top;
+    });
+  };
+  return (
+    <div className="sheet-width">
+      {!isShown && <span>Does not apply at this width</span>}
+      {width !== undefined && (
+        <button
+          key="go"
+          type="button"
+          className="link"
+          data-nox-focus-ring=""
+          onClick={(e) => go(e.currentTarget)}
+        >
+          {isShown ? "Back to" : "Show at"} {width}px
+        </button>
+      )}
+    </div>
   );
 }
 
@@ -164,6 +232,8 @@ type RuleProps = {
   layer: Layer;
   file: SheetFile;
   rule: WireLayer;
+  /** The media query around it. */
+  query?: string;
   className: string;
   /** Nobody can edit before it is known whom that would change. */
   counting: boolean;
@@ -173,19 +243,26 @@ const common = [
   ...["color", "background-color", "border-radius", "padding", "gap"],
   "font-size",
 ];
-function RuleFields({ layer, file, rule, className, counting }: RuleProps) {
+function RuleFields(props: RuleProps) {
+  const { layer, file, rule, query, className, counting } = props;
   const [adding, setAdding] = useState<string>();
   const { document, path } = file;
   const name = path.split("/").at(-1);
   const missing = common.filter((c) => !rule.fields.some((f) => f.name === c));
+  const called = query ? `${rule.name} ${queryWords(query)}` : rule.name;
   return (
-    <div className="sheet-rule" role="group" aria-label={rule.name}>
+    <div
+      className="sheet-rule"
+      role="group"
+      aria-label={called}
+      data-rule={`${path} ${rule.id}`}
+    >
       <p>
         <code>{rule.name}</code>
         <button
           type="button"
           data-nox-focus-ring=""
-          aria-label={`Open ${rule.name} in code`}
+          aria-label={`Open ${called} in code`}
           title={`${path}. Show in the Code panel`}
           onClick={() => showSheet(document, rule.line)}
         >
@@ -210,7 +287,7 @@ function RuleFields({ layer, file, rule, className, counting }: RuleProps) {
         ) : (
           <Declaration
             key={field.name}
-            {...{ layer, document, className, counting }}
+            {...{ layer, document, className, query, counting }}
             name={field.name}
             value={String(field.value)}
           />
@@ -219,7 +296,7 @@ function RuleFields({ layer, file, rule, className, counting }: RuleProps) {
       {adding && missing.includes(adding) && (
         <Declaration
           key={adding}
-          {...{ layer, document, className, counting }}
+          {...{ layer, document, className, query, counting }}
           name={adding}
           fresh
         />
@@ -234,7 +311,7 @@ function RuleFields({ layer, file, rule, className, counting }: RuleProps) {
                 type="button"
                 data-nox-focus-ring=""
                 disabled={counting}
-                aria-label={`Add ${c} to ${rule.name}`}
+                aria-label={`Add ${c} to ${called}`}
                 onClick={() => setAdding(c)}
               >
                 + {c}
@@ -288,6 +365,7 @@ function Declaration({
   layer,
   document,
   className,
+  query,
   name,
   value,
   counting,
@@ -296,6 +374,7 @@ function Declaration({
   layer: Layer;
   document: string;
   className: string;
+  query?: string;
   name: string;
   value?: string;
   counting: boolean;
@@ -309,6 +388,11 @@ function Declaration({
   /** What the file said when somebody began to type. */
   const base = useRef<{ value: string | undefined }>(undefined);
   const { key, spec } = declared(name);
+  const called = `${name} of .${className}${query ? ` ${queryWords(query)}` : ""}`;
+  // Where the rule does not count, the element would show what it never looks like.
+  const isShown = useStudio(
+    (s) => !query || s.frames.every((width) => appliesAt(whenOf(query), width)),
+  );
   const shown = draft ?? value ?? "";
   const isColor = spec.kind === "color" && spec.syntax !== "border";
   /** The names of the theme mean nothing in CSS, so what they stand for is written. */
@@ -328,6 +412,7 @@ function Declaration({
   };
   /** Only this element shows it at once. The others follow with the style sheet. */
   const preview = (next: Value) => {
+    if (!isShown) return;
     const field = layer.fields.find((f) =>
       [key, `style/${key}`].includes(f.name),
     );
@@ -348,6 +433,7 @@ function Declaration({
         className,
         { [name]: next },
         was && { [name]: was.value },
+        query,
       )
     )
       setTimeout(clearPreview, RELOAD_MS);
@@ -419,7 +505,7 @@ function Declaration({
               disabled={counting}
               data-empty={!shown}
               aria-expanded={picking}
-              aria-label={`Choose ${name} of .${className}`}
+              aria-label={`Choose ${called}`}
               onClick={() => setPicking(!picking)}
               onKeyDown={(e) =>
                 picking && closePanel(e, () => setPicking(false))
@@ -439,7 +525,8 @@ function Declaration({
             aria-busy={counting || undefined}
             // Undo is for the file then.
             data-idle={draft === undefined}
-            aria-label={`${name} of .${className}`}
+            aria-label={called}
+            data-declaration={name}
             value={shown}
             onChange={(e) => {
               type(e.target.value);
@@ -460,6 +547,7 @@ function Declaration({
         </div>
       </Row>
       {reason}
+      {query && <AtWidth query={query} />}
       {picking && (
         <div
           className="color-panel"
@@ -469,7 +557,7 @@ function Declaration({
           onLostPointerCapture={() => void finish(false)}
         >
           <ThemeColors
-            called={`${name} of .${className}`}
+            called={called}
             tokens={tokensOf("color").filter(hasTheme)}
             isChosen={(token) => value === cssOf(token, "color")}
             onPreview={(token) =>
@@ -478,7 +566,7 @@ function Declaration({
             onChoose={(token) => void save(cssOf(token, "color"))}
           />
           <ColorPicker
-            label={`Custom ${name} of .${className}`}
+            label={`Custom ${called}`}
             value={channelsOf(onScreen(String(parse(shown))) || undefined)}
             onChange={(color) => {
               const next = hexOf(color);

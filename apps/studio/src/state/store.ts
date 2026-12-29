@@ -214,6 +214,8 @@ export type StudioState = Focus & {
   viewReady: boolean;
   /** The width of the frame that is being edited. */
   frameWidth: number;
+  /** The width that shows the rules of a query, and the one from before somebody asked for it. */
+  visit?: { query: string; width: number; back: number };
   /** The widths of all frames. Each shows the same screen. */
   frames: readonly number[];
   /** Which frame is being edited. */

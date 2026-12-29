@@ -9,10 +9,10 @@ import { widthAt } from "../canvas/conditional";
 import { appInfo } from "./app";
 import { classIn, styleOf, type Note } from "./conditional";
 import { classesOf, sourceName, utilitiesFor } from "./html";
+import { ruleFor } from "./queries";
 import { partName, responsiveFields, rulesOf, splitName } from "./parts";
 import {
   agreeTo,
-  rulesOf as rulesIn,
   setDeclarations,
   useSheetFiles,
   useSheets,
@@ -69,10 +69,6 @@ const kebab = (name: string) =>
       ? "padding-block"
       : name.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`);
 
-/** The one rule of a class that counts everywhere, if it can be changed. */
-const ruleOf = (file: SheetFile, name: string) =>
-  rulesIn(file, name).find((r) => !r.locked && r.name === `.${name}`);
-
 /** Where a value can go, so that these rules count again. */
 export function placeFor(
   layer: Layer,
@@ -96,7 +92,7 @@ export function placeFor(
     own.every((c) => c?.path === first.path && c.name === first.name)
   ) {
     const file = files.find((f) => f.path === first.path);
-    const rule = file && ruleOf(file, first.name);
+    const rule = file && ruleFor(file.rules, first.name);
     const css = cssFor(style, field);
     if (file && rule && css !== undefined)
       return { to: "sheet", file, className: first.name, css };
@@ -168,7 +164,7 @@ export async function moveValue(
   if (place.to === "sheet") {
     const { file, className, css } = place;
     const property = kebab(styleOf(layer, name)!);
-    const rule = ruleOf(file, className)!;
+    const rule = ruleFor(file.rules, className)!;
     // They would win over the one for all of them.
     const parts = rule.fields.filter((f) => f.name.startsWith(`${property}-`));
     const values = {
