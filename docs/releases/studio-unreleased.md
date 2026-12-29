@@ -15,7 +15,6 @@ What comes after the last tag. Move it into the notes of the next version.
 
 ## Fixed
 
-- A drag starts with less of a stutter on a large screen.
 - Placeholders, small print, links and the colors of code have a contrast of 4.5:1 or more in both themes.
 - A screen reader hears the size of the panels on the right and at the bottom, which was a negative number.
 - The tab Components does not touch the button next to it at 200% zoom.
