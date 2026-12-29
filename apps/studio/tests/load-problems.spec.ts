@@ -382,7 +382,7 @@ export default () => (
       // Tidy finds what the file has now, and once.
       const tidy = page.getByRole("region", { name: "Tidy" });
       await tidy.getByRole("button", { name: /^Tidy · 1/ }).click();
-      await tidy.getByRole("button", { name: /^Apply/ }).click();
+      await tidy.getByRole("button", { name: "Apply the exact one" }).click();
       await expect.poll(studio.read).toContain('gap="md"');
       await expect(tidy).toHaveCount(0);
       await expect(notice).toContainText("The screen does not run");
