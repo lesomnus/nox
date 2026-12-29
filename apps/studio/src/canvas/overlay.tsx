@@ -15,6 +15,7 @@ import { markKey, nodesOfMark, useMarked, useMarksShown } from "../state/marks";
 import { colorOf, useOthers } from "../state/others";
 import { takesAny } from "../palette/components";
 import { titleOf } from "../state/component";
+import { hiddenBy } from "./conditional";
 import { fits, isInline } from "../state/nesting";
 import {
   current,
@@ -463,7 +464,16 @@ function Guides() {
 }
 
 /** The size of the selection, or its position while that is dragged. */
-function SizeBadge({ size, side }: { size: () => Rect; side?: string }) {
+function SizeBadge({
+  size,
+  side,
+  hidden,
+}: {
+  size: () => Rect;
+  side?: string;
+  /** Why there is nothing to see, if that is so. */
+  hidden?: () => string | undefined;
+}) {
   const badge = useRef<HTMLSpanElement>(null);
   const offset = useStudio(
     (s) => s.drag?.kind === "value" && s.drag.part === "offset",
@@ -473,10 +483,12 @@ function SizeBadge({ size, side }: { size: () => Rect; side?: string }) {
     if (!node) return;
     const { label, guides } = hintNow();
     const box = size();
+    const why = !box.width && !box.height ? hidden?.() : undefined;
+    node.toggleAttribute("data-hidden", !!why);
     const text =
       offset && label
         ? label
-        : `${Math.round(box.width)} × ${Math.round(box.height)}`;
+        : why || `${Math.round(box.width)} × ${Math.round(box.height)}`;
     say(node, text);
     // The distances are on one side of the element, so the position goes to the other.
     const upright = offset
@@ -1079,6 +1091,7 @@ export function Overlay({ alt }: { alt: boolean }) {
                   {!(alt && over) && (
                     <SizeBadge
                       size={() => rectOf(node)}
+                      hidden={() => hiddenBy(node)}
                       side={badgeSide(selected.id, box, zoom)}
                     />
                   )}
