@@ -151,6 +151,17 @@ describe("tokens", () => {
         look: { px: 2 },
         note: "md is as near.",
       });
+      // Somebody can take the other one.
+      expect(found.either).toEqual([
+        {
+          ...{ to: '"md"', worth: "12" },
+          commands: [{ type: "set", id: "n0", name: "gap", value: "md" }],
+        },
+        {
+          ...{ to: '"lg"', worth: "16" },
+          commands: [{ type: "set", id: "n0", name: "gap", value: "lg" }],
+        },
+      ]);
     }
   });
   it("only names a color that is made for the place", () => {

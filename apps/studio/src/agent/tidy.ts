@@ -1,7 +1,16 @@
 import type { Layer, Model } from "../../../../tooling/catalog";
 import { untidyIn, useUntidy } from "../canvas/untidy";
 import type { TidyItem, TidyList } from "../client/chat";
-import { isExact, lookText, textNear, type Finding } from "../state/tidy";
+import {
+  isExact,
+  isOpen,
+  lookText,
+  plain,
+  textNear,
+  titles,
+  type Finding,
+  type FindingKind,
+} from "../state/tidy";
 import type { Suggestion } from "./suggestions";
 
 /*
@@ -13,15 +22,35 @@ const whole = "this screen";
 /** The words of the request about so many selected layers. `rest` leaves out what is exact. */
 export const tidyPrompt = (selected: number, rest = false) =>
   `Tidy ${rest ? "the rest of " : ""}${selected > 1 ? "these" : selected ? "this" : whole}`;
+/**
+ * The words about what Studio has no answer for: everything of a kind, or a single finding with its
+ * layers selected.
+ */
+export const openPrompt = (
+  selected: number,
+  kind: FindingKind,
+  finding?: Finding,
+) => {
+  const name = finding && plain(finding.property);
+  return `${tidyPrompt(selected)}: ${titles[kind]}${name ? ` · ${name}` : ""}`;
+};
+const kindOf = (title: string) =>
+  (Object.keys(titles) as FindingKind[]).find(
+    (kind) => titles[kind].toLowerCase() === title.toLowerCase(),
+  );
 /** What a message asks to tidy up, or nothing if it is about something else. */
 export function asksToTidy(prompt: string) {
-  const [, rest, about] =
-    /^tidy (?:up )?(the rest of )?(this screen|this|these)[.!]?$/i.exec(
+  const [, rest, about, title, property] =
+    /^tidy (?:up )?(the rest of )?(this screen|this|these)(?:: ([^·]+?)(?: · (.+))?)?[.!]?$/i.exec(
       prompt.trim(),
     ) ?? [];
-  return about
-    ? { rest: !!rest, all: about.toLowerCase() === whole }
-    : undefined;
+  const kind = title ? kindOf(title) : undefined;
+  if (!about || (title && !kind)) return;
+  return {
+    ...{ rest: !!rest, all: about.toLowerCase() === whole },
+    ...(kind && { kind }),
+    ...(property && { property }),
+  };
 }
 
 const ITEMS_MAX = 100;
@@ -67,7 +96,10 @@ export function tidyFor(
   const asked = asksToTidy(prompt);
   if (!asked) return;
   const all = untidyIn(model, source, asked.all ? [] : selection).filter(
-    (f) => !asked.rest || !isExact(f),
+    (f) =>
+      (!asked.rest || !isExact(f)) &&
+      (!asked.kind || (f.kind === asked.kind && isOpen(f))) &&
+      (!asked.property || plain(f.property) === asked.property),
   );
   const items = all.slice(0, ITEMS_MAX).map((f) => itemOf(f, model.layers));
   return { items, more: all.length - items.length };

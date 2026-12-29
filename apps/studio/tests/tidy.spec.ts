@@ -142,6 +142,67 @@ test("what is exact is applied without the assistant, as one step, and the scree
   await studio.saved(source);
 });
 
+test("one row after the other is applied with Enter or its button", async ({
+  studio,
+  page,
+}) => {
+  const { tidy, toggle, in: button } = parts(page);
+  await toggle.click();
+  const near = tidy.getByRole("group", { name: "Raw values with a token" });
+  const rows = tidy.locator(".tidy-row");
+  // A color that comes near one says which, and needs no question.
+  const color = near.getByRole("listitem").filter({ hasText: "#1a1a1a" });
+  await color.getByRole("button", { name: /^Apply to Background/ }).click();
+  const first = source.replace("#1a1a1a", "surface");
+  await studio.saved(first);
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(toggle).toHaveText("Tidy · 8");
+  // It was the last one of its group, so the next group follows.
+  await expect(rows.nth(2)).toBeFocused();
+  // Two tokens are as near, so Enter leads to both.
+  await near.getByRole("listitem").first().locator(".tidy-row").focus();
+  await page.keyboard.press("Enter");
+  const small = near.getByRole("button", { name: /^md \(12\) for Gap/ });
+  await expect(small).toBeFocused();
+  await expect(small).toHaveText("md (12)");
+  await near.getByRole("button", { name: /^lg \(16\) for Gap/ }).click();
+  const second = first.replace("gap={14}", 'gap="lg"');
+  await studio.saved(second);
+  await expect(toggle).toHaveText("Tidy · 7");
+  await expect(rows.first()).toBeFocused();
+  await expect(near.getByText("24→xl (24)")).toBeVisible();
+  await page.keyboard.press("Enter");
+  const third = second.replace("padding={24}", 'padding="xl"');
+  await studio.saved(third);
+  await expect(toggle).toHaveText("Tidy · 6");
+  await expect(rows.first()).toBeFocused();
+  // Each of them is a step.
+  await page.locator(".viewport").focus();
+  for (const text of [second, first, source]) {
+    await page.keyboard.press("Control+z");
+    await studio.saved(text);
+  }
+  await expect(button("Apply 7 exact ones")).toBeVisible();
+});
+
+test("a group is applied as one step", async ({ studio, page }) => {
+  const { tidy, toggle } = parts(page);
+  await toggle.click();
+  const group = tidy.getByRole("group", { name: "Styles with a property" });
+  await group.getByRole("button", { name: /^Apply \d in Styles/ }).click();
+  await expect(group).toHaveCount(0);
+  const tidied = studio.read();
+  expect(tidied).toContain(
+    '<Stack gap="sm" padding="lg" style={{ boxShadow: "0 1px 2px #000" }}>',
+  );
+  expect(tidied).toContain('<Text color="muted">Lin Park</Text>');
+  expect(tidied).toContain("gap={14} padding={24}");
+  await studio.saved(tidied);
+  await page.locator(".viewport").focus();
+  await page.keyboard.press("Control+z");
+  await studio.saved(source);
+});
+
 test("the assistant does the rest, and the person reviews and saves it", async ({
   studio,
   page,
@@ -206,7 +267,7 @@ test("is about the selected layer and what is in it, and leads to it", async ({
   await studio.selectLayer(1);
   await expect(toggle).toHaveText("Tidy · 4");
   await toggle.click();
-  await tidy.getByRole("button", { name: /color/ }).click();
+  await tidy.locator(".tidy-row", { hasText: "#a0a0a0" }).click();
   await expect(studio.layers().nth(2)).toHaveAttribute("aria-selected", "true");
   await expect(toggle).toHaveText("Tidy · 1");
   // The list is still open.
@@ -226,7 +287,9 @@ test.describe("without an assistant", () => {
     await button("Apply 7 exact ones").click();
     await studio.saved(exact);
     await expect(toggle).toHaveText("Tidy · 2");
-    await expect(tidy.getByRole("button", { name: /^Apply/ })).toHaveCount(0);
+    // The other two change the look, and each has a way of its own.
+    await expect(tidy.getByRole("button", { name: /^Apply/ })).toHaveCount(1);
+    await expect(tidy.getByRole("button", { name: /for Gap/ })).toHaveCount(2);
   });
 });
 
@@ -259,7 +322,7 @@ for (const [width, theme] of [
       );
       await toggle.click();
       const before = await seen(studio);
-      const apply = tidy.getByRole("button", { name: /^Apply/ });
+      const apply = tidy.getByRole("button", { name: /^Apply \d+ exact/ });
       await apply.click();
       await expect.poll(studio.read).not.toBe(rough);
       await studio.saved(studio.read());
@@ -301,12 +364,39 @@ export default function Plans() {
       tidy.getByRole("group", { name: "Not used any more" }),
     ).toContainText("PlanCard is no longer used.");
     // Nothing of it is applied without anybody looking at it.
-    await expect(tidy.getByRole("button", { name: /^Apply/ })).toHaveCount(0);
+    await expect(
+      tidy.getByRole("button", { name: /^Apply .*(exact|in )/ }),
+    ).toHaveCount(0);
+    await expect(
+      values.getByRole("button", { name: /for Gap of Stack/ }),
+    ).toHaveText(["lg (16)", "xl (24)"]);
+    await expect(
+      values.getByRole("button", { name: /^Apply to Padding/ }),
+    ).toBeVisible();
     await button("Ask the assistant for 3").click();
     await expect(box).toContainText("I tidied up 1 of 3 values.", {
       timeout: 20_000,
     });
     expect(studio.read()).toBe(plans);
+  });
+  test("the person takes one of two, and asks about a single one", async ({
+    studio,
+    page,
+  }) => {
+    const { tidy, toggle, box } = parts(page);
+    await toggle.click();
+    await tidy
+      .getByRole("button", { name: /^xl \(24\) for Gap of Stack/ })
+      .click();
+    await studio.saved(plans.replace("gap={20}", 'gap="xl"'));
+    await expect(toggle).toHaveText("Tidy · 2");
+    await tidy
+      .getByRole("group", { name: "Not used any more" })
+      .getByRole("button", { name: /^Ask the assistant about/ })
+      .click();
+    await expect(box).toContainText("I tidied up 0 of 1 values.", {
+      timeout: 20_000,
+    });
   });
 });
 
@@ -363,7 +453,11 @@ export default function Note() {
     await expect(tidy).toContainText("the class says it");
     // Another rule could win, so somebody has to look.
     await expect(button("Ask the assistant for 1")).toBeVisible();
-    await expect(tidy.getByRole("button", { name: /^Apply/ })).toHaveCount(0);
+    await expect(
+      tidy.getByRole("button", { name: /^Apply .*exact/ }),
+    ).toHaveCount(0);
+    await tidy.getByRole("button", { name: /^Apply to/ }).click();
+    await expect.poll(studio.read).toContain("<p className={styles.note}>");
   });
 });
 

@@ -124,7 +124,13 @@ function allOf(model: Model, source: string, key: string) {
   return known.found;
 }
 /** The same for the screen as it is now, following every edit. */
-export function useUntidy(selection: readonly string[]): readonly Finding[] {
+export const useUntidy = (selection: readonly string[]) =>
+  useUntidyNow(selection).findings;
+/** With the version that the findings are about, which can be the one before for a moment. */
+export function useUntidyNow(selection: readonly string[]): {
+  findings: readonly Finding[];
+  revision: string;
+} {
   // Counting can wait while something is dragged.
   const model = useDeferredValue(useStudio((s) => s.model));
   const source = useDeferredValue(useStudio((s) => s.source));
@@ -155,7 +161,10 @@ export function useUntidy(selection: readonly string[]): readonly Finding[] {
     [model, source, tokens, around, sheets],
   );
   return useMemo(
-    () => findingsIn(all, model.layers, selection),
+    () => ({
+      findings: findingsIn(all, model.layers, selection),
+      revision: model.revision,
+    }),
     [all, model, selection],
   );
 }

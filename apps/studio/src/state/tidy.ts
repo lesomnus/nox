@@ -73,7 +73,11 @@ export type Finding = {
   note?: string;
   /** For a value that no token comes near: those on both sides, for somebody to choose from. */
   choices?: Choice[];
+  /** Tokens that fit as well as each other, so that only somebody can tell which one is meant. */
+  either?: Option[];
 };
+/** One of several values, with what sets it. */
+export type Option = Pick<Choice, "to" | "commands"> & { worth?: string };
 export type Choice = {
   to: string;
   worth: string;
@@ -84,6 +88,28 @@ export type Choice = {
 /** Whether it can be applied without anybody looking at it. */
 export const isExact = ({ look, commands }: Finding) =>
   look === "same" && commands.length > 0;
+
+/** What somebody can choose from, where more than one value would do. */
+export const optionsOf = ({ choices, either }: Finding): readonly Option[] =>
+  either ?? choices ?? [];
+/** Whether there is one thing to apply, which can also change the look. */
+export const isReady = (finding: Finding) =>
+  finding.commands.length > 0 && !optionsOf(finding).length;
+/** Whether Studio does not know what would be better. */
+export const isOpen = (finding: Finding) =>
+  !finding.commands.length && !optionsOf(finding).length;
+
+export const titles: Readonly<Record<FindingKind, string>> = {
+  token: "Raw values with a token",
+  property: "Styles with a property",
+  default: "Say nothing new",
+  class: "Styles that a class says",
+  wrapper: "Containers that do nothing",
+  repeat: "The same in several places",
+  override: "Styles against the component",
+  condition: "Win over a rule for a width or a state",
+  unused: "Not used any more",
+};
 
 /** What an element gets from the ones around it. */
 export type Around = { color?: Channels; fontSize?: number };
@@ -195,7 +221,7 @@ const roles = {
     ..."brand success danger".split(" "),
   ],
 };
-const plain = (name: string) => name.replace(/^style\//, "");
+export const plain = (name: string) => name.replace(/^style\//, "");
 const roleOf = (layer: Layer, name: string) =>
   /^(background|placeholder)/.test(plain(name))
     ? roles.fill
@@ -204,7 +230,14 @@ const roleOf = (layer: Layer, name: string) =>
       : roles.text;
 
 type Match =
-  | { token: string; look: Look; ties: string[] }
+  | {
+      token: string;
+      look: Look;
+      /** Those that come as near. */
+      ties: { token: string; worth: string }[];
+      /** What the property takes for a token, if that is more than its name. */
+      as?: (token: string) => string;
+    }
   /** Several tokens have this value, and only their meaning tells them apart. */
   | { equal: string[] };
 const pixelsOf = (value: Scalar | undefined) => {
@@ -260,7 +293,7 @@ function match(
           ties: all
             .slice(1)
             .filter((t) => t.distance - best.distance < 0.005)
-            .map((t) => t.name),
+            .map((t) => ({ token: t.name, worth: t.hex })),
         }
       : undefined;
   }
@@ -286,7 +319,7 @@ function match(
       look: { px: best.by },
       ties: near
         .filter((t) => t !== best && Math.abs(t.by) === Math.abs(best.by))
-        .map((t) => t.name),
+        .map((t) => ({ token: t.name, worth: String(mine + t.by) })),
     }
   );
 }
@@ -710,9 +743,9 @@ export function findUntidy(
     const border = borderOf(v);
     const at = border?.color && match(context, tokens, border.color, role);
     if (!border || !at || "equal" in at) return at || undefined;
-    const whole = joinBorder({ ...border, color: at.token }, true);
     // A line in another style keeps its width, with the variable of the color.
-    return { ...at, token: whole };
+    const as = (color: string) => joinBorder({ ...border, color }, true);
+    return { ...at, as };
   };
   const wrappers = new Set<string>();
   const countLoose = (
@@ -964,8 +997,8 @@ export function findUntidy(
         });
         if (!doubt && token && "token" in token && token.look !== "same")
           found.push(
-            tokenFinding(layer, target, into, token, [
-              write(layer, target, token.token),
+            tokenFinding(layer, target, into, token, (to) => [
+              write(layer, target, to),
               clear,
             ]),
           );
@@ -995,8 +1028,8 @@ export function findUntidy(
       const token = tokenOf(layer, name, field, value);
       if (token && "token" in token) {
         found.push(
-          tokenFinding(layer, name, value, token, [
-            write(layer, name, token.token),
+          tokenFinding(layer, name, value, token, (to) => [
+            write(layer, name, to),
           ]),
         );
         continue;
@@ -1007,6 +1040,10 @@ export function findUntidy(
           to: `one of ${token.equal.join(", ")}`,
           ...{ commands: [], look: "same" },
           note: "They look the same now. Their meaning decides.",
+          either: token.equal.map((t) => ({
+            to: told(t),
+            commands: [write(layer, name, t)],
+          })),
         });
         continue;
       }
@@ -1148,13 +1185,13 @@ function tokenFinding(
   layer: Layer,
   name: string,
   value: Scalar,
-  { token, look, ties }: Extract<Match, { token: string }>,
-  commands: NodeCommand[],
+  { token, look, ties, as = String }: Extract<Match, { token: string }>,
+  commandsFor: (value: string) => NodeCommand[],
 ): Finding {
   const raw =
     look === "same" && typeof value === "string" && /^#|^rgb/.test(value);
   const note = ties.length
-    ? `${ties.join(" and ")} ${ties.length > 1 ? "are" : "is"} as near.`
+    ? `${ties.map((t) => t.token).join(" and ")} ${ties.length > 1 ? "are" : "is"} as near.`
     : raw
       ? "It follows light and dark then."
       : undefined;
@@ -1171,8 +1208,18 @@ function tokenFinding(
           : undefined;
   return {
     ...{ kind: "token", layers: [layer.id], property: name, has: told(value) },
-    ...{ to: told(token), ...(worth && { worth }), commands, look },
+    ...{ to: told(as(token)), ...(worth && { worth }), look },
+    commands: commandsFor(as(token)),
     ...(note && { note }),
+    ...(ties.length && {
+      either: [{ token, worth }, ...ties]
+        .map((t) => ({
+          ...{ to: told(as(t.token)), commands: commandsFor(as(t.token)) },
+          ...(t.worth && { worth: t.worth }),
+        }))
+        // From small to large. Colors have no such order.
+        .sort((a, b) => Number(a.worth) - Number(b.worth) || 0),
+    }),
   };
 }
 
@@ -1188,11 +1235,11 @@ export function textNear(layers: readonly Layer[], id: string): string {
 }
 
 /** The findings about some layers and what is inside of them. All of them without any layer. */
-export function findingsIn(
-  findings: readonly Finding[],
+export function findingsIn<T extends { layers: readonly string[] }>(
+  findings: readonly T[],
   layers: readonly Layer[],
   selection: readonly string[],
-): readonly Finding[] {
+): readonly T[] {
   if (!selection.length) return findings;
   const inside = new Set(
     selection.flatMap((id) => {
