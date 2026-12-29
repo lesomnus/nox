@@ -363,7 +363,7 @@ While **Compare widths** is on, a group **Does not fit at a width** lists words 
 
 A color that is equal to one of the theme looks the same now. As a token it also follows light and dark, so look at the other theme once.
 
-![The list of what is untidy on a screen, with the two ways to tidy up](images/tidy.png)
+![The list of what is untidy on a screen, with a button for each row and the ways to tidy up all of them](images/tidy.png)
 
 ## Take something back
 

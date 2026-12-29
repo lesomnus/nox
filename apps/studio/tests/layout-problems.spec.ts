@@ -20,6 +20,9 @@ test.use({ source });
 
 const issues = (page: Page) =>
   page.locator(".docked").getByRole("button", { name: /Issue/ });
+/** The buttons of the marks. */
+const notesOf = (page: Page) =>
+  page.locator('.overlay button[aria-label^="At "]');
 const compare = async (studio: Studio, page: Page) => {
   await page
     .getByRole("toolbar", { name: "Studio" })
@@ -50,7 +53,7 @@ test("a word that breaks at one of the widths is an issue with a mark there", as
   const group = tidy.getByRole("group", { name: "Does not fit at a width" });
   await expect(group).toContainText(message);
 
-  await page.locator(".layout-note").click();
+  await notesOf(page).click();
   await expect(page.locator(".art").first()).toHaveAttribute(
     "data-active",
     "true",
@@ -166,7 +169,7 @@ export default function Fit() {
 
   test("the buttons of the marks cover no text", async ({ studio, page }) => {
     await compare(studio, page);
-    const notes = page.locator(".layout-note");
+    const notes = notesOf(page);
     // The word at two widths, and the other three at all of them.
     await expect(notes).toHaveCount(3 * 3 + 1);
     const frames = await Promise.all(
@@ -201,7 +204,7 @@ export default function Fit() {
   }) => {
     await compare(studio, page);
     const tidy = page.getByRole("region", { name: "Tidy" });
-    await expect(page.locator(".layout-note").first()).toBeVisible();
+    await expect(notesOf(page).first()).toBeVisible();
     await tidy.getByRole("button", { name: /^Tidy · / }).click();
     const list = tidy.locator(".tidy-list");
     await expect(list).toContainText(word);
@@ -256,7 +259,7 @@ test.describe("the bottom", () => {
     await expect(list).toContainText(
       "goes on past the bottom edge, where it is cut off.",
     );
-    await expect(page.locator(".layout-note")).toHaveCount(1);
+    await expect(notesOf(page)).toHaveCount(1);
     // What scrolls, is clipped inside of the page or waits below it is there on purpose.
     await studio.writeOutside(
       page_(
