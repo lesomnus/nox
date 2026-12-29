@@ -525,7 +525,8 @@
   box-shadow: inset 0 0 0 1px var(--studio-accent);
 }
 
-.inspector-hint .link {
+.inspector-hint .link,
+.sheet-width .link {
   padding: 0;
   border: 0;
   background: none;
@@ -567,8 +568,22 @@
   flex: 1;
   min-width: 0;
 }
-.rule > .inspector-hint {
+.rule > .inspector-hint,
+.rule-warning,
+.rule-padding > p {
   margin: 0;
+}
+.rule-warning {
+  color: var(--studio-warning);
+  font-size: 11px;
+  line-height: 15px;
+}
+.rule-padding {
+  display: grid;
+  gap: 6px;
+  color: var(--ui-muted);
+  font-size: 11px;
+  line-height: 15px;
 }
 .split {
   justify-self: end;
@@ -619,6 +634,20 @@
   flex-basis: 100%;
   margin: 0;
   overflow-wrap: anywhere;
+}
+.field-conditions p > button {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  text-decoration: underline dotted;
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+.field-conditions p > button:hover {
+  color: var(--studio-accent);
 }
 .field-conditions > :not(p) {
   flex: 1 1 100%;
@@ -1065,6 +1094,28 @@
 .sheet-rule + .sheet-rule {
   padding-top: 10px;
   border-top: 1px solid var(--studio-line);
+}
+.sheet-query {
+  margin: 4px 0 0;
+  padding-top: 10px;
+  border-top: 1px solid var(--studio-line);
+  font-size: 12px;
+  font-weight: 600;
+}
+.sheet-query > code {
+  display: block;
+  font-size: 11px;
+  font-weight: 400;
+  overflow-wrap: anywhere;
+}
+.sheet-width {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 8px;
+  margin: -4px 0 2px 84px;
+  color: var(--ui-muted);
+  font-size: 11px;
+  line-height: 15px;
 }
 .sheet-rule > p {
   margin: 0;

@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Button, SegmentedControl } from "@lesomnus/nox";
 import { fitWhenLoaded } from "../canvas/view";
 import { Glyph } from "../icons";
+import { frameWidths } from "../state/queries";
 import { getState, setFrames, setState, useStudio } from "../state/store";
 
 export const presets = [320, 480, 960];
@@ -25,7 +26,9 @@ export function FrameWidth({ plain = false }: { plain?: boolean }) {
   const commit = () => {
     const next = Math.round(Number(draft));
     if (draft && Number.isFinite(next))
-      setState({ frameWidth: Math.max(160, Math.min(2560, next)) });
+      setState({
+        frameWidth: Math.max(frameWidths.min, Math.min(frameWidths.max, next)),
+      });
     setDraft(undefined);
   };
   return (
@@ -46,8 +49,8 @@ export function FrameWidth({ plain = false }: { plain?: boolean }) {
         <input
           type="number"
           aria-label="Custom frame width"
-          min={160}
-          max={2560}
+          min={frameWidths.min}
+          max={frameWidths.max}
           value={draft ?? width}
           onChange={(e) => setDraft(e.target.value)}
           onBlur={commit}

@@ -48,6 +48,15 @@ export function inheritedOf(paint: Paint): Inherited {
     ...{ align, textAlign: align },
   };
 }
+/** The columns or rows of a grid as the screen has them, in words if they are alike. */
+function tracks(css: string, one: string) {
+  const sizes = css.split(" ").map(parseFloat);
+  if (!sizes.length || sizes.some(Number.isNaN)) return "";
+  if (sizes.length === 1) return `1 ${one}`;
+  return sizes.every((size) => Math.abs(size - sizes[0]) < 1)
+    ? `${sizes.length} equal ${one}s`
+    : sizes.map((size) => `${Math.round(size)}px`).join(" ");
+}
 const sides = ["Top", "Right", "Bottom", "Left"] as const;
 /** Four sides in as few words as CSS needs. */
 function shorthand([top, right, bottom, left]: readonly string[]) {
@@ -76,6 +85,9 @@ export function layoutOf(look: Look): Inherited {
     ...(flex && {
       flexDirection: look.direction,
       flexWrap: layout.flexWrap,
+    }),
+    ...(display.includes("grid") && {
+      gridTemplateColumns: tracks(look.columns, "column"),
     }),
     ...{
       alignItems: said("alignItems"),

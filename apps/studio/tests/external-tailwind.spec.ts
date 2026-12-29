@@ -358,6 +358,20 @@ test("a class keeps the ones for a width, and a style can become one", async ({
   await page.getByRole("option", { name: "Only below 768px" }).click();
   await expect.poll(studio.read).toContain('rounded-md p-5 md:p-8">');
   await expect(card).toHaveCSS("padding-top", "32px");
+
+  // The other side of the width.
+  writeFileSync(
+    file,
+    studio.read().replace('p-5 md:p-8"', 'p-5 md:p-8" style={{ padding: 40 }}'),
+  );
+  await expect(card).toHaveCSS("padding-top", "40px");
+  await layer(studio, "div").click();
+  await page
+    .getByRole("combobox", { name: "Where the padding counts" })
+    .click();
+  await page.getByRole("option", { name: "Only from 768px up" }).click();
+  await expect.poll(studio.read).toContain('rounded-md p-5 md:p-10">');
+  await expect(card).toHaveCSS("padding-top", "40px");
   const settings = JSON.parse(app.read(".prettierrc.json"));
   expect(
     await check(studio.read(), { ...settings, parser: "typescript" }),

@@ -9,10 +9,10 @@ import { widthAt } from "../canvas/conditional";
 import { appInfo } from "./app";
 import { classIn, styleOf, type Note } from "./conditional";
 import { classesOf, sourceName, utilitiesFor } from "./html";
+import { queryOf, ruleFor, whenOf } from "./queries";
 import { partName, responsiveFields, rulesOf, splitName } from "./parts";
 import {
   agreeTo,
-  rulesOf as rulesIn,
   setDeclarations,
   useSheetFiles,
   useSheets,
@@ -20,7 +20,8 @@ import {
   type SheetFile,
 } from "./sheets";
 import { getState, runChoice, setProps, type Value } from "./store";
-import { utilityProps } from "./tailwind";
+import { utilityProps, variantChange } from "./tailwind";
+import type { ClassChange } from "../source/classes";
 
 /*
  * Moves a value of an element to where a rule for a width or a state still wins over it: the rule
@@ -28,8 +29,15 @@ import { utilityProps } from "./tailwind";
  */
 
 type Place =
-  | { to: "sheet"; file: SheetFile; className: string; css: Value }
-  | { to: "utility" }
+  | {
+      to: "sheet";
+      file: SheetFile;
+      className: string;
+      css: Value;
+      /** The media query of the rule, if it is not the one for every width. */
+      query?: string;
+    }
+  | { to: "utility"; change?: ClassChange }
   | { to: "below"; width: number }
   | { reason: string };
 
@@ -69,9 +77,55 @@ const kebab = (name: string) =>
       ? "padding-block"
       : name.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`);
 
-/** The one rule of a class that counts everywhere, if it can be changed. */
-const ruleOf = (file: SheetFile, name: string) =>
-  rulesIn(file, name).find((r) => !r.locked && r.name === `.${name}`);
+/** The rule of a note in the style sheets that are open, if it can be changed there. */
+export function ruleOfNote(
+  { rule }: Note,
+  classes: readonly SheetClass[],
+  files: readonly SheetFile[],
+) {
+  const own = classIn(rule, classes);
+  const file = files.find((f) => f.path === own?.path);
+  if (!own || !file) return;
+  for (const { name } of file.rules) {
+    const found = name.startsWith("@") && ruleFor(file.rules, own.name, name);
+    if (found && JSON.stringify(whenOf(name)) === JSON.stringify(rule.when))
+      return { file, rule: found, className: own.name };
+  }
+}
+
+/** Where a value can go to count only where the rule of a note does, in its place. */
+export function placeInside(
+  layer: Layer,
+  field: Property,
+  note: Note,
+  classes: readonly SheetClass[],
+  files: readonly SheetFile[],
+): Place {
+  const style = styleOf(layer, field.name);
+  const cannot = (why: string): Place => ({
+    reason: `${why} The assistant can change the code.`,
+  });
+  if (!style || field.name.includes(":"))
+    return cannot("Studio can only move the whole value.");
+  const css = cssFor(style, field);
+  const own = ruleOfNote(note, classes, files);
+  if (own && css !== undefined) {
+    const { file, rule, className } = own;
+    const query = queryOf(file.rules, rule);
+    return { to: "sheet", file, className, css, query };
+  }
+  const { utilities } = appInfo();
+  const change =
+    utilities && css !== undefined && classesOf(layer)?.includes(note.rule.by)
+      ? variantChange(note.rule.by, style, css, utilities)
+      : undefined;
+  if (change) return { to: "utility", change };
+  return cannot(
+    css === undefined
+      ? `${String(field.value)} is no value for a style sheet.`
+      : `Studio cannot change what ${note.by} says there.`,
+  );
+}
 
 /** Where a value can go, so that these rules count again. */
 export function placeFor(
@@ -96,7 +150,7 @@ export function placeFor(
     own.every((c) => c?.path === first.path && c.name === first.name)
   ) {
     const file = files.find((f) => f.path === first.path);
-    const rule = file && ruleOf(file, first.name);
+    const rule = file && ruleFor(file.rules, first.name);
     const css = cssFor(style, field);
     if (file && rule && css !== undefined)
       return { to: "sheet", file, className: first.name, css };
@@ -158,7 +212,9 @@ export async function moveValue(
   };
   const { revision } = getState().model;
   if (place.to === "utility") {
-    const changes = utilitiesFor(layer, { [name]: field.value as Value });
+    const changes = place.change
+      ? [place.change]
+      : utilitiesFor(layer, { [name]: field.value as Value });
     await runChoice([
       unset,
       ...changes.map((c): NodeCommand => ({ type: "class", id, ...c })),
@@ -166,9 +222,9 @@ export async function moveValue(
     return;
   }
   if (place.to === "sheet") {
-    const { file, className, css } = place;
+    const { file, className, css, query } = place;
     const property = kebab(styleOf(layer, name)!);
-    const rule = ruleOf(file, className)!;
+    const rule = ruleFor(file.rules, className, query)!;
     // They would win over the one for all of them.
     const parts = rule.fields.filter((f) => f.name.startsWith(`${property}-`));
     const values = {
@@ -177,7 +233,9 @@ export async function moveValue(
     };
     if (!(await agreeTo(file.document, className))) return;
     // Until the rule has the value, the element keeps it.
-    if (await setDeclarations(file.document, className, values))
+    if (
+      await setDeclarations(file.document, className, values, undefined, query)
+    )
       await setProps(id, { [name]: undefined }, revision);
     return;
   }

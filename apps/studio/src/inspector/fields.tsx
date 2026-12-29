@@ -438,7 +438,7 @@ export function enterField(
 export const keepsValue = () =>
   notify("An empty field keeps its value. Press Enter in it to clear it.");
 
-export function TextField({ layer, field }: FieldProps) {
+export function TextField({ layer, field, inherited }: Shown) {
   const { draft, typing, isSent, start, cancel, save } = useDraft(
     layer,
     field.name,
@@ -462,7 +462,9 @@ export function TextField({ layer, field }: FieldProps) {
         aria-label={spokenName(field.name, layer)}
         type="text"
         maxLength={512}
-        placeholder={isMixed(field) ? "Mixed" : usualOf(field, "None")}
+        placeholder={
+          isMixed(field) ? "Mixed" : inherited || usualOf(field, "None")
+        }
         data-idle={!typing}
         value={draft ?? String(field.value ?? "")}
         onChange={(e) => start(e.target.value)}
@@ -855,7 +857,7 @@ export const NumberField = memo(function NumberField({
         <label
           htmlFor={id}
           className="number-prefix"
-          title={`${labelOf(name, layer)}. Drag to change`}
+          title={`${field.description ?? labelOf(name, layer)}. Drag to change`}
           onPointerDown={scrub}
         >
           {prefix}

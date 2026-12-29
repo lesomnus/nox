@@ -135,7 +135,7 @@ What you add takes the place of the first removed class, or goes to the end. A c
 { "type": "set", "id": "r0", "name": "border-radius", "value": 12 }
 ```
 
-Only a rule with a single class as its selector can be edited, not `.a:hover`, `.a .b` or one inside `@media`: those are `locked`. Rules cannot be added or removed. If that is needed, say so, or do it with a property of the component. A rule applies to every element with its class. In a file that is not a CSS Module, that is every element of the app. The task has to name the style sheet; otherwise ask with `studio_request_scope`.
+Only a rule with a single class as its selector can be edited, not `.a:hover` or `.a .b`: those are `locked`. A rule that stands directly inside one `@media` can be edited the same way, with its own ID. It has that query as `condition`, such as `@media (min-width: 768px)`, and only counts where the query holds. The rule of the same class without a `condition` counts at every width. Rules inside `@container`, `@layer` or `@supports` are locked. Rules and queries cannot be added or removed. If that is needed, say so, or do it with a property of the component. A rule applies to every element with its class. In a file that is not a CSS Module, that is every element of the app. The task has to name the style sheet; otherwise ask with `studio_request_scope`.
 
 ### One element that is shown several times
 
@@ -292,7 +292,7 @@ mcp__nox-studio__studio_preview: Tells whether the draft runs in the person's br
 task: {"type":"string","description":"Task ID, such as t-3. Only needed if you have several open tasks."}
 {"type":"object","additionalProperties":false}
 
-mcp__nox-studio__studio_read: Reads a .tsx file or a style sheet (.css) as your task has changed it so far, with the revision that edits have to name. Any file of the workspace can be read. Returns JSON, followed by the source as a second text.
+mcp__nox-studio__studio_read: Reads a .tsx file or a style sheet (.css) as your task has changed it so far, with the revision that edits have to name. The rules of a style sheet that count only in a media query have it as `condition`. Any file of the workspace can be read. Returns JSON, followed by the source as a second text.
 task: {"type":"string","description":"Task ID, such as t-3. Only needed if you have several open tasks."}
 path: {"type":"string","description":"Path of a .tsx or .css file, relative to the workspace."}
 component: {"type":"string","description":"Opens a component that the file declares, to work on what is inside. Without it, the file is a screen, where a component is one element with properties. Default: the only component that the task may change."}

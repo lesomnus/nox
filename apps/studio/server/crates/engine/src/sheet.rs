@@ -226,20 +226,36 @@ fn is_class(prelude: &str) -> bool {
         && (rest.chars()).all(|c| c.is_ascii_alphanumeric() || matches!(c, '_' | '-'))
 }
 
-/// Why a rule cannot be edited, because it counts only sometimes or for more than one class.
+/// Whether a rule is a media query that stands in no other rule.
+fn is_query(rule: &Rule) -> bool {
+    let mut words = (rule.prelude).split(|c: char| c.is_whitespace() || c == '(');
+    let is_media = (words.next()).is_some_and(|w| w.eq_ignore_ascii_case("@media"));
+    is_media && rule.parent.is_none()
+}
+
+/// Why a rule cannot be edited, because it counts for more than one class or only sometimes. One
+/// that only a media query is around can be: its query says when it counts.
 fn lock_of(source: &str, rules: &[Rule], index: usize) -> Option<String> {
     let rule = &rules[index];
     if rule.prelude.starts_with('@') {
         return Some("An at-rule".into());
     }
-    if let Some(parent) = rule.parent {
-        return Some(format!("Inside {}", rules[parent].prelude));
+    let query = rule.parent.map(|parent| &rules[parent]);
+    if let Some(around) = query.filter(|around| !is_query(around)) {
+        return Some(format!("Inside {}", around.prelude));
     }
     if !is_class(&rule.prelude) {
         return Some("Not a single class".into());
     }
+    // The same query can be there more than once. Its last rule is the one that counts.
+    let is_same = |other: &Rule| {
+        let around = other.parent.map(|parent| &rules[parent]);
+        other.prelude == rule.prelude
+            && around.is_none_or(is_query)
+            && around.map(|a| &a.prelude) == query.map(|q| &q.prelude)
+    };
     let mut others = rules.iter().enumerate().filter(|(i, _)| *i != index);
-    let (_, other) = others.find(|(_, r)| r.parent.is_none() && r.prelude == rule.prelude)?;
+    let (_, other) = others.find(|(_, r)| is_same(r))?;
     let line = line_of(source, other.start);
     Some(format!(
         "Another rule for {} is on line {line}",

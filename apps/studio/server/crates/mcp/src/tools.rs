@@ -120,7 +120,7 @@ pub fn list() -> Vec<Value> {
         tool(
             "studio_read",
             "Read a screen",
-            "Reads a .tsx file or a style sheet (.css) as your task has changed it so far, with the revision that edits have to name. Any file of the workspace can be read. Returns JSON, followed by the source as a second text.",
+            "Reads a .tsx file or a style sheet (.css) as your task has changed it so far, with the revision that edits have to name. The rules of a style sheet that count only in a media query have it as `condition`. Any file of the workspace can be read. Returns JSON, followed by the source as a second text.",
             json!({
                 "task": task,
                 "path": path,
@@ -695,6 +695,18 @@ fn literal(parts: &[Value], is_object: bool) -> Value {
     parts.iter().map(value).collect()
 }
 
+/// The media query around a rule that can be edited, which says when it counts.
+fn query_of<'a>(shown: &View<'a>, rule: &Value) -> Option<&'a Value> {
+    if rule["depth"] == 0 || !rule["locked"].is_null() {
+        return None;
+    }
+    let before = (shown.all().iter()).take_while(|r| r["id"] != rule["id"]);
+    before
+        .filter(|r| r["depth"] == 0)
+        .last()
+        .map(|r| &r["name"])
+}
+
 /// A layer with what it takes to plan an edit of it, and without what only an editor needs.
 fn layer(shown: &View, layer: &Value) -> Value {
     let mut view = Map::new();
@@ -702,6 +714,9 @@ fn layer(shown: &View, layer: &Value) -> Value {
         view.insert(name.into(), layer[name].clone());
     }
     let is_rule = layer["id"].as_str().is_some_and(|id| id.starts_with('r'));
+    if let Some(query) = is_rule.then(|| query_of(shown, layer)).flatten() {
+        view.insert("condition".into(), query.clone());
+    }
     let everywhere = &layer["locked"];
     let (mut values, mut code, mut reasons) = (Map::new(), Vec::new(), Map::new());
     for field in items(&layer["fields"]) {
@@ -784,7 +799,7 @@ fn tree(shown: &View) -> Value {
             text("name"),
             view["line"]
         );
-        for note in ["scope", "locked", "prop"] {
+        for note in ["condition", "scope", "locked", "prop"] {
             if !view[note].is_null() {
                 line += &format!(" [{note}: {}]", text(note));
             }
@@ -2195,5 +2210,18 @@ export default function Screen() {
         let layers = read(source, "a.module.css", None);
         assert_eq!(layers[0]["properties"], json!({ "color": "red" }));
         assert_eq!(layers[1]["locked"], "Not a single class");
+    }
+
+    #[test]
+    fn tells_when_a_rule_counts() {
+        let source = ".a { gap: 1px; }\n@media (min-width: 768px) {\n  .a { gap: 2px; }\n  .a:hover { gap: 3px; }\n}\n@layer x {\n  .a { gap: 4px; }\n}\n";
+        let layers = read(source, "a.module.css", None);
+        let of = |name: &str| -> Vec<_> { layers.iter().map(|l| l[name].clone()).collect() };
+        let query = "@media (min-width: 768px)";
+        let conditions = json!([null, null, query, null, null, null]);
+        assert_eq!(json!(of("condition")), conditions);
+        assert_eq!(layers[2]["properties"], json!({ "gap": "2px" }));
+        assert_eq!(layers[3]["locked"], "Not a single class");
+        assert_eq!(layers[5]["locked"], "Inside @layer x");
     }
 }

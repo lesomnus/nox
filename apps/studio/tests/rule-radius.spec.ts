@@ -196,12 +196,14 @@ test("the element is changed if it says the radius or no editable rule does", as
   await page.mouse.up();
   const own = source.replace("borderRadius: 8", "borderRadius: 18");
   await studio.saved(own);
-  // A rule for a width decides here, which Studio only shows. It has no edge, so no handles.
+  // A rule for a width decides here, which the handles do not change. It has no edge, so no handles.
   await select(studio, "Wide");
   await expect(studio.selection()).toHaveCount(1);
-  await expect(page.getByRole("region", { name: "Style sheet" })).toContainText(
-    "Inside @media",
-  );
+  await expect(
+    page
+      .getByRole("region", { name: "Style sheet" })
+      .getByRole("textbox", { name: /^border-radius of .* \d+px/ }),
+  ).toBeEditable();
   await expect(studio.button("Radius top left")).toHaveCount(0);
   expect(read(studio)).toBe(css);
 });

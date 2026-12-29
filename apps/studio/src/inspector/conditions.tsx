@@ -2,6 +2,7 @@ import { useMemo, useState } from "react";
 import { Button, ValueMenu } from "@lesomnus/nox";
 import type { Layer, Property } from "../../../../tooling/catalog";
 import { askAbout } from "../agent/state";
+import { showSheet } from "../code/reveal";
 import { conditionalFrom, useConditional } from "../canvas/conditional";
 import { contentWidth, nodeOf, useMeasured } from "../canvas/dom";
 import {
@@ -9,11 +10,24 @@ import {
   notesFor,
   noteText,
   otherwise,
+  partsOfField,
   type Note,
 } from "../state/conditional";
-import { moveValue, placeFor, usePlaces } from "../state/give-way";
+import {
+  moveValue,
+  placeFor,
+  placeInside,
+  ruleOfNote,
+  usePlaces,
+} from "../state/give-way";
 import { winnerAt } from "../state/parts";
-import { useSheetClasses, type SheetClass } from "../state/sheets";
+import { declarationFor } from "../state/queries";
+import {
+  useOpenedFiles,
+  useSheetClasses,
+  type SheetClass,
+  type SheetFile,
+} from "../state/sheets";
 import { layerById, useStudio } from "../state/store";
 import { labelOf } from "./sections";
 
@@ -48,7 +62,7 @@ export function Conditions({ layer, fields, named }: Props) {
   );
 }
 /** Tells of a rule in `below` that wins here over the value, which then changes nothing on the canvas. */
-function Winner({ layer, field }: { layer: Layer; field: Property }) {
+export function Winner({ layer, field }: { layer: Layer; field: Property }) {
   const instance = useStudio((s) => s.instance);
   const below = useStudio((s) => s.below) ?? Infinity;
   const text = useMeasured(() => {
@@ -57,7 +71,7 @@ function Winner({ layer, field }: { layer: Layer; field: Property }) {
     // The field is that of this rule already.
     if (!rule || rule.width >= below) return "";
     const has = rule.value === undefined ? "" : ` with ${rule.value}`;
-    return `Below ${rule.width}px the rule${has} wins here`;
+    return `Below ${rule.width}px of its own width, the rule${has} wins here`;
   });
   return text ? (
     <div className="field-conditions">
@@ -78,6 +92,42 @@ export function PairConditions({ layer, fields }: Props) {
   );
 }
 
+/** Goes to the field of a declaration in the section Style sheet. */
+export function goToRule(
+  {
+    file,
+    rule,
+  }: Pick<NonNullable<ReturnType<typeof ruleOfNote>>, "file" | "rule">,
+  styles: readonly string[],
+) {
+  const group = document.querySelector(
+    `[data-rule="${CSS.escape(`${file.path} ${rule.id}`)}"]`,
+  );
+  if (!group) return showSheet(file.document, rule.line);
+  const fields = [
+    ...group.querySelectorAll<HTMLInputElement>("[data-declaration]"),
+  ];
+  const name = declarationFor(
+    fields.map((f) => f.dataset.declaration!),
+    styles,
+  );
+  const field = fields.find((f) => f.dataset.declaration === name);
+  if (field) {
+    field.focus();
+    field.select();
+    return;
+  }
+  // The rule does not say it yet.
+  const more = [...group.querySelectorAll<HTMLButtonElement>("[data-add]")];
+  const add = declarationFor(
+    more.map((f) => f.dataset.add!),
+    styles,
+  );
+  // Nothing can be added until the uses of the class are counted.
+  const button = more.find((f) => f.dataset.add === add && !f.disabled);
+  (button ?? group.querySelector("button"))?.focus();
+}
+
 const none: readonly SheetClass[] = [];
 function Notes({ layer, fields, text, named }: Props & { text: string }) {
   const classes = useSheetClasses(layer) ?? none;
@@ -91,6 +141,9 @@ function Notes({ layer, fields, text, named }: Props & { text: string }) {
       ),
     [text, layer, fields, classes],
   );
+  const files = useOpenedFiles(
+    useMemo(() => [...new Set(classes.map((c) => c.path))], [classes]),
+  );
   const set = fields.filter(says);
   const shown = notes.filter((n) => !n.beaten || set.length);
   if (!shown.length) return null;
@@ -99,12 +152,31 @@ function Notes({ layer, fields, text, named }: Props & { text: string }) {
   const about = named && only ? `${labelOf(only.name, layer)}: ` : "";
   return (
     <div className="field-conditions">
-      {shown.map((note) => (
-        <p key={noteText(note)}>
-          {about}
-          {noteText(note)}
-        </p>
-      ))}
+      {shown.map((note) => {
+        const text = `${about}${noteText(note)}`;
+        const rule = ruleOfNote(note, classes, files);
+        const go = () =>
+          goToRule(
+            rule!,
+            fields.flatMap((f) => partsOfField(layer, f.name)),
+          );
+        return (
+          <p key={text}>
+            {rule ? (
+              <button
+                type="button"
+                data-nox-focus-ring=""
+                title="Go to the rule in Style sheet"
+                onClick={go}
+              >
+                {text}
+              </button>
+            ) : (
+              text
+            )}
+          </p>
+        );
+      })}
       {beaten.length > 0 && set.length === 1 && !only.locked && (
         <Choice layer={layer} field={only} notes={beaten} classes={classes} />
       )}
@@ -112,7 +184,7 @@ function Notes({ layer, fields, text, named }: Props & { text: string }) {
   );
 }
 
-/** Where the value counts: everywhere, or only where the rule does not apply. */
+/** Where the value counts: everywhere, or only on one side of where the rule begins to apply. */
 function Choice({
   layer,
   field,
@@ -133,19 +205,35 @@ function Choice({
     ? "Always"
     : "At every width";
   const elsewhere = otherwise(notes.map((n) => n.rule.when));
+  /** For each width that rules are for, the one that counts most. */
+  const inside = new Map(
+    notes
+      .filter(({ rule }) => rule.when.every((c) => c.is === "width" && !c.of))
+      .map((note) => [`Only ${note.when}`, note]),
+  );
+  const [wanted, setWanted] = useState(elsewhere);
   const choose = async (value: string) => {
     setReason("");
     if (value === "all") return;
-    const place = placeFor(layer, field, notes, classes, files);
+    setWanted(value);
+    const note = inside.get(value);
+    const place = note
+      ? placeInside(layer, field, note, classes, files)
+      : placeFor(layer, field, notes, classes, files);
     const problem =
       "reason" in place ? place.reason : await moveValue(layer, field, place);
     if (problem) setReason(problem);
   };
   const ask = () => {
-    const by = [...new Set(notes.map((n) => n.by))].join(" and ");
-    const where = elsewhere[0].toLowerCase() + elsewhere.slice(1);
+    const note = inside.get(wanted);
+    const by = [...new Set((note ? [note] : notes).map((n) => n.by))].join(
+      " and ",
+    );
+    const where = wanted[0].toLowerCase() + wanted.slice(1);
     askAbout(
-      `Let the ${label.toLowerCase()} ${String(field.value)} of this count ${where}, so that ${by} counts otherwise.`,
+      note
+        ? `Let the ${label.toLowerCase()} ${String(field.value)} of this count ${where}, in place of what ${by} says there.`
+        : `Let the ${label.toLowerCase()} ${String(field.value)} of this count ${where}, so that ${by} counts otherwise.`,
     );
   };
   return (
@@ -154,7 +242,8 @@ function Choice({
         label={`Where the ${label.toLowerCase()} counts`}
         value="all"
         options={[
-          { value: "else", label: elsewhere },
+          { value: elsewhere, label: elsewhere },
+          ...[...inside.keys()].map((value) => ({ value, label: value })),
           { value: "all", label: everywhere },
         ]}
         choose={choose}

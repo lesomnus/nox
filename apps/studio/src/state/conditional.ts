@@ -51,7 +51,7 @@ export function styleOf(layer: Layer, name: string): string | undefined {
   const names = layer.name === "Text" ? { ...own, ...ofText } : own;
   return Object.hasOwn(names, base) ? names[base] : base;
 }
-const partsOf = (style: string) =>
+export const partsOf = (style: string) =>
   Object.hasOwn(parts, style) ? parts[style] : [style];
 
 /** The styles that a field is about, or none if it is about something else. */

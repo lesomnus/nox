@@ -138,9 +138,9 @@ Distributing puts the free space between the elements, so it needs all of them, 
 
 **Appearance** and **Typography** have the background, the border, the corners, the shadow, the opacity, and the color, size, weight, alignment and line height of text.
 
-- **Grey values** are not set on the element. They come from the component, a style sheet or an element around it. Type over one to set it here.
-- **Also 32px from 768px up, by md:p-8** — A class or a rule of a style sheet can say something else at some widths, on hover or in the dark theme. The line under the field tells. A value that you set here counts everywhere and wins over that, and the line then says what it **overrides**. The menu beside it has the choice: **At every width** leaves it so, and **Only below 768px** moves the value to where the other one still counts, which is the rule of the class, a class of Tailwind if the project has the setting for it, or a breakpoint of a Stack or a Grid. Where Studio cannot write that, it says why, and **Ask the assistant** begins the request for you.
-- **Below 600px the rule with sm wins here** — The Stack or Grid has a breakpoint that says something else for this field, and the frame is so narrow that it applies. The value for all widths is saved, but shows only in a wider frame. Choose **Below 600** under **Layout edits apply to** to change what you see here.
+- **Grey values** are not set on the element. They come from the component, a style sheet or an element around it. For the columns of a grid they say how many there are. Type over one to set it here.
+- **Also 32px from 768px up, by md:p-8** — A class or a rule of a style sheet can say something else at some widths, on hover or in the dark theme. The line under the field tells, and a click on it goes to a rule that can be changed under **Style sheet**. A value that you set here counts everywhere and wins over that, and the line then says what it **overrides**. The menu beside it has the choice: **At every width** leaves it so, **Only from 768px up** puts the value in place of the other one, in the rule for that width, and **Only below 768px** moves the value to where the other one still counts, which is the rule of the class, a class of Tailwind if the project has the setting for it, or a breakpoint of a Stack or a Grid. Where Studio cannot write that, it says why, and **Ask the assistant** begins the request for you.
+- **Below 600px of its own width, the rule with sm wins here** — The Stack or Grid has a breakpoint that says something else for this field, and **the element itself** is narrower than that now, which it can be in a wide frame as well. The value for all widths is saved, but shows only where the element is wider. Choose **Below 600** under **Layout edits apply to** to change what you see here.
 - **Colors** — Click the swatch. The colors of the design system come first and look as they do in the theme that the screen shows. Their names are beside them, because dark ones look alike. Below them you can choose any other color.
 - **Border, Corners and Shadow** — A border has a width, a style and a color. The buttons beside **Corners** choose one radius for all or one for each.
 
@@ -169,7 +169,8 @@ It does not read Sass and Less.
 - The round handles in the corners and the areas of padding and gaps change the rule as well, if the value comes from it and not from the element. The badge at the pointer then names the class. If other elements have it too, Studio asks once before it saves.
 - Numbers can be calculated here as well, such as `4*3`. A color can be typed by its name in the design system, such as `brand`. The style sheet gets the variable behind it.
 - If somebody else changes a value while you type in its field, yours is not saved, and Studio says so.
-- Rules for a state or a screen size, such as `:hover` and `@media`, are only shown. So is a value that another rule for the class can replace, and one that is marked as `!important`. Studio says why.
+- **Up to 640px** and **From 768px up** are headings above rules that count only at some widths, which is `@media` in the code. Their values change in place, and those for every width stay. A field whose rule the frame does not show says **Does not apply at this width**. **Show at 800px** next to it changes the width of the frame, and **Back to 480px** returns. Studio does not make new rules for a width.
+- Rules for a state, such as `:hover`, and those inside `@container`, `@layer` or `@supports` are only shown. So is a value that another rule for the class can replace, and one that is marked as `!important`. Studio says why.
 
 ## Add and arrange
 
@@ -222,8 +223,10 @@ Choose 320, 480 or 960 in the toolbar, or drag the right edge of the frame. The 
 To change a layout only where it is narrow:
 
 1. Select a Stack or a Grid.
-2. Choose **Add breakpoint**. The rule applies while **this element** is narrower than the width that you enter, wherever it is on the page.
+2. Choose **Add breakpoint**. The rule applies while **this element itself** is narrower than the width that you enter, without its padding. The width of the screen does not count: a row in a page that is never wider than 720 pixels is below 750 on every screen. The rule shows how wide the element is now, and says **Always applies** if the element never gets as wide.
 3. Add what changes to the rule with its `+`, such as fewer columns or a smaller gap. The new field starts with the value of now and is ready to type over.
+
+A breakpoint has no padding, because it measures the width inside of the padding and could switch itself on and off. For smaller margins on a phone, use a rule for a width in a [style sheet](#style-sheets), such as **Up to 640px**, or ask the assistant to write one.
 
 If you work in a narrow frame of **Compare widths**, **Applies to** at the top of the properties decides whether your next change is for all widths or only below that one.
 

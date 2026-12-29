@@ -60,7 +60,9 @@ test("the rules of a class are edited in its style sheet", async ({
   await expect(section.getByRole("group", { name: "&:hover" })).toContainText(
     "Inside .card",
   );
-  await expect(section).toContainText("Inside @media (max-width: 200px)");
+  await expect(section.getByRole("heading", { level: 4 })).toHaveText([
+    "Up to 200px",
+  ]);
   await expect(
     section.getByRole("button", { name: /^transition color 0\.2s/ }),
   ).toBeVisible();
@@ -79,8 +81,13 @@ test("the rules of a class are edited in its style sheet", async ({
   await expect(card).toHaveCSS("border-radius", "12px");
   await expect(card).not.toHaveAttribute("style", /radius/);
 
-  await section.getByRole("button", { name: "Add gap to .card" }).click();
-  const gap = section.getByRole("textbox", { name: "gap of .card" });
+  await section
+    .getByRole("button", { name: "Add gap to .card", exact: true })
+    .click();
+  const gap = section.getByRole("textbox", {
+    name: "gap of .card",
+    exact: true,
+  });
   await gap.fill("6");
   await gap.press("Enter");
   const spaced = rounded.replace(

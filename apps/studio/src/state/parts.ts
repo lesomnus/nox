@@ -26,7 +26,11 @@ export function splitName(name: string): { name: string; path: Path } {
 /** What a person calls it. */
 export const lastName = (name: string) => name.split("/").at(-1)!;
 
-const width: PropField = { kind: "number", unit: "px", required: true };
+const width: PropField = {
+  ...{ kind: "number", unit: "px", required: true },
+  description:
+    "The width of this layer itself, inside of its padding, and not of the screen",
+};
 export const track: PropField = { kind: "number", unit: "px", tracks: true };
 /** The properties that a rule can change. */
 export const responsiveFields = (field: Property) =>
