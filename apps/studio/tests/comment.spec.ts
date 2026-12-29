@@ -102,15 +102,23 @@ export default function Talk() {
   const before = studio.read();
   await studio.selectLayer(1);
   await find(page, "comment actions");
-  await expect(first(page)).toHaveAttribute("aria-disabled", "true");
-  await expect(first(page)).toContainText(
+  // They come below the first one that can go in.
+  const part = (name: string) =>
+    page.getByRole("option", { name, exact: true });
+  await expect(part("Comment actions")).toHaveAttribute(
+    "aria-disabled",
+    "true",
+  );
+  await expect(part("Comment actions")).toContainText(
     "CommentActions belongs directly inside Comment.",
   );
   const query = page.getByRole("combobox", { name: "Find a component" });
   await query.fill("composer");
-  await expect(first(page)).toHaveAttribute("aria-label", "Comment composer");
-  await expect(first(page)).toHaveAttribute("aria-disabled", "true");
-  await page.keyboard.press("Enter");
+  await expect(part("Comment composer")).toHaveAttribute(
+    "aria-disabled",
+    "true",
+  );
+  await part("Comment composer").click({ force: true });
   await expect(page.locator(".quick-hint")).toContainText(
     "a form cannot be inside another form",
   );
