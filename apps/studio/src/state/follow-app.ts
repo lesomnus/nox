@@ -32,8 +32,15 @@ async function adopt() {
   forgetModels();
   forgetVersions();
   await getSession().reload();
-  const version = await fetchVersion(getState().model.revision);
-  if (version) showScreen(version);
+  for (;;) {
+    const { file, revision } = getState().model;
+    const version = await fetchVersion(revision);
+    const { model } = getState();
+    // An edit or another screen can come before the answer, which must not take the canvas back.
+    if (model.file === file && model.revision !== revision) continue;
+    if (version && model.file === file) showScreen(version);
+    return;
+  }
 }
 
 export function followApp() {

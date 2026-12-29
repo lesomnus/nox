@@ -378,6 +378,64 @@ test("the inspector follows the types of the app while Studio is open", async ({
   }
 });
 
+for (const [when, drawn] of [
+  ["after the canvas shows a new layer", true],
+  ["before the canvas shows a new layer", false],
+] as const)
+  test(`types that arrive ${when} leave it selected`, async ({
+    app,
+    studio,
+  }) => {
+    const { page } = studio;
+    await open(studio, "welcome");
+    await expect(studio.screen().getByText("Next steps")).toBeVisible();
+    await studio.selectLayer(0);
+    await page.getByRole("tab", { name: "Components" }).click();
+    const insert = page.getByRole("button", { name: "Insert Plan badge" });
+    await expect(insert).toBeEnabled();
+    // Studio asks for the version on the canvas again, with the new types. That takes a while.
+    let answer = () => {};
+    const held = new Promise<void>((resolve) => (answer = resolve));
+    let draw = () => {};
+    const drawing = new Promise<void>((resolve) => (draw = resolve));
+    if (drawn) draw();
+    await page.route(/\/screen\/version\?.*revision=/, async (route) => {
+      await held;
+      await route.continue();
+    });
+    const asks = page.waitForRequest(/\/screen\/version\?.*revision=/);
+    const card = join(app.root, "src/components/card.tsx");
+    const code = readFileSync(card, "utf8");
+    writeFileSync(
+      card,
+      code.replace("title: string\n", "title: string\n\tlevel?: number\n"),
+    );
+    const asked = await asks;
+    if (!drawn)
+      await page.route(/welcome\.tsx\?/, async (route) => {
+        await drawing;
+        await route.continue();
+      });
+    await insert.click();
+    await expect.poll(app.diff).toContain('+\t\t\t<PlanBadge plan="Team" />');
+    const badge = studio.screen().locator(".badge");
+    if (drawn) await expect(studio.field("seats")).toBeVisible();
+    else {
+      await expect(page.locator(".save-state[data-behind]")).toBeVisible();
+      await expect(badge).toHaveCount(0);
+    }
+    answer();
+    await (await asked.response())!.finished();
+    // The page has read the answer and drawn what follows from it.
+    await page.evaluate(async () => {
+      for (let n = 0; n < 10; n++) await new Promise(requestAnimationFrame);
+    });
+    draw();
+    await expect(badge).toHaveText("Team · 1 seat");
+    await expect(studio.field("seats")).toBeVisible();
+    await expect(studio.selection()).toHaveAttribute("data-layer", "PlanBadge");
+  });
+
 test("objects, lists and functions follow the types of a component", async ({
   app,
   studio,

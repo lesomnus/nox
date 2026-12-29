@@ -41,6 +41,7 @@ What comes after the last tag. Move it into the notes of the next version.
 
 ## Fixed
 
+- A layer that you insert stays selected when Studio reads the types of your app at that moment. The canvas could go back to the version before it, with nothing or an earlier layer selected.
 - A long name of a screen or a layer ends with an ellipsis and never pushes a button out of its panel, also in a narrow window or with a zoomed browser. The same goes for the title of Properties and the files in History.
 - A selected layer that is below what Studio draws, which is 20,000 px, says so at the end of the frame instead of having an outline around nothing.
 - Shortcuts do not react when another key is held as well, such as Shift+H or Ctrl+Shift+E.
