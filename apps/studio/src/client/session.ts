@@ -17,6 +17,7 @@ import {
   type Diagnostic,
   type DraftFile,
   type AnyCommand,
+  type Edit,
   type EditCommand,
   type HistoryEntry,
   type Lease,
@@ -67,6 +68,11 @@ export type EditOptions = {
   extend?: string;
   /** A file that the edit needs. Undo takes it away again. Only for `applyCode`, outside of drafts. */
   create?: { path: string; source: string };
+  /**
+   * Edits of other files, such as a style sheet, that are saved in the same step. Asked before each
+   * try, for the version that the file has then. Only for `applyCode`, outside of drafts.
+   */
+  beside?: () => readonly Edit[];
   /** Ends once nobody else has the file. The edit then waits for that instead of failing. */
   free?: () => Promise<void>;
   /** It waited for the server in an earlier page, and this is what it was going to do. */
@@ -642,7 +648,8 @@ export class EditSession {
     commands: readonly AnyCommand[],
     options: EditOptions,
   ): Promise<EditResult> {
-    const { at = this.state.revision, summary, extend, create, free } = options;
+    const { at = this.state.revision, summary, extend, create } = options;
+    const { free, beside } = options;
     this.begin(commands, at);
     const pending: Pending = { base: at, commands: [] };
     const work = this.enqueue(
@@ -652,6 +659,7 @@ export class EditSession {
           extend,
           create,
           free,
+          beside,
         });
         if (!done) throw interrupted();
         return done;
@@ -1714,7 +1722,8 @@ export class EditSession {
       extend,
       create,
       free,
-    }: Pick<EditOptions, "summary" | "extend" | "create" | "free">,
+      beside,
+    }: Pick<EditOptions, "summary" | "extend" | "create" | "free" | "beside">,
   ): Promise<EditResult | undefined> {
     const { client, document } = this;
     const patience = Date.now() + HELD_MS;
@@ -1743,6 +1752,11 @@ export class EditSession {
     for (let tries = 1; ; tries++) {
       await free?.();
       const open = this.reviewed();
+      if (open && beside)
+        throw new StudioError(
+          "edit_rejected",
+          "Accept or discard the draft of the assistant first.",
+        );
       const base = current();
       if (!base) return undefined;
       const before = this.versions.length;
@@ -1757,14 +1771,21 @@ export class EditSession {
             ? client.call("task.amend", { task: open.task.id, summary, edits })
             : client.call("task.run", {
                 summary,
-                edits,
+                edits: [...edits, ...(beside?.() ?? [])],
                 ...(extend && { extend }),
                 ...(create && { create }),
               }),
         );
-        this.meant(done.files[0].revision);
-        await this.take(done, base, pending, commands, before);
-        const [{ revision, nodes }] = done.files;
+        const own = done.files.filter((f) => f.document === document);
+        this.meant(own[0].revision);
+        await this.take(
+          { ...done, files: own },
+          base,
+          pending,
+          commands,
+          before,
+        );
+        const [{ revision, nodes }] = own;
         this.left.delete(revision);
         return { revision, nodes };
       } catch (e) {

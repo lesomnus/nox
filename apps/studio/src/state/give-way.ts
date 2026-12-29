@@ -9,17 +9,26 @@ import { widthAt } from "../canvas/conditional";
 import { appInfo } from "./app";
 import { classIn, styleOf, type Note } from "./conditional";
 import { classesOf, sourceName, utilitiesFor } from "./html";
-import { queryOf, ruleFor, whenOf } from "./queries";
+import { queryOf, queryWords, ruleFor, whenOf } from "./queries";
 import { partName, responsiveFields, rulesOf, splitName } from "./parts";
 import {
   agreeTo,
+  besideFor,
+  canHold,
   setDeclarations,
   useSheetFiles,
   useSheets,
+  whenSheetFree,
   type SheetClass,
   type SheetFile,
 } from "./sheets";
-import { getState, runChoice, setProps, type Value } from "./store";
+import {
+  getState,
+  isReviewing,
+  runChoice,
+  setProps,
+  type Value,
+} from "./store";
 import { utilityProps, variantChange } from "./tailwind";
 import type { ClassChange } from "../source/classes";
 
@@ -36,6 +45,8 @@ type Place =
       css: Value;
       /** The media query of the rule, if it is not the one for every width. */
       query?: string;
+      /** It is not there yet. */
+      fresh?: boolean;
     }
   | { to: "utility"; change?: ClassChange }
   | { to: "below"; width: number }
@@ -55,7 +66,10 @@ export function usePlaces(
 }
 
 /** The value in CSS. Not every one of a property of Nox has a word there. */
-function cssFor(style: string, { value, tokens }: Property): Value | undefined {
+export function cssFor(
+  style: string,
+  { value, tokens }: Property,
+): Value | undefined {
   if (typeof value === "boolean" || value === undefined)
     return style === "flexWrap" && value !== undefined
       ? value
@@ -68,9 +82,11 @@ function cssFor(style: string, { value, tokens }: Property): Value | undefined {
     ? themeTokens[tokens]
     : {};
   if (!Object.hasOwn(names, value)) return value;
-  return style === "border" ? `1px solid ${names[value]}` : names[value];
+  return /^border(Top|Right|Bottom|Left)?$/.test(style)
+    ? `1px solid ${names[value]}`
+    : names[value];
 }
-const kebab = (name: string) =>
+export const kebab = (name: string) =>
   name === "paddingX"
     ? "padding-inline"
     : name === "paddingY"
@@ -152,9 +168,10 @@ export function placeFor(
     const file = files.find((f) => f.path === first.path);
     const rule = file && ruleFor(file.rules, first.name);
     const css = cssFor(style, field);
-    if (file && rule && css !== undefined)
-      return { to: "sheet", file, className: first.name, css };
-    why = rule
+    const canGo = file && canHold(file, first.name);
+    if (canGo && css !== undefined)
+      return { to: "sheet", file, className: first.name, css, fresh: !rule };
+    why = canGo
       ? `${String(field.value)} is no value for a style sheet.`
       : `.${first.name} has no rule for every width in ${first.path} that Studio can change.`;
   }
@@ -222,21 +239,39 @@ export async function moveValue(
     return;
   }
   if (place.to === "sheet") {
-    const { file, className, css, query } = place;
+    const { file, className, css, query, fresh } = place;
     const property = kebab(styleOf(layer, name)!);
-    const rule = ruleFor(file.rules, className, query)!;
+    const rule = fresh ? undefined : ruleFor(file.rules, className, query)!;
     // They would win over the one for all of them.
-    const parts = rule.fields.filter((f) => f.name.startsWith(`${property}-`));
+    const parts = (rule?.fields ?? []).filter((f) =>
+      f.name.startsWith(`${property}-`),
+    );
     const values = {
       ...Object.fromEntries(parts.map((f) => [f.name, undefined])),
       [property]: css,
     };
     if (!(await agreeTo(file.document, className))) return;
-    // Until the rule has the value, the element keeps it.
-    if (
-      await setDeclarations(file.document, className, values, undefined, query)
-    )
-      await setProps(id, { [name]: undefined }, revision);
+    // A draft has the screen only, so the sheet is a step of its own then.
+    if (isReviewing(getState()) && !fresh) {
+      if (
+        await setDeclarations(
+          file.document,
+          className,
+          values,
+          undefined,
+          query,
+        )
+      )
+        await setProps(id, { [name]: undefined }, revision);
+      return;
+    }
+    await whenSheetFree(file.document);
+    const words = query ? `only ${queryWords(query)}` : "in its class";
+    await runChoice([unset], {
+      at: revision,
+      summary: `Let ${property} of .${className} count ${words}`,
+      beside: besideFor(file.document, className, values, query),
+    });
     return;
   }
   const width = await widthAt(id, place.width).catch(() => undefined);
