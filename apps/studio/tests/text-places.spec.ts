@@ -241,11 +241,35 @@ test.describe("words of several paragraphs", () => {
     await studio.saved(source);
   });
 
-  for (const [name, words, part, said] of [
-    ["among the words", "Alpha", 0.02, `<p>${link} Alpha <i>it</i>`],
-    ["at the end of the words", "Alpha", 1, `gamma ${link}</p>`],
-    ["in front of plain words", "Plain", 0.02, `<p>${link} Plain words</p>`],
-    ["after plain words", "Plain", 1, `<p>Plain words ${link}</p>`],
+  for (const [name, words, part, said, read] of [
+    [
+      "among the words",
+      "Alpha",
+      0.02,
+      `<p>${link} Alpha <i>it</i>`,
+      "link Alpha it bold gamma",
+    ],
+    [
+      "at the end of the words",
+      "Alpha",
+      1,
+      `gamma ${link}</p>`,
+      "Alpha it bold gamma link",
+    ],
+    [
+      "in front of plain words",
+      "Plain",
+      0.02,
+      `<p>${link} Plain words</p>`,
+      "link Plain words",
+    ],
+    [
+      "after plain words",
+      "Plain",
+      1,
+      `<p>Plain words ${link}</p>`,
+      "Plain words link",
+    ],
   ] as const)
     test(`a link is dragged into another paragraph, ${name}`, async ({
       studio,
@@ -265,6 +289,10 @@ test.describe("words of several paragraphs", () => {
       await page.mouse.up();
       await expect.poll(() => flat(studio.read())).toContain(flat(said));
       expect(flat(studio.read())).toMatch(/<p>One two\.<\/p>/);
+      // The link does not touch a word.
+      await expect
+        .poll(() => screen.getByRole("link").locator("xpath=..").textContent())
+        .toBe(read);
     });
 });
 
