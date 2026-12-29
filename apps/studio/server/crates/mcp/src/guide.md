@@ -106,7 +106,7 @@ What you add takes the place of the first removed class, or goes to the end. A c
 { "type": "set", "id": "r0", "name": "border-radius", "value": 12 }
 ```
 
-Only a rule with a single class as its selector can be edited, not `.a:hover`, `.a .b` or one inside `@media`: those are `locked`. Rules cannot be added or removed. If that is needed, say so, or do it with a property of the component. A rule applies to every element with its class. In a file that is not a CSS Module, that is every element of the app. The task has to name the style sheet; otherwise ask with `studio_request_scope`.
+Only a rule with a single class as its selector can be edited, not `.a:hover` or `.a .b`: those are `locked`. A rule that stands directly inside one `@media` can be edited the same way, with its own ID. It has that query as `condition`, such as `@media (min-width: 768px)`, and only counts where the query holds. The rule of the same class without a `condition` counts at every width. Rules inside `@container`, `@layer` or `@supports` are locked. Rules and queries cannot be added or removed. If that is needed, say so, or do it with a property of the component. A rule applies to every element with its class. In a file that is not a CSS Module, that is every element of the app. The task has to name the style sheet; otherwise ask with `studio_request_scope`.
 
 ### One element that is shown several times
 
