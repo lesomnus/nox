@@ -10,6 +10,7 @@ export * from "./hooks/use-value-motion";
 export * from "./effects/shake/use-shake";
 export * from "./effects/shake/shake-presets";
 export * from "./components/avatar/avatar";
+export * from "./components/badge/badge";
 export * from "./components/action-error/action-error";
 export * from "./components/button/button";
 export * from "./components/border-trail-button/border-trail-button";
@@ -95,6 +96,7 @@ export * from "./components/list-detail-pages/list-detail-pages";
 export * from "./components/app-shell/app-shell";
 export * from "./components/resource-page/resource-page";
 export * from "./components/resource-table/resource-table";
+export type { Tone } from "./components/tone/tone";
 export {
   space,
   spacing,
