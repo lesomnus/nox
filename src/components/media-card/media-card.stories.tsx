@@ -49,6 +49,7 @@ export const Pressable: Story = {
               <Button
                 type="button"
                 variant="solid"
+                iconOnly
                 aria-label="Play"
                 onClick={() => setLog("play")}
               >

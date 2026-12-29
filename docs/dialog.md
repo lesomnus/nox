@@ -56,18 +56,18 @@ const cancel = useRef<HTMLButtonElement>(null);
     <DialogDescription>This cannot be undone.</DialogDescription>
   </DialogBody>
   <DialogFooter>
-    <Button type="button" ref={cancel} onClick={() => setAsking(false)}>
+    <Button ref={cancel} onClick={() => setAsking(false)}>
       Cancel
     </Button>
     <Button
-      type="button"
-      variant="outline"
+      variant="solid"
+      danger
       onClick={() => {
         confirmed.current = true;
         setAsking(false);
       }}
     >
-      <Text color="danger">Delete</Text>
+      Delete
     </Button>
   </DialogFooter>
 </Dialog>;

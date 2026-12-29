@@ -9071,7 +9071,7 @@
       "id": "nox.danger-zone",
       "name": "DangerZone",
       "template": "<{tag} title=\"Danger zone\" />",
-      "starter": "<DangerZoneRow\n  label=\"Delete this workspace\"\n  description=\"Its projects are deleted with it. This cannot be undone.\"\n  action={<Button type=\"button\" variant=\"outline\">Delete</Button>}\n/>",
+      "starter": "<DangerZoneRow\n  label=\"Delete this workspace\"\n  description=\"Its projects are deleted with it. This cannot be undone.\"\n  action={<Button type=\"button\" variant=\"outline\" danger>Delete</Button>}\n/>",
       "parents": [
         "Layer",
         "LayerItem",

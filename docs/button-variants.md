@@ -88,12 +88,11 @@ customizing playback and preserving event/form/ref behavior.
 
 ## Destructive actions and toggles
 
-There is no variant for destructive actions. Color the label, and ask before
-something that cannot be undone, with a [Dialog](dialog.md) or a `ConfirmButton`.
+Use `danger`, and ask before something that cannot be undone, with a [Dialog](dialog.md) or a `ConfirmButton`.
 
 ```tsx
-<Button type="button" variant="outline" onClick={() => setOpen(true)}>
-  <Text color="danger">Delete account</Text>
+<Button danger variant="outline" onClick={() => setOpen(true)}>
+  Delete account
 </Button>
 <ConfirmButton
   type="button"

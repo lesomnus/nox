@@ -40,15 +40,14 @@ It renders a `header` without a surface, a line or outer space. Put it into a
 
 ## Keep it in sight
 
-The header has no property for this. Put it into a box that is sticky, directly in the
-part of the page that scrolls:
+Put it into a [sticky](primitives.md#sizing-props) Box, directly in the part of the
+page that scrolls:
 
 ```tsx
-<Box background="canvas" style={{ position: "sticky", top: 0, zIndex: 1 }}>
+<Box sticky="top" background="canvas" borderBottom="line">
   <Container maxWidth={1120} paddingY="sm">
     <PageHeader title="Lighthouse" actions={actions} />
   </Container>
-  <Divider decorative />
 </Box>
 ```
 

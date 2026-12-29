@@ -190,11 +190,11 @@ export function Controls({ remove }: { remove: () => void }) {
         <RelativeTime value="2026-01-01T09:00:00Z" />
       </Stack>
       <Stack direction="row" wrap justify="end" gap="sm">
-        <Button type="button" aria-label="Edit">
+        <Button type="button" iconOnly aria-label="Edit">
           <Icon name="edit" />
         </Button>
-        <Button type="button" variant="outline" onClick={remove}>
-          <Text color="danger">Delete</Text>
+        <Button type="button" variant="outline" danger onClick={remove}>
+          Delete
         </Button>
         <Button type="submit" variant="solid">
           Save
@@ -531,7 +531,7 @@ export default function ClipPage({ src }: { src: string }) {
       <Box as="header" background="canvas" sticky="top">
         <Container maxWidth={1120} paddingY="sm">
           <Stack direction="row" align="center" gap="sm">
-            <Button type="button" aria-label="Back">
+            <Button type="button" iconOnly aria-label="Back">
               <Icon name="back" />
             </Button>
             <Text as="h1" variant="heading" width="fill" truncate>
@@ -570,7 +570,12 @@ export default function ClipPage({ src }: { src: string }) {
                 <Badge tone="info">In review</Badge>
               </LayerItem>
               <LayerItem anchor="center">
-                <Button type="button" variant="solid" aria-label="Play">
+                <Button
+                  type="button"
+                  variant="solid"
+                  iconOnly
+                  aria-label="Play"
+                >
                   <Icon name="play" size="lg" />
                 </Button>
               </LayerItem>
@@ -620,18 +625,15 @@ export default function ClipPage({ src }: { src: string }) {
 }
 ```
 
-- **Facts in columns that stack.** `columns` of DescriptionList stays the same at
-  every width. For two columns that become one, set the tracks yourself:
-  `style={{ gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, max(240px, 40%)), 1fr))" }}`.
+- **Facts in columns that stack.** `<DescriptionList columns={2} collapseAt={480}>`
+  has one column while it is 480px wide or narrower.
 - **Scrolling.** The page scrolls by itself. For a part of it, give a Stack a
-  `height` and put a [ScrollArea](scroll-area.md) into it. A `height` in the
-  `style` of the ScrollArea has no effect inside a Stack. Its handle is 8px outside
+  `height` and put a [ScrollArea](scroll-area.md) into it, or give the ScrollArea a
+  `height` in its `style`. Its handle is 8px outside
   of it, in the padding of the Stack. It paints its background as `surface`. On
   another one set `--ui-scroll-area-background` in its `style`.
-- **Sticky** needs a background, a `zIndex`, and no ancestor with `overflow`. It
-  stays only as long as its parent is on the screen, so put it directly into the
-  page. `zIndex: 1` is enough, because Layer and ScrollArea keep their layers
-  inside.
+- **`sticky`** needs a background, and no ancestor with `overflow`. It stays only as
+  long as its parent is on the screen, so put it directly into the page.
 - **A drawer instead of stacking** needs a media query. See
   [When to use CSS](#when-to-use-css-instead).
 

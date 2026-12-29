@@ -193,7 +193,7 @@ export const starters: Partial<Record<Name, string>> = {
   DangerZone: `<DangerZoneRow
   label="Delete this workspace"
   description="Its projects are deleted with it. This cannot be undone."
-  action={<Button type="button" variant="outline">Delete</Button>}
+  action={<Button type="button" variant="outline" danger>Delete</Button>}
 />`,
 };
 

@@ -86,6 +86,7 @@ export const Links: Story = {
               actions={
                 <Button
                   type="button"
+                  iconOnly
                   aria-label={`Edit ${person.name}`}
                   onClick={() => setLog(`edit ${index}`)}
                 >

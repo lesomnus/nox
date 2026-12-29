@@ -1,4 +1,7 @@
 .zone {
+  /* Fields and avatars have an outline on the page only. See theme/tokens.css. */
+  --nox-field-line: ;
+  --nox-avatar-line: none;
   --nox-danger-line: color-mix(
     in srgb,
     var(--ui-action-error-color) 40%,
