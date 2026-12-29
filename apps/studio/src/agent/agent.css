@@ -448,6 +448,15 @@ button.tool-head:hover {
   border-top: 1px solid var(--studio-line);
   color: var(--ui-muted);
 }
+.other-task > summary {
+  cursor: pointer;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.other-task[open] > summary {
+  margin-bottom: 8px;
+}
 
 /* What waits for the person */
 .dock {
@@ -473,6 +482,26 @@ button.tool-head:hover {
   border: 1px solid color-mix(in srgb, var(--studio-live) 55%, transparent);
   border-radius: 8px;
   background: var(--ui-shade-28);
+}
+.review-bar[data-line] {
+  flex-wrap: nowrap;
+  padding-block: 2px;
+}
+.review-bar[data-line] > strong {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.review-bar[data-line] > button {
+  flex: none;
+}
+/* The answer needs the room more than what the buttons say as well. */
+@media (max-height: 700px) {
+  .dock:has(> [data-line]) > .review-bar small {
+    display: none;
+  }
 }
 .review-bar > .review-what {
   flex: 1 1 120px;
