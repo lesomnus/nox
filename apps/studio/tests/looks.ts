@@ -24,8 +24,9 @@ export const looksOf = (studio: Studio) =>
     });
 const picture = (page: Page) =>
   page.locator('.art[data-active="true"]').screenshot({
-    // What Studio says at the bottom can be over a tall screen.
-    style: ".studio-status { visibility: hidden }",
+    // What Studio says at the bottom can be over a tall screen, and it marks what does not fit once
+    // nothing has happened for a moment.
+    style: ".studio-status, .layout-mark { visibility: hidden }",
   });
 
 /** How much two pictures differ at most in any color of any pixel, from 0 to 255. */
