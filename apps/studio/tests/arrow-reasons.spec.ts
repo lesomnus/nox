@@ -26,10 +26,41 @@ test("an arrow key that moves nothing says why", async ({ studio, page }) => {
   await expect(status(page)).toHaveText(
     "Text is alone in Box, so there is nothing to change places with.",
   );
+  // No direction helps it.
+  await page.keyboard.press("ArrowRight");
+  await expect(status(page)).toHaveText(
+    "Text is alone in Box, so there is nothing to change places with.",
+  );
   await choose(0);
   await page.keyboard.press("ArrowDown");
   await expect(status(page)).toHaveText(
     "Stack is the outermost layer, so there is nowhere to move it.",
   );
   expect(studio.read()).toBe(board());
+});
+
+test.describe("the only child of a Section", () => {
+  test.use({
+    source: `import { Section, Stack, Text } from "@lesomnus/nox";
+export default function Page() {
+  return (
+    <Stack>
+      <Section title="Numbers">
+        <Text>Only</Text>
+      </Section>
+    </Stack>
+  );
+}
+`,
+  });
+  test("is alone in every direction", async ({ studio, page }) => {
+    await studio.layers().filter({ hasText: "Only" }).first().click();
+    await page.locator(".viewport").focus();
+    for (const key of ["ArrowDown", "ArrowUp", "ArrowRight"]) {
+      await page.keyboard.press(key);
+      await expect(status(page)).toHaveText(
+        "Text is alone in Section, so there is nothing to change places with.",
+      );
+    }
+  });
 });

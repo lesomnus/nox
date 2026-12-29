@@ -1,12 +1,16 @@
 import {
+  canvasSettles,
   consented,
   getSession,
   getState,
   isStill,
   layerById,
   layerNow,
+  nameIn,
+  nameOfLayer,
   notify,
   setEach,
+  setState,
   withPending,
 } from "./store";
 import { nodeOf } from "../canvas/dom";
@@ -69,9 +73,7 @@ async function apply(opacity: number, first?: string) {
   const without = fields.filter(
     ({ field }) => !field || !valid(field, opacity),
   );
-  const names = [
-    ...new Set(without.map(({ layer }) => layer.project ?? layer.name)),
-  ];
+  const names = [...new Set(without.map(({ layer }) => nameOfLayer(layer)))];
   const lack = names.length
     ? `${names.join(" and ")} ${names.length > 1 ? "have" : "has"} no opacity`
     : "";
@@ -80,7 +82,7 @@ async function apply(opacity: number, first?: string) {
     lack,
     ...(code
       ? [
-          `code decides the opacity of ${code.layer.name} in line ${code.field!.line ?? code.layer.line}`,
+          `code decides the opacity of ${nameOfLayer(code.layer)} in line ${code.field!.line ?? code.layer.line}`,
         ]
       : []),
   ].filter(Boolean);
@@ -100,6 +102,13 @@ async function apply(opacity: number, first?: string) {
   const before = latest();
   const extend = first !== undefined && first === before ? first : undefined;
   const name = new Map(able.map(({ layer, field }) => [layer.id, field!.name]));
+  /** Without a value it is opaque, unless a class or a style sheet says something else. */
+  const valueFor = (id: string) => {
+    const found = able.find(({ layer }) => layer.id === id)!;
+    return opacity === 1 && found.field!.value !== undefined
+      ? undefined
+      : opacity;
+  };
   const ids = able
     .filter(({ layer, field }) => !opaque(layer, field!.value))
     .map(({ layer }) => layer.id);
@@ -110,7 +119,10 @@ async function apply(opacity: number, first?: string) {
   if (!ids.length) return void tell();
   const saved = await consented(ids, false, "Change the opacity", (now) =>
     setEach(
-      now.map((id, i) => [id, { [name.get(ids[i])!]: opacity }]),
+      now.map((id, i) => [
+        id,
+        { [name.get(ids[i])!]: valueFor(ids[i]) as number },
+      ]),
       undefined,
       extend,
     ),
@@ -118,6 +130,28 @@ async function apply(opacity: number, first?: string) {
   if (!saved) return;
   tell();
   const step = latest();
+  if (opacity === 1) void keepOpaque(ids, name, step);
   // Without a change there is no step of its own that the next digit could go on with.
   return step !== before || extend ? step : undefined;
+}
+
+/** A class can make an element transparent, which shows once it has no value of its own. */
+async function keepOpaque(
+  ids: readonly string[],
+  names: ReadonlyMap<string, string>,
+  step: string | undefined,
+) {
+  const { revision } = getState().model;
+  if (!(await canvasSettles()) || latest() !== step) return;
+  const now = getState().model.revision;
+  const entries = ids.flatMap((id): [string, Record<string, number>][] => {
+    const own = nameIn(id, revision, now);
+    const shown = nodeOf(own)?.look.paint?.opacity;
+    return shown !== undefined && shown !== "1"
+      ? [[own, { [names.get(id)!]: 1 }]]
+      : [];
+  });
+  if (!entries.length) return;
+  const { notice } = getState();
+  if ((await setEach(entries, now, step)) && notice) setState({ notice });
 }

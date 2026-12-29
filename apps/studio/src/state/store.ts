@@ -363,8 +363,15 @@ export function shownPreview(
 let state: StudioState;
 const listeners = new Set<() => void>();
 export const getState = () => state;
+/** Counts what a person does, which tells a message about it from one about something earlier. */
+let acts = 0;
+let noticed = 0;
+if (typeof document !== "undefined")
+  for (const act of ["keydown", "pointerdown"])
+    document.addEventListener(act, () => void acts++, true);
 export function setState(patch: Partial<StudioState>) {
   const before = state;
+  if (patch.notice) noticed = acts;
   state = { ...state, ...patch };
   if (patch.selection && state.opened.fresh?.length)
     state.opened = withoutLeft(state);
@@ -1666,6 +1673,13 @@ async function shownOnCanvas(revision: string, picked: number) {
   while (!shows() && picked === picks && inTime())
     await new Promise((resolve) => setTimeout(resolve, 10));
 }
+/** Waits until the canvas shows the last edit. False if somebody went on to something else. */
+export async function canvasSettles() {
+  const { revision } = session.getState();
+  const picked = picks;
+  await shownOnCanvas(revision, picked);
+  return picked === picks && state.model.revision === revision;
+}
 /** Wait for an edit and keep the selection, which moves to something else with `follow`. */
 function finish(
   saving: Promise<EditResult>,
@@ -1694,8 +1708,11 @@ async function settleEdit(
   const started = picks;
   const { notice } = state;
   if (notice?.tone === "error") setState({ notice: undefined });
+  const old = notice?.tone === "info" && noticed < acts ? notice : undefined;
   try {
     const { revision, nodes, kept } = await saving;
+    // It was about something that somebody did before this.
+    if (old && state.notice === old) setState({ notice: undefined });
     if (kept)
       notify(
         `${nameOf(kept)} stays, because it was changed or something else uses it.`,

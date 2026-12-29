@@ -26,10 +26,29 @@ type Aside = {
   layers: readonly Layer[];
   locked: readonly string[];
   hidden: readonly string[];
+  /** Layers that were deleted meanwhile. Undo brings them back, and then they are the same again. */
+  gone: readonly Gone[];
 };
+/** The ID is from the last version that had the layer. */
+type Gone = { list: "locked" | "hidden"; id: string; revision: string };
+/** Nobody takes back more than that. */
+const MOST_GONE = 100;
 /** How a layer is found again in a file that changed while Studio was closed. */
 type Kept = { id: string; name: string; opening: string };
-type Saved = { revision: string; locked: Kept[]; hidden: Kept[] };
+type Saved = {
+  revision: string;
+  locked: Kept[];
+  hidden: Kept[];
+  gone?: readonly Gone[];
+};
+const isGone = (value: unknown): value is Gone => {
+  const { list, id, revision } = (value ?? {}) as Partial<Gone>;
+  return (
+    (list === "locked" || list === "hidden") &&
+    typeof id === "string" &&
+    typeof revision === "string"
+  );
+};
 
 const keyOf = (place: string) => `aside:${place}`;
 const keep =
@@ -73,7 +92,35 @@ function restored(
       ? list.flatMap((k) => found(layers, k, saved.revision === revision))
       : [];
   const [locked, hidden] = [read(saved.locked), read(saved.hidden)];
-  return { place, revision, layers, locked, hidden };
+  const gone = Array.isArray(saved.gone) ? saved.gone.filter(isGone) : [];
+  return { place, revision, layers, locked, hidden, gone };
+}
+/** Follows a list to another version. What is not there is gone, and what was gone can be back. */
+export function carried(
+  aside: Pick<Aside, "revision" | "locked" | "hidden" | "gone">,
+  revision: string,
+  /** The ID that a layer of an earlier version has now, or nothing without the layer. */
+  now: (id: string, from: string) => string,
+) {
+  const gone: Gone[] = [];
+  const lists = { locked: [] as string[], hidden: [] as string[] };
+  for (const list of ["locked", "hidden"] as const) {
+    for (const id of aside[list]) {
+      const next = now(id, aside.revision);
+      if (next) lists[list].push(next);
+      else gone.push({ list, id, revision: aside.revision });
+    }
+  }
+  // The same text has the same layers.
+  const back = aside.gone.filter((g) => g.revision === revision);
+  for (const { list, id } of back)
+    if (!lists[list].includes(id)) lists[list].push(id);
+  return {
+    ...lists,
+    gone: [...aside.gone.filter((g) => !back.includes(g)), ...gone].slice(
+      -MOST_GONE,
+    ),
+  };
 }
 let aside: Aside | undefined;
 /** Brings the IDs to the version on the canvas. */
@@ -84,28 +131,27 @@ function now(): Aside {
   if (aside?.place !== place)
     return (aside = restored(place, layers, revision));
   if (aside.revision === revision) return aside;
-  const { revision: before, layers: from, locked, hidden } = aside;
+  const { layers: from, locked, hidden, gone } = aside;
   const session = getSession();
-  const known = session.connects(before, revision);
-  const follow = (ids: readonly string[]) =>
-    ids.flatMap(
-      (id) =>
-        (known
-          ? session.resolve(id, before, revision)
-          : followLayer(from, layers, id)) || [],
-    );
-  aside = {
-    ...{ place, revision, layers },
-    ...{ locked: follow(locked), hidden: follow(hidden) },
-  };
-  if (locked.length || hidden.length) write(aside);
+  const known = session.connects(aside.revision, revision);
+  const next = carried(
+    aside,
+    revision,
+    (id, before) =>
+      (known
+        ? session.resolve(id, before, revision)
+        : followLayer(from, layers, id)) || "",
+  );
+  aside = { place, revision, layers, ...next };
+  if (locked.length || hidden.length || gone.length) write(aside);
   return aside;
 }
-const write = ({ place, revision, layers, locked, hidden }: Aside) =>
+const write = ({ place, revision, layers, locked, hidden, gone }: Aside) =>
   save(keyOf(place), {
     revision,
     locked: locked.flatMap(keep(layers)),
     hidden: hidden.flatMap(keep(layers)),
+    gone,
   } satisfies Saved);
 
 /** The layers that are hidden, and the version that their IDs are from. */

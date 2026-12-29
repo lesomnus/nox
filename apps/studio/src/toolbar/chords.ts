@@ -25,7 +25,7 @@ export function chordOf(e: Press) {
 /** What takes exactly these keys and is about the selected layers. */
 const chords: Readonly<Record<string, () => unknown>> = {
   "Mod+Alt+KeyC": copyProperties,
-  "Mod+Alt+KeyV": pasteProperties,
+  "Mod+Alt+KeyV": () => pasteProperties(),
   "Mod+Shift+KeyL": () => toggleLocked(),
   "Mod+Shift+KeyH": () => toggleHidden(),
   ...Object.fromEntries(

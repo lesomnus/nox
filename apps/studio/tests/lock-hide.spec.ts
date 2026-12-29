@@ -117,6 +117,31 @@ test("hidden layers leave the canvas and stay in the file", async ({
   await expect(studio.node(2)).toBeHidden();
 });
 
+test("a deleted layer is still locked and hidden after an undo", async ({
+  studio,
+  page,
+}) => {
+  await studio.selectLayer(3);
+  await page.keyboard.press("Control+Shift+l");
+  await studio.selectLayer(4);
+  await page.keyboard.press("Control+Shift+h");
+  await expect(studio.node(4)).toBeHidden();
+  // Both go with their container.
+  await studio.selectLayer(1);
+  await page.keyboard.press("Delete");
+  await expect.poll(() => studio.read()).not.toContain("Beta");
+  await page.keyboard.press("Control+z");
+  await studio.saved(source);
+  await expect(
+    studio.layers().nth(3).getByRole("button", { name: "Unlock Text" }),
+  ).toBeVisible();
+  await expect(studio.node(4)).toBeHidden();
+  await expect(studio.node(2)).toBeVisible();
+  await expect(page.getByRole("button", { name: "Unlock Text" })).toHaveCount(
+    1,
+  );
+});
+
 test("the menu says what it would do", async ({ studio, page }) => {
   await studio.selectLayer(6);
   await studio.click(studio.node(6), { button: "right" });

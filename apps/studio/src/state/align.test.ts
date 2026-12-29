@@ -142,7 +142,8 @@ describe("elements of HTML", () => {
   });
   it("may get their layout from a style sheet", () => {
     const plain = "<div><p>a</p><p>b</p></div>";
-    expect(plan(plain, [1, 2], "x end")).toContain("Shift+A");
+    // Without a picture of it, nobody knows.
+    expect(plan(plain, [1, 2], "x end")).toContain("does not show div");
     const shown = { display: "grid", direction: "row", room: 9 };
     expect(plan(plain, [1, 2], "x end", shown)).toEqual({
       set: [[0, { justifyItems: "end" }]],
@@ -150,8 +151,107 @@ describe("elements of HTML", () => {
   });
 });
 
+describe("an element that puts its children one below another", () => {
+  const page =
+    "<main><p>a</p><section><p>b</p></section><a>c</a><i>d</i></main>";
+  const block = { display: "block", fills: true };
+  const shown = (over: Partial<Shown> = {}): Shown => ({
+    ...{ display: "block", direction: "row", room: 0, textAlign: "start" },
+    children: {
+      h1: { ...block, words: true, textAlign: "start" },
+      h2: block,
+      ...{ h4: { display: "inline" }, h5: { display: "inline" } },
+    },
+    ...over,
+  });
+  const advice = "Select all 4 layers in main to align them together.";
+  const inline = { h1: { display: "inline" }, h2: { display: "inline-block" } };
+  const line = "<main><a>c</a><i>d</i></main>";
+  it("centers one of them by itself", () => {
+    expect(plan(page, [1], "x center", shown())).toEqual({
+      set: [[1, { textAlign: "center" }]],
+      note: "Text align of p is center now.",
+    });
+    const sized = page.replace("<p>a", "<p style={{ maxWidth: 200 }}>a");
+    expect(plan(sized, [1], "x center", shown())).toEqual({
+      set: [[1, { marginLeft: "auto", marginRight: "auto" }]],
+      note: "Auto margins center p in main.",
+    });
+    expect(plan(sized, [1], "x end", shown())).toMatchObject({
+      set: [[1, { marginLeft: "auto", marginRight: undefined }]],
+    });
+  });
+  it("becomes a flex column for all of them", () => {
+    expect(plan(page, [1, 2, 4, 5], "x center", shown())).toEqual({
+      set: [
+        [0, { display: "flex", flexDirection: "column", alignItems: "center" }],
+      ],
+      note: "main is a flex column now, with align items center. a and i shared a line and are in lines of their own.",
+    });
+    expect(plan(page, [1, 2, 4, 5], "y end", shown())).toMatchObject({
+      set: [
+        [
+          0,
+          { display: "flex", flexDirection: "column", justifyContent: "end" },
+        ],
+      ],
+    });
+  });
+  it("aligns a line as text", () => {
+    expect(plan(line, [1, 2], "x center", shown({ children: inline }))).toEqual(
+      {
+        set: [[0, { textAlign: "center" }]],
+        note: "Text align of main is center now.",
+      },
+    );
+    expect(
+      plan(line, [1, 2], "x between", shown({ children: inline })),
+    ).toMatchObject({
+      set: [[0, { display: "flex", justifyContent: "space-between" }]],
+    });
+  });
+  it("gives no advice that it refuses then", () => {
+    // Every reason that names a step, and that step.
+    expect(plan(page, [4], "x center", shown())).toBe(
+      `a is on a line with others in main. ${advice}`,
+    );
+    expect(plan(page, [1], "y center", shown())).toContain(advice);
+    expect(plan(page, [2], "x center", shown())).toContain("Give it a width");
+    const sized = page.replace("<section", "<section style={{ width: 90 }}");
+    expect(plan(sized, [2], "x center", shown())).toHaveProperty("set");
+    expect(
+      plan(line, [1, 2], "x center", shown({ children: inline, text: true })),
+    ).toHaveProperty("set");
+  });
+  it("centers the page if it has a width", () => {
+    expect(plan(page, [0], "x center")).toContain("Give it a width");
+    const sized = page.replace("<main", "<main style={{ maxWidth: 720 }}");
+    expect(plan(sized, [0], "x center")).toEqual({
+      set: [[0, { marginLeft: "auto", marginRight: "auto" }]],
+      note: "Auto margins center main in the page.",
+    });
+    // It has no margins, and what Shift+A puts around it aligns it.
+    expect(plan("<Stack maxWidth={720} />", [0], "x center")).toContain(
+      "select Stack in that",
+    );
+  });
+  it("aligns a component without margins by what is around it", () => {
+    const sole = "<main><Button>a</Button></main>";
+    const children = { h1: { display: "block", fills: true } };
+    expect(plan(sole, [1], "x center", shown({ children }))).toMatchObject({
+      set: [
+        [0, { display: "flex", flexDirection: "column", alignItems: "center" }],
+      ],
+    });
+    // Selecting all would not help, so nothing advises it.
+    const code = page.replace("<main", "<main style={wide}");
+    expect(plan(code, [4], "x center", shown())).not.toContain("Select all");
+  });
+});
+
 it("says why other containers cannot", () => {
-  expect(plan(column, [0], "x end")).toContain("outermost layer");
+  expect(plan(column, [0], "x end")).toContain("select Stack in that");
+  expect(plan(column, [0], "y end")).toContain("outermost layer");
   expect(plan("<Box><Text>a</Text></Box>", [1], "x end")).toContain("Shift+A");
   expect(
     plan(
