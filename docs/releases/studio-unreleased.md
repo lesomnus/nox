@@ -17,6 +17,8 @@ What comes after the last tag. Move it into the notes of the next version.
 - **Paste properties** leaves out what would do nothing, such as a gap in a paragraph, and translates between components and HTML, such as `radius` and `borderRadius`.
 - If aligning makes a container narrower, the status bar says so and offers **Fill**.
 - The key `0` removes the opacity instead of writing `opacity: 1`, unless a class makes the element transparent.
+- What there is to know when a project opens is in one line above the canvas, with **Show** to open it. Before, the notices about the network and the setup file covered the upper half of the screen.
+- The notice about the network says what the screen wants from each place, such as a picture, a font or data, and what is missing if it stays blocked. It counts every place that it lists.
 
 ## Fixed
 
@@ -44,3 +46,5 @@ What comes after the last tag. Move it into the notes of the next version.
 - **Delete while another window saves.** If the layer is gone by the time the file is free, Studio says that it was gone already instead of nothing. It is no error, so no message has to be closed.
 - **A lost connection.** An action from the first moment, before Studio says that it is disconnected, waits up to ten seconds for the connection. The status bar names it and has **Cancel**. Before, a busy computer that needed longer than that moment refused it.
 - **A class that a draft removed.** If a draft takes a class out of a CSS Module and its code still uses it, the errors of the draft name both.
+- A mistake in `nox-studio.config.ts` that you save while Studio runs is told in the page, with the line, and in **Issues**. Before, only the terminal had it. Studio goes on with the last settings that worked.
+- If the file of a window is gone, Studio opens the `screen` of the configuration, or else one that could be drawn. It could open one that does not run.

@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Readable } from "node:stream";
 import { afterEach, beforeEach, expect, test } from "vitest";
-import type { StudioClient } from "../src/client/client";
+import type { ClientMessage, StudioClient } from "../src/client/client";
 import { StudioError, type Candidate } from "../src/client/protocol";
 import { aboutUnopened } from "../src/client/unopened";
 import type { WorkingFiles } from "./preview";
@@ -17,13 +17,33 @@ const gone = new StudioError("document_missing", "The file does not exist.");
 const none = { problem: "It exports no component." };
 
 beforeEach(() => {
+  for (const path of Object.keys(documents)) delete documents[path];
   root = mkdtempSync(join(tmpdir(), "nox-screens-"));
   files = {};
 });
 afterEach(() => rmSync(root, { recursive: true, force: true }));
 
+let heard: (message: ClientMessage) => void = () => {};
+const documents: Record<string, { path: string }> = {};
+/** What a browser says after it has tried to draw a file. */
+const drew = (path: string, message?: string) => {
+  documents[path] = { path };
+  heard({
+    type: "event",
+    event: "preview.reported",
+    data: {
+      document: path,
+      stage: "render",
+      diagnostics: message ? [{ message }] : [],
+    },
+  } as unknown as ClientMessage);
+};
 const client = {
-  state: { documents: {} },
+  state: { documents },
+  listen: (listener: typeof heard) => {
+    heard = listener;
+    return () => {};
+  },
   call: async (op: string, { path }: { path?: string }) => {
     if (op === "workspace.list")
       return {
@@ -124,6 +144,37 @@ test("another file of the window comes before the others", async () => {
     not: ["c.tsx"],
   });
   expect(not.current).toBe("b.tsx");
+});
+
+test("what cannot be drawn comes last, and the chosen screen first", async () => {
+  const names = ["account", "home", "invoice", "orders", "team"];
+  const all = () =>
+    (files = Object.fromEntries(
+      names.map((name) => [`${name}.tsx`, { screen: true }]),
+    ));
+  all();
+  const screens = await start("home.tsx");
+  const lose = async (path: string) => {
+    delete files[path];
+    const { current } = await ask(screens, {
+      path,
+      instead: ["invoice.tsx", "account.tsx"],
+    });
+    return current;
+  };
+  drew("orders.tsx");
+  drew("team.tsx", "It throws.");
+  drew("team.tsx");
+  drew("invoice.tsx", "It has no order.");
+  expect(await lose("account.tsx")).toBe("home.tsx");
+  expect(await lose("home.tsx")).toBe("team.tsx");
+  expect(await lose("team.tsx")).toBe("orders.tsx");
+  // Nothing is known about this one.
+  all();
+  delete files["home.tsx"];
+  delete files["team.tsx"];
+  expect(await lose("orders.tsx")).toBe("account.tsx");
+  expect(await lose("account.tsx")).toBe("invoice.tsx");
 });
 
 test("a file that somebody asks for opens or says why not", async () => {

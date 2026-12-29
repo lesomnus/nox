@@ -5,6 +5,7 @@ import type { IncomingMessage, ServerResponse } from "node:http";
 import { basename, dirname, join } from "node:path";
 import { loadConfigFromFile } from "vite";
 import type { StudioConfig } from "../package/index.mjs";
+import type { ConfigProblem } from "../src/client/config-problem";
 import {
   canAllow,
   type FrameNetwork,
@@ -46,8 +47,28 @@ export type AboutNetwork = {
   listedHosts: readonly string[];
   /** Nobody has chosen the mode. */
   usualNetwork: boolean;
+  /** Why the configuration as it is now does not count. */
+  configProblem?: ConfigProblem;
 };
 type Settings = Pick<StudioConfig, "frameNetwork" | "frameHosts">;
+
+/** What is wrong with a configuration. Only for mistakes in the syntax the place is known. */
+async function problemOf(file: string, error: Error): Promise<ConfigProblem> {
+  const name = basename(file);
+  const source = await readFile(file, "utf8").catch(() => undefined);
+  if (source === undefined)
+    return { file: name, message: "The file cannot be read any more." };
+  const { default: ts } = await import("typescript");
+  const [first] =
+    ts.transpileModule(source, { fileName: name, reportDiagnostics: true })
+      .diagnostics ?? [];
+  if (!first) return { file: name, message: error.message.slice(0, 500) };
+  return {
+    file: name,
+    line: source.slice(0, first.start ?? 0).split("\n").length,
+    message: ts.flattenDiagnosticMessageText(first.messageText, " "),
+  };
+}
 
 /** How often to look at the configuration. A file that is not there yet cannot be watched. */
 const LOOK_MS = 1000;
@@ -58,6 +79,7 @@ const LOOK_MS = 1000;
  */
 export class ScreenNetwork {
   private settings: Settings = {};
+  private problem: ConfigProblem | undefined;
   /** One change at a time. */
   private last: Promise<unknown> = Promise.resolve();
   private stop = () => {};
@@ -106,6 +128,7 @@ export class ScreenNetwork {
         NOX_STUDIO_FRAME_NETWORK ||
         NOX_STUDIO_FRAME_HOSTS
       ),
+      ...(this.problem && { configProblem: this.problem }),
     };
   }
 
@@ -116,7 +139,10 @@ export class ScreenNetwork {
     const files = this.file
       ? [this.file]
       : EXTENSIONS.map((e) => join(this.directory, `${NAME}.${e}`));
-    const heard = () => void this.next(() => this.load()).catch(() => {});
+    const heard = () =>
+      void this.next(() =>
+        this.load().catch((e: Error) => this.refuse(e)),
+      ).catch(() => {});
     for (const file of files)
       watchFile(file, { interval: LOOK_MS, persistent: false }, heard);
     this.stop = () => files.forEach((file) => unwatchFile(file, heard));
@@ -148,6 +174,7 @@ export class ScreenNetwork {
       this.file = file;
       this.settings = config;
       this.now = network;
+      this.problem = undefined;
       this.heard(config);
       if (JSON.stringify(this.about()) === before) return;
       this.log.info(
@@ -156,10 +183,19 @@ export class ScreenNetwork {
       this.tell();
     } catch (e) {
       this.log.error(
-        `The network of the screens stays as it is, because ${basename(file)} cannot be read: ${(e as Error).message}`,
+        `Studio goes on with the last settings that worked, because ${basename(file)} cannot be read: ${(e as Error).message}`,
       );
       throw e;
     }
+  }
+  /** Tells the person as well, who may not look at the terminal. */
+  private async refuse(error: Error) {
+    const file = this.file ?? findConfig(this.directory);
+    if (!file) return;
+    const problem = await problemOf(file, error);
+    if (JSON.stringify(problem) === JSON.stringify(this.problem)) return;
+    this.problem = problem;
+    this.tell();
   }
 
   change(request: NetworkRequest): Promise<NetworkAnswer> {

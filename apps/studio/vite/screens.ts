@@ -40,6 +40,8 @@ export class Screens {
   latest: string | undefined;
   /** Why the screen that somebody chose is not the first one. The first window tells about it. */
   private unopened: Unopened | undefined;
+  /** Whether a browser could draw a file the last time, with the latest at the end. */
+  private drawn = new Map<string, boolean>();
 
   private constructor(
     private client: StudioClient,
@@ -48,7 +50,18 @@ export class Screens {
     private patterns: readonly string[],
     /** The one that somebody chose for the start. */
     private initial: string | undefined,
-  ) {}
+  ) {
+    client.listen((message) => {
+      if (message.type !== "event" || message.event !== "preview.reported")
+        return;
+      const { document, stage, diagnostics } = message.data;
+      const path = client.state?.documents[document]?.path;
+      if (path === undefined) return;
+      if (stage !== "render" && !diagnostics.length) return;
+      this.drawn.delete(path);
+      this.drawn.set(path, !diagnostics.length);
+    });
+  }
 
   /** Nothing about the files keeps Studio from starting. Without any screen, `latest` is undefined. */
   static async open(
@@ -131,7 +144,8 @@ export class Screens {
   }
 
   /**
-   * Opens a file, or else another one, and tells why the first did not open. It fails only if the
+   * Opens a file, or else another one, and tells why the first did not open: the one that somebody
+   * chose for the start, then what could be drawn, and last what could not. It fails only if the
    * edit server does not answer. `others` come before what the project has, and those in `not` did
    * not work for the window that asks.
    */
@@ -168,8 +182,21 @@ export class Screens {
       const current = await attempt(renamed[about.path]);
       if (current) return { current, problem: { ...about, renamed: current } };
     }
-    for (const next of [this.latest, ...others, ...(await this.likely())]) {
-      const current = await attempt(next);
+    const drawn = [...this.drawn].flatMap(([path, ran]) => (ran ? path : []));
+    const next = [
+      ...drawn.reverse(),
+      this.latest,
+      ...others,
+      ...(await this.likely()),
+    ];
+    const fails = (path: string | undefined) =>
+      path !== undefined && this.drawn.get(path) === false;
+    for (const path of [
+      this.initial,
+      ...next.filter((path) => !fails(path)),
+      ...next.filter(fails),
+    ]) {
+      const current = await attempt(path);
       if (current) return { current, problem: about };
     }
     this.latest = undefined;

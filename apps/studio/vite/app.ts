@@ -8,6 +8,7 @@ import type { CatalogData } from "../../../tooling/catalog/adopt";
 import type { AppProject, ScreenProp } from "./components";
 import type { TailwindTheme } from "../src/state/tailwind";
 import type { FrameNetwork } from "../src/client/network";
+import type { ConfigProblem } from "../src/client/config-problem";
 import type { Formats } from "./format";
 
 /** What Studio knows about the app besides its files. The page gets all of it. */
@@ -33,6 +34,8 @@ export type AppInfo = {
   listedHosts?: readonly string[];
   /** Nobody has chosen where the screens may go, so the policy is the usual one. */
   usualNetwork?: boolean;
+  /** Why the configuration as it is now does not count. The last one that worked does. */
+  configProblem?: ConfigProblem;
   /** No file of the app imports Nox. What needs it says so, and Studio adds none of its styles. */
   withoutNox?: boolean;
   /** There is no `tsconfig.json`, so the compiler has nothing but its usual settings. */

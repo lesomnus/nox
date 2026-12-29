@@ -21,9 +21,12 @@ test("a screen looks like in the app once the setup has what main.tsx has", asyn
   await open(studio, "welcome");
   const missing =
     "main.tsx loads styles.css and wraps the app in ThemeProvider. Screens in Studio do not get those.";
-  const notice = page.getByRole("status", {
+  const bar = page.getByRole("region", { name: "Notices" });
+  const notice = bar.getByRole("group", {
     name: "What the app has around the screen",
   });
+  await expect(bar).toContainText("can look different than in the app");
+  await bar.getByRole("button", { name: /Show$/ }).click();
   await expect(notice).toContainText(missing);
   // What the browser gives it, and nothing of Studio or Nox.
   const frame = studio.screen();
@@ -31,7 +34,7 @@ test("a screen looks like in the app once the setup has what main.tsx has", asyn
   await expect(frame.locator("h1")).toHaveCSS("font-size", "32px");
 
   await notice.getByRole("button", { name: "Not now" }).click();
-  await expect(notice).toHaveCount(0);
+  await expect(bar).toHaveCount(0);
   await page.getByRole("button", { name: /Issues?$/ }).click();
   const issue = page.getByRole("listitem").filter({ hasText: missing });
   await issue.getByRole("button", { name: "Create a setup file…" }).click();
