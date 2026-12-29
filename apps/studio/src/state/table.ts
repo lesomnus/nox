@@ -1,4 +1,5 @@
 import type { Layer, NodeCommand } from "../../../../tooling/catalog";
+import { isLockedLayer } from "./aside";
 import { componentOf, refusal, ROOT } from "./nesting";
 import {
   consented,
@@ -8,6 +9,7 @@ import {
   potentialLayers,
   removeLayers,
   run,
+  selectAll,
 } from "./store";
 import { childrenOf, parentOf, pathTo } from "./tree";
 
@@ -358,6 +360,26 @@ export function insertPart(parent: string, name: string, index?: number) {
   );
 }
 
+/** Selects these cells. The one that somebody is in leads. */
+function selectCells(cells: readonly Cell[], lead: Cell | undefined) {
+  const ids = cells
+    .map((c) => c.layer.id)
+    .filter((id) => id !== lead?.layer.id && !isLockedLayer(id));
+  selectAll(lead ? [...ids, lead.layer.id] : ids);
+}
+/** The cells of a column, without those of a header, which look different. */
+export const cellsOfColumn = ({ rows, row }: Table, at: Cell) =>
+  rows
+    .filter((r) => isHeader(r.section) === isHeader(row?.section))
+    .flatMap((r) =>
+      r.cells.filter((c) => c.start < at.end && at.start < c.end),
+    );
+/** All cells of a section, or of the body for the table itself. */
+const cellsOfSection = ({ rows, section }: Table) =>
+  rows
+    .filter((r) => (section ? r.section === section : isBody(r.section)))
+    .flatMap((r) => r.cells);
+
 /** What can be done to the rows and columns around a layer, for menus and the inspector. */
 export function tableActions(layers: Layers, id: string) {
   const table = tableAround(layers, id);
@@ -392,5 +414,27 @@ export function tableActions(layers: Layers, id: string) {
         ]
       : []),
     ...(cell ? [add("Remove column", () => removeColumn(table))] : []),
+    ...(cell
+      ? [
+          add("Select all cells of this column", () =>
+            selectCells(cellsOfColumn(table, cell), cell),
+          ),
+        ]
+      : []),
+    ...(row?.cells.length
+      ? [
+          add("Select all cells of this row", () =>
+            selectCells(row.cells, cell),
+          ),
+        ]
+      : []),
+    ...(cellsOfSection(table).length
+      ? [
+          add(
+            inHeader ? "Select all cells of the header" : "Select all cells",
+            () => selectCells(cellsOfSection(table), cell),
+          ),
+        ]
+      : []),
   ];
 }
