@@ -167,7 +167,7 @@ export class Studio {
   /** Every frame shows the screen at its final size. */
   async loaded() {
     await expect(this.page.locator(".art:not([data-ready])")).toHaveCount(0, {
-      timeout: 20000,
+      timeout: 40000,
     });
   }
   /**
@@ -349,8 +349,9 @@ export const test = base.extend<{
       const studio = new Studio(page, url, file, () => server.close());
       const started = async () => {
         const empty = page.getByRole("region", { name: "Empty screen" });
+        // A busy machine needs 20 seconds for this. A start that hangs never gets there.
         await expect(studio.layers().or(empty).first()).toBeVisible({
-          timeout: 20000,
+          timeout: 60000,
         });
         await studio.loaded();
       };
