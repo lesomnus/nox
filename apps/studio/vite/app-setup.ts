@@ -62,7 +62,14 @@ export class AppSetup {
     const { again } = this.network;
     if (this.watched) unwatchFile(this.watched, again);
     this.watched = file;
-    if (file) watchFile(file, { interval: LOOK_MS, persistent: false }, again);
+    if (!file) return;
+    watchFile(file, { interval: LOOK_MS, persistent: false }, again);
+    // The first look only says what later ones are compared with, so it hides a file that came
+    // right before it.
+    if (!existsSync(file))
+      setTimeout(() => {
+        if (this.watched === file && existsSync(file)) again();
+      }, 2 * LOOK_MS).unref();
   }
   close() {
     this.watch(undefined);
