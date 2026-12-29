@@ -115,6 +115,44 @@ test("a style sheet that another one imports is edited as well", async ({
   await expect(section).toHaveCount(0);
 });
 
+test("a class without a rule says so, and gets one in the style sheet of the screen", async ({
+  studio,
+  page,
+}) => {
+  await select(studio, "Tile");
+  const missing = page.getByRole("note").filter({ hasText: "No rule for" });
+  const rules = page.getByRole("region", { name: "Style sheet" });
+  await expect(rules).toContainText("page.css:4");
+  await expect(missing).toHaveCount(0);
+  const classes = page.getByRole("textbox", { name: "Classes" });
+  await classes.fill("zestful");
+  await classes.press("Enter");
+  await expect(missing).toHaveText(/No rule for \.zestful yet\./);
+  await missing
+    .getByRole("button", { name: "Create .zestful in page.css" })
+    .click();
+  await expect.poll(() => read(studio)).toBe(`${css}\n.zestful {\n}\n`);
+  await expect(missing).toHaveCount(0);
+  const rule = rules.getByRole("group", { name: ".zestful" });
+  // Studio counts who else has the class first.
+  const add = rule.getByRole("button", { name: "Add gap to .zestful" });
+  await expect(add).toBeEnabled({ timeout: 60_000 });
+  await add.click();
+  const gap = rule.getByRole("textbox", { name: "gap of .zestful" });
+  await gap.fill("6");
+  await gap.press("Enter");
+  await expect
+    .poll(() => read(studio))
+    .toBe(`${css}\n.zestful {\n  gap: 6px;\n}\n`);
+  // One step each.
+  await studio.button("Undo").click();
+  await expect.poll(() => read(studio)).toBe(`${css}\n.zestful {\n}\n`);
+  await studio.button("Undo").click();
+  await expect.poll(() => read(studio)).toBe(css);
+  await expect(missing).toHaveCount(1);
+  expect(studio.read()).toContain('className="zestful"');
+});
+
 test("a rule that is written later shows without a reload", async ({
   studio,
   page,

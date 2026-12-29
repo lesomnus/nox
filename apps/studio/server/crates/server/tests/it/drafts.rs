@@ -784,4 +784,16 @@ async fn only_the_person_writes_a_whole_style_sheet() {
     human.ok("task.amend.redo", json!({ "task": task })).await;
     commit(&human, &task).await;
     assert_eq!(server.text("card.module.css"), CSS.replace("8px", "9px"));
+
+    // At once as well, which is one step in the history.
+    let sheet = human.read(&sheet.id).await;
+    let more = format!("{}\n.c {{\n}}\n", server.text("card.module.css"));
+    let run = json!({ "summary": "Create .c", "edits": [edit(&sheet, whole(&more))] });
+    let ran = ai.err("task.run", run.clone()).await;
+    assert!(
+        ["out_of_scope", "operation_denied"].contains(&ran.as_str()),
+        "{ran}"
+    );
+    human.ok("task.run", run).await;
+    assert_eq!(server.text("card.module.css"), more);
 }

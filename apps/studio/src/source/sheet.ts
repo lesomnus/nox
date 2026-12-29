@@ -331,6 +331,21 @@ function removed(source: string, { start, stop }: Declaration): Change {
   return { start, end: stop, text: "" };
 }
 
+/**
+ * A style sheet with an empty rule for a class after its last one, or undefined where that cannot
+ * be written.
+ */
+export function withRule(source: string, name: string) {
+  if (!/^-?[A-Za-z_][A-Za-z0-9_-]*$/.test(name)) return;
+  // The page has this without `layout.ts`, which brings the compiler.
+  const newline = source.includes("\r\n") ? "\r\n" : "\n";
+  const before = source.replace(/[ \t\r\n\f]+$/, "");
+  const room = /^\ufeff?$/.test(before) ? "" : newline + newline;
+  const next = `${before}${room}.${name} {${newline}}${newline}`;
+  const rules = read(source);
+  return rules && read(next)?.length === rules.length + 1 ? next : undefined;
+}
+
 /** Applies commands, or none of them. Rules never come or go, so their IDs stay. */
 export function editSheet(source: string, commands: readonly SheetCommand[]) {
   let rules = read(source);

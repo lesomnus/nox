@@ -12,6 +12,7 @@ import { Refusals, type Refusal } from "./refusals";
 import { matchLayers, type Match } from "./match";
 import { modelOf } from "./models";
 import {
+  type ReplaceSheet,
   OPERATIONS,
   StudioError,
   type Diagnostic,
@@ -1951,7 +1952,7 @@ export class EditSession {
   editSheet(
     document: string,
     revision: string,
-    commands: readonly NodeCommand[],
+    commands: readonly (NodeCommand | ReplaceSheet)[],
     summary: string,
     /** Names the rule, for `refuseSheet`. */
     sheet: string,

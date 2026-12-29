@@ -25,12 +25,14 @@ import { showSheet } from "../code/reveal";
 import { Glyph } from "../icons";
 import { problem } from "../source/value";
 import {
+  createRule,
   declared,
   reachOf,
   RELOAD_MS,
   rulesByQuery,
   setDeclarations,
   settleRule,
+  useBareClasses,
   useSheetClasses,
   useSheetFile,
   useSheets,
@@ -128,11 +130,7 @@ function Rules({
     );
   const all = rulesByQuery(file, name);
   if (!all.some(({ rules }) => rules.length))
-    return (
-      <p className="inspector-hint">
-        {file.path} has no rule for .{name}.
-      </p>
-    );
+    return <NoRule name={name} document={document} path={file.path} />;
   return (
     <>
       <Uses {...{ file, name, uses }} />
@@ -150,6 +148,57 @@ function Rules({
         </Fragment>
       ))}
     </>
+  );
+}
+
+/** For the classes of an element that nothing has a rule for, next to where they are typed. */
+export function BareClasses({ layer }: { layer: Layer }) {
+  const { names, sheet } = useBareClasses(layer);
+  const { document } =
+    useSheets(names.length && sheet ? [sheet] : [])[sheet ?? ""] ?? {};
+  const file = useSheetFile(document);
+  return names.map((name) => (
+    <NoRule
+      key={name}
+      name={name}
+      path={sheet}
+      document={file && !file.broken ? document : undefined}
+    />
+  ));
+}
+/** Says that a class does nothing yet, and offers a rule for it. */
+function NoRule({
+  name,
+  document,
+  path,
+}: {
+  name: string;
+  /** Without one there is nowhere to write it. */
+  document?: string;
+  path?: string;
+}) {
+  const [busy, setBusy] = useState(false);
+  const file = path?.split("/").at(-1);
+  return (
+    <div className="sheet-missing" role="note">
+      <p className="inspector-hint">
+        No rule for <code>.{name}</code> yet.
+      </p>
+      {document && (
+        <Button
+          type="button"
+          variant="outline"
+          title={`Adds an empty rule at the end of ${path}`}
+          disabled={busy}
+          onClick={() => {
+            setBusy(true);
+            void createRule(document, name).finally(() => setBusy(false));
+          }}
+        >
+          Create .{name} in {file}
+        </Button>
+      )}
+    </div>
   );
 }
 
