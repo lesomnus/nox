@@ -94,6 +94,7 @@ export * from "./components/tabs/tabs";
 export * from "./components/find-bar/find-bar";
 export * from "./components/activity-heatmap/activity-heatmap";
 export * from "./components/list-detail-pages/list-detail-pages";
+export * from "./components/page-header/page-header";
 export * from "./components/app-shell/app-shell";
 export * from "./components/resource-page/resource-page";
 export * from "./components/resource-table/resource-table";
