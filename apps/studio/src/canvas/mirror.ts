@@ -18,7 +18,7 @@ export class FrameNode {
     /** The text nodes directly inside it. */
     readonly texts: readonly string[],
     readonly empty: boolean,
-    /** Where the `texts` are, if there is something else next to them. */
+    /** Where the `texts` are. */
     readonly spots: readonly Box[] = [],
     /** Stands for a component of the app. The elements it draws are inside. */
     readonly instance = false,

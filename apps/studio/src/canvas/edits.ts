@@ -12,6 +12,7 @@ import {
   fitsRoot,
   homeless,
   isLine,
+  takesWord,
   refusal,
   refusalOfNew,
   ROOT,
@@ -545,18 +546,27 @@ type Target = {
 function containersNow(
   layers: readonly Layer[],
   takes: (layer: Layer) => boolean,
+  /** The line of text that something is dragged out of. */
+  from?: Layer,
 ): Target[] {
   return (dom.link?.mirror?.nodes ?? []).flatMap((node) => {
     const layer = node.id && layers.find((l) => l.id === node.id);
-    if (!layer || !layer.container) return [];
+    if (!layer || !(layer.container || isLine(layer))) return [];
     // A paragraph is no obstacle for what cannot go into it.
     if (isLine(layer) && !takes(layer)) return [];
     const holder = holderIn(node);
     const parent = parentOf(layers, layer.id);
+    // A word stays a word: from one line it goes into another one, and not between them.
+    const joins =
+      from &&
+      from !== layer &&
+      isLine(layer) &&
+      !pathTo(layers, layer.id).some((l) => l !== layer && isLine(l));
     return [
       {
         takes: takes(layer),
         beside:
+          !joins &&
           isLoose(layer) &&
           !!parent &&
           takes(parent) &&
@@ -768,7 +778,11 @@ function move(press: Press, layer: Layer) {
     targets ??= containersNow(
       layers,
       (layer) =>
-        !inside(layer.id) && dragged.every((l) => fits(layers, layer, l)),
+        !inside(layer.id) &&
+        dragged.every(
+          (l) => fits(layers, layer, l) || takesWord(layers, layer, l),
+        ),
+      around && isLine(around) ? around : undefined,
     ).filter((t) => !inside(t.layer.id));
     const aimed = aim.at(targets, point, now);
     // On a line of text the pointer is easily a bit above or below it.

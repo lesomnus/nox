@@ -15,13 +15,19 @@ export type Place = {
  * are no layers, and `index` counts them all the same.
  */
 export function textPlaces(layers: Layers, parent: Layer): number[] {
-  const isOrdered = childrenOf(layers, parent.id).some(
+  const children = childrenOf(layers, parent.id);
+  const isText = ({ name, value }: Layer["fields"][number]) =>
+    name === "content" && typeof value === "string" && !!value.trim();
+  if (!children.length) return parent.fields.some(isText) ? [0] : [];
+  const isOrdered = children.some(
     (l) => (l.reorderGroup ?? l.scoped?.reorderGroup) === parent.id,
   );
   if (!isOrdered) return [];
-  return parent.fields.flatMap(({ name, value }) => {
-    const place = /^content\.(\d+)$/.exec(name)?.[1];
-    return place !== undefined && value !== undefined ? [Number(place)] : [];
+  return parent.fields.flatMap(({ name, value, place }) => {
+    const number = /^content\.(\d+)$/.exec(name)?.[1];
+    return number !== undefined && value !== undefined
+      ? [place ?? Number(number)]
+      : [];
   });
 }
 
@@ -133,6 +139,24 @@ export function runOf(layers: Layers, given: readonly string[]) {
     !ids.some(isPart)
     ? [ids[0], ids.at(-1)!]
     : undefined;
+}
+
+/** Moves an element some places among its siblings and the texts next to them, as far as it goes. */
+export function stepCommands(
+  layers: Layers,
+  { id, index: from }: Layer,
+  by: number,
+): NodeCommand[] {
+  const parent = parentOf(layers, id);
+  if (!parent || from === undefined) return [];
+  // A space of its own, as in `{" "}`, is no step.
+  const stops = [
+    ...textPlaces(layers, parent),
+    ...childrenOf(layers, parent.id).flatMap((l) => l.index ?? []),
+  ].sort((a, b) => a - b);
+  const to = stops[stops.indexOf(from) + by] ?? stops.at(by < 0 ? 0 : -1)!;
+  const index = to > from ? to + 1 : to;
+  return moveCommands(layers, [id], { parent: parent.id, index });
 }
 
 /** Moves siblings some places towards the start or the end of their parent, as far as it goes. */

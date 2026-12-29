@@ -206,3 +206,60 @@ test("arrow keys follow the row of a table, and another one says which do", asyn
     .poll(() => studio.read())
     .toMatch(/<TableCell>Lead<\/TableCell>\s*<TableCell>\s*Atlas/);
 });
+
+test.describe("words of several paragraphs", () => {
+  const second = "<p>Alpha <i>it</i> <b>bold</b> gamma</p>";
+  const link = '<a href="#x">link</a>';
+  const source = said(
+    `<p>One ${link} two.</p>\n      ${second}\n      <p>Plain words</p>`,
+  );
+  test.use({ source });
+  const flat = (text: string) =>
+    text.replace(/\s+/g, " ").replace(/> | </g, (at) => at.trim());
+
+  test("the last of two elements goes past the end of the text", async ({
+    studio,
+    page,
+  }) => {
+    await studio.layers().filter({ hasText: /^b/ }).click();
+    await page.locator(".viewport").focus();
+    const next = source.replace(
+      "<b>bold</b> gamma</p>",
+      "gamma <b>bold</b></p>",
+    );
+    await page.keyboard.press("ArrowRight");
+    await studio.saved(next);
+    // Nothing is after it any more.
+    await page.keyboard.press("ArrowRight");
+    await expect(page.locator(".studio-status")).toContainText(
+      "already the last",
+    );
+    await page.keyboard.press("Control+z");
+    await studio.saved(source);
+  });
+
+  for (const [name, words, part, said] of [
+    ["among the words", "Alpha", 0.02, `<p>${link}Alpha <i>it</i>`],
+    ["at the end of the words", "Alpha", 1, `gamma${link}</p>`],
+    ["in front of plain words", "Plain", 0.02, `<p>${link}Plain words</p>`],
+    ["after plain words", "Plain", 1, `<p>Plain words${link}</p>`],
+  ] as const)
+    test(`a link is dragged into another paragraph, ${name}`, async ({
+      studio,
+      page,
+    }) => {
+      await studio.layers().filter({ hasText: /^a/ }).click();
+      const screen = studio.screen();
+      const from = await studio.box(screen.getByRole("link"));
+      const line = await studio.box(screen.getByText(words).last());
+      // The paragraph is wider than its words.
+      const x = part === 1 ? line.width - 20 : line.width * part;
+      await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2);
+      await page.mouse.down();
+      await page.mouse.move(line.x + x, line.y + line.height / 2, { steps: 8 });
+      await expect(page.locator(".drop-target .name-tag")).toHaveText("a → p");
+      await page.mouse.up();
+      await expect.poll(() => flat(studio.read())).toContain(flat(said));
+      expect(flat(studio.read())).toMatch(/<p>One two\.<\/p>/);
+    });
+});

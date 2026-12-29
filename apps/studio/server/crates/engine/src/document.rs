@@ -2437,6 +2437,12 @@ impl<'a> Document<'a> {
         let opened = into.map(|slot| self.opening(to, slot, scope)).transpose()?;
         let to = match &opened {
             Some((layer, ..)) => *layer,
+            None if self
+                .known(layer)
+                .is_some_and(|tag| self.is_line_for(to, scope, &[tag])) =>
+            {
+                self.position(to)?
+            }
             None => self.container(to, scope)?,
         };
         let container = self.element(to);
