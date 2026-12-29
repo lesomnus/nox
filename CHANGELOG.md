@@ -28,3 +28,7 @@ Changes to `@lesomnus/nox`, the component library. The format follows [Keep a Ch
 - The tokens behind it have other values: `--ui-scroll-area-content-inset` is `0px` instead of `14px`, and `--ui-scroll-area-rail-offset` is `calc(-8px - var(--ui-scroll-area-hit-size) / 2)` instead of `calc(-1 * var(--ui-space))`.
 
 The layout primitives changed no exports, defaults or styles of existing components.
+
+### Fixed
+
+- `ActionMenu`: an arrow key pressed while the menu still opens no longer leaves its rows 2px to the left.

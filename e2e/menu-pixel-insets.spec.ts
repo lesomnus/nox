@@ -145,3 +145,27 @@ for (const scale of [1, 1.25, 1.5, 2]) {
     });
   });
 }
+
+test("keyboard navigation during the entrance does not shift the rows", async ({
+  page,
+}) => {
+  await page.goto("/iframe.html?id=components-actionmenu--more&viewMode=story");
+  await page.getByRole("button", { name: "More", exact: true }).focus();
+  // The second key arrives while the content still slides in.
+  await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("ArrowDown");
+  const popup = page.locator(".action-menu-popup");
+  await popup.evaluate((node) =>
+    Promise.all(
+      node.getAnimations({ subtree: true }).map(({ finished }) => finished),
+    ),
+  );
+  const { left, right } = await popup
+    .getByRole("menuitem", { name: "Details", exact: true })
+    .evaluate((row) => {
+      const frame = row.closest(".action-menu-popup")!.getBoundingClientRect();
+      const box = row.getBoundingClientRect();
+      return { left: box.x - frame.x, right: frame.right - box.right };
+    });
+  expect(left).toBeCloseTo(right, 1);
+});

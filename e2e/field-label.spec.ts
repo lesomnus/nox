@@ -12,6 +12,9 @@ test("default help aligns its bottom-left corner above the icon and remains keyb
   await page.goto(story("with-help"));
   const icon = page.getByRole("img", { name: "About Provisioning" });
   const anchor = icon.locator("..");
+  // The label before the icon gets another width when its font arrives.
+  await icon.waitFor();
+  await page.evaluate(() => document.fonts.ready);
   const before = await frame(icon);
   await anchor.focus();
   const hint = page.getByRole("tooltip");
