@@ -321,3 +321,27 @@ test("host classes and inline styles override primitives", async ({ page }) => {
   );
   await expect(page.locator("#child")).toHaveCSS("padding", "0px");
 });
+
+test("a stretched Section and Progress keep their shape", async ({ page }) => {
+  await story(page, "layout-primitives--stretched");
+  const heading = await box(page.getByRole("heading", { name: "Title" }));
+  const row = await box(page.getByText("One", { exact: true }));
+  expect(row.y - heading.y).toBeLessThan(40);
+  expect(
+    (await box(page.getByRole("progressbar", { name: "Progress" }))).height,
+  ).toBeLessThan(30);
+});
+
+test("a sticky header stays at the top with its offset", async ({ page }) => {
+  await story(page, "layout-primitives--sticky-bar");
+  const frame = page.locator("[data-frame]");
+  await frame.evaluate((node) => node.scrollTo(0, 400));
+  const header = page.getByText("Header", { exact: true });
+  const top = (await box(header)).y - (await box(frame)).y;
+  expect(top).toBeCloseTo(8, 0);
+  await expect(header).toHaveCSS("border-bottom-width", "1px");
+  await expect(header).toHaveCSS("border-top-width", "0px");
+  await expect(page.getByRole("main").getByRole("listitem")).toHaveCount(12);
+  await expect(page.getByRole("list")).toHaveCSS("row-gap", "64px");
+  await expect(page.getByRole("list")).toHaveCSS("padding-left", "0px");
+});

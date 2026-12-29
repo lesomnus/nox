@@ -4,7 +4,7 @@ import {
   type ComponentPropsWithRef,
   type CSSProperties,
 } from "react";
-import { boxProps, type BoxProps } from "../box/box";
+import { boxProps, renderBox, type BoxProps } from "../box/box";
 import { LayoutStyle, splitItem, type LayoutItemProps } from "../layout-props";
 import styles from "../layout.module.css";
 import { tokenValue, type ColorValue, type RadiusValue } from "../tokens";
@@ -16,10 +16,8 @@ export type AspectRatioProps = BoxProps & {
 
 /** Reserves an area with a fixed shape before its content is available. */
 export function AspectRatio({ ratio, ...props }: AspectRatioProps) {
-  return (
-    <div
-      {...boxProps(props, new LayoutStyle().set(styles.ratio, "ratio", ratio))}
-    />
+  return renderBox(
+    boxProps(props, new LayoutStyle().set(styles.ratio, "ratio", ratio)),
   );
 }
 

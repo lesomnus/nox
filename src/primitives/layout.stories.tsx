@@ -5,6 +5,9 @@ import {
   Divider,
   Grid,
   GridItem,
+  Progress,
+  Section,
+  SectionHeading,
   Spacer,
   Stack,
   Text,
@@ -88,5 +91,42 @@ export const Overlay: Story = {
         <Text>Lin Park</Text>
       </Grid>
     </Stack>
+  ),
+};
+
+/** Sections and Progress in cells that are higher than their content. */
+export const Stretched: Story = {
+  render: () => (
+    <Grid columns={2} gap="sm" style={{ height: 200 }}>
+      <Section>
+        <SectionHeading title="Title" />
+        <Text>One</Text>
+      </Section>
+      <Progress value={0.4} aria-label="Progress" />
+    </Grid>
+  ),
+};
+export const StickyBar: Story = {
+  render: () => (
+    <Box data-frame="" height={200} overflow="auto">
+      <Box as="main">
+        <Box
+          as="header"
+          sticky="top"
+          stickyOffset="sm"
+          background="canvas"
+          borderBottom="line"
+        >
+          Header
+        </Box>
+        <Stack as="ul" gap="4xl">
+          {Array.from({ length: 12 }, (_, index) => (
+            <Box as="li" key={index}>
+              Item {index}
+            </Box>
+          ))}
+        </Stack>
+      </Box>
+    </Box>
   ),
 };

@@ -1,4 +1,4 @@
-import { boxProps, type BoxProps } from "../box/box";
+import { boxProps, renderBox, type BoxProps } from "../box/box";
 import { LayoutStyle, length } from "../layout-props";
 import styles from "../layout.module.css";
 import { tokenValue, type Spacing } from "../tokens";
@@ -21,15 +21,13 @@ export function Container({
   gutter,
   ...props
 }: ContainerProps) {
-  return (
-    <div
-      {...boxProps(
-        props,
-        new LayoutStyle()
-          .add(styles.container)
-          .variable("content-max", length(maxWidth)!)
-          .variable("gutter", tokenValue("space", gutter) ?? fluid),
-      )}
-    />
+  return renderBox(
+    boxProps(
+      props,
+      new LayoutStyle()
+        .add(styles.container)
+        .variable("content-max", length(maxWidth)!)
+        .variable("gutter", tokenValue("space", gutter) ?? fluid),
+    ),
   );
 }

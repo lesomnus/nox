@@ -1,10 +1,10 @@
-import { boxProps, type BoxProps } from "../box/box";
+import { boxProps, renderBox, type BoxProps } from "../box/box";
 import { LayoutStyle } from "../layout-props";
 import styles from "../layout.module.css";
 
 /** A positioning context sized by its ordinary children. */
 export function Layer(props: BoxProps) {
-  return <div {...boxProps(props, new LayoutStyle().add(styles.layer))} />;
+  return renderBox(boxProps(props, new LayoutStyle().add(styles.layer)));
 }
 
 export type LayerAnchor =
@@ -18,7 +18,8 @@ export type LayerAnchor =
   | "bottom"
   | "bottom-right";
 
-export type LayerItemProps = BoxProps & {
+/** It has a place of its own over the Layer, so it cannot be sticky as well. */
+export type LayerItemProps = Omit<BoxProps, "sticky" | "stickyOffset"> & {
   anchor?: LayerAnchor;
   x?: number;
   y?: number;
@@ -53,5 +54,5 @@ export function LayerItem({
       "shift",
       `${middleX ? "-50%" : "0"}, ${middleY ? "-50%" : "0"}`,
     );
-  return <div {...boxProps(props, layout)} />;
+  return renderBox(boxProps(props, layout));
 }

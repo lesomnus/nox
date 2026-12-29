@@ -1,4 +1,4 @@
-import { boxProps, type BoxProps } from "../box/box";
+import { boxProps, renderBox, type BoxProps } from "../box/box";
 import { LayoutStyle } from "../layout-props";
 import styles from "../layout.module.css";
 import { tokenValue, type Spacing } from "../tokens";
@@ -83,7 +83,7 @@ export function Grid({ below, ref, ...props }: GridProps) {
     .set(styles.columnGap, "column-gap", tokenValue("space", columnGap))
     .set(styles.align, "align", align)
     .set(styles.justifyItems, "justify-items", justify);
-  return <div {...boxProps(box, layout)} ref={attach} />;
+  return renderBox({ ...boxProps(box, layout), ref: attach });
 }
 
 export type GridItemProps = BoxProps & {
@@ -110,5 +110,5 @@ export function GridItem({
     .set(styles.rowSpan, "row-span", rowSpan === 1 ? undefined : rowSpan)
     .set(styles.columnStart, "column-start", column)
     .set(styles.rowStart, "row-start", row);
-  return <div {...boxProps(props, layout)} />;
+  return renderBox(boxProps(props, layout));
 }
