@@ -174,6 +174,46 @@ test("a file that did not arrive is loaded by “Try again”", async ({
   await expect(notice).toHaveCount(0);
 });
 
+test("a problem goes also if the update that solves it was lost", async ({
+  studio,
+  page,
+}) => {
+  let lost = 0;
+  let losing = false;
+  // Vite's own connection of the frame.
+  await page.routeWebSocket(/screen\.localhost/, (socket) => {
+    const server = socket.connectToServer();
+    server.onMessage((data) => {
+      if (losing && JSON.parse(String(data)).type === "update") lost++;
+      else socket.send(data);
+    });
+  });
+  await page.reload();
+  await studio.loaded();
+  const words = join(dirname(studio.file), "words.tsx");
+  writeFileSync(words, `export const title = "Hello";\n`);
+  studio.write(good);
+  await expect(studio.node(1)).toHaveText("Hello");
+  const notice = page.locator(".problem-notice");
+  // Another version, and the one that is still shown.
+  for (const next of [good.replace("gap={8}", "gap={12}"), good]) {
+    losing = false;
+    lost = 0;
+    studio.write(good);
+    await expect(studio.node(0)).toHaveCSS("gap", "8px");
+    studio.write(wrong);
+    await expect(notice).toContainText("has no export “subtitle”");
+    losing = true;
+    studio.write(next);
+    await expect.poll(() => lost).toBeGreaterThan(0);
+    await expect(notice).toHaveCount(0);
+    await expect(studio.node(0)).toHaveCSS(
+      "gap",
+      next === good ? "8px" : "12px",
+    );
+  }
+});
+
 test("a file that is right again stays so if “Try again” answers late", async ({
   studio,
   page,

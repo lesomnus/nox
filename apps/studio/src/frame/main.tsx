@@ -119,6 +119,8 @@ let loading = true;
 /** Nothing is rendered, for a moment between two screens. */
 let blank = false;
 let rendered = false;
+/** How often a version failed. */
+let failures = 0;
 /** React shows a version that `screen` does not name yet, so nothing measured now has a name. */
 let between = false;
 let render = () => {};
@@ -139,6 +141,7 @@ const host: ScreenHost = {
   renderSucceeded: () => void (rendered = true),
   renderFailed(revision, error) {
     rendered = false;
+    failures++;
     const path = file;
     const run = evaluated()?.count;
     // The next version can be there before the reason of this one is.
@@ -731,11 +734,14 @@ let verifying = 0;
 function verify() {
   const own = ++verifying;
   const path = file;
+  const before = failures;
   const shown = () => {
     if (own !== verifying || path !== file || loading || unwanted()) return;
-    // One that cannot be loaded is no reason to try again, and the last good one stays.
-    if (!follower || screen.outdated?.()) return;
-    return { path, revision: screen.model.revision };
+    if (!follower) return;
+    if (!screen.outdated?.()) return { path, revision: screen.model.revision };
+    // One that cannot be loaded is no reason to try again, and the last good one stays. If only the
+    // version before it failed, this one never arrived.
+    return failures === before ? { path, revision: "" } : undefined;
   };
   // Not for every version of a drag.
   setTimeout(() => {
