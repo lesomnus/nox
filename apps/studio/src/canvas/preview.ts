@@ -289,14 +289,29 @@ export function draw() {
  * Draws the latest position of a drag on the elements that change, without React in between. A
  * frame that is slower than the pointer leaves positions out.
  */
-export function drawLive() {
-  dom.links.forEach((link, index) =>
-    link?.live(() => ({
+export function drawLive(typed = false) {
+  const go = (index: number) =>
+    dom.links[index]?.live(() => ({
       plans: [...revisionsNow()].map((revision) => planFor(revision, index)),
       watch: watched(index),
-    })),
-  );
+      typed,
+    }));
+  if (!typed) return dom.links.forEach((_, index) => go(index));
+  const { frame } = getState();
+  go(frame);
+  // The same text in all of them at once takes longer than a frame of the browser has.
+  dom.links.forEach((_, index) => index !== frame && behind.add(index));
+  if (behind.size && !waiting) waiting = requestAnimationFrame(next);
+  function next() {
+    const [index] = behind;
+    behind.delete(index);
+    waiting = behind.size ? requestAnimationFrame(next) : 0;
+    go(index);
+  }
 }
+/** The frames beside the one that somebody types in, which take turns. */
+const behind = new Set<number>();
+let waiting = 0;
 const themeNow = () =>
   getState().screenTheme ??
   (document.documentElement.dataset.uiTheme === "light" ? "light" : "dark");
@@ -331,6 +346,18 @@ export function previewProps(id: string, values: Record<string, Value>) {
   const commands = idsOf(id).flatMap((id) => propCommands(id, values));
   local = { commands, revision: getState().model.revision };
   draw();
+}
+/**
+ * The same for a value that somebody types, or for none. Every key would be too much for a frame that
+ * draws and measures all of the screen again, so it goes the way of a drag.
+ */
+export function typeProps(id: string, values?: Record<string, Value>) {
+  const commands = values
+    ? idsOf(id).flatMap((id) => propCommands(id, values))
+    : [];
+  if (!commands.length && !local.commands.length) return;
+  local = { commands, revision: getState().model.revision };
+  drawLive(true);
 }
 /** Draws styles on an element that the file says elsewhere, such as in a style sheet. */
 export function previewStyle(id: string, styles: Record<string, Value>) {

@@ -231,6 +231,18 @@ impl Edited {
         }
     }
 
+    /// The changes and what they touch, if that is all there is to it.
+    pub fn into_changes(self) -> Option<(Vec<Change>, Vec<usize>)> {
+        let is_plain = self.renamed.is_none()
+            && self.fresh.is_none()
+            && self.added.is_empty()
+            && self.laid.is_none();
+        match self.relocation {
+            Relocation::Changes(changes) if is_plain => Some((changes, self.touched)),
+            _ => None,
+        }
+    }
+
     /// Bytes removed plus bytes inserted. Siblings that change places count as neither.
     pub fn bytes(&self) -> usize {
         let changes = match &self.relocation {

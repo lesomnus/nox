@@ -3,7 +3,7 @@
 
 use std::time::{Duration, Instant};
 
-use nox_studio_engine::{Command, apply_batch, inspect, preview};
+use nox_studio_engine::{Command, Layer, apply_batch, inspect, preview};
 use serde_json::json;
 
 /// A screen of cards with `elements` Nox elements, formatted the way Prettier does.
@@ -55,5 +55,120 @@ fn large_screens() {
             preview(&source, "screen.tsx").len() / 1024,
         );
         assert!(editing < Duration::from_secs(5));
+    }
+}
+
+/// A value that the layer can have.
+fn value_for(layer: &Layer, text: &str) -> serde_json::Value {
+    let (name, value) = match layer.name.as_str() {
+        "Stack" => ("gap", json!(20)),
+        "Box" => ("padding", json!("lg")),
+        _ => ("content", json!(text)),
+    };
+    json!({ "type": "set", "id": layer.id, "name": name, "value": value })
+}
+
+/// Several hundred layers are one selection, and one press of a key changes all of them.
+#[test]
+fn large_batches() {
+    let source = screen(2001);
+    let (mut set, mut remove) = (Vec::new(), Vec::new());
+    for layer in &inspect(&source, "screen.tsx").layers {
+        set.push(value_for(layer, "Another text"));
+        if layer.name == "Button" {
+            remove.push(json!({ "type": "remove", "id": layer.id }));
+        }
+    }
+    set.truncate(2000);
+    for (what, commands) in [("set", set), ("remove", remove)] {
+        let commands: Vec<Command> = (commands.into_iter())
+            .map(|c| serde_json::from_value(c).expect("a command"))
+            .collect();
+        let start = Instant::now();
+        let (after, _) = apply_batch(&source, &commands).expect("it applies");
+        let took = start.elapsed();
+        println!("{what} {} at once: {took:?}", commands.len());
+        assert_ne!(after, source);
+        assert!(took < Duration::from_secs(5), "{what} took {took:?}");
+    }
+}
+
+/// One after another, as if each of them was a batch of its own.
+fn one_by_one(source: &str, commands: &[Command]) -> (String, Vec<Option<String>>) {
+    let mut now = source.to_owned();
+    let ids: Vec<_> = inspect(source, "")
+        .layers
+        .into_iter()
+        .map(|l| l.id)
+        .collect();
+    let mut places: Vec<_> = ids.iter().cloned().map(Some).collect();
+    for command in commands {
+        let mut command = serde_json::to_value(command).expect("a command");
+        let at = ids
+            .iter()
+            .position(|id| command["id"] == **id)
+            .expect("a layer");
+        command["id"] = json!(places[at]);
+        let command: Command = serde_json::from_value(command).expect("a command");
+        let (next, nodes) = apply_batch(&now, &[command]).expect("it applies");
+        for place in &mut places {
+            let to = nodes.iter().find(|n| Some(&n.from) == place.as_ref());
+            *place = to.and_then(|n| n.to.clone());
+        }
+        now = next;
+    }
+    (now, places)
+}
+
+/// Only a line by hand that is too long on the way and not at the end is laid out one by one.
+#[test]
+fn changes_at_once_are_the_same_as_one_by_one() {
+    let source = screen(61)
+        // On one line, too long for one, and laid out by hand.
+        .replace("<Text variant=\"heading\">Card 3</Text>", "<Text\n    variant=\"heading\">Card 3</Text>")
+        .replace("    </Stack>\n  );", "      <Box><Text>One</Text><Text>Two</Text></Box>\n      <Box radius=\"md\" background=\"canvas\"><Text>Three</Text></Box>\n    </Stack>\n  );");
+    let layers = inspect(&source, "").layers;
+    let mut kinds: Vec<Vec<serde_json::Value>> = vec![Vec::new(); 6];
+    for (i, layer) in layers.iter().enumerate() {
+        let id = &layer.id;
+        kinds[0].push(value_for(layer, "x"));
+        kinds[1].push(value_for(
+            layer,
+            "A text that makes this line much longer than it was before",
+        ));
+        if layer.name == "Box" {
+            kinds[1].push(json!({ "type": "set", "id": id, "name": "maxWidth", "value": "calc(100% - 20px)" }));
+            kinds[1].push(json!({ "type": "set", "id": id, "name": "minHeight", "value": "calc(100% - 20px)" }));
+        }
+        match layer.name.as_str() {
+            "Text" if i % 3 > 0 => kinds[2].push(json!({ "type": "remove", "id": id })),
+            "Button" => kinds[2].push(json!({ "type": "remove", "id": id })),
+            "Box" => {
+                kinds[3].push(json!({ "type": "remove", "id": id }));
+                kinds[4].push(json!({ "type": "unset", "id": id, "name": "padding" }));
+                kinds[4].push(
+                    json!({ "type": "set", "id": id, "name": "background", "value": "canvas" }),
+                );
+            }
+            _ => {}
+        }
+        if layer.name == "Text" {
+            kinds[5].push(json!({ "type": "set", "id": id, "name": "content", "value": "A text that makes this line longer than it was before" }));
+            kinds[5].push(json!({ "type": "remove", "id": id }));
+        }
+    }
+    for (kind, commands) in kinds.into_iter().enumerate() {
+        assert!(commands.len() > 8, "{kind}");
+        let commands: Vec<Command> = (commands.into_iter())
+            .map(|c| serde_json::from_value(c).expect("a command"))
+            .collect();
+        let (all, nodes) = apply_batch(&source, &commands).expect("it applies");
+        let (each, places) = one_by_one(&source, &commands);
+        assert_eq!(all, each, "{kind}");
+        assert_eq!(
+            nodes.into_iter().map(|n| n.to).collect::<Vec<_>>(),
+            places,
+            "{kind}"
+        );
     }
 }

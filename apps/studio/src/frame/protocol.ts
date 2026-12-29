@@ -242,6 +242,8 @@ export type Live = {
   serial: number;
   /** The elements that Studio draws something on, by their places in the page. */
   watch: number[];
+  /** Somebody types a value instead of dragging it, which pauses for longer. */
+  typed?: boolean;
 };
 /** What came of it. */
 export type Moved = {

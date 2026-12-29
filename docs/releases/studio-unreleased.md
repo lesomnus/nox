@@ -65,3 +65,7 @@ What comes after the last tag. Move it into the notes of the next version.
 - A long word does not make the list of **Tidy** wider than the panel any more, which cut off its buttons.
 - The line above the canvas says "1 more notice" instead of "+1 more", which read like another place to load from. It stays open after an answer while another notice waits for one.
 - A setting that Studio does not know in `nox-studio.config.ts`, such as `frameNetwrok`, is told in the page and in **Issues**, with the one that is meant. So is a `setup` file that does not exist. It no longer keeps Studio from starting, and is used as soon as it is there.
+- Typing the text or a value of a layer stays smooth on a screen with thousands of layers and with several widths next to each other. Each key measured the whole screen before.
+- More than 200 layers get a value, go away or are tidied up in one step, which one undo takes back. Studio said that a batch must have 1 to 200 edits.
+- **Tidy** keeps the keyboard while an edit is saved, also on a large screen, and its count goes down once for each edit. The next Enter could change the layers of the canvas.
+- How many elements use a class of plain CSS is there at once, also in a large project.

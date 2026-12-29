@@ -45,7 +45,7 @@ import { followLayer } from "../state/tree";
 import { forgetClasses, unstyled, withoutShown } from "./classes";
 import { forgetRules } from "./conditional";
 import { draw, tryOut, undraw } from "./draw";
-import { canDraw, clearLive, drawLive, isLive } from "./live";
+import { canDraw, clearLive, drawLive, isLive, setTyping } from "./live";
 import { keepProps, propsOf, unpack } from "./given";
 import { propsAt, ROOTS } from "./instances";
 import { forwardInput, holdFocus, holdNavigation } from "./input";
@@ -248,19 +248,24 @@ let resting = false;
 const REST_MS = 100;
 const SLOW_MS = 400;
 let pause = REST_MS;
+/** Somebody who types thinks between two keys, and must not wait for the page then. */
+const TYPING_MS = 800;
+let typed = false;
 function rest() {
   if (resting) return;
   resting = true;
   const wait = () => {
-    const left = moved + pause - performance.now();
+    const left = moved + (typed ? TYPING_MS : pause) - performance.now();
     if (left > 0) return void setTimeout(wait, left);
     resting = false;
-    if (isLive()) report();
+    if (!isLive()) return;
+    setTyping(false);
+    report();
   };
   wait();
 }
 /** Draws a position of a drag, and tells where the elements are that Studio draws something on. */
-function follow({ plans, serial, watch }: Live) {
+function follow({ plans, serial, watch, ...live }: Live) {
   if (loading || !state) return post({ type: "moved", moved: { serial: -1 } });
   state = {
     ...state,
@@ -280,6 +285,9 @@ function follow({ plans, serial, watch }: Live) {
   }
   // Styles of the last state, which these replace.
   undraw();
+  typed = !!live.typed;
+  if (typed) showValues(container, plan.commands, false);
+  setTyping(typed);
   slot = drawLive(plan, disturbed);
   disturbed = false;
   const now = performance.now();
