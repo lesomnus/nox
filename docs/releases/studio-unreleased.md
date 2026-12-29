@@ -96,3 +96,4 @@ What comes after the last tag. Move it into the notes of the next version.
 - A frame no longer goes back to the version before when two saves come right after each other, such as those of a style sheet and of the screen that uses it.
 - A frame that missed an update gets it a moment later. Before, it showed the old version until the next edit.
 - What Studio says about a value at some widths only follows a frame that gets another width. It could stay as it was.
+- The picture before a request to the assistant has the edit that you made a moment before it. **Pictures** could be missing in Compare if that edit was still being saved.

@@ -275,6 +275,37 @@ test.describe("a tall screen", () => {
       Number(await picture(name).getAttribute("height"));
     expect(await height("before")).toBeGreaterThan(await height("after"));
   });
+
+  test("an edit that is still being saved is in the picture before a request", async ({
+    studio,
+    page,
+  }) => {
+    const { input, dock, draft } = parts(page);
+    let save = () => {};
+    const held = new Promise<void>((resolve) => (save = resolve));
+    await page.route("**/__nox/server/v1/rpc", async (route) => {
+      if (route.request().postData()?.includes('"task.run"')) await held;
+      await route.continue();
+    });
+    await studio.selectLayer(0);
+    const saving = page.waitForRequest((r) =>
+      Boolean(r.postData()?.includes('"task.run"')),
+    );
+    await studio.field("gap").fill("20");
+    await studio.field("gap").press("Enter");
+    await saving;
+    await ask(page, "Make this section more compact");
+    // The request is on its way.
+    await expect(input).toHaveValue("");
+    save();
+    await expect(dock).toBeVisible({ timeout: 20_000 });
+    await draft.getByRole("button", { name: "Compare" }).click();
+    const dialog = page.getByRole("dialog");
+    await dialog.getByRole("radio", { name: "Pictures" }).check();
+    await expect(
+      dialog.getByRole("img", { name: "The screen before" }),
+    ).toBeVisible();
+  });
 });
 
 test("a request that lost its draft to another editor is sent again", async ({

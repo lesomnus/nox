@@ -787,6 +787,8 @@ export async function send(
   try {
     const { client } = getSession();
     const { external } = state;
+    // The agent has to find what was changed by hand a moment ago, and so has the picture before.
+    if (!away) await settleEdits();
     // A draft that was saved or discarded a moment ago is not what this goes on with.
     await client.caughtUp();
     const { selection, others, tidy } = away
@@ -816,7 +818,7 @@ export async function send(
       again,
       tidy,
     };
-    // The agent has to find what was changed by hand a moment ago.
+    // More can have changed since, or this is about another screen.
     if (open) await settleEdits();
     if (!away) {
       const { model, source } = getState();
