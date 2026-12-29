@@ -8,6 +8,7 @@ import {
   readUtilities,
   splitClasses,
   stylesOf,
+  variantChange,
   writeUtilities,
   type TailwindTheme,
 } from "./tailwind";
@@ -218,5 +219,29 @@ describe("elements with classes", () => {
     expect(utilitiesFor(image, { "style/width": undefined })).toEqual([
       { remove: ["w-4"] },
     ]);
+  });
+});
+
+describe("a class for some widths", () => {
+  const change = (name: string, prop: string, value: number, of = theme) =>
+    variantChange(name, prop, value, of)?.add?.join();
+  it("gets another value under the same condition", () => {
+    expect(variantChange("md:p-8", "padding", 40, theme)).toEqual({
+      remove: ["md:p-8"],
+      add: ["md:p-10"],
+    });
+    expect(change("dark:md:gap-2", "gap", 7)).toBe("dark:md:gap-[7px]");
+    expect(change("min-[700px]:p-[3px]", "padding", 40)).toBe(
+      "min-[700px]:p-10",
+    );
+    const tw = { ...theme, prefix: "tw:" };
+    expect(change("tw:md:p-8", "padding", 40, tw)).toBe("tw:md:p-10");
+    expect(change("tw:p-8", "padding", 40, tw)).toBeUndefined();
+  });
+  it("stays if it says something else, or that as well", () => {
+    expect(change("p-8", "padding", 40)).toBeUndefined();
+    expect(change("md:px-8", "padding", 40)).toBeUndefined();
+    expect(change("md:gap-8", "padding", 40)).toBeUndefined();
+    expect(change("md:foo", "padding", 40)).toBeUndefined();
   });
 });

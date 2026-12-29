@@ -187,6 +187,7 @@ test("a screen that comes back has no conditions from being turned off", async (
     .click();
   await expect(page.getByRole("option")).toHaveText([
     "Only below 768px",
+    "Only from 768px up",
     "At every width",
   ]);
   await page.keyboard.press("Escape");

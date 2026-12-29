@@ -178,6 +178,35 @@ test("a value in a media query of a CSS Module changes in place", async ({
   expect(app.read(files.screen)).toBe(screen);
 });
 
+test("a value goes to one side of a width, into the rule that is there", async ({
+  app,
+  studio,
+}) => {
+  const { page } = studio;
+  await open(studio, "welcome");
+  await widen(studio, "320");
+  await layer(studio, "div").click();
+  await studio.field("padding").fill("9");
+  await studio.field("padding").press("Enter");
+  await expect
+    .poll(() => app.read(files.screen))
+    .toContain("style={{ padding: 9 }}");
+  const notice = studio.screen().getByText("Notice");
+  await expect(notice).toHaveCSS("padding-top", "9px");
+  await page
+    .getByRole("combobox", { name: "Where the padding counts" })
+    .click();
+  await page.getByRole("option", { name: "Only up to 640px" }).click();
+  await expect
+    .poll(() => app.read(files.css))
+    .toBe(css.replace("padding: 6px", "padding: 9px"));
+  await expect.poll(() => app.read(files.screen)).toBe(screen);
+  await expect(notice).toHaveCSS("padding-top", "9px");
+  await widen(studio, "960");
+  await expect(notice).toHaveCSS("padding-top", "32px");
+  await expectTidy(app, files.css);
+});
+
 test("a rule of plain CSS for some widths changes, and the one for all stays", async ({
   app,
   studio,

@@ -6,6 +6,7 @@ import { Glyph } from "../icons";
 import { alignments } from "../state/align";
 import { isStyled } from "../state/padding";
 import { setProps } from "../state/store";
+import { Conditions, Winner } from "./conditions";
 import { isMixed } from "./merge";
 import { Field, Row } from "./fields";
 
@@ -105,6 +106,15 @@ export const AutoLayout = memo(function AutoLayout({
             </ToggleButton>
           )}
         </Row>
+      )}
+      {!direction.locked && (
+        <>
+          {/* One that nobody set is a column, which a rule can change as well. */}
+          {direction.value === undefined && (
+            <Winner layer={layer} field={direction} />
+          )}
+          <Conditions layer={layer} fields={[direction]} />
+        </>
       )}
       {!fixed && (
         <Row label="Alignment">

@@ -571,8 +571,22 @@
   flex: 1;
   min-width: 0;
 }
-.rule > .inspector-hint {
+.rule > .inspector-hint,
+.rule-warning,
+.rule-padding > p {
   margin: 0;
+}
+.rule-warning {
+  color: var(--studio-warning);
+  font-size: 11px;
+  line-height: 15px;
+}
+.rule-padding {
+  display: grid;
+  gap: 6px;
+  color: var(--ui-muted);
+  font-size: 11px;
+  line-height: 15px;
 }
 .split {
   justify-self: end;

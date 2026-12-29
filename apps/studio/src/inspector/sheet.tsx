@@ -311,6 +311,7 @@ function RuleFields(props: RuleProps) {
                 type="button"
                 data-nox-focus-ring=""
                 disabled={counting}
+                data-add={c}
                 aria-label={`Add ${c} to ${called}`}
                 onClick={() => setAdding(c)}
               >
