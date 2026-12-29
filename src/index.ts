@@ -43,6 +43,7 @@ export * from "./components/segmented-control/segmented-control";
 export * from "./components/dialog/dialog";
 export * from "./components/drawer/drawer";
 export * from "./components/editable-value/editable-value";
+export * from "./components/empty-state/empty-state";
 export * from "./components/floating-card/floating-card";
 export * from "./components/setting-field/setting-field";
 export * from "./components/setting-slider/setting-slider";
