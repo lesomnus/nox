@@ -178,13 +178,13 @@ It does not read Sass and Less.
 - **Insert** — Press `/`, type a name and press Enter. It goes into the selected container, or next to the element you selected. A form field that has its input is full, so the next field goes after it. A new dialog or drawer is open until you select something outside of it. What cannot go there is grey and says why. Other names work as well, such as `card`, `dropdown` or `price`. After a `<`, as in `<table`, the elements of HTML come first. You can also drag from **Components**.
 - **Tables** — A new Table has a header and rows to start with. Select it or a cell, and use **Table** on the right or in the menu of a right click to add and remove rows and columns. A cell from `/` adds a whole column, so that all rows stay equally long.
 - **Text** — `T` inserts a text, and you can type at once.
-- **Containers** — `F` and then a drag on the canvas makes a Stack, and `R` a Box. A Stack puts its children in a row or a column. A Box is one area with a background or padding.
+- **Containers** — `F` and then a drag on the canvas makes a Stack, and `R` a Box. A Stack puts its children in a row or a column. A Box is one area with a background or padding. In an app without Nox both draw a `div`, with its children in a column or a background.
 - **Reorder** — Drag an element, or press the arrow keys. A line shows where it will be. An arrow key that cannot move it says why. Text between elements counts as one of them.
 - **Move into a container** — Drag onto the container and hold still until the bar in the label is full, or hold `Ctrl`. Moving across a container never goes inside.
 - **Group** — `Shift+A` or `Ctrl+G` puts a Stack around the selection. `Ctrl+Shift+G` takes it away again.
 - **Settings** — A Switch does not show its label. **Setting row** is a text with a Switch that has the same label, and when you change one of them, the other follows.
 - **Sections** — The theme decides about the space inside a Section. The Stack in it has a gap and a padding to change. The label of the Section follows its heading.
-- **Copy** — `Ctrl+D` duplicates. Copy and paste work between screens, too.
+- **Copy** — `Ctrl+D` duplicates. Copy and paste work between screens, too. Components of Nox and plain HTML with fixed values can also come from elsewhere, and other text becomes a text.
 - **Delete** — `Del`.
 
 A right click on an element has all of this in a menu.
@@ -426,8 +426,8 @@ While the keyboard is on a control in Properties, shortcuts do not change or sel
 | `P`            | Preview the running screen                             |
 | `Ctrl+E`       | Switch between Design and Preview, also inside the app |
 | `T`            | Insert a text and type                                 |
-| `F`            | Draw a Stack                                           |
-| `R`            | Draw a Box                                             |
+| `F`            | Draw a Stack, or a div without Nox                     |
+| `R`            | Draw a Box, or a div without Nox                       |
 | `/`            | Insert a component                                     |
 | `Ctrl+/`       | Find any command, component or screen                  |
 | `C`            | Show or hide code                                      |

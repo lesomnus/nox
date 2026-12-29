@@ -83,7 +83,6 @@ test("what gets narrower offers the full width", async ({ studio, page }) => {
   await expect(status(page)).toContainText(
     "Box is only as wide as what is in it now.",
   );
-  await page.screenshot({ path: "/tmp/ad37-fill.png" });
   await page.getByRole("button", { name: "Fill", exact: true }).click();
   await expect.poll(() => studio.read()).toMatch(/<Box[^>]* width="fill"/);
   expect((await studio.box(studio.node(5))).width).toBeGreaterThan(300);
@@ -124,7 +123,6 @@ test("the quick actions have the same", async ({ studio, page }) => {
   await choose(studio, 2, 4);
   await page.keyboard.press("Control+/");
   await page.getByRole("combobox", { name: "Find an action" }).fill("align");
-  await page.screenshot({ path: "/tmp/ad37-align.png" });
   await page.getByRole("option", { name: "Align horizontal centers" }).click();
   await studio.saved(stack(' justify="center"'));
 });

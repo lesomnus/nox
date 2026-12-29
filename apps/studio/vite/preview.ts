@@ -16,7 +16,7 @@ import { compile } from "./compile";
 import { trace } from "./trace";
 import { newWords } from "./class-words";
 import type { DraftClasses } from "./draft-classes";
-import { filesOf, MARKED } from "./screen-module";
+import { filesOf, MARKED, SAVED } from "./screen-module";
 
 type Version = {
   revision: string;
@@ -39,6 +39,8 @@ export class WorkingFiles {
   private root: string;
   /** The last good version of every managed file, by its Vite module ID. */
   private files = new Map<string, Version>();
+  /** The saved version of every screen as it was served last, also below a draft. */
+  private saved = new Map<string, Version>();
   /** The version that is being tried, or that failed. */
   private tried = new Map<string, string>();
   /** Files whose latest version could not be transformed. */
@@ -96,13 +98,24 @@ export class WorkingFiles {
 
   /** The module ID of an open screen, which outlives its file, for an address or an ID of it. */
   resolve(id: string) {
-    if (!id.endsWith(MARKED)) return undefined;
     const known = [id, normalizePath(this.root) + id];
+    if (id.includes(SAVED)) return known.find((name) => this.savedAt(name));
+    if (!id.endsWith(MARKED)) return undefined;
     return known.find((name) => this.files.has(name));
   }
 
   load(id: string) {
-    return (this.files.get(id) ?? this.draftOf(id))?.code;
+    return (this.files.get(id) ?? this.savedAt(id) ?? this.draftOf(id))?.code;
+  }
+
+  /** The saved version that a module ID ends with. */
+  private savedAt(id: string) {
+    const at = id.indexOf(SAVED);
+    if (at < 0) return;
+    const version = this.saved.get(id.slice(0, at) + MARKED);
+    return version?.revision === id.slice(at + SAVED.length)
+      ? version
+      : undefined;
   }
 
   /** The draft of a screen for another one that imports it. Nobody had asked for it before. */
@@ -121,7 +134,7 @@ export class WorkingFiles {
 
   /** What the transformed module ends with. */
   tail(id: string) {
-    return this.files.get(id)?.tail;
+    return (this.files.get(id) ?? this.savedAt(id))?.tail;
   }
 
   /** The version of a screen that browsers get. */
@@ -318,6 +331,7 @@ export class WorkingFiles {
     const screen = id.endsWith(MARKED);
     let next: Version = { revision: now.revision, code: now.source };
     let problems: Diagnostic[] = [];
+    let isSaved = false;
     if (screen) {
       const shown = await this.client.call("document.preview", { document });
       const { model, source } = shown;
@@ -327,6 +341,7 @@ export class WorkingFiles {
         shown: { model, source },
       };
       problems = shown.diagnostics;
+      isSaved = shown.revision === shown.savedRevision;
     }
     this.tried.set(id, next.revision);
     const before = this.files.get(id);
@@ -340,6 +355,7 @@ export class WorkingFiles {
       await this.report(document, next.revision, problems);
     if (!problems.length) {
       this.failing.delete(id);
+      if (isSaved) this.saved.set(id, next);
       // The code can be the same and its layers still tell more.
       if (same) this.files.set(id, next);
       this.publish(next);

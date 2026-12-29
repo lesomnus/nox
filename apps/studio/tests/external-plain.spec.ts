@@ -1,4 +1,4 @@
-import { existsSync, rmSync } from "node:fs";
+import { existsSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { expectSameLooks, open, test } from "./external";
 import { expect } from "./studio";
@@ -66,6 +66,21 @@ test("what Studio adds is plain HTML", async ({ app, studio }) => {
     .poll(() => app.read("src/screens/welcome.tsx"))
     .toMatch(/<div>\s*<h1>Welcome<\/h1>\s*<\/div>/);
 
+  // What is drawn is a div.
+  await page.locator(".viewport").focus();
+  await page.keyboard.press("r");
+  const box = (await studio.screen().locator("main").boundingBox())!;
+  const at = { x: box.x + 8, y: box.y + box.height - 4 };
+  await page.mouse.move(at.x, at.y);
+  await page.mouse.down();
+  await page.mouse.move(at.x + 80, at.y + 40, { steps: 4 });
+  await page.mouse.up();
+  await expect
+    .poll(() => app.read("src/screens/welcome.tsx"))
+    .toMatch(
+      /<div\s+style=\{\{ background: "#d9d9d9", width: 80, height: 40 \}\}\s*\/>/,
+    );
+
   await studio.button("New screen").click();
   const dialog = page.getByRole("dialog", { name: "New screen" });
   await dialog.getByRole("textbox", { name: "Name" }).fill("orders");
@@ -74,9 +89,45 @@ test("what Studio adds is plain HTML", async ({ app, studio }) => {
   await expect(dialog).toHaveCount(0);
   await expect(studio.screen().locator("table")).toBeVisible();
   expect(app.read("src/screens/orders.tsx")).toContain("<table>");
+
+  // An empty screen has the same templates.
+  writeFileSync(
+    join(app.root, "src/screens/orders.tsx"),
+    "export default function Orders() {\n  return null;\n}\n",
+  );
+  await page.getByRole("button", { name: "Dashboard" }).click();
+  await expect(studio.screen().locator("section")).toHaveCount(3);
   for (const file of ["welcome", "orders"])
     expect(app.read(`src/screens/${file}.tsx`)).not.toContain("@lesomnus");
   rmSync(join(app.root, "src/screens/orders.tsx"));
+});
+
+test("HTML and text from the clipboard become plain HTML", async ({
+  app,
+  studio,
+}) => {
+  const { page } = studio;
+  await open(studio, "welcome");
+  await studio.layers().filter({ hasText: "Welcome" }).first().click();
+  const paste = (text: string) =>
+    page.evaluate((given) => {
+      const clipboardData = new DataTransfer();
+      clipboardData.setData("text/plain", given);
+      document.body.dispatchEvent(
+        new ClipboardEvent("paste", { clipboardData, bubbles: true }),
+      );
+    }, text);
+  const read = () => app.read("src/screens/welcome.tsx");
+  await paste('<section className="card"><h2>Orders</h2></section>');
+  await expect
+    .poll(read)
+    .toMatch(/<section className="card">\s*<h2>Orders<\/h2>\s*<\/section>/);
+  await paste("See you");
+  await expect.poll(read).toContain("<p>See you</p>");
+  await paste('<img src="https://example.com/a.png" />');
+  await expect(page.getByRole("alert")).toContainText("fixed properties");
+  expect(read()).not.toContain("example.com");
+  expect(read()).not.toContain("@lesomnus");
 });
 
 test("the align keys work with plain CSS", async ({ app, studio }) => {
@@ -116,7 +167,6 @@ test("the align keys work with plain CSS", async ({ app, studio }) => {
   await expect(status).toContainText(
     "main is a flex column now, with align items center.",
   );
-  await page.screenshot({ path: "/tmp/ad37-plain.png" });
   // All of it was one step.
   await undone();
 
@@ -124,8 +174,8 @@ test("the align keys work with plain CSS", async ({ app, studio }) => {
   await row("Everything in the shop").click();
   await page.keyboard.press("Shift+a");
   await expect.poll(() => app.read(file)).toMatch(/<div>\s*<p>/);
-  // It takes the place of the paragraph in the list, where a click would hit it.
-  await expect(studio.layers().filter({ hasText: /^div/ })).toHaveCount(1);
+  // It is selected once Layers has it, which would take the place of an earlier click.
+  await expect(row("div")).toHaveAttribute("aria-selected", "true");
   await row("Everything in the shop").click();
   await page.keyboard.press("Alt+d");
   await expect.poll(() => app.read(file)).toContain('textAlign: "end"');

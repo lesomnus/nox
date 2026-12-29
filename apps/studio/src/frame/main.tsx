@@ -69,6 +69,7 @@ import { Traces } from "./traces";
 import {
   addressFor,
   IMPORT_EVENT,
+  SAVED_QUERY,
   SCREEN_MODULE,
   SCREEN_QUERY,
   type Alone,
@@ -94,6 +95,8 @@ const NAMED = "nox-screen:";
 let state: FrameState | undefined;
 let given: FrameState["props"];
 let screen: RunningScreen;
+/** The saved version that this page shows for as long as it is there, whatever the file has now. */
+let saved = "";
 /** The path of the screen that is open. What `screen` has can still be the one before. */
 let file = firstScreen();
 /** The component of it that is shown by itself. */
@@ -104,7 +107,9 @@ let alone: Alone | undefined;
  */
 function firstScreen() {
   const { pathname, search, hash } = location;
-  const asked = new URLSearchParams(search).get(SCREEN_QUERY);
+  const query = new URLSearchParams(search);
+  const asked = query.get(SCREEN_QUERY);
+  saved = query.get(SAVED_QUERY) ?? "";
   if (asked !== null)
     history.replaceState(null, "", pathname === "/" ? "/" : pathname + hash);
   const named = window.name.startsWith(NAMED)
@@ -707,7 +712,7 @@ boot?.started();
 const prepared = loadSetup(() => import("@studio-setup"));
 
 let follower: Follower | undefined;
-type Loader = { load(time: number): Promise<ScreenModule> };
+type Loader = { load(time: number, saved: string): Promise<ScreenModule> };
 declare global {
   /** Called by the module that loads a screen, when its state cannot be kept. */
   var __noxReplaced: ((path: string, module: unknown) => void) | undefined;
@@ -753,7 +758,7 @@ function verify() {
 }
 const VERIFY_MS = 500;
 import.meta.hot?.on(VERSION_EVENT, ({ model }: SentVersion) => {
-  if (model.file === file) verify();
+  if (model.file === file && !saved) verify();
 });
 
 const traces = new Traces();
@@ -803,7 +808,7 @@ async function open(path: string) {
   const module = await import(
     /* @vite-ignore */ `/@id/${encodeURI(SCREEN_MODULE + path)}.js`
   )
-    .then((loader: Loader) => loader.load(Date.now()))
+    .then((loader: Loader) => loader.load(Date.now(), saved))
     .catch((e) => void (reason = e));
   await started;
   if (follower && latest === own) await sheets();
@@ -832,7 +837,7 @@ async function open(path: string) {
   void connected().then(() => {
     if (latest === own) void refreshStyles(() => file);
   });
-  if (module)
+  if (module && !saved)
     void keepFresh(
       () =>
         latest === own ? { path, revision: screen.model.revision } : undefined,

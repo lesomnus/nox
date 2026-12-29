@@ -22,9 +22,10 @@ export function closeSpare() {
 /**
  * A frame that nobody sees, with the open screen at another width than on the canvas. Scripts of
  * the screen lay it out for that width, which a frame of the canvas can only do before everyone's
- * eyes. What the person did in the app is not in it.
+ * eyes. What the person did in the app is not in it. With `saved` a new one shows that version of the
+ * file below the draft.
  */
-export function spareAt(width: number) {
+export function spareAt(width: number, saved?: string) {
   // Nothing tells the scripts of a hidden page about a new width, so they start with it.
   if (dom.spare && document.hidden && dom.spare.iframe.offsetWidth !== width)
     closeSpare();
@@ -40,7 +41,8 @@ export function spareAt(width: number) {
     iframe.inert = true;
     // A browser draws no frames of a page that is out of sight, and what waits for one never ends.
     iframe.style.cssText = `position:fixed;left:0;top:0;z-index:-1;height:${VIEWPORT}px;border:0;opacity:0;pointer-events:none`;
-    iframe.src = screenOrigin(location) + addressFor(getState().model.file);
+    iframe.src =
+      screenOrigin(location) + addressFor(getState().model.file, saved);
     spare = dom.spare = new FrameLink(-1, iframe, {
       measured({ mirror }) {
         if (mirror?.snapshot.rendered) failure = undefined;

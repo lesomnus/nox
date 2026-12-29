@@ -1,7 +1,7 @@
 import type { Layer, Model } from "../../../../tooling/catalog";
 import { fitsRoot, isPart, refusal, ROOT } from "./nesting";
 import type { Place } from "./arrange";
-import { appProject, ownFrom } from "./app";
+import { appProject, ownFrom, usesNox } from "./app";
 import { circleAmong, namedIn, usedIn } from "./circle";
 import { isUnsure, onceKnown } from "./known";
 import { bring, needsOf } from "./foreign";
@@ -160,7 +160,8 @@ function pasteNow(given: string) {
     textOf(ids) === clip!.text;
   // A component of the app can only come from its own screen.
   const roots =
-    rootsOf(given) ??
+    // Studio's own copy of HTML has more than what may come from anywhere.
+    rootsOf(given, !same) ??
     (whole ? ids.map((id) => layers[indexOf(layers, id)].name) : undefined);
   const [, tag] = /^\s*<([A-Za-z]\w*)/.exec(given) ?? [];
   const circle = circleAmong(same ? usedInClip() : namedIn(given));
@@ -171,10 +172,13 @@ function pasteNow(given: string) {
     const at = layers[Math.max(0, indexOf(layers, selection.at(-1) ?? ""))];
     // A cell of a table has a place of its own, which says more.
     const misplaced = at && isPart(tag) && refusal(layers, at, tag);
-    return notify(misplaced || "Only Nox components can be pasted.");
+    return notify(
+      misplaced || "Only Nox components and plain HTML can be pasted.",
+    );
   }
-  const source = roots ? given : textSnippet(given);
-  const names = roots ?? ["Text"];
+  const text = usesNox() ? "Text" : "p";
+  const source = roots ? given : textSnippet(given, text);
+  const names = roots ?? [text];
   const place = placeFor(names, ids);
   if (!place) {
     const [root] = layers;
@@ -216,7 +220,7 @@ function pasteNow(given: string) {
   // Nobody sees what is on the clipboard, and it can come from anywhere.
   if (!roots)
     void added?.then(
-      (ok) => ok && notify("Pasted the text of the clipboard as a Text."),
+      (ok) => ok && notify(`Pasted the text of the clipboard as a ${text}.`),
     );
   return added;
 }

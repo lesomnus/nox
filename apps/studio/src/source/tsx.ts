@@ -1514,7 +1514,7 @@ export function inspect(
         if (given.roots.join() !== component)
           throw new EditError(
             "invalid_snippet",
-            "Only Nox components with fixed properties can be pasted.",
+            "Only Nox components and plain HTML with fixed properties can be pasted.",
           );
         const names = new Map(
           given.names.map((name) => [name, named([name], node).tags[0]]),

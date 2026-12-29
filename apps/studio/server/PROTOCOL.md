@@ -436,7 +436,7 @@ A capability with a `grant` needs more than a yes. `grant` is the `host`, or `ru
 
 The policy `trusted-session` asks for nothing, and `capabilities` are there all the same. With `never`, `task.commit` asks. The [history entry](#undo-and-redo) has in `acknowledged` what was agreed to.
 
-**This is advice and not a sandbox.** The server reads one file at a time and does not follow what a module does that the file imports. Code that is made to mislead can get past it, for example with an object that a library hands out, or a custom property that gets its value in another file. Approved code runs with all rights of the page that shows the screen, and with `open`, the default, that page can reach every computer that the browser can. Only the [network policy of the frame](../README.md#the-network-of-the-screen) closes that. Read the code before you approve it.
+**This is advice and not a sandbox.** The server reads one file at a time and does not follow what a module does that the file imports. Code that is made to mislead can get past it, for example with an object that a library hands out, or a custom property that gets its value in another file. A component that the file exports is one more case: if every use of it in the file has a text that is written out, the list says nothing about its property, although another file can pass something else. Approved code runs with all rights of the page that shows the screen, and with `open` that page can reach every computer that the browser can. With `same-origin`, the default, it reaches only the app. Only the [network policy of the frame](../README.md#the-network-of-the-screen) closes that. Read the code before you approve it.
 
 ## Pictures
 

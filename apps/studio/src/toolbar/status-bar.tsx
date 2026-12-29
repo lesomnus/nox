@@ -89,9 +89,11 @@ export function StatusBar() {
           ? notice.text
           : (settling ?? reading)
             ? (settling ?? "Reading the project’s components…")
-            : actions.length && other
-              ? `${other} is editing this file. ${actions.map((w) => w.said).join(", ")} ${actions.length > 1 ? "wait" : "waits"} until that is done.`
-              : ""}
+            : actions.length && !connected
+              ? `Studio is disconnected. ${actions.map((w) => w.said).join(", ")} ${actions.length > 1 ? "wait" : "waits"} for a moment.`
+              : actions.length && other
+                ? `${other} is editing this file. ${actions.map((w) => w.said).join(", ")} ${actions.length > 1 ? "wait" : "waits"} until that is done.`
+                : ""}
       </p>
       {actions.length > 0 && (
         <Button

@@ -289,3 +289,18 @@ test("Delete and undo wait for another window as well", async ({
   await expect.poll(studio.read).toContain("Beta");
   await other.page.context().close();
 });
+
+test("Delete says that somebody else was faster", async ({ studio, page }) => {
+  await studio.selectLayer(3);
+  const other = await dragging(studio);
+  await page.keyboard.press("Delete");
+  const status = page.locator(".studio-status > p[role=status]");
+  await expect(status).toContainText("Remove Text waits");
+  writeFileSync(studio.file, source.replace("        <Text>Beta</Text>\n", ""));
+  await expect(studio.screen().getByText("Beta")).toHaveCount(0);
+  await other.page.mouse.up();
+  await expect(status).toContainText("The layer was gone already");
+  await expect(page.getByRole("alert")).toHaveCount(0);
+  expect(studio.read()).toContain("Alpha");
+  await other.page.context().close();
+});

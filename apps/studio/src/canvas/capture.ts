@@ -11,7 +11,7 @@ import { pathTo } from "../state/tree";
 import { dom } from "./dom";
 import { isActive } from "../client/state";
 import type { FrameLink } from "./link";
-import { restSpare, spareAt, spareFailure } from "./spare";
+import { closeSpare, restSpare, spareAt, spareFailure } from "./spare";
 
 const PATIENCE_MS = 10_000;
 /** As base64, which the edit server accepts up to 4 MiB of. */
@@ -70,6 +70,8 @@ type Options = {
   show?: string;
   /** Throws once nobody wants the picture any more. */
   wanted?: () => void;
+  /** The frame shows this version for good, and not the one that the canvas has. */
+  saved?: string;
 };
 /** What has to be open to see a layer. */
 const closedAround = (id: string) =>
@@ -105,6 +107,20 @@ export async function captureScreen(
     return take(() => spareAt(frame), frame, node, options, open);
   });
 }
+/** The screen as the saved file has it, while the canvas shows a draft. */
+export const captureSaved = (saved: string) =>
+  withSpare(async () => {
+    // The one that is there follows the file.
+    closeSpare();
+    try {
+      const frame = Math.round(getState().frameWidth);
+      return await take(() => spareAt(frame, saved), frame, undefined, {
+        saved,
+      });
+    } finally {
+      closeSpare();
+    }
+  });
 /** Does something with the frame that nobody sees, once nobody else needs it. */
 export function withSpare<T>(act: () => Promise<T>) {
   const done = line.then(async () => {
@@ -155,7 +171,7 @@ async function layoutNow(wanted: () => void): Promise<Layout> {
 async function ask(
   linkNow: () => FrameLink | null,
   asked: Parameters<FrameLink["capture"]>[0],
-  { of, wanted }: Options,
+  { of, wanted, saved }: Options,
   copied?: () => void,
 ) {
   const { width: frame } = asked;
@@ -166,16 +182,17 @@ async function ask(
       const { model, edit } = getState();
       const link = linkNow();
       const { snapshot } = link?.mirror ?? {};
+      const revision = saved ?? model.revision;
       const wrong =
-        link && link === dom.spare ? spareFailure(model.revision) : undefined;
+        link && link === dom.spare ? spareFailure(revision) : undefined;
       if (wrong)
         throw new Error(
           `The screen has a problem at ${frame} pixels: ${wrong}`,
         );
       return !!(
-        model.revision === (of ?? edit.revision) &&
+        (saved || model.revision === (of ?? edit.revision)) &&
         link?.drawn &&
-        snapshot?.revision === model.revision &&
+        snapshot?.revision === revision &&
         snapshot.rendered
       );
     }, LATE);

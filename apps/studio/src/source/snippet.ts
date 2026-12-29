@@ -4,6 +4,7 @@ import {
   components,
   containers,
   holdsText,
+  htmlInfo,
   infoOf,
   nestingProblem,
   palette,
@@ -72,12 +73,21 @@ const isStarterStyle = (value: ts.Expression) =>
 const invalid = () =>
   new EditError(
     "invalid_snippet",
-    "Only Nox components with fixed properties can be pasted.",
+    "Only Nox components and plain HTML with fixed properties can be pasted.",
   );
 
+/** What any element of HTML may have. Nothing here can load something or run. */
+const words = ["className", "title", "aria-label"];
+/** The value of a style that cannot name an address, not even with an escape. */
+const isStyle = (value: unknown) =>
+  typeof value === "number" ||
+  (typeof value === "string" &&
+    /^[\w #%.,()+*/\t\n\f\r-]{0,256}$/.test(value) &&
+    !/url|image|src/i.test(value));
+
 export type Snippet = {
-  /** The outermost components in order. */
-  roots: ComponentName[];
+  /** The outermost components and tags of HTML in order. */
+  roots: string[];
   /** Every component once, in the order it first appears. */
   names: ComponentName[];
   /** The text with this file's name for each component, indented for its place. */
@@ -90,7 +100,8 @@ export type Snippet = {
 
 /**
  * Elements copied from any screen. Components go by their catalog names, and nothing but literal
- * values the catalog allows gets through, so pasting never brings code into the file.
+ * values the catalog allows gets through, so pasting never brings code into the file. Elements of
+ * HTML can only have others of HTML in them.
  */
 export function readSnippet(
   given: string,
@@ -172,6 +183,58 @@ export function readSnippet(
       controlTakes(tag, name, literalOf(attr)),
     );
   }
+  /** An element of HTML that can also be inserted, with all that is in it. */
+  function checkHtml(
+    node: ts.JsxElement | ts.JsxSelfClosingElement,
+    tag: string,
+  ) {
+    const info = htmlInfo(tag);
+    const { typeArguments } = ts.isJsxElement(node)
+      ? node.openingElement
+      : node;
+    if (!info?.template || typeArguments) throw invalid();
+    attributesOf(node, (name, attr) => {
+      if (name === "style") {
+        const value = valueIn(attr);
+        return (
+          !!value &&
+          ts.isObjectLiteralExpression(value) &&
+          value.properties.every(
+            (p) =>
+              ts.isPropertyAssignment(p) &&
+              (ts.isIdentifier(p.name) || ts.isStringLiteral(p.name)) &&
+              isStyle(scalar(p.initializer)),
+          )
+        );
+      }
+      const value = literalOf(attr);
+      if (words.includes(name))
+        return typeof value === "string" && value.length <= 512;
+      if (tag === "button" && name === "type")
+        return ["button", "submit", "reset"].includes(value as string);
+      return controls.includes(tag) && controlTakes(tag, name, value);
+    });
+    for (const child of ts.isJsxElement(node) ? node.children : []) {
+      if (!info.container && !info.text) throw invalid();
+      if (ts.isJsxText(child)) {
+        if (child.text.trim() && !info.text) throw invalid();
+      } else if (isElement(child) && !ts.isJsxFragment(child)) {
+        checkHtml(child, tagOf(child));
+      } else {
+        const expression = ts.isJsxExpression(child)
+          ? child.expression
+          : undefined;
+        const value = scalar(expression);
+        if (!info.text || value === undefined || typeof value === "boolean")
+          throw invalid();
+        if (ts.isStringLiteral(expression!)) verbatim.push(at(expression));
+      }
+    }
+  }
+  const tagOf = (node: ts.JsxElement | ts.JsxSelfClosingElement) => {
+    const { tagName } = ts.isJsxElement(node) ? node.openingElement : node;
+    return ts.isIdentifier(tagName) ? tagName.text : "";
+  };
   function check(
     node: ts.JsxElement | ts.JsxSelfClosingElement,
   ): ComponentName {
@@ -208,10 +271,7 @@ export function readSnippet(
     for (const child of node.children) {
       if (ts.isJsxFragment(child)) throw invalid();
       if (isElement(child)) {
-        const { tagName } = ts.isJsxElement(child)
-          ? child.openingElement
-          : child;
-        const tag = ts.isIdentifier(tagName) ? tagName.text : "";
+        const tag = tagOf(child);
         if (controls.includes(tag)) {
           checkControl(child, tag, name);
           continue;
@@ -235,7 +295,13 @@ export function readSnippet(
     return name;
   }
   const roots = outer.children.flatMap((child) => {
-    if (isElement(child) && !ts.isJsxFragment(child)) return [check(child)];
+    if (isElement(child) && !ts.isJsxFragment(child)) {
+      const tag = tagOf(child);
+      // A field without its label is not worth much.
+      if (!htmlInfo(tag) || controls.includes(tag)) return [check(child)];
+      checkHtml(child, tag);
+      return [tag];
+    }
     if (ts.isJsxText(child) && !child.text.trim()) return [];
     throw invalid();
   });
