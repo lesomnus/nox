@@ -542,7 +542,7 @@ test.describe("with a mistake in the configuration", () => {
     );
     writeFileSync(configOf(studio), broken);
     await expect(bar).toContainText("nox-studio.config.ts has a mistake");
-    await expect(bar).toContainText("+1 more");
+    await expect(bar).toContainText("· 1 more notice");
     await show();
     const mistake = bar.getByRole("group", { name: "Settings of Studio" });
     const what = "nox-studio.config.ts, line 3: ',' expected.";
@@ -565,6 +565,32 @@ test.describe("with a mistake in the configuration", () => {
     await expect(issue).toContainText(goesOn);
     writeFileSync(configOf(studio), strict);
     await expect(issue).toHaveCount(0);
+    await expect(bar).toHaveCount(0);
+  });
+});
+
+test.describe("with a setting that does not exist", () => {
+  const wrong = strict.replace("};", "  frameHots: [],\n};");
+  test.use({ config: wrong });
+
+  test("the person hears what is meant, and the bar stays open for it", async ({
+    studio,
+    page,
+  }) => {
+    const { bar, notice, show, button } = partsOf(page);
+    await expect(bar).toContainText("nox-studio.config.ts has a mistake");
+    await show();
+    const mistake = bar.getByRole("group", { name: "Settings of Studio" });
+    await expect(mistake).toContainText(
+      "nox-studio.config.ts, line 3: Unknown setting frameHots — did you mean frameHosts?",
+    );
+    await expect(mistake).toContainText("uses everything else in the file");
+    // The other one stays open for its answer.
+    await button("Allow").click();
+    await expect(notice).toHaveCount(0);
+    await expect(mistake).toBeVisible();
+    const now = readFileSync(configOf(studio), "utf8");
+    writeFileSync(configOf(studio), now.replace("  frameHots: [],\n", ""));
     await expect(bar).toHaveCount(0);
   });
 });

@@ -1,6 +1,10 @@
 import { useEffect, type ReactNode } from "react";
 import { Button } from "@lesomnus/nox";
-import { placeIn, type ConfigProblem } from "../client/config-problem";
+import {
+  placeIn,
+  whatCounts,
+  type ConfigProblem,
+} from "../client/config-problem";
 import { Glyph, type GlyphName } from "../icons";
 import { useAroundNotice } from "../state/around";
 import {
@@ -31,8 +35,7 @@ function ConfigNotice({ problem }: { problem: ConfigProblem }) {
         </code>
       </p>
       <p>
-        Studio goes on with the last settings that worked. It reads the file
-        again as soon as you save it.
+        {whatCounts(problem)} It reads the file again as soon as you save it.
       </p>
       <div className="network-actions">
         <Button
@@ -108,7 +111,9 @@ export function FirstNotices() {
         <Glyph name={open ? "alert" : first.icon} size={14} />
         <span role="status">
           {open ? "Notices" : first.title}
-          {!open && length > 1 && <b>{`+${length - 1} more`}</b>}
+          {!open && length > 1 && (
+            <b>{`· ${length - 1} more ${length > 2 ? "notices" : "notice"}`}</b>
+          )}
         </span>
         <small>{open ? "Close" : "Show"}</small>
       </button>

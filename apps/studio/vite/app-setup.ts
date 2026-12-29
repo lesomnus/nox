@@ -1,16 +1,16 @@
-import { existsSync } from "node:fs";
+import { existsSync, unwatchFile, watchFile } from "node:fs";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { basename, dirname, join, relative, resolve, sep } from "node:path";
 import { normalizePath, type ViteDevServer } from "vite";
 import type { StudioConfig } from "../package/index.mjs";
 import type { Around, SetupAnswer } from "../src/client/around";
-import type { Address, Log } from "./edit-server";
+import type { Address } from "./edit-server";
 import { entryOf, setupFor, type Entry } from "./entry";
 import { formatted } from "./format";
 import { linesFor } from "./network-edit";
 import { isOwnPage } from "./proxy";
-import { isPerson, type ScreenNetwork } from "./screen-network";
+import { isPerson, LOOK_MS, type ScreenNetwork } from "./screen-network";
 
 const PLACE = "studio/setup.tsx";
 const NOX = /^@lesomnus\/nox(\/|$)/;
@@ -26,6 +26,9 @@ export type Places = {
 
 /** The module that surrounds the screens, while Studio runs, and a first one for an app without. */
 export class AppSetup {
+  /** The file that the configuration names, whether it is there or not. */
+  private watched: string | undefined;
+
   constructor(
     private places: Places,
     private network: ScreenNetwork,
@@ -34,17 +37,35 @@ export class AppSetup {
   ) {}
 
   /** Takes over what the configuration names. `tell` hears of another module. */
-  follow(log: Log, tell: () => void) {
+  follow(tell: () => void) {
     this.network.heard = ({ setup }: StudioConfig) => {
-      const next = setup && resolve(this.places.directory, setup);
-      if ((next || undefined) === this.now) return;
-      if (next && !existsSync(next))
-        return log.error(
-          `The setup of the screens stays as it is, because ${next} does not exist.`,
-        );
-      this.now = next || undefined;
-      tell();
+      const next = setup ? resolve(this.places.directory, setup) : undefined;
+      this.watch(next);
+      const missing = !!next && !existsSync(next);
+      // A name that is wrong takes nothing away, and a file that is gone cannot be loaded.
+      const now = !missing ? next : this.now === next ? undefined : this.now;
+      if (now !== this.now) {
+        this.now = now;
+        tell();
+      }
+      if (missing)
+        return `The setup file ${setup} does not exist. ${
+          now
+            ? "The screens keep the one that they had."
+            : "The screens have nothing around them."
+        }`;
     };
+  }
+  /** Nobody has to save the configuration again once the file is there, or gone. */
+  private watch(file: string | undefined) {
+    if (file === this.watched) return;
+    const { again } = this.network;
+    if (this.watched) unwatchFile(this.watched, again);
+    this.watched = file;
+    if (file) watchFile(file, { interval: LOOK_MS, persistent: false }, again);
+  }
+  close() {
+    this.watch(undefined);
   }
 
   /** What the entry has, without what Studio does itself for an app that uses Nox. */

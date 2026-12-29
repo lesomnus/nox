@@ -191,6 +191,7 @@ export function noxStudio({
       label: "Vite",
     });
     close = async () => {
+      setup?.close();
       await network.close();
       await app?.close();
       files?.close();
@@ -223,7 +224,7 @@ export function noxStudio({
       });
       const tell = () =>
         vite.ws.send({ type: "custom", event: APP_EVENT, data: told() });
-      setup?.follow(log, () => {
+      setup?.follow(() => {
         forgetFrame(vite);
         tell();
       });

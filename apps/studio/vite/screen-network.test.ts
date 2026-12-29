@@ -8,6 +8,7 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import { AppSetup } from "./app-setup";
 import { findConfig, readConfig, ScreenNetwork } from "./screen-network";
 
 let directory: string;
@@ -133,6 +134,57 @@ test("tells where the mistake is, and goes on with what worked", async () => {
     expect(wrong!.message).toContain("all");
     expect(await saved(good + "\n", 3)).toBeUndefined();
   } finally {
+    await network.close();
+  }
+}, 20_000);
+
+test("tells of a setting that it does not know, and uses the others", async () => {
+  const network = await of(
+    `export default {\n  frameHosts: ["a.dev"],\n  frameNetwrok: "open",\n  colour: 1,\n};\n`,
+  );
+  const error = vi.fn();
+  network.follow({ info: () => {}, error }, () => {});
+  try {
+    expect(network.about().configProblem).toEqual({
+      file: "nox-studio.config.ts",
+      line: 3,
+      message:
+        "Unknown setting frameNetwrok — did you mean frameNetwork? Unknown setting colour.",
+      partly: true,
+    });
+    expect(network.now.hosts).toEqual(["a.dev"]);
+    expect(error).toHaveBeenCalledTimes(1);
+  } finally {
+    await network.close();
+  }
+});
+
+test("tells of a setup file that is missing, until it is there", async () => {
+  const network = await of(`export default {\n  setup: "setup.tsx",\n};\n`);
+  const setup = new AppSetup(
+    { root: directory, directory, app: directory },
+    network,
+    undefined,
+  );
+  const tell = vi.fn();
+  setup.follow(tell);
+  network.follow({ info: () => {}, error: () => {} }, () => {});
+  try {
+    expect(network.about().configProblem).toEqual({
+      file: "nox-studio.config.ts",
+      line: 2,
+      message:
+        "The setup file setup.tsx does not exist. The screens have nothing around them.",
+      partly: true,
+    });
+    writeFileSync(join(directory, "setup.tsx"), "export default {};");
+    await vi.waitFor(() => expect(tell).toHaveBeenCalledTimes(1), 10_000);
+    await vi.waitFor(() =>
+      expect(network.about().configProblem).toBeUndefined(),
+    );
+    expect(setup.now).toBe(join(directory, "setup.tsx"));
+  } finally {
+    setup.close();
     await network.close();
   }
 }, 20_000);
