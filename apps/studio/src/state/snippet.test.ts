@@ -30,5 +30,8 @@ describe("a handler that needs nothing around it", () => {
     expect(hasCode("<Row icon={<Icon name={name} />} />")).toBe(true);
     expect(hasCode("<Text>{() => {}}</Text>")).toBe(true);
     expect(isPlain("<Box padding={4} />")).toBe(true);
+    const styled = '<Section style={{ alignContent: "start" }} />';
+    expect(hasCode(styled)).toBe(false);
+    expect(isPlain(styled)).toBe(false);
   });
 });

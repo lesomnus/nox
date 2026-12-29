@@ -184,6 +184,34 @@ test.describe("a component that Studio inserted", () => {
   });
 });
 
+test("an arrangement with a fixed style is cut and pasted into another screen", async ({
+  studio,
+  page,
+}) => {
+  const before = studio.read();
+  await studio.selectLayer(0);
+  await page.keyboard.press("/");
+  const component = page.getByRole("combobox", { name: "Find a component" });
+  await component.fill("Section columns");
+  await component.press("Enter");
+  await expect.poll(studio.read).toContain('style={{ alignContent: "start" }}');
+  const inserted = studio.read();
+  await studio.saved(inserted);
+  await page.keyboard.press("Control+x");
+  await studio.saved(before);
+  const other = resolve(dirname(studio.file), "second.tsx");
+  writeFileSync(other, before);
+  await page.keyboard.press("Control+o");
+  const find = page.getByRole("combobox", { name: "Find a file" });
+  await find.fill(other.slice(resolve(".").length + 1));
+  await find.press("Enter");
+  await expect(find).toHaveCount(0);
+  await expect(studio.layers()).toHaveCount(7);
+  await studio.selectLayer(0);
+  await page.keyboard.press("Control+v");
+  await expect.poll(() => readFileSync(other, "utf8")).toBe(inserted);
+});
+
 test.describe("a long screen", () => {
   const box = (n: number) =>
     `      <Box height={500} background="surface"><Text>${n}</Text></Box>\n`;
