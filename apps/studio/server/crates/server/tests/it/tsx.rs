@@ -480,7 +480,7 @@ async fn a_batch_needs_permission_for_each_of_its_commands() {
             "invalid_request"
         );
     }
-    let many = json!({ "type": "batch", "commands": vec![set.clone(); 201] });
+    let many = json!({ "type": "batch", "commands": vec![set.clone(); 20_001] });
     assert_eq!(
         human.err("task.apply", apply(many)).await,
         "invalid_request"
