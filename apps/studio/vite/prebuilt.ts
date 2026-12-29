@@ -3,7 +3,7 @@ import { createHash } from "node:crypto";
 import { existsSync, globSync, readFileSync, statSync } from "node:fs";
 import { mkdir, readdir, readFile, rm, stat } from "node:fs/promises";
 import type { IncomingMessage, ServerResponse } from "node:http";
-import { extname, join } from "node:path";
+import { basename, extname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 import { normalizePath } from "vite";
@@ -163,6 +163,26 @@ export class Prebuilt {
         ? join(this.frame, name.replace(/\.tsx?$/, ".js"))
         : join(studioRoot, "src/frame", name),
     );
+  }
+
+  /**
+   * The path of a file that belongs to the part in the frames, if an import or the address that
+   * `urlOf` makes of it means one. Vite would give it a version, as it does for all that is
+   * installed. A browser never asks for such a file again, but what this one imports can change,
+   * such as the setup of the app.
+   */
+  inFrame(id: string, importer: string | undefined, root: string) {
+    if (!this.frame) return;
+    const frame = normalizePath(this.frame) + "/";
+    const own = id.startsWith("./") && importer?.startsWith(frame);
+    if (!own && !id.includes(`/${basename(this.frame)}/`)) return;
+    const [path] = decodeURI(id).split("?");
+    const full = own
+      ? frame + path.slice(2)
+      : [path, path.replace(/^\/@fs/, ""), normalizePath(root) + path].find(
+          (path) => path.startsWith(frame),
+        );
+    if (full && existsSync(full)) return full;
   }
 
   /** Takes the first module out of the document of Studio. */

@@ -249,11 +249,12 @@ export function noxStudio({
         },
       },
     }),
-    resolveId(id) {
+    resolveId(id, importer) {
       // Replaces React's in the screen module. See `WorkingFiles`.
       if (id === `${JSX_SOURCE}/jsx-dev-runtime`)
         return prebuilt?.ofFrame("jsx-dev-runtime.ts");
-      const built = prebuilt?.resolve(id);
+      const built =
+        prebuilt?.resolve(id) ?? prebuilt?.inFrame(id, importer, root);
       if (built) return built;
       if (id === "@screen")
         return screens?.latest && files?.screenIdOf(screens.latest);

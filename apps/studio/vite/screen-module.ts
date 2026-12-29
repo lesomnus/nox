@@ -88,13 +88,9 @@ const modulesOf = (
   { environments }: ViteDevServer,
   ids: readonly (string | undefined)[],
 ) =>
-  ids.flatMap((id) => {
-    if (!id) return [];
-    const { moduleGraph } = environments.client;
-    const module = moduleGraph.getModuleById(id);
-    // Vite gives what is below `node_modules`, such as the part in the frames, a version.
-    return module ?? [...(moduleGraph.getModulesByFile(id) ?? [])];
-  });
+  ids.flatMap(
+    (id) => (id && environments.client.moduleGraph.getModuleById(id)) || [],
+  );
 
 /**
  * The style sheets that modules need, with those of everything they import, in the order that a
