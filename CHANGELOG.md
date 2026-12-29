@@ -31,6 +31,7 @@ Changes to `@lesomnus/nox`, the component library. The format follows [Keep a Ch
 
 ### Changed
 
+- **Breaking:** `Button` has `type="button"` by default, and so have the components made of it, such as `ConfirmButton` and `BorderTrailButton`. Before, a button without a `type` submitted the form around it. **Migration:** add `type="submit"` to the button that submits. Without one, Enter in a form with several fields does not submit it either.
 - Form controls and `Avatar` have a 1px outline when they are directly on the page, where their fill was almost the color of the page. Inside a Card, Section, Dialog, menu or a container with `background="surface"` or `"raised"` they look as before. Set `--ui-form-control-outline` or `--ui-avatar-outline` to `transparent` for the old look.
 - A control with `aria-invalid` has a border in the color of an error, in `FormField`, `Checkbox` and `ValueMenu`.
 - `FormField` labels an `input`, `textarea`, `select`, `Checkbox` or `ValueMenu` that is its only child, without `htmlFor`. It renders a `label` instead of a `span` and gives the control an `id` if it has none. A control with `aria-label` or `aria-labelledby` stays as it was.

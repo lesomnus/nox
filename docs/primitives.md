@@ -1414,7 +1414,7 @@ Seen in screens that coding agents built with this package:
 | Two sizes of text for no reason: 16px controls beside 14px text                                  | Set `size` for all text of a component, or leave it out                                                 |
 | `fontFamily` in `style` of the page                                                              | Not needed. The stylesheet sets the font on `html`                                                      |
 | Truncated text that is as wide as its content                                                    | The parent has `align="start"`, or a hugging Stack is around it. See [Sizing](#long-text-in-a-row)      |
-| A button that submits the form by accident                                                       | Button has no default `type`. Write `type="button"`                                                     |
+| A button that does not submit the form                                                           | Button has `type="button"` by default. Write `type="submit"`                                            |
 
 ## When you are asked for a component
 

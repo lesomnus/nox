@@ -72,6 +72,10 @@ control: `width={200}` is 200px. Leave the width out in a column or a Grid, wher
 field fills by itself. In a row use `width="fill"`, and add `minWidth` in a row that
 wraps.
 
+Give the button that submits `type="submit"`, because the default of Button is
+`"button"`. Enter in a field uses that button as well. A button outside the form also
+needs the form's `id` in its `form` attribute.
+
 Submission, validation, values, network requests and error messages belong to
 the caller. No form state or schema library is required.
 

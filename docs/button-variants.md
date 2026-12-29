@@ -32,8 +32,9 @@ happens.
 `aria-label` or `aria-labelledby`. Without a name the console shows a warning.
 ButtonAnchor takes both properties as well.
 
-Button sets no `type`, so inside a form it submits unless you write
-`type="button"`.
+Button has `type="button"` by default, so it does not submit the form around it. Write
+`type="submit"` on the one that does. A form with several fields also needs that one
+for Enter in a field to submit.
 
 `default`, `solid` and `outline` share dimensions and label alignment. The inset
 border adds no width or padding. All variants share keyboard focus, native

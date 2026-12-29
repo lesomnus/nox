@@ -328,3 +328,27 @@ export const IconOnly: Story = {
     </Stack>
   ),
 };
+/** Only a button with type="submit" sends the form. */
+export const InForm: Story = {
+  render: function InForm() {
+    const [sent, setSent] = useState(0);
+    return (
+      <form
+        onSubmit={(event) => {
+          event.preventDefault();
+          setSent(sent + 1);
+        }}
+      >
+        <Stack direction="row" gap="sm" align="center">
+          <input name="first" aria-label="First name" />
+          <input name="last" aria-label="Last name" />
+          <Button>Add another</Button>
+          <Button type="submit" variant="solid">
+            Send
+          </Button>
+          <output>Sent: {sent}</output>
+        </Stack>
+      </form>
+    );
+  },
+};

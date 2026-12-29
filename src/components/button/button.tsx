@@ -45,6 +45,7 @@ export type ButtonAnchorProps = AnchorHTMLAttributes<HTMLAnchorElement> &
 export function Button({
   children,
   decoration,
+  type = "button",
   pressTarget,
   rowAware,
   loading = false,
@@ -85,6 +86,7 @@ export function Button({
   return (
     <button
       data-nox-focus-ring=""
+      type={type}
       {...props}
       aria-busy={busy || props["aria-busy"]}
       aria-disabled={busy || props["aria-disabled"]}

@@ -408,6 +408,7 @@ component Button(ButtonProps)
   default iconOnly = false
   default loading = false
   default minLoadingDuration = 150
+  default type = "button"
   default variant = "default"
 component ButtonAnchor
   danger?: boolean

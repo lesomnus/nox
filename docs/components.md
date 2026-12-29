@@ -58,19 +58,19 @@ To arrange the parts of a navigation panel yourself: `NavigationPanelRoot`
 
 ## Buttons and links
 
-| You need                                            | Use                                                  | Guide                                       |
-| --------------------------------------------------- | ---------------------------------------------------- | ------------------------------------------- |
-| A button                                            | `Button`. Write `type="button"` unless it submits    | [Variants](button-variants.md)              |
-| The main action                                     | `Button variant="solid"`                             | [Variants](button-variants.md)              |
-| A button that is busy                               | `Button loading`, or return a promise from `onClick` | [Loading](button-loading.md)                |
-| A button that asks again before it acts             | `ConfirmButton`: the second press confirms           | [Variants](button-variants.md)              |
-| A button that stays pressed                         | `ToggleButton`                                       | [Variants](button-variants.md)              |
-| A button that is a link                             | `ButtonAnchor`                                       | [ButtonAnchor](button-anchor.md)            |
-| A link in text or in a table                        | `LinkButton`                                         | [LinkButton](link-button.md)                |
-| A link to a record, with a second line and an arrow | `ResourceLink`                                       | [App layout](app-layout.md)                 |
-| A button that copies                                | `CopyButton`                                         | [Record details](resource-components.md)    |
-| An outline that moves, for something in progress    | `BorderTrailButton`                                  | [BorderTrailButton](border-trail-button.md) |
-| Commands behind a "more" button                     | `ActionMenu`                                         | [Menus](menu-surface.md)                    |
+| You need                                            | Use                                                     | Guide                                       |
+| --------------------------------------------------- | ------------------------------------------------------- | ------------------------------------------- |
+| A button                                            | `Button`. Write `type="submit"` on the one that submits | [Variants](button-variants.md)              |
+| The main action                                     | `Button variant="solid"`                                | [Variants](button-variants.md)              |
+| A button that is busy                               | `Button loading`, or return a promise from `onClick`    | [Loading](button-loading.md)                |
+| A button that asks again before it acts             | `ConfirmButton`: the second press confirms              | [Variants](button-variants.md)              |
+| A button that stays pressed                         | `ToggleButton`                                          | [Variants](button-variants.md)              |
+| A button that is a link                             | `ButtonAnchor`                                          | [ButtonAnchor](button-anchor.md)            |
+| A link in text or in a table                        | `LinkButton`                                            | [LinkButton](link-button.md)                |
+| A link to a record, with a second line and an arrow | `ResourceLink`                                          | [App layout](app-layout.md)                 |
+| A button that copies                                | `CopyButton`                                            | [Record details](resource-components.md)    |
+| An outline that moves, for something in progress    | `BorderTrailButton`                                     | [BorderTrailButton](border-trail-button.md) |
+| Commands behind a "more" button                     | `ActionMenu`                                            | [Menus](menu-surface.md)                    |
 
 `ButtonContent` is the inner part of a button, for a control of your own.
 

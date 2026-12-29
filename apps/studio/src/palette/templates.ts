@@ -39,11 +39,11 @@ export const templates: readonly Template[] = [
     label: "Form",
     description: "Labeled fields and actions",
     glyph: "Form",
-    jsx: `<Stack gap="lg" padding="lg" maxWidth={640}>
+    jsx: `<Stack as="form" gap="lg" padding="lg" maxWidth={640}>
   <Text variant="title" as="h1">
     New project
   </Text>
-  <Form>
+  <Form as="fieldset">
     <FormField label="Name">
       <input name="name" />
     </FormField>
@@ -58,7 +58,7 @@ export const templates: readonly Template[] = [
     <Button type="button" variant="outline">
       Cancel
     </Button>
-    <Button type="button" variant="solid">
+    <Button type="submit" variant="solid">
       Save
     </Button>
   </Stack>

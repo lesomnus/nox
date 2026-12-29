@@ -197,3 +197,16 @@ test("danger colors a button and iconOnly makes it square", async ({
   expect([link!.width, link!.height]).toEqual([32, 32]);
   expect(warnings).toEqual([]);
 });
+
+test("only a submit button and Enter in a field send a form", async ({
+  page,
+}) => {
+  await page.goto("/iframe.html?id=components-button--in-form&viewMode=story");
+  const sent = page.getByRole("status");
+  await page.getByRole("button", { name: "Add another" }).click();
+  await expect(sent).toHaveText("Sent: 0");
+  await page.getByRole("button", { name: "Send" }).click();
+  await expect(sent).toHaveText("Sent: 1");
+  await page.getByRole("textbox", { name: "First name" }).press("Enter");
+  await expect(sent).toHaveText("Sent: 2");
+});

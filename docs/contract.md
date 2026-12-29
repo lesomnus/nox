@@ -35,7 +35,7 @@ Existing components kept their exports and properties. The primitives changed no
 | `DescriptionList`, `DescriptionListRoot`        | `collapseAt`                                                                                  |
 | `ScrollArea`                                    | `ref`                                                                                         |
 
-Two things work differently. Form controls and avatars that are directly on the page have an outline, `--ui-form-control-outline` and `--ui-avatar-outline`. And `FormField` now labels an `input`, `textarea`, `select`, `Checkbox` or `ValueMenu` that is its only child: it renders a `label` instead of a `span` and gives the control an `id` if it has none. Before, that took `htmlFor`. Fields with `htmlFor`, and controls with `aria-label` or `aria-labelledby`, are as before.
+Three things work differently. `Button` has `type="button"` by default, so the button that submits a form has to say `type="submit"`. Form controls and avatars that are directly on the page have an outline, `--ui-form-control-outline` and `--ui-avatar-outline`. And `FormField` now labels an `input`, `textarea`, `select`, `Checkbox` or `ValueMenu` that is its only child: it renders a `label` instead of a `span` and gives the control an `id` if it has none. Before, that took `htmlFor`. Fields with `htmlFor`, and controls with `aria-label` or `aria-labelledby`, are as before.
 
 ### Provisional
 
