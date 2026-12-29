@@ -57,6 +57,10 @@
 .box[data-indeterminate] .mixed {
   visibility: visible;
 }
+.input[aria-invalid]:not([aria-invalid="false"], :checked, :indeterminate)
+  + .box {
+  border-color: var(--ui-action-error-color);
+}
 .control:hover .input:not(:disabled) + .box {
   border-color: var(--ui-shade-160);
 }

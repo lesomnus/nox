@@ -11,6 +11,9 @@
   align-content: start;
   gap: var(--ui-control-inset);
   padding: var(--ui-control-inset) var(--ui-control-inline-inset);
+}
+/* Weaker than minWidth of a FormField. */
+:where(.row) {
   min-width: 0;
 }
 .term {
