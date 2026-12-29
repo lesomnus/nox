@@ -76,6 +76,10 @@ test("visibleCount supports a larger bounded window and refills the deepest slot
         ),
     )
     .toBe(true);
+  // Long enough to be seen on a slow machine.
+  await page.addStyleTag({
+    content: ":root { --ui-card-stack-promotion-duration: 10s !important; }",
+  });
   await page.getByRole("button", { name: "Process next", exact: true }).click();
   await expect(retained).toHaveAttribute("data-card-stack-back", "2");
   expect(

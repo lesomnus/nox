@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { holdTimers } from "./held-timers";
 
 const story = "/iframe.html?id=menus-features--await-action&viewMode=story";
 
@@ -13,6 +14,7 @@ for (const kind of ["action", "value"] as const) {
   }) => {
     const errors: string[] = [];
     page.on("pageerror", (error) => errors.push(error.message));
+    const requests = await holdTimers(page, 600);
     await page.goto(story);
     const trigger = page.getByRole(kind === "action" ? "button" : "combobox", {
       name: opener,
@@ -37,6 +39,7 @@ for (const kind of ["action", "value"] as const) {
     await expect(choice).toHaveAttribute("aria-busy", "true");
     await choice.blur();
     await expect(menu).toBeVisible();
+    await requests.release();
     const alert = page.getByRole("alert");
     await expect(alert).toContainText("Connection lost");
     await expect(choice).toHaveAttribute("data-action-error-open", "true");
@@ -52,6 +55,7 @@ for (const kind of ["action", "value"] as const) {
     await expect(choice).toBeFocused();
     await choice.click();
     await expect(choice).toHaveAttribute("aria-busy", "true");
+    await requests.release();
     await expect(menu).toHaveCount(0);
     await expect(trigger).toBeFocused();
     if (kind === "action")
@@ -67,6 +71,7 @@ for (const kind of ["action", "value"] as const) {
   test(`${kind} ignores late failure and success after manual dismissal and reopening`, async ({
     page,
   }) => {
+    const requests = await holdTimers(page, 600);
     await page.goto(story);
     const trigger = page.getByRole(kind === "action" ? "button" : "combobox", {
       name: opener,
@@ -81,6 +86,8 @@ for (const kind of ["action", "value"] as const) {
       await expect(page.getByRole(menuRole)).toHaveCount(0);
       await trigger.click();
       await expect(page.getByRole(menuRole)).toBeVisible();
+      // Still running, and it answers into the reopened popup.
+      await requests.release();
       await expect(choice).not.toHaveAttribute("aria-busy", "true");
       if (result === "success" && kind === "action")
         await expect(
@@ -88,7 +95,6 @@ for (const kind of ["action", "value"] as const) {
             .getByRole("region", { name: "ActionMenu failure example" })
             .getByRole("status"),
         ).toHaveText("Action completed");
-      await page.evaluate(() => new Promise(requestAnimationFrame));
       await expect(page.getByRole("alert")).toHaveCount(0);
       await expect(page.getByRole(menuRole)).toBeVisible();
       await choice.press("Escape");
@@ -99,6 +105,7 @@ for (const kind of ["action", "value"] as const) {
 test("search Enter awaits the chosen option without closing on focus transfer", async ({
   page,
 }) => {
+  const requests = await holdTimers(page, 600);
   await page.goto(`${story}&args=searchable:true`);
   await page.getByRole("combobox", { name: "Quality", exact: true }).click();
   const input = page.getByRole("combobox", {
@@ -109,12 +116,14 @@ test("search Enter awaits the chosen option without closing on focus transfer", 
   await input.press("Enter");
   const option = page.getByRole("option", { name: "High", exact: true });
   await expect(option).toHaveAttribute("aria-busy", "true");
+  await requests.release();
   await expect(page.getByRole("alert")).toBeVisible();
   await expect(option).toHaveAttribute("data-action-error-open", "true");
   await expect(page.getByRole("listbox")).toBeVisible();
 });
 
 test("aligned ValueMenu keeps failure on its chosen row", async ({ page }) => {
+  const requests = await holdTimers(page, 600);
   await page.goto(`${story}&args=alignItemWithTrigger:true`);
   await page.getByRole("combobox", { name: "Quality", exact: true }).click();
   await expect(
@@ -122,6 +131,7 @@ test("aligned ValueMenu keeps failure on its chosen row", async ({ page }) => {
   ).toBeVisible();
   const option = page.getByRole("option", { name: "High", exact: true });
   await option.click();
+  await requests.release();
   await expect(page.getByRole("alert")).toBeVisible();
   await expect(option).toHaveAttribute("data-action-error-open", "true");
   await page.getByRole("button", { name: "Dismiss error" }).click();
