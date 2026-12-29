@@ -139,6 +139,7 @@ impl Engine for TextEngine {
             source: text,
             nodes: Vec::new(),
             summary: Default::default(),
+            shown: None,
         })
     }
 }

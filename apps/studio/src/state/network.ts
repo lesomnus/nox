@@ -9,6 +9,7 @@ import {
 } from "../client/network";
 import { screenOrigin } from "../frame/protocol";
 import { appInfo } from "./app";
+import { showNotices } from "./notices";
 import { getSession, notify } from "./store";
 
 // Where the screens may go, as far as a person decides it here. The frames only name hosts.
@@ -71,8 +72,10 @@ export function answeredNotice() {
   set({ told: true });
 }
 /** Has the notice ask about a host again. */
-export const askAgain = (host: string) =>
+export function askAgain(host: string) {
   setKept(state.kept.filter((h) => h !== host));
+  showNotices();
+}
 
 /**
  * What the assistant has to do with a request of the screen. Its code can be what makes the request,
@@ -121,6 +124,8 @@ export function askNetwork(
   rest: readonly string[] = [],
 ) {
   if (state.change?.busy) return;
+  // The rest of it happens there, wherever it was asked.
+  showNotices();
   if (opens(request) && assistantRan())
     return set({ change: { request, rest, confirm: true } });
   set({ change: { request, rest } });
@@ -146,6 +151,8 @@ async function send(request: NetworkRequest) {
 function finish() {
   keepBlocked(state.change?.rest ?? []);
   forgetNetwork();
+  // The person wants to see the screen with it.
+  showNotices(false);
 }
 async function post(
   request: NetworkRequest,

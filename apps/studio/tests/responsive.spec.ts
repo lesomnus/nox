@@ -122,3 +122,111 @@ test("an edit in a narrow frame can be for narrow layers only", async ({
     page.getByRole("radio", { name: "Row", exact: true }),
   ).toBeChecked();
 });
+
+test.describe("a page that is never wider than its column", () => {
+  test.use({
+    source: `import { Stack, Text } from "@lesomnus/nox";
+import styles from "./page.module.css";
+
+export default function Page() {
+  return (
+    <div className={styles.page}>
+      <Stack
+        direction="row"
+        gap={16}
+        padding={8}
+        className={styles.row}
+        below={[
+          { width: 750, direction: "column" },
+          { width: 400, gap: 4 },
+        ]}
+      >
+        <Text>One</Text>
+        <Text>Two</Text>
+      </Stack>
+      <section className={styles.grid}>
+        <p>A</p>
+        <p>B</p>
+        <p>C</p>
+      </section>
+    </div>
+  );
+}
+`,
+    files: {
+      "page.module.css": `.page {
+  max-width: 720px;
+  margin: 0 auto;
+}
+.grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+}
+.row {
+  color: red;
+}
+@media (max-width: 640px) {
+  .row {
+    color: blue;
+  }
+  .grid {
+    grid-template-columns: 1fr;
+  }
+}
+`,
+    },
+  });
+  test("a rule says whose width it is about, and if it always applies", async ({
+    studio,
+    page,
+  }) => {
+    const widen = (width: string) =>
+      page
+        .getByRole("radiogroup", { name: "Frame width" })
+        .first()
+        .getByRole("radio", { name: width, exact: true })
+        .click();
+    await widen("960");
+    await studio.layers().filter({ hasText: "Stack" }).first().click();
+    const rule = page.getByRole("group", { name: "Below 750", exact: true });
+    await expect(rule).toContainText(
+      "Below 750px of this Stack’s own width (now 704px), not of the screen",
+    );
+    await expect(rule.getByRole("note")).toHaveText(
+      "Always applies: this Stack is never wider than 704px.",
+    );
+    const other = page.getByRole("group", { name: "Below 400", exact: true });
+    await expect(other).toContainText("Below 400px of this Stack’s own width");
+    await expect(other.getByRole("note")).toHaveCount(0);
+    await expect(
+      page
+        .locator(".field-conditions")
+        .filter({ hasText: "the rule with column wins here" }),
+    ).toHaveCount(1);
+    // One narrow frame cannot show it, so a hidden wide one is measured.
+    await widen("320");
+    await expect(rule).toContainText("(now 304px)");
+    await expect(rule.getByRole("note")).toHaveText(/never wider than 704px/);
+    await expect(other.getByRole("note")).toHaveCount(0);
+
+    await rule.getByRole("button", { name: "Add override, below 750" }).click();
+    await page.getByRole("menuitem", { name: "Padding…" }).click();
+    await expect(rule).toContainText("A breakpoint cannot change the padding");
+    const add = page.getByRole("button", {
+      name: "Add padding to .row up to 640px",
+    });
+    await expect(add).toBeEnabled({ timeout: 30_000 });
+    await rule.getByRole("button", { name: "Go to .row up to 640px" }).click();
+    await expect(add).toBeFocused();
+
+    await studio.layers().filter({ hasText: "section" }).first().click();
+    const more = page.getByRole("button", { name: "More layout properties" });
+    if (await more.count()) await more.click();
+    const columns = page.getByRole("textbox", {
+      name: "Grid template columns",
+    });
+    await expect(columns).toHaveAttribute("placeholder", "1 column");
+    await widen("960");
+    await expect(columns).toHaveAttribute("placeholder", "3 equal columns");
+  });
+});

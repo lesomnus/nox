@@ -1,0 +1,110 @@
+import { flushSync } from "react-dom";
+import type { Layer } from "../../../../tooling/catalog";
+import { evaluatedModel } from "../client/screen";
+import { overrideProps } from "./hook";
+import { fibersOf, type Fiber } from "./instances";
+import type { Drawn } from "./protocol";
+import { hasStyle } from "./styles";
+
+/*
+ * Shows a value that only the component itself can turn into a look, such as the `variant` of a
+ * Button or the text in it, before the file has it. React renders just that element again, with the
+ * property that it will get. The next version of the screen brings the same one.
+ */
+type Given = { path: (string | number)[]; value: unknown };
+type Shown = Given & { before: unknown };
+/** By layer and path. */
+let shown = new Map<string, Shown & { id: string }>();
+/** The next version of the screen has other elements, which have what the file says. */
+export const forgetValues = () => void (shown = new Map());
+
+const at = (fiber: Fiber, path: readonly (string | number)[]) =>
+  path.reduce<unknown>(
+    (value, key) => (value as Record<string | number, unknown> | null)?.[key],
+    fiber.memoizedProps,
+  );
+/** Text between tags as JSX reads it. */
+const spoken = (text: string) =>
+  text
+    .split("\n")
+    .map((line, i) => (i ? line.trimStart() : line))
+    .map((line, i, all) => (i < all.length - 1 ? line.trimEnd() : line))
+    .filter(Boolean)
+    .join(" ");
+
+/** What a command gives to its element, unless a style shows that already or only the file can. */
+function givenBy(command: Drawn, layers: readonly Layer[]): Given | undefined {
+  if (command.type !== "set" && command.type !== "unset") return;
+  const { id, name } = command;
+  if (command.path || name === "className") return;
+  const layer = layers.find((l) => l.id === id);
+  const field = layer?.fields.find((f) => f.name === name);
+  if (!layer || !field || field.locked) return;
+  const value = command.type === "set" ? command.value : undefined;
+  if (typeof value === "object") return;
+  const part = /^content(?:\.(\d+))?$/.exec(name);
+  if (part)
+    return typeof value === "string"
+      ? {
+          path: ["children", ...(part[1] ? [Number(part[1])] : [])],
+          value: spoken(value),
+        }
+      : undefined;
+  // A text can be an address, or something else that means nothing until all of it is there.
+  if (field.kind === "text") return;
+  if (value !== undefined && hasStyle(layer.name, field, value)) return;
+  return { path: [name], value };
+}
+
+/**
+ * Shows these values and takes back the ones of the last time that are not among them. In an effect
+ * of React, which is `rendering` then, they are there as soon as that is done.
+ */
+export function showValues(
+  container: Element,
+  commands: readonly Drawn[],
+  rendering: boolean,
+) {
+  const override = overrideProps();
+  if (!override) return;
+  const layers = commands.length ? (evaluatedModel()?.layers ?? []) : [];
+  const wanted = new Map<string, Given & { id: string }>();
+  for (const command of commands) {
+    if (!("name" in command)) continue;
+    const key = JSON.stringify([command.id, command.name]);
+    // The last one wins.
+    wanted.delete(key);
+    const given = givenBy(command, layers);
+    if (given) wanted.set(key, { ...given, id: command.id });
+  }
+  const changes = [
+    ...[...shown].filter(([key]) => !wanted.has(key)),
+    ...[...wanted].filter(([key, { value }]) => {
+      const last = shown.get(key);
+      return !last || last.value !== value;
+    }),
+  ];
+  if (!changes.length) return;
+  const fibers = fibersOf(container, new Set(changes.map(([, c]) => c.id)));
+  const next = new Map([...shown].filter(([key]) => wanted.has(key)));
+  const apply = () => {
+    for (const [key, change] of changes) {
+      const last = shown.get(key);
+      const back = !wanted.has(key);
+      for (const fiber of fibers.get(change.id) ?? []) {
+        const now = at(fiber, change.path);
+        // Whatever rendered since then knows better.
+        if (back && now !== last!.value) continue;
+        // Code decides about it, or the text is not where it was.
+        if (!last && change.path[0] === "children" && typeof now !== "string")
+          continue;
+        if (!back)
+          next.set(key, { ...change, before: last ? last.before : now });
+        override(fiber, change.path, back ? last!.before : change.value);
+      }
+    }
+  };
+  if (rendering) apply();
+  else flushSync(apply);
+  shown = next;
+}

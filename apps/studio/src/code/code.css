@@ -202,7 +202,7 @@
   padding: 0;
   border: 0;
   background: none;
-  color: var(--studio-accent);
+  color: var(--studio-accent-text);
   font: inherit;
   cursor: pointer;
 }

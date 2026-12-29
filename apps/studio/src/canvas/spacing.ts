@@ -23,6 +23,7 @@ export function flowAxis(node: FrameNode): Axis {
   const { display, direction } = node.look;
   if (display.includes("grid") || display === "table-row") return "x";
   if (display.includes("flex")) return direction.startsWith("row") ? "x" : "y";
+  if (!node.children.length && node.spots.length) return "x";
   // An element on the line of a text.
   const isBeside = (child: FrameNode, text: Box) =>
     child.box.y < bottom(text) && text.y < bottom(child.box);

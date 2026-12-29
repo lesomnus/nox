@@ -4,6 +4,7 @@ import { homedir } from "node:os";
 import { delimiter, dirname, join, resolve } from "node:path";
 import { createInterface } from "node:readline";
 import { fileURLToPath } from "node:url";
+import { trace } from "./trace";
 import type { ExecutionPolicy } from "../src/client/protocol";
 
 const manifest = fileURLToPath(
@@ -213,10 +214,13 @@ export class EditServer {
       stdio: ["pipe", "pipe", "pipe"],
     });
     this.child = child;
+    const began = Date.now();
+    trace("edit", `Started with the process ID ${child.pid}.`);
     // Writing to a server that just ended must not end Vite.
     child.stdin.on("error", () => {});
     let complaint = "";
     createInterface({ input: child.stderr }).on("line", (line) => {
+      trace("edit", line);
       if (this.address) log.error(line);
       else complaint += line + "\n";
     });
@@ -226,12 +230,14 @@ export class EditServer {
         try {
           const { url, token, agentToken } = JSON.parse(line);
           this.address = { url, token, agentToken };
+          trace("edit", `It listens at ${url} after ${Date.now() - began} ms.`);
           resolve();
         } catch {
           reject(new Error("The edit server answered: " + line));
         }
       });
       child.on("close", (code, signal) => {
+        trace("edit", `It ended: ${signal ?? code}.`);
         const ready = this.address !== undefined;
         this.address = undefined;
         if (!ready)

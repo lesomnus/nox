@@ -258,7 +258,8 @@ export function Canvas() {
     // Another frame, or a drag of the edge, which would run away from the pointer.
     if (before.frame !== frame || before.frames.length !== frames.length)
       return;
-    if (before.frames[frame] !== frames[frame] && !gestureActive()) keepFrame();
+    if (before.frames[frame] !== frames[frame] && !gestureActive())
+      keepFrame(before.frames);
   }, [place, frames, frame]);
   useEffect(() => {
     const node = viewport.current;

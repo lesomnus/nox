@@ -13,6 +13,7 @@ import {
   setMode,
 } from "../state/store";
 import { DiffDialog } from "./diff-view";
+import { appInfo } from "../state/app";
 import { useTexts, type FileText } from "./changes";
 import { goTo } from "./state";
 
@@ -26,6 +27,18 @@ const uncheckedIn = ({ types }: TaskWithDrafts) =>
     : types.state === "failed"
       ? "The types could not be checked."
       : undefined;
+/** What an app without settings for the compiler has to know once about a draft. */
+export function withoutSettings({ types }: TaskWithDrafts, paths: string[]) {
+  const code = paths.filter((path) => /\.[cm]?[jt]sx?$/.test(path));
+  if (!appInfo().withoutConfig || !code.length || types.count) return;
+  if (types.state !== "done" && types.state !== "unknown") return;
+  // The compiler leaves out JavaScript if nobody asks for it.
+  const checked =
+    types.state === "done" && code.some((path) => /\.[cm]?tsx?$/.test(path));
+  return checked
+    ? "Types are checked without strict rules: this app has no tsconfig.json."
+    : "Types are not checked: this app has no tsconfig.json.";
+}
 /** Whether saving asks once more. */
 export const asksToSave = (task: TaskWithDrafts) =>
   errorsIn(task) > 0 || !!uncheckedIn(task);
@@ -63,16 +76,17 @@ export function TypeErrors({
   const [reading, setReading] = useState<{ path: string; line: number }>();
   const code = useTexts(!!reading, task.step, read);
   const { count, errors, state } = task.types;
+  const pathOf = (document: string) =>
+    getSession().client.state?.documents[document]?.path ?? "";
   if (!count) {
-    const unchecked = uncheckedIn(task);
+    const paths = task.drafts.map((d) => pathOf(d.document));
+    const unchecked = uncheckedIn(task) ?? withoutSettings(task, paths);
     return unchecked ? (
       <p className="card-hint" role="status">
         {unchecked}
       </p>
     ) : null;
   }
-  const pathOf = (document: string) =>
-    getSession().client.state?.documents[document]?.path ?? "";
   // The canvas has an earlier version until the code may run.
   const held = task.execution === "pending" || task.execution === "denied";
   const more = count - Math.min(errors.length, SHOWN);

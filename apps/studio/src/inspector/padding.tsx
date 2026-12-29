@@ -18,10 +18,12 @@ import {
   idsOf,
   notify,
   setEach,
+  useStudio,
   withPending,
   type Value,
 } from "../state/store";
 import { isPart, PairConditions } from "./conditions";
+import { PaddingAtWidth } from "./responsive";
 import { Field, NumberField } from "./fields";
 
 export const hasSides = (layer: Layer) =>
@@ -108,6 +110,11 @@ export function Padding({
   };
   const field = (name: string) => layer.fields.find((f) => f.name === name);
   const all = field("padding");
+  const isBelow = useStudio(
+    (s) =>
+      s.below !== undefined &&
+      layer.fields.some((f) => f.kind === "breakpoints"),
+  );
   const isSet = (name: string) => {
     const own = field(name);
     return own?.value !== undefined || own?.locked !== undefined;
@@ -174,6 +181,7 @@ export function Padding({
           />
         </>
       )}
+      {isBelow && <PaddingAtWidth layer={layer} />}
     </>
   );
 }

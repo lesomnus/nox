@@ -1,3 +1,6 @@
+// Before `react-dom` also in what `vite/build-part.mjs` makes, where `main.tsx` imports this first.
+import "../client/light-react";
+import "./hook";
 import {
   useSyncExternalStore,
   type ComponentType,

@@ -1,5 +1,6 @@
-// `node build-part.mjs page <directory>` builds the page of Studio, and `nox` in its place Nox as
-// the screens of this repository import it. It runs in a process of its own, because Vite reads
+// `node build-part.mjs page <directory>` builds the page of Studio. In its place, `frame` is what
+// runs a screen, `nox` is Nox as the screens of this repository import it, and `server` is what the
+// package starts, which Vite would otherwise compile file by file at every start. It runs in a process of its own, because Vite reads
 // from the environment whether React is the one for production.
 import { readdir, readFile, rename, rm } from "node:fs/promises";
 import { join } from "node:path";
@@ -11,6 +12,39 @@ const shared = {
   logLevel: "error",
   build: { emptyOutDir: true, chunkSizeWarningLimit: 1e6 },
 };
+/** The package says that its modules only export, which is true of Nox but not of Studio. */
+const sideEffects = {
+  name: "nox-studio-side-effects",
+  // `source` does only export, and its half that the page does not use needs all of TypeScript.
+  transform: (_, id) =>
+    /\/apps\/studio\/src\/(?!source\/)/.test(id)
+      ? { moduleSideEffects: true }
+      : null,
+};
+/** All of it would come along with one function from a file of `source` that uses it. */
+const noTypeScript = {
+  name: "nox-studio-no-typescript",
+  generateBundle(_, bundle) {
+    const parts = Object.values(bundle).flatMap((c) =>
+      Object.keys(c.modules ?? {}),
+    );
+    if (parts.some((id) => /\/node_modules\/typescript\//.test(id)))
+      this.error("The browser would load all of TypeScript.");
+  },
+};
+/** Vite serves the result as a module of its own, and takes this out of what it builds. */
+const hot = {
+  name: "nox-studio-hot",
+  enforce: "pre",
+  transform: (code) =>
+    code.includes("import.meta.hot")
+      ? { code: code.replaceAll("import.meta.hot", "__nox_hot__"), map: null }
+      : null,
+  renderChunk: (code) => ({
+    code: code.replaceAll("__nox_hot__", "import.meta.hot"),
+    map: null,
+  }),
+};
 const parts = {
   page: (outDir) => ({
     ...shared,
@@ -19,11 +53,16 @@ const parts = {
     publicDir: false,
     base: "/__nox/page/",
     plugins: [
+      sideEffects,
+      noTypeScript,
       {
-        name: "nox-studio-side-effects",
-        // The package says that its modules only export, which is true of Nox but not of Studio.
-        transform: (_, id) =>
-          id.includes("/apps/studio/src/") ? { moduleSideEffects: true } : null,
+        name: "nox-studio-ink",
+        enforce: "pre",
+        // See `src/ink.tsx`.
+        resolveId: (id, from) =>
+          id.endsWith("/ink-sparkle/ink-sparkle") && from
+            ? at("../src/ink.tsx")
+            : null,
       },
     ],
     resolve: { conditions: ["nox-source", ...defaultClientConditions] },
@@ -37,6 +76,58 @@ const parts = {
         input: at("../src/main.tsx"),
         // Only the frame uses it, whose modules Vite serves.
         external: ["/@react-refresh"],
+      },
+    },
+  }),
+  frame: (outDir) => ({
+    ...shared,
+    root: at(".."),
+    configFile: false,
+    publicDir: false,
+    plugins: [sideEffects, noTypeScript, hot],
+    build: {
+      ...shared.build,
+      outDir,
+      target: "es2022",
+      minify: false,
+      modulePreload: false,
+      rollupOptions: {
+        preserveEntrySignatures: "allow-extension",
+        input: {
+          start: at("../src/frame/start.ts"),
+          main: at("../src/frame/main.tsx"),
+          "jsx-dev-runtime": at("../src/frame/jsx-dev-runtime.ts"),
+          // These have to run before `react-dom`, which is not part of the files.
+          light: at("../src/client/light-react.ts"),
+          hook: at("../src/frame/hook.ts"),
+        },
+        // The React of the app, and what depends on the app.
+        external: (id) => /^(@|react|\/@react-refresh$)/.test(id),
+        output: {
+          entryFileNames: "[name].js",
+          chunkFileNames: "[name].js",
+          hoistTransitiveImports: false,
+        },
+      },
+    },
+  }),
+  server: (outDir) => ({
+    ...shared,
+    root: at(".."),
+    configFile: false,
+    publicDir: false,
+    build: {
+      ...shared.build,
+      outDir,
+      ssr: true,
+      target: "node22",
+      minify: false,
+      rollupOptions: {
+        input: { project: at("project.ts"), scan: at("scan.ts") },
+        output: {
+          entryFileNames: "[name].mjs",
+          chunkFileNames: "built-[name].mjs",
+        },
       },
     },
   }),

@@ -1,5 +1,10 @@
 /** Comes with every version of a screen, right before the update that brings it to the frames. */
 export const VERSION_EVENT = "nox:screen-version";
+/**
+ * With the path of a screen whose layers are others in the same version, because a component of
+ * another file takes something else now.
+ */
+export const LAYERS_EVENT = "nox:screen-layers";
 /** What the dev server says about a screen. */
 export type ScreenNow = {
   path: string;

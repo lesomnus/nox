@@ -30,6 +30,8 @@ export type ProjectComponent = {
   root?: string;
   /** The names of the layers it can be put into. Any container without them. */
   parents?: string[];
+  /** Whether the configuration says what goes inside, whatever the source does. */
+  decided?: boolean;
 };
 export type Project = {
   components: ProjectComponent[];

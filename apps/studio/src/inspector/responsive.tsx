@@ -2,7 +2,9 @@ import { useEffect, useRef, useState } from "react";
 import { ActionMenu, Button, SegmentedControl } from "@lesomnus/nox";
 import { AddIcon, CloseIcon } from "@lesomnus/nox/icons/semantic";
 import type { Layer, NodeCommand, Property } from "../../../../tooling/catalog";
-import { contentWidth, nodesOf } from "../canvas/dom";
+import { askAbout } from "../agent/state";
+import { widestOf } from "../canvas/conditional";
+import { contentWidth, nodesOf, useMeasured } from "../canvas/dom";
 import { showCode } from "../code/reveal";
 import { Glyph } from "../icons";
 import {
@@ -15,13 +17,17 @@ import {
   splitName,
   type Rule,
 } from "../state/parts";
+import { queryOf, queryWords, whenOf } from "../state/queries";
+import { useOpenedFiles, useSheetClasses } from "../state/sheets";
 import {
+  getState,
   runChoice,
   setProps,
   setState,
   useStudio,
   type Value,
 } from "../state/store";
+import { goToRule } from "./conditions";
 import {
   Field,
   LockedField,
@@ -104,6 +110,115 @@ function firstValue(layer: Layer, name: string, spec: Property): Value {
   return spec.tracks ? 1 : 0;
 }
 
+/** How long a layer stays the same before the hidden frame has to measure it. */
+const SETTLED_MS = 600;
+/** How wide a layer gets at most, if every frame shows it narrower than a rule asks for. */
+function useWidest(id: string, limit: number | undefined) {
+  const revision = useStudio((s) => s.model.revision);
+  const now = useMeasured(() => {
+    const { frames } = getState();
+    const all = frames.flatMap((_, frame) => nodesOf(id, frame));
+    return all.length ? Math.max(...all.map(contentWidth)) : undefined;
+  });
+  const isOpen = limit !== undefined && now !== undefined && now < limit;
+  const [found, setFound] = useState<{ of: string; widest: number }>();
+  const of = `${revision} ${id}`;
+  useEffect(() => {
+    if (!isOpen) return;
+    let current = true;
+    const timer = setTimeout(() => {
+      widestOf(id).then(
+        (widest) => current && setFound({ of, widest }),
+        // The rule stays without a remark if the screen does not load there.
+        () => {},
+      );
+    }, SETTLED_MS);
+    return () => {
+      current = false;
+      clearTimeout(timer);
+    };
+  }, [isOpen, id, of]);
+  return isOpen && found?.of === of ? Math.max(found.widest, now) : undefined;
+}
+/** Says whose width a rule is about, and if that never gets as wide. */
+function OwnWidth({ layer, limit }: { layer: Layer; limit: number }) {
+  const instance = useStudio((s) => s.instance);
+  const now = useMeasured(() => {
+    const nodes = nodesOf(layer.id);
+    const node = nodes[instance] ?? nodes[0];
+    return node && Math.round(contentWidth(node));
+  });
+  const widest = useWidest(layer.id, limit);
+  return (
+    <>
+      <p className="inspector-hint">
+        Below {limit}px of this {layer.name}’s own width
+        {now !== undefined && ` (now ${now}px)`}, not of the screen
+      </p>
+      {widest !== undefined && widest < limit && (
+        <p className="rule-warning" role="note">
+          Always applies: this {layer.name} is never wider than{" "}
+          {Math.round(widest)}px.
+        </p>
+      )}
+    </>
+  );
+}
+
+/**
+ * Why no rule of a layer has a padding, and what can have one for some widths: a media query, which
+ * is about the page.
+ */
+export function PaddingAtWidth({ layer }: { layer: Layer }) {
+  const classes = useSheetClasses(layer) ?? [];
+  const files = useOpenedFiles([...new Set(classes.map((c) => c.path))]);
+  const [first] = classes.flatMap(({ path, name }) => {
+    const file = files.find((f) => f.path === path);
+    return (file?.rules ?? []).flatMap((rule) => {
+      const query = queryOf(file!.rules, rule);
+      return query &&
+        !rule.locked &&
+        rule.name === `.${name}` &&
+        whenOf(query).some((c) => c.is === "width" && c.than.startsWith("<"))
+        ? [{ file: file!, rule, called: `${rule.name} ${queryWords(query)}` }]
+        : [];
+    });
+  });
+  const padding = layer.fields.find((f) => f.name === "padding")?.value;
+  const ask = () =>
+    askAbout(
+      `Give this ${layer.name} a smaller padding only where the page is narrow, with a CSS rule in a media query such as @media (max-width: 640px).${padding === undefined ? "" : ` Everywhere else the padding stays ${String(padding)}.`}`,
+    );
+  return (
+    <div className="rule-padding" role="note">
+      <p>
+        A breakpoint cannot change the padding: it measures the width inside of
+        it, so the rule could switch itself on and off. A media query in a style
+        sheet can, because it is about the page.
+      </p>
+      {first && (
+        <Button
+          type="button"
+          variant="outline"
+          onClick={() =>
+            goToRule(first, [
+              "paddingTop",
+              "paddingRight",
+              "paddingBottom",
+              "paddingLeft",
+            ])
+          }
+        >
+          Go to {first.called}
+        </Button>
+      )}
+      <Button type="button" variant="outline" onClick={ask}>
+        Ask the assistant
+      </Button>
+    </div>
+  );
+}
+
 /** The rules of `below`: at which width they start and what they change. */
 export function BreakpointsField({ layer, field }: FieldProps) {
   const rules = rulesOf(layer);
@@ -170,6 +285,8 @@ function RuleGroup({
     field?.scrollIntoView({ block: "nearest" });
     if (field instanceof HTMLInputElement) field.select();
   }, [added, isThere]);
+  const [padding, setPadding] = useState(false);
+  const hasPadding = layer.fields.some((f) => f.name === "padding");
   const title = `Below ${rule.width ?? "a computed width"}`;
   const width = partOf(layer, partName(field.name, index, "width"));
   const own = (part.parts ?? []).filter((p) => p.name !== "width");
@@ -199,18 +316,25 @@ function RuleGroup({
             label={`Add override, ${title.toLowerCase()}`}
             triggerClassName="icon-button"
             triggerContent={<AddIcon />}
-            items={unset.map(([name, spec]) => ({
-              label: labelOf(name, layer),
-              run: () => {
-                setAdded(name);
-                void setProps(layer.id, {
-                  [partName(field.name, index, name)]: firstValue(layer, name, {
-                    ...spec,
-                    name,
-                  } as Property),
-                });
-              },
-            }))}
+            items={[
+              ...unset.map(([name, spec]) => ({
+                label: labelOf(name, layer),
+                run: () => {
+                  setAdded(name);
+                  void setProps(layer.id, {
+                    [partName(field.name, index, name)]: firstValue(
+                      layer,
+                      name,
+                      { ...spec, name } as Property,
+                    ),
+                  });
+                },
+              })),
+              // People look for it here, so it says what can have it.
+              ...(hasPadding && !Object.hasOwn(known, "padding")
+                ? [{ label: "Padding…", run: () => setPadding(true) }]
+                : []),
+            ]}
           />
         )}
         <Button
@@ -234,6 +358,10 @@ function RuleGroup({
           <CloseIcon size={12} />
         </Button>
       </header>
+      {rule.width !== undefined && (
+        <OwnWidth layer={layer} limit={rule.width} />
+      )}
+      {padding && <PaddingAtWidth layer={layer} />}
       {own.map((p, i) => {
         const name = partName(field.name, index, p.name ?? i);
         const inner = p.name ? partOf(layer, name) : undefined;

@@ -8,17 +8,41 @@ What comes after the last tag. Move it into the notes of the next version.
 - **Words that break and what does not fit** — Issues lists them for every width on the canvas, such as "At 320 px, “Visa” breaks in the middle of the word", with a dashed mark on the layer in that frame. With **Compare widths** on, Tidy has them in a group of their own.
 - **Apps without Nox.** `F` and `R` draw a `div`, and an empty screen has the same templates as a new one, made of plain HTML. A text that is pasted becomes a `p`.
 - **HTML from the clipboard.** Plain HTML with fixed values can be pasted, also through `paste` of the agents. Nothing that runs or loads something gets in, such as a handler, an address or a `url()` in a style.
+- **Values for some widths change in place** — **Style sheet** shows the rules inside `@media` under a heading such as "Up to 640px" or "From 768px up", and their values can be edited, in a CSS Module and in plain CSS. If the frame is too wide or too narrow for a rule, its fields say so, and **Show at 800px** changes the width of the frame. A second click returns. Studio makes no new rules for a width. Rules inside `@container`, `@layer` or `@supports`, for `:hover` and nested ones stay locked, and so does a class that two rules for the same query set.
+- The line at a field, such as "Also 32px from 768px up, by .card", leads to that rule.
+- **Both sides of a width** — The menu at a value that wins over a rule for some widths now has both: "Only above 640px" and "Only up to 640px". The second writes the value into the rule, or into a class such as `md:p-8` if the project has the setting for Tailwind.
+- Agents can `set` and `unset` declarations inside `@media` too. `studio_read` lists such a rule with its query as `condition`.
 
 ## Changed
 
+- **Faster** — A choice in the inspector shows on the canvas in about 0.1 s on a screen with 500 layers, before the file has it, and so does text while you type it. Saving it takes about a quarter of a second there. Studio starts in about half the time, and so does another window.
+- Escape in a dialog leads back to the button that opened it, and in the menu of a layer back to that layer.
+- In the list of `/`, what cannot go in where you are is never what Enter takes. It stays in the list and says why.
 - The align keys work in HTML elements that are neither flex nor grid. One element gets margins of `auto` or a text alignment, and all of them together make the container a flex column, in one step. The status bar says what was written.
 - **Paste properties** leaves the width and the height as they are. **Paste properties with size** in the menu takes them along to another element of the same component.
 - **Paste properties** leaves out what would do nothing, such as a gap in a paragraph, and translates between components and HTML, such as `radius` and `borderRadius`.
 - If aligning makes a container narrower, the status bar says so and offers **Fill**.
 - The key `0` removes the opacity instead of writing `opacity: 1`, unless a class makes the element transparent.
+- A breakpoint of a Stack or a Grid says whose width it is about, "Below 750px of this Stack's own width (now 640px)", and warns if it always applies because the element never gets as wide.
+- **+** in a breakpoint has **Padding…**, which says why a breakpoint cannot change it, and leads to a rule for a width in the style sheet or to the assistant.
+- What there is to know when a project opens is in one line above the canvas, with **Show** to open it. Before, the notices about the network and the setup file covered the upper half of the screen.
+- The notice about the network says what the screen wants from each place, such as a picture, a font or data, and what is missing if it stays blocked. It counts every place that it lists.
 
 ## Fixed
 
+- Placeholders, small print, links and the colors of code have a contrast of 4.5:1 or more in both themes.
+- A screen reader hears the size of the panels on the right and at the bottom, which was a negative number.
+- The tab Components does not touch the button next to it at 200% zoom.
+- In an app without Nox, the list of `/` says which entries add `@lesomnus/nox`, as the tab Components does.
+- With several widths next to each other, all of them stay in view when you change one.
+- A draft in an app without a `tsconfig.json` says that its types are not checked, or only without strict rules.
+- What you insert goes into a component of another file right after that component got its content as a property. Studio reads from the source what a component takes, also after a change in the Code panel or in another program, and no longer waits for the types of the app. The inspector has the new properties at once as well, and loses those that are gone.
+- If only the types of the app can tell what a component takes and they are being read again, an insert waits for them for up to five seconds, and the status bar says so. It went next to the component before.
+- The arrow keys move the last of several elements past the end of a sentence. It said "This position does not exist." if only a space was between two of them.
+- A link that is dragged from one paragraph into another lands among the words under the pointer, also if the paragraph has nothing but words. It landed between the paragraphs.
+- Every new import of a package goes to the other packages, above the files of the app, and in the order of their names if the file has that. Only `react` did.
+- The preview keeps what somebody did in it when another program empties the file for a moment to write it. Studio showed the empty file in between.
+- Section columns can be cut and pasted into another screen.
 - An element that was locked or hidden while designing is so again after it is deleted and the deletion is undone.
 - Messages call an element what Layers calls it, instead of the path of its file.
 - An arrow key on the only element of a container says that it is alone there.
@@ -31,3 +55,7 @@ What comes after the last tag. Move it into the notes of the next version.
 - **A lost connection.** An action from the first moment, before Studio says that it is disconnected, waits up to ten seconds for the connection. The status bar names it and has **Cancel**. Before, a busy computer that needed longer than that moment refused it.
 - **A class that a draft removed.** If a draft takes a class out of a CSS Module and its code still uses it, the errors of the draft name both.
 - A notice that something cannot be undone goes by itself. History still says it.
+- **Direction** of a Stack says which breakpoint wins over it, as **Gap** and **Align** do.
+- **Grid template columns** shows in grey how many columns a class gives, where it said None.
+- A mistake in `nox-studio.config.ts` that you save while Studio runs is told in the page, with the line, and in **Issues**. Before, only the terminal had it. Studio goes on with the last settings that worked.
+- If the file of a window is gone, Studio opens the `screen` of the configuration, or else one that could be drawn. It could open one that does not run.

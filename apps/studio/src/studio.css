@@ -3,7 +3,7 @@
   --studio-accent-strong: color-mix(in srgb, var(--studio-accent) 72%, black);
   --studio-accent-text: color-mix(
     in srgb,
-    var(--studio-accent) 70%,
+    var(--studio-accent) 66%,
     var(--ui-shade-255)
   );
   --studio-on-accent: white;
@@ -15,12 +15,28 @@
   --studio-agent: #d97757;
   --studio-agent-text: color-mix(
     in srgb,
-    var(--studio-agent) 78%,
+    var(--studio-agent) 62%,
     var(--ui-shade-255)
   );
   --studio-added: var(--ui-aurora-color-1);
   --studio-removed: var(--ui-action-error-color);
   --studio-warning: color-mix(in srgb, #e5a000 78%, var(--ui-shade-255));
+  /* For words and signs. The colors above are for lines, icons and areas. */
+  --studio-added-text: color-mix(
+    in srgb,
+    var(--studio-added) 55%,
+    var(--ui-shade-255)
+  );
+  --studio-removed-text: color-mix(
+    in srgb,
+    var(--studio-removed) 62%,
+    var(--ui-shade-255)
+  );
+  --studio-warning-text: color-mix(
+    in srgb,
+    var(--studio-warning) 60%,
+    var(--ui-shade-255)
+  );
   --studio-person-0: #4c8dff;
   --studio-person-1: #f0803c;
   --studio-person-2: #2fb67c;
@@ -76,6 +92,9 @@ body {
   display: grid;
   min-height: 0;
 }
+.panel-handle {
+  display: contents;
+}
 .workspace > * {
   min-width: 0;
   min-height: 0;
@@ -120,6 +139,11 @@ dialog.dialog[data-closing="true"]::backdrop {
  */
 html:root {
   --ui-form-control-background: var(--ui-shade-32);
+}
+/* What the browser takes by itself can hardly be read on these fields. */
+::placeholder {
+  color: var(--ui-muted);
+  opacity: 1;
 }
 /* What is chosen in a menu. Its background alone is hard to see. */
 [role="menuitemcheckbox"][aria-checked="true"] {

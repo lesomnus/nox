@@ -66,10 +66,16 @@ test.describe("with an empty table", () => {
     await studio.selectLayer(1);
     await find(page, "table row");
     await expect(dialog(page, "Insert into Stack")).toBeVisible();
-    await expect(first(page)).toHaveAttribute("aria-label", "Table row");
-    await expect(first(page)).toHaveAttribute("aria-disabled", "true");
-    await expect(first(page)).toContainText("belongs directly inside");
-    await page.keyboard.press("Enter");
+    const row = page.getByRole("option", { name: "Table row", exact: true });
+    // Right below the first one that can go in.
+    await expect(page.getByRole("option").nth(1)).toHaveAttribute(
+      "aria-label",
+      "Table row",
+    );
+    await expect(row).toHaveAttribute("aria-disabled", "true");
+    await expect(row).toContainText("belongs directly inside");
+    // It is there to be asked, although nothing can be done with it.
+    await row.click({ force: true });
     await expect(dialog(page, "Insert into Stack")).toBeVisible();
     await expect(page.locator(".quick-hint")).toContainText(
       "belongs directly inside",
@@ -142,10 +148,11 @@ test.describe("elements of HTML", () => {
     );
     await studio.saved(cell);
     await studio.selectLayer(0);
-    await find(page, "li");
-    await expect(first(page)).toHaveAttribute("aria-label", "<li>");
-    await expect(first(page)).toContainText("directly inside ul or ol");
-    await page.keyboard.press("Enter");
+    await find(page, "<li>");
+    const item = page.getByRole("option", { name: "<li>", exact: true });
+    await expect(item).toHaveAttribute("aria-disabled", "true");
+    await expect(item).toContainText("directly inside ul or ol");
+    await item.click({ force: true });
     expect(studio.read()).toBe(cell);
     await page
       .getByRole("combobox", { name: "Find a component" })
@@ -157,6 +164,23 @@ test.describe("elements of HTML", () => {
         "      </table>\n      <ol>\n        <li>One</li>\n        <li>Two</li>\n        <li>Three</li>\n      </ol>\n",
       ),
     );
+  });
+
+  test("what cannot go in is never what Enter takes", async ({
+    studio,
+    page,
+  }) => {
+    await studio.selectLayer(0);
+    await find(page, "row");
+    await expect(first(page)).not.toHaveAttribute("aria-disabled");
+    await expect(first(page)).toHaveAttribute("aria-selected", "true");
+    // Its reason can still be read.
+    await expect(
+      page.getByRole("option", { name: "<tr>", exact: true }),
+    ).toHaveAttribute("aria-disabled", "true");
+    await page.keyboard.press("Enter");
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+    await expect.poll(studio.read).not.toBe(source);
   });
 
   test("a line break goes into the text", async ({ studio, page }) => {
@@ -198,9 +222,12 @@ ${rows.map((r) => `          <TableRow>\n${cells(r, "TableCell")}          </Tab
   }) => {
     await studio.selectLayer(2);
     await find(page, "table header");
-    await expect(first(page)).toHaveAttribute("aria-label", "Table header");
-    await expect(first(page)).toContainText("has a header already");
-    await page.keyboard.press("Enter");
+    const header = page.getByRole("option", {
+      name: "Table header",
+      exact: true,
+    });
+    await expect(header).toContainText("has a header already");
+    await header.click({ force: true });
     await expect(page.locator(".quick-hint")).toContainText("has a header");
     await page
       .getByRole("combobox", { name: "Find a component" })

@@ -142,11 +142,20 @@ impl<'d> Content<'d> {
         };
         let mut fields = vec![lock("content".into(), inner)];
         if all.len() > 1 && all.iter().any(|p| p.written().is_some()) {
+            // A space between elements is no place, but it counts for the names.
+            let mut spaces = 0;
             for (index, piece) in all.iter().enumerate() {
                 let name = format!("content.{index}");
                 match (piece.written(), piece.value()) {
-                    (Some(value), _) => fields.push(text(name, value)),
-                    (None, Some(_)) => {}
+                    (Some(value), _) => fields.push(Property {
+                        place: (spaces > 0).then_some(index - spaces),
+                        ..text(name, value)
+                    }),
+                    (None, Some(_)) => {
+                        let is_space = matches!(piece.kind, PieceKind::Text(_))
+                            && is_blank(piece.range.of(self.source));
+                        spaces += usize::from(is_space);
+                    }
                     (None, None) => fields.push(lock(name, piece.range)),
                 }
             }

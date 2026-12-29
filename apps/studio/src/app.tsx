@@ -10,8 +10,7 @@ import { ChangeCard } from "./agent/change-card";
 import { FollowChange } from "./agent/follow-change";
 import { Canvas } from "./canvas/canvas";
 import { ContextMenu } from "./canvas/context-menu";
-import { AroundNotice } from "./canvas/around-notice";
-import { NetworkNotice } from "./canvas/network-notice";
+import { FirstNotices } from "./canvas/first-notices";
 import { ProblemNotice } from "./canvas/problem-notice";
 import { dom } from "./canvas/dom";
 import { watchPopups } from "./canvas/focus";
@@ -56,16 +55,25 @@ function PanelHandle({
   const { min, max: most, size: initial } = limits[slot];
   const max = Math.max(min, Math.min(most, size + room));
   const flip = slot === "left" ? 1 : -1;
+  const place = useRef<HTMLDivElement>(null);
+  // The handle would tell its own numbers, which are negative where it is flipped.
+  useLayoutEffect(() => {
+    const handle = place.current!.firstElementChild!;
+    for (const [name, value] of Object.entries({ min, max, now: size }))
+      handle.setAttribute(`aria-value${name}`, String(Math.round(value)));
+  });
   return (
-    <ResizeHandle
-      axis={slot === "bottom" ? "vertical" : "horizontal"}
-      label={label}
-      value={flip * size}
-      min={Math.min(flip * min, flip * max)}
-      max={Math.max(flip * min, flip * max)}
-      onChange={(value) => setPanel(slot, { size: Math.round(flip * value) })}
-      onReset={() => setPanel(slot, { size: initial })}
-    />
+    <div ref={place} className="panel-handle">
+      <ResizeHandle
+        axis={slot === "bottom" ? "vertical" : "horizontal"}
+        label={label}
+        value={flip * size}
+        min={Math.min(flip * min, flip * max)}
+        max={Math.max(flip * min, flip * max)}
+        onChange={(value) => setPanel(slot, { size: Math.round(flip * value) })}
+        onReset={() => setPanel(slot, { size: initial })}
+      />
+    </div>
   );
 }
 
@@ -150,8 +158,7 @@ export function Studio() {
             <div className="canvas-top">
               <ComponentPath />
               <AwayNotice />
-              <NetworkNotice />
-              <AroundNotice />
+              <FirstNotices />
               <ClosedNotice />
               <StuckNotice />
               <ProblemNotice />

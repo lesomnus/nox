@@ -72,7 +72,9 @@ export function useClassRules(
       return [
         {
           rule: { document: files[i]!.document, className: name, declared },
-          locked: !!rule.locked || fields.some((f) => f.locked),
+          // The handles do not reach what counts at some widths only.
+          locked:
+            !!rule.locked || rule.depth > 0 || fields.some((f) => f.locked),
         },
       ];
     }),

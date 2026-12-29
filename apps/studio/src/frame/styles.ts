@@ -82,6 +82,21 @@ function sizeStyles(node: HTMLElement, axis: string, value: Value): Styles {
   return own;
 }
 
+const alone = new Set(
+  "width height columns rows span rowSpan border x y".split(" "),
+);
+/** Whether `stylesOf` can show a value, so that nothing has to render for it. */
+export const hasStyle = (
+  component: string,
+  { name }: Pick<Property, "name">,
+  value: Value,
+) =>
+  alone.has(name) ||
+  (name === "wrap" && typeof value === "boolean") ||
+  (component === "Icon" && name === "size") ||
+  (typeof value !== "boolean" &&
+    !!(special[component]?.[name] ?? properties[name]));
+
 /** The CSS that shows a property on an element of the screen. */
 function styles(
   node: HTMLElement,

@@ -1,4 +1,5 @@
 import ts from "typescript";
+import { quoteFor } from "./quotes";
 import { stepOf, unitOf, type Change, type Range } from "./layout";
 import { wide } from "./wide";
 
@@ -205,12 +206,6 @@ function parenthesized(
   };
 }
 
-const count = (text: string, quote: string) => text.split(quote).length - 1;
-/** The quotes that Prettier picks: the usual ones, unless the others need fewer escapes. */
-export const quoteFor = (text: string, usual: string) => {
-  const other = usual === '"' ? "'" : '"';
-  return count(text, usual) > count(text, other) ? other : usual;
-};
 function requote(literal: string, usual: string) {
   const raw = literal.slice(1, -1);
   const quote = quoteFor(raw, usual);

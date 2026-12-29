@@ -19,7 +19,7 @@ import {
 } from "../state/nesting";
 import { insertShown } from "../state/overlays";
 import { meansColumn, partHome } from "../state/table";
-import { ranked, restItems, type Item } from "./components";
+import { addsNox, ranked, restItems, type Item } from "./components";
 import { Finder } from "./finder";
 
 /** Add a component next to the selection, or at a place chosen on the canvas. */
@@ -55,8 +55,8 @@ export function QuickInsert() {
       placeholder="Row, text, button…"
       empty="No match here."
       onClose={() => setState({ dialog: undefined, insertAt: undefined })}
-      find={(query) =>
-        [
+      find={(query) => {
+        const found = [
           ...ranked(query),
           // Next to what is called the same.
           ...restItems(query).map((item) => ({ item, rank: 0 })),
@@ -97,24 +97,30 @@ export function QuickInsert() {
           .map(({ item, home, fits }) => {
             const { name, label, component, description } = item;
             const elsewhere = home && home !== target;
+            const place =
+              home && !at?.slot && meansColumn(layers, home, name)
+                ? "adds a column"
+                : elsewhere && `into ${nameOfLayer(home)}`;
+            const news = [place, addsNox(item)].filter(Boolean).join(", ");
             return {
               key: name,
               label,
               icon: <Glyph name={name} />,
               detail:
-                home && !at?.slot && meansColumn(layers, home, name)
-                  ? "adds a column"
-                  : elsewhere
-                    ? `into ${nameOfLayer(home)}`
-                    : (description ?? (label === component ? "" : component)),
+                news || (description ?? (label === component ? "" : component)),
               ...(!fits && { problem: item.problem ?? why(item) }),
               run: () =>
                 at
                   ? insertShown(at.parent, name, at.index, at.slot)
                   : insertAtSelection(name),
             };
-          })
-      }
+          });
+        // Enter takes the first one, so that has to be one that can go in. What the query names
+        // stays right below it and says why it cannot.
+        const first = found.findIndex(({ problem }) => !problem);
+        if (first > 0) found.unshift(...found.splice(first, 1));
+        return found;
+      }}
     />
   );
   function why({ name, component }: Item) {

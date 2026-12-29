@@ -10,7 +10,7 @@ use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
 
 use crate::disk::sync_directory;
-use crate::engine_api::{Engine, Model, guarded};
+use crate::engine_api::{Engine, Model, Shown, guarded};
 use crate::error::{Code, Failure, Outcome};
 use crate::history::FileChange;
 use crate::journal::{Entry, Record, Recovered, Recovery, staged_name};
@@ -61,19 +61,28 @@ const MODEL_LIMIT: usize = 8;
 
 /// The latest models, by revision and file.
 #[derive(Default)]
-pub struct Models(RefCell<VecDeque<(String, String, Arc<Model>)>>);
+pub struct Models(RefCell<VecDeque<Known>>);
+
+struct Known {
+    revision: String,
+    file: String,
+    model: Arc<Model>,
+    /// The code with the marks of the editor, if an edit gave it.
+    preview: Option<Arc<str>>,
+}
 
 impl Models {
-    fn find(&self, revision: &str, file: &str) -> Option<Arc<Model>> {
+    fn find<T>(&self, revision: &str, file: &str, get: impl Fn(&Known) -> T) -> Option<T> {
         let models = self.0.borrow();
         let mut known = models.iter();
-        let (_, _, model) = known.find(|(r, f, _)| r == revision && f == file)?;
-        Some(model.clone())
+        let found = known.find(|k| k.revision == revision && k.file == file)?;
+        Some(get(found))
     }
 
-    fn keep(&self, revision: String, file: &str, model: &Arc<Model>) {
+    fn keep(&self, known: Known) {
         let mut models = self.0.borrow_mut();
-        models.push_front((revision, file.to_owned(), model.clone()));
+        models.retain(|k| k.revision != known.revision || k.file != known.file);
+        models.push_front(known);
         models.truncate(MODEL_LIMIT);
     }
 }
@@ -259,41 +268,92 @@ impl Core {
         self.sync(id)?;
         let document = self.document(id)?;
         let mut view = document.view();
-        view["model"] = self.model(&document.source, &document.relative)?;
+        view["model"] = self.model_now(&document.source, &document.relative)?;
         Ok(json!({ "document": view }))
     }
 
     /// The model of any version. The latest ones are kept, because several requests ask for each.
     pub(crate) fn inspect(&self, source: &str, file: &str) -> Outcome<Arc<Model>> {
         let revision = revision(source);
-        if let Some(known) = self.models.find(&revision, file) {
+        if let Some(known) = self.models.find(&revision, file, |k| k.model.clone()) {
             return Ok(known);
         }
         let model = Arc::new(guarded(|| self.engine.inspect(source, file))?);
-        self.models.keep(revision, file, &model);
+        self.models.keep(Known {
+            revision,
+            file: file.to_owned(),
+            model: model.clone(),
+            preview: None,
+        });
         Ok(model)
     }
 
-    /// The engine for a document of a draft, whose other files can have components with properties
-    /// that the types of the app do not tell yet. Those are read from the disk.
-    pub(crate) fn beside<'s>(
-        &self,
-        document: &str,
-        changed: impl IntoIterator<Item = (&'s str, &'s str)>,
-    ) -> Outcome<Option<Arc<dyn Engine>>> {
-        let mut files = Vec::new();
-        for (id, source) in changed {
-            if id != document {
-                files.push((self.document(id)?.relative.as_str(), source));
-            }
-        }
-        if files.is_empty() {
-            return Ok(None);
-        }
-        guarded(|| self.engine.beside(&files))
+    /// Takes over what an edit found out about its result.
+    pub(crate) fn know(&self, source: &str, file: &str, shown: Shown) {
+        self.models.keep(Known {
+            revision: revision(source),
+            file: file.to_owned(),
+            model: Arc::new(shown.model),
+            preview: Some(shown.preview.into()),
+        });
     }
 
-    /// The model of a document of a draft. It is not kept, because it depends on other files.
+    /// A version as the development server should run it.
+    pub(crate) fn marked(&self, source: &str, file: &str) -> Outcome<Arc<str>> {
+        let known = (self.models).find(&revision(source), file, |k| k.preview.clone());
+        match known.flatten() {
+            Some(code) => Ok(code),
+            None => Ok(guarded(|| self.engine.preview(source, file))?.into()),
+        }
+    }
+
+    /// The file that a module of the app is, such as `/src/card`: its path and its source, which
+    /// `own` can have by the ID of the document.
+    pub(crate) fn file_of(
+        &self,
+        module: &str,
+        own: &dyn Fn(&str) -> Option<String>,
+    ) -> Option<(String, String)> {
+        let module = module.trim_start_matches('/');
+        let names = ["", "/index"].into_iter().flat_map(|index| {
+            let ends = ["tsx", "ts", "jsx", "js"].into_iter();
+            ends.map(move |end| format!("{module}{index}.{end}"))
+        });
+        for path in names {
+            let id = document_id(&path);
+            if let Some(source) = own(&id) {
+                return Some((path, source));
+            }
+            let file = self.workspace.root().join(&path);
+            let is_small = |m: std::fs::Metadata| m.is_file() && m.len() <= SOURCE_LIMIT as u64;
+            if file.metadata().is_ok_and(is_small) {
+                return Some((path, std::fs::read_to_string(file).ok()?));
+            }
+        }
+        None
+    }
+
+    /// The engine for a version of a file that uses components of others, which can take more or less
+    /// than the types of the app tell. Those are read some time after a change. `changed` is what a
+    /// draft has of the other files.
+    pub(crate) fn beside<'s>(
+        &self,
+        (source, file): (&str, &str),
+        changed: impl IntoIterator<Item = (&'s str, &'s str)>,
+    ) -> Outcome<Option<Arc<dyn Engine>>> {
+        let changed: BTreeMap<_, _> = changed.into_iter().collect();
+        let own = |id: &str| {
+            let draft = changed.get(id).copied();
+            let known =
+                || Some(self.documents.get(id)?).filter(|d| d.presence == Presence::Present);
+            Some(draft.or_else(|| Some(known()?.source.as_str()))?.to_owned())
+        };
+        let load = |module: &str| self.file_of(module, &own);
+        guarded(|| self.engine.beside(source, file, &load))
+    }
+
+    /// The model of a version with the engine of `beside`. It is not kept, because it depends on
+    /// other files.
     pub(crate) fn model_beside(
         &self,
         engine: Option<&Arc<dyn Engine>>,
@@ -304,6 +364,12 @@ impl Core {
             Some(engine) => in_json(&guarded(|| engine.inspect(source, file))?),
             None => self.model(source, file),
         }
+    }
+
+    /// The model of a version next to what the other files have now.
+    pub(crate) fn model_now(&self, source: &str, file: &str) -> Outcome<Value> {
+        let beside = self.beside((source, file), [])?;
+        self.model_beside(beside.as_ref(), source, file)
     }
 
     pub(crate) fn model(&self, source: &str, file: &str) -> Outcome<Value> {
@@ -353,15 +419,15 @@ impl Core {
     }
 
     /// Whether a file that is empty now probably gets its content in a moment. Emptying and writing
-    /// it are two steps for many programs, and in between no draft would fit.
+    /// it are two steps for many programs. In between no draft would fit, and a preview would lose
+    /// what somebody did in it.
     fn being_written(&mut self, id: &str) -> bool {
         let now = self.clock.now();
         let grace = self.settings.missing_grace;
-        let waits = self.tasks.submitted_on(id);
         let Some(document) = self.documents.get_mut(id) else {
             return false;
         };
-        if !waits || document.source.is_empty() {
+        if document.source.is_empty() {
             return false;
         }
         match document.presence {
@@ -419,13 +485,22 @@ impl Core {
             return;
         };
         let previous = std::mem::replace(&mut document.revision, revision(&source));
-        document.source = source;
+        let before = std::mem::replace(&mut document.source, source);
         let data = json!({
             "document": document.view(),
             "previousRevision": previous,
             "origin": origin,
         });
         self.emit("document.changed", data);
+        let Some(document) = self.documents.get(id) else {
+            return;
+        };
+        let shape = |source: &str| self.engine.shape(source, &document.relative);
+        // One that cannot be told is told by the types of the app.
+        let other = guarded(|| shape(&before) != shape(&document.source));
+        if other.unwrap_or_default() {
+            self.emit("components.changed", json!({ "document": id }));
+        }
     }
 
     /// Refuses a file that somebody made read-only. Replacing it would work, because that is up to
@@ -663,7 +738,7 @@ pub(crate) fn check_size(length: usize) -> Outcome<()> {
     Ok(())
 }
 
-fn in_json(model: &Model) -> Outcome<Value> {
+pub(crate) fn in_json(model: &Model) -> Outcome<Value> {
     serde_json::to_value(model)
         .map_err(|_| Failure::new(Code::EngineFailed, "The engine returned an invalid model."))
 }

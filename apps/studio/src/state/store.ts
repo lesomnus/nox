@@ -214,6 +214,8 @@ export type StudioState = Focus & {
   viewReady: boolean;
   /** The width of the frame that is being edited. */
   frameWidth: number;
+  /** The width that shows the rules of a query, and the one from before somebody asked for it. */
+  visit?: { query: string; width: number; back: number };
   /** The widths of all frames. Each shows the same screen. */
   frames: readonly number[];
   /** Which frame is being edited. */
@@ -310,6 +312,8 @@ export type StudioState = Focus & {
   heldLong: boolean;
   /** Everything that waits for the file, in the order that it was done. */
   waits: readonly Wait[];
+  /** What an insert waits for. See `known.ts`. */
+  settling?: string;
   /** Where the app wanted to go. The canvas stays. */
   away?: { url: string; newTab: boolean };
   /** What the network policy kept the screen from. See `blocked.ts`. */

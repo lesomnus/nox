@@ -4,14 +4,21 @@ import { parseAst } from "vite";
 export type Node = { type: string; [key: string]: any };
 const isNode = (value: unknown): value is Node =>
   typeof (value as Node | null)?.type === "string";
-export function* partsOf(node: Node): Generator<Node> {
-  for (const value of Object.values(node))
-    if (Array.isArray(value)) yield* value.filter(isNode);
-    else if (isNode(value)) yield value;
+export function partsOf(node: Node): Node[] {
+  const parts: Node[] = [];
+  for (const key in node) {
+    const value: unknown = node[key];
+    if (Array.isArray(value)) parts.push(...value.filter(isNode));
+    else if (isNode(value)) parts.push(value);
+  }
+  return parts;
 }
-function* inside(node: Node): Generator<Node> {
-  yield node;
-  for (const part of partsOf(node)) yield* inside(part);
+/** A node and everything in it. */
+function inside(node: Node): Node[] {
+  const all = [node];
+  // It grows on the way. A screen has tens of thousands, one deep in the other.
+  for (const next of all) all.push(...partsOf(next));
+  return all;
 }
 
 /** The names that a pattern declares. */
@@ -203,7 +210,7 @@ export function leavesTraces(code: string): boolean {
       case "SpreadElement":
       case "TemplateElement":
       case "TemplateLiteral":
-        return [...partsOf(node)].every(isPlain);
+        return partsOf(node).every(isPlain);
       default:
         return false;
     }
@@ -239,9 +246,10 @@ export function leavesTraces(code: string): boolean {
   };
   if (!statements.every(isDeclaration)) return true;
 
+  const all = new Map(statements.map((s) => [s, inside(s)]));
   /** Every name that is declared anywhere, so that the others are those of the browser. */
   const known = new Set(own);
-  for (const node of body.flatMap((n) => [...inside(n)])) {
+  for (const node of [...all.values()].flat()) {
     if (node.type === "VariableDeclarator")
       for (const name of namesIn(node.id)) known.add(name);
     if (/Function/.test(node.type)) {
@@ -286,7 +294,7 @@ export function leavesTraces(code: string): boolean {
     }
   };
   return statements.some((statement) => {
-    const parts = [...inside(statement)];
+    const parts = all.get(statement)!;
     // `Card.displayName = …` beside the functions was looked at above.
     const top =
       statement.type === "ExpressionStatement" ? statement.expression : null;

@@ -1250,6 +1250,46 @@ export function ProfileCard({ wide }: { wide: boolean }) {
     expect(read.source).toContain(".card");
   });
 
+  it("changes a rule inside a media query", async () => {
+    const path = "card.module.css";
+    const css = `.card {
+  padding: 8px;
+}
+@media (min-width: 768px) {
+  .card {
+    padding: 32px;
+  }
+  .card:hover {
+    padding: 33px;
+  }
+}
+`;
+    const human = await start({ [path]: css });
+    const { use } = await agent();
+    const { task } = await delegate(human);
+    const targets = [{ path }];
+    const asked = use("studio_request_scope", { reason: "A rule.", targets });
+    const open = () => human.state!.tasks.find((t) => t.id === task.id)!;
+    await vi.waitFor(() => expect(open().expansion).toBeTruthy());
+    await approveScope(human, open());
+    await asked;
+    const { revision, layers } = await use("studio_read", {
+      path,
+      include: ["layers"],
+    });
+    const condition = "@media (min-width: 768px)";
+    expect(layers[0].condition).toBeUndefined();
+    expect(layers[2]).toMatchObject({ name: ".card", condition });
+    expect(layers[3].locked).toBe("Not a single class");
+    const set = { type: "set", id: "r2", name: "padding", value: 40 };
+    const edited = await use("studio_edit", {
+      ...{ path, revision, commands: [set] },
+    });
+    expect(edited.error).toBeUndefined();
+    const { source } = await use("studio_read", { path, include: ["source"] });
+    expect(source).toBe(css.replace("32px", "40px"));
+  });
+
   it("starts in the component that the task is about", async () => {
     const source = `import { Stack, Text } from "@lesomnus/nox";
 function Card() {

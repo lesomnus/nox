@@ -1,4 +1,5 @@
 import { relative, resolve } from "node:path";
+import { isDeepStrictEqual } from "node:util";
 import {
   normalizePath,
   type EnvironmentModuleNode,
@@ -9,9 +10,10 @@ import type { StudioClient } from "../src/client/client";
 import type { Diagnostic, Result } from "../src/client/protocol";
 import { isActive, working } from "../src/client/state";
 import { isSheet } from "../src/source/sheet-names";
-import { VERSION_EVENT } from "../src/client/fresh";
+import { LAYERS_EVENT, VERSION_EVENT } from "../src/client/fresh";
 import type { SentVersion } from "../src/client/version";
 import { compile } from "./compile";
+import { trace } from "./trace";
 import { newWords } from "./class-words";
 import type { DraftClasses } from "./draft-classes";
 import { filesOf, MARKED, SAVED } from "./screen-module";
@@ -47,6 +49,8 @@ export class WorkingFiles {
   private screens = new Map<string, string>();
   /** Versions of the screens that browsers got, by path and revision. */
   private versions = new Map<string, SentVersion>();
+  /** Screens whose layers are others in the same version. */
+  private turned = new Set<string>();
   private running: Promise<void> | undefined;
   private again = false;
   private stop: () => void;
@@ -68,6 +72,11 @@ export class WorkingFiles {
             .call("document.open", { path })
             .then(() => this.update())
             .catch(() => {});
+      // The layers of the other screens can take more or less now, in the same version.
+      if (message.type === "event" && message.event === "components.changed")
+        for (const [document, path] of this.screens)
+          if (document !== message.data.document)
+            this.tried.delete(this.screenIdOf(path));
       void this.update();
     });
   }
@@ -144,10 +153,9 @@ export class WorkingFiles {
   async open(path: string) {
     const { document, seq } = await this.client.call("document.open", { path });
     this.screens.set(document.id, document.path);
-    if (!this.files.has(this.screenIdOf(document.path))) {
-      await this.client.reached(seq);
-      await this.update();
-    }
+    // It can be there with the layers from before another file changed.
+    await this.client.reached(seq);
+    await this.update();
     return document.path;
   }
 
@@ -170,10 +178,14 @@ export class WorkingFiles {
   private publish({ shown }: Version) {
     if (!shown) return;
     const key = keyOf(shown.model.file, shown.model.revision);
+    const before = this.versions.get(key);
+    if (before && !isDeepStrictEqual(before.model.layers, shown.model.layers))
+      this.turned.add(shown.model.file);
     this.versions.delete(key);
     this.versions.set(key, shown);
     if (this.versions.size > VERSION_LIMIT)
       this.versions.delete(this.versions.keys().next().value!);
+    trace("dev", `screen: ${key} is sent, ${shown.model.layers.length} layers`);
     // Studio has it before a frame can show the version.
     this.vite.ws.send({ type: "custom", event: VERSION_EVENT, data: shown });
   }
@@ -304,6 +316,9 @@ export class WorkingFiles {
       }
     }
     if (changed.length) this.send(changed);
+    for (const path of this.turned)
+      this.vite.ws.send({ type: "custom", event: LAYERS_EVENT, data: path });
+    this.turned.clear();
   }
 
   /** Takes over a new version if it is good. Returns whether browsers need it. */
@@ -347,6 +362,10 @@ export class WorkingFiles {
       // Browsers already have a version that came back.
       return !same;
     }
+    trace(
+      "dev",
+      `screen: ${path} ${next.revision.slice(0, 8)} fails: ${problems[0].message}`,
+    );
     this.failing.add(id);
     if (!screen || (before && !before.empty)) return false;
     // There is no version that worked, so whoever edits the file goes on with it as it is.

@@ -1,5 +1,5 @@
 /** What Studio reads of React's own tree, which is all that knows which component drew an element. */
-type Fiber = {
+export type Fiber = {
   type: unknown;
   stateNode: unknown;
   memoizedProps: Record<string, unknown> | null;
@@ -21,6 +21,24 @@ function treeOf(container: Element): Fiber | undefined {
   return root
     ? (root.stateNode as { current?: Fiber } | null)?.current
     : undefined;
+}
+
+/** The outermost of what React shows for layers, by layer. A list has the same one several times. */
+export function fibersOf(container: Element, ids: ReadonlySet<string>) {
+  const found = new Map<string, Fiber[]>();
+  const visit = (first: Fiber | null, inside?: string) => {
+    for (let fiber = first; fiber; fiber = fiber.sibling) {
+      const { memoizedProps: props } = fiber;
+      const id = props?.["data-nox-instance"] ?? props?.["data-nox-node"];
+      const own = typeof id === "string" && ids.has(id) ? id : undefined;
+      // A component of Nox passes its mark on to what it renders.
+      if (own && own !== inside)
+        found.set(own, [...(found.get(own) ?? []), fiber]);
+      visit(fiber.child, own ?? inside);
+    }
+  };
+  visit(treeOf(container)?.child ?? null);
+  return found;
 }
 
 /** What the app passes to one of the uses of a component, without the mark of Studio. */

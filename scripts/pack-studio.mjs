@@ -36,19 +36,25 @@ export async function stageStudio(directory) {
       filter: (from) => !LEFT_OUT.test(from.replaceAll("\\", "/")),
     });
   await rm(join(directory, "apps/studio/package/package.json"));
-  // The browser loads this instead of a module for each file of `apps/studio/src`.
-  execFileSync(
-    process.execPath,
-    [
-      join(root, "apps/studio/vite/build-part.mjs"),
-      "page",
-      join(directory, "apps/studio/page"),
-    ],
-    {
-      env: { ...process.env, NODE_ENV: "production" },
-      stdio: ["ignore", "ignore", "inherit"],
-    },
-  );
+  const build = (part, name = part) => {
+    const to = join(directory, "apps/studio", name);
+    execFileSync(
+      process.execPath,
+      [join(root, "apps/studio/vite/build-part.mjs"), part, to],
+      {
+        env: { ...process.env, NODE_ENV: "production" },
+        stdio: ["ignore", "ignore", "inherit"],
+      },
+    );
+    return to;
+  };
+  // The browser loads these instead of a module for each file of `apps/studio/src`.
+  build("page");
+  build("frame");
+  // Beside its sources, because it finds other files from there.
+  const built = build("server", "built");
+  await cp(built, join(directory, "apps/studio/vite"), { recursive: true });
+  await rm(built, { recursive: true });
   await cp(
     join(root, "apps/studio/package/README.md"),
     join(directory, "README.md"),

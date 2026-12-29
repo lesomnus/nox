@@ -3,7 +3,8 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { expect, it } from "vitest";
 import type { TaskWithDrafts } from "../client";
 import type { TypeCheck } from "../client/protocol";
-import { SaveButton, TypeErrors } from "./type-errors";
+import { appInfo, setApp } from "../state/app";
+import { SaveButton, TypeErrors, withoutSettings } from "./type-errors";
 
 const shown = (state: TypeCheck["state"], count = 0) => {
   const errors = [{ document: "d", line: 1, message: "No." }].slice(0, count);
@@ -34,4 +35,27 @@ it("offers a plain Save only if the draft was checked, or nothing can check it",
   expect(shown("failed")).toBe(
     "The types could not be checked. Save unchecked",
   );
+});
+
+it("says what an app without settings for the compiler gets", () => {
+  const said = (state: TypeCheck["state"], ...paths: string[]) => {
+    const types = { state, count: 0, errors: [] };
+    return withoutSettings({ types } as unknown as TaskWithDrafts, paths);
+  };
+  const before = appInfo();
+  expect(said("done", "a.tsx")).toBeUndefined();
+  setApp({ ...before, withoutConfig: true });
+  try {
+    const unchecked = "Types are not checked: this app has no tsconfig.json.";
+    expect(said("unknown", "a.tsx")).toBe(unchecked);
+    expect(said("done", "a.jsx")).toBe(unchecked);
+    expect(said("done", "a.jsx", "b.tsx")).toBe(
+      "Types are checked without strict rules: this app has no tsconfig.json.",
+    );
+    // There is something else to say, or nothing to check.
+    expect(said("checking", "a.tsx")).toBeUndefined();
+    expect(said("done", "a.module.css")).toBeUndefined();
+  } finally {
+    setApp(before);
+  }
 });

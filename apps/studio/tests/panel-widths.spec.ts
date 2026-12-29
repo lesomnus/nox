@@ -99,3 +99,53 @@ test("Studio follows the system until somebody chooses a theme", async ({
   await expect(html).toHaveAttribute("data-ui-theme", "light");
   await other.page.context().close();
 });
+
+test("every handle tells how large its panel is", async ({ studio, page }) => {
+  await page.getByRole("button", { name: "Code", exact: true }).click();
+  await studio.selectLayer(0);
+  for (const [name, key] of [
+    ["left", "ArrowRight"],
+    ["right", "ArrowLeft"],
+    ["bottom", "ArrowUp"],
+  ]) {
+    const handle = page.getByRole("separator", {
+      name: `Resize ${name} panel`,
+    });
+    const values = () =>
+      handle.evaluate((e) =>
+        ["min", "now", "max"].map((n) =>
+          Number(e.getAttribute(`aria-value${n}`)),
+        ),
+      );
+    const [min, now, max] = await values();
+    expect(min).toBeGreaterThan(0);
+    expect(now).toBeGreaterThanOrEqual(min);
+    expect(max).toBeGreaterThanOrEqual(now);
+    // Away from the panel makes it larger.
+    await handle.press(key);
+    await expect.poll(async () => (await values())[1]).toBe(now + 16);
+  }
+});
+
+test("the tabs keep clear of the button next to them at 200%", async ({
+  studio,
+  page,
+}) => {
+  await studio.resize(720, 450);
+  const header = page
+    .getByRole("region", { name: "Layers and components" })
+    .locator("header")
+    .first();
+  const tab = header.getByRole("tab", { name: "Components" });
+  const [text, button] = await Promise.all([
+    tab.evaluate((node) => {
+      const range = document.createRange();
+      range.selectNodeContents(node);
+      return range.getBoundingClientRect().right;
+    }),
+    header
+      .getByRole("button", { name: "Hide left panel" })
+      .evaluate((node) => node.getBoundingClientRect().left),
+  ]);
+  expect(button - text).toBeGreaterThanOrEqual(4);
+});

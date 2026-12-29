@@ -14,6 +14,7 @@ import { dom, useMeasured } from "../canvas/dom";
 import { inspectSheet } from "../source/sheet";
 import { classesIn, isModule, sheetImports } from "../source/sheet-names";
 import { appProject } from "./app";
+import { queryOf, queryWords, ruleFor } from "./queries";
 import {
   deniedOffline,
   getSession,
@@ -141,6 +142,18 @@ export function useSheetFiles(documents: readonly string[]) {
     documents.map((d) => fileOf(d)?.revision).join(" "),
   );
   return documents.map(fileOf);
+}
+const fileAt = (path: string) => {
+  const documents = Object.values(getSession().client.state?.documents ?? {});
+  const document = documents.find((d) => d.path === path);
+  return document && fileOf(document.id);
+};
+/** Those of these paths that something has opened already. */
+export function useOpenedFiles(paths: readonly string[]) {
+  useSyncExternalStore(listen, () =>
+    paths.map((path) => fileAt(path)?.revision).join(" "),
+  );
+  return paths.flatMap((path) => fileAt(path) ?? []);
 }
 /** The latest content of a style sheet that is open on the edit server. */
 export const useSheetFile = (document: string | undefined) =>
@@ -341,22 +354,26 @@ export function rulesOf(file: SheetFile, name: string) {
   });
 }
 
+/** The same by the media query around them, first those that are in none. */
+export function rulesByQuery(file: SheetFile, name: string) {
+  const found = new Map<string | undefined, WireLayer[]>([[undefined, []]]);
+  for (const rule of rulesOf(file, name)) {
+    const query = queryOf(file.rules, rule);
+    found.set(query, [...(found.get(query) ?? []), rule]);
+  }
+  return [...found].map(([query, rules]) => ({ query, rules }));
+}
+
 /**
  * What the classes of an element say, from the style sheets that are open on the edit server. Only
  * rules that every element with the class has, and not those for a state or a width.
  */
 export function declaredBy(layer: Layer, source: string, screen: string) {
-  const { state } = getSession().client;
-  const documents = Object.values(state?.documents ?? {});
-  return classesOfTag(layer.opening, source, screen).flatMap(
-    ({ path, name }) => {
-      const document = documents.find((d) => d.path === path);
-      const file = document && fileOf(document.id);
-      return (file?.rules ?? [])
-        .filter((rule) => !rule.locked && rule.name === `.${name}`)
-        .flatMap((rule) => rule.fields)
-        .map((f) => ({ name: f.name, value: String(f.value) }));
-    },
+  return classesOfTag(layer.opening, source, screen).flatMap(({ path, name }) =>
+    (ruleFor(fileAt(path)?.rules ?? [], name)?.fields ?? []).map((f) => ({
+      name: f.name,
+      value: String(f.value),
+    })),
   );
 }
 
@@ -413,7 +430,8 @@ let edited: Promise<unknown> = Promise.resolve();
 /**
  * Sets declarations of a class, or removes those without a value. `was` is what they said when
  * somebody began to change them. If another window changed one since, nothing is saved, as with a
- * property.
+ * property. `query` names the media query that the rule is in, without one it is that for every
+ * width.
  */
 export function setDeclarations(
   ...change: Parameters<typeof changeRule>
@@ -428,14 +446,16 @@ async function changeRule(
   className: string,
   values: Readonly<Record<string, Value | undefined>>,
   was?: Readonly<Record<string, string | undefined>>,
+  query?: string,
 ) {
   // The rule can be another one once the server is back.
   if (deniedOffline()) return false;
   await whenSheetFree(document);
   const file = fileOf(document);
-  const rule = file?.rules.find((r) => !r.locked && r.name === `.${className}`);
-  if (!file || !rule) {
-    notify(`The rule of .${className} is gone or changed.`, "error");
+  const rule = file && ruleFor(file.rules, className, query);
+  const called = `.${className}${query ? ` ${queryWords(query)}` : ""}`;
+  if (!rule) {
+    notify(`The rule of ${called} is gone or changed.`, "error");
     return false;
   }
   const saidOf = (name: string) => {
@@ -452,8 +472,8 @@ async function changeRule(
     Object.entries(values).find(([, value]) => value !== undefined) ??
     Object.entries(values)[0];
   const removes = values[name] === undefined;
-  const summary = `${removes ? "Remove" : "Set"} ${name} ${removes ? "from" : "of"} .${className}`;
-  const sheet = `${document} .${className}`;
+  const summary = `${removes ? "Remove" : "Set"} ${name} ${removes ? "from" : "of"} ${called}`;
+  const sheet = `${document} ${called}`;
   if (was && Object.keys(was).some((name) => was[name] !== saidOf(name))) {
     getSession().refuseSheet(sheet, commands, summary);
     return false;

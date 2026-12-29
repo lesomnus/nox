@@ -3,6 +3,7 @@ import { Glyph } from "../icons";
 import { keepEdges, runsOf } from "../state/runs";
 import { attributeLine } from "../state/source";
 import { useStudio } from "../state/store";
+import { previewProps } from "../canvas/preview";
 import {
   enterField,
   keepsValue,
@@ -43,7 +44,14 @@ function TextArea({
       placeholder={"mixed" in field ? "Mixed" : undefined}
       data-idle={!typing}
       value={draft ?? (run ? value.trim() : value)}
-      onChange={(e) => start(e.target.value.replace(/\s*\n\s*/g, " "))}
+      onChange={(e) => {
+        const text = e.target.value.replace(/\s*\n\s*/g, " ");
+        start(text);
+        // The canvas shows it at once, and the file gets it at the end.
+        previewProps(layer.id, {
+          [field.name]: run ? keepEdges(value, text) : text,
+        });
+      }}
       onKeyDown={(e) => {
         if (e.nativeEvent.isComposing) return;
         if (e.key === "Escape") return leaveField(e, typing, cancel);

@@ -329,14 +329,32 @@ async fn watching_tells_own_saves_replacements_and_deletion_apart() {
     assert_eq!(kinds[1]["document"]["source"], "replaced");
 
     write(&server.path("card.tsx"), "in place");
-    loop {
-        // Truncating and writing are two steps, and both can be seen.
-        let changed = events.wait("document.changed").await;
-        assert_eq!(changed["origin"]["kind"], "external");
-        if changed["document"]["source"] == "in place" {
-            break;
-        }
-    }
+    // Truncating and writing are two steps, and only the second one is told.
+    let changed = events.wait("document.changed").await;
+    assert_eq!(changed["origin"]["kind"], "external");
+    assert_eq!(changed["document"]["source"], "in place");
+}
+
+#[tokio::test]
+async fn a_file_is_empty_only_if_it_stays_so() {
+    let server = Server::start(&[("card.tsx", "one")]).await;
+    let a = server.client("human").await;
+    let document = a.open("card.tsx").await;
+    let preview = json!({ "document": document.id });
+    write(&server.path("card.tsx"), "");
+    assert_eq!(
+        a.err("document.preview", preview.clone()).await,
+        "document_missing"
+    );
+    write(&server.path("card.tsx"), "two");
+    let shown = a.ok("document.preview", preview.clone()).await;
+    assert_eq!(shown["source"], "two");
+
+    write(&server.path("card.tsx"), "");
+    server.studio.refresh();
+    server.clock.advance(300);
+    server.studio.tick();
+    assert_eq!(a.ok("document.preview", preview).await["source"], "");
 }
 
 #[tokio::test]

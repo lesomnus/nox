@@ -46,7 +46,7 @@ pub use circle::Load;
 pub use code::{
     Allow, BatchError, ByteRange, ChangeKind, ChangeSummary, CodeAction, CodeCommand, CodeError,
     EditCommand, Edited, Extraction, ImportRef, Merge, Outline, RangeHandle, RangeKind, Scope,
-    Symbol, SymbolChange, SymbolKind, Target, Turn, edit_batch, edit_code, outline, ranges,
+    Shown, Symbol, SymbolChange, SymbolKind, Target, Turn, edit_batch, edit_code, outline, ranges,
     replace, summarize,
 };
 pub use css::Syntax;
@@ -74,24 +74,6 @@ pub struct Engine {
 impl Engine {
     pub fn new(catalog: Catalog) -> Self {
         Self { catalog }
-    }
-
-    /// The same engine for a file whose neighbours are `files`, which are not on disk yet. Their
-    /// components have properties that the types of the app do not know. Nothing if they export none.
-    pub fn with_drafts<'f>(
-        &self,
-        files: impl IntoIterator<Item = (&'f str, &'f str)>,
-    ) -> Option<Self> {
-        let files = files.into_iter().filter(|(file, _)| !sheet::is_sheet(file));
-        let drafts: Vec<_> = files
-            .flat_map(|(file, source)| self.document(source, file).drafted())
-            .collect();
-        if drafts.is_empty() {
-            return None;
-        }
-        let mut next = self.clone();
-        next.catalog.project.drafts = drafts;
-        Some(next)
     }
 
     fn document<'a>(&'a self, source: impl Into<Cow<'a, str>>, file: &str) -> Document<'a> {
@@ -142,7 +124,7 @@ impl Engine {
         // The same for anything that is imported, as other files have their own.
         let mut left: Vec<String> = Vec::new();
         for action in steps {
-            let (edited, after) = document.perform_with_next(&tracker.translate(action)?)?;
+            let (edited, after) = document.perform(&tracker.translate(action)?)?;
             let Some(after) = after else {
                 // Two equal siblings can still have changed places.
                 tracker.follow(document.remap(&edited, &document));

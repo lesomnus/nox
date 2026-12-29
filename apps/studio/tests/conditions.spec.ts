@@ -76,14 +76,15 @@ test("a value that wins over a rule can go below its width", async ({
   await where(page).click();
   await expect(page.getByRole("option")).toHaveText([
     "Only below 768px",
+    "Only from 768px up",
     "At every width",
   ]);
   await page.getByRole("option", { name: "Only below 768px" }).click();
-  // Two elements have the class.
+  // Two elements have the class, once those of the whole project are counted.
   await page
     .getByRole("dialog")
     .getByRole("button", { name: /^Change/ })
-    .click();
+    .click({ timeout: 60_000 });
   await expect
     .poll(() => readCss(studio))
     .toBe(css.replace("padding: 18px", "padding: 12px"));
@@ -119,7 +120,7 @@ test.describe("a rule of the layer itself", () => {
 
 export default function Page() {
   return (
-    <Stack below={{ width: 600, gap: "sm" }}>
+    <Stack below={{ width: 600, direction: "row", gap: "sm" }}>
       <Text>One</Text>
       <Text>Two</Text>
     </Stack>
@@ -136,7 +137,10 @@ export default function Page() {
     await studio.field("gap").first().fill("40");
     await studio.field("gap").first().press("Enter");
     const line = notes(page).filter({ hasText: "wins here" });
-    await expect(line).toHaveText(["Below 600px the rule with sm wins here"]);
+    await expect(line).toHaveText([
+      "Below 600px of its own width, the rule with row wins here",
+      "Below 600px of its own width, the rule with sm wins here",
+    ]);
     if (process.env.SHOTS)
       await page.screenshot({ path: `${process.env.SHOTS}/below.png` });
     const stack = studio.screen().getByText("One").locator("..");

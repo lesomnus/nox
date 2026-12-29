@@ -2,6 +2,7 @@
 // session and the files are out of its reach. See `protocol.ts`.
 import "./violations";
 import { loaded } from "../client/light-react";
+import "./hook";
 import "./endless";
 import { useLayoutEffect, useRef, useSyncExternalStore } from "react";
 import { flushSync } from "react-dom";
@@ -63,6 +64,7 @@ import {
 } from "./measure";
 import { holdMenus, keepOpen, openedNow } from "./opened";
 import { dressPage, themeForPage } from "./page-theme";
+import { forgetValues, showValues } from "./values";
 import { settle } from "./settle";
 import { refreshStyles, showStyles, someHidden } from "./sheets";
 import { Traces } from "./traces";
@@ -85,6 +87,7 @@ import {
 } from "./protocol";
 
 loaded();
+boot?.step("modules");
 
 /** Nothing in these messages is secret. */
 const post = (message: FromFrame) =>
@@ -224,13 +227,14 @@ function planFor(revision: string) {
   const plan = state?.plans.find((p) => p.revision === revision);
   return plan && { ...plan, commands: withoutShown(plan.commands) };
 }
-/** Draws on the version that is shown. Without a plan for it, one is on its way. */
-function redraw() {
+/** Draws on the version that is shown, which React may be `rendering`. Without a plan for it, one is on its way. */
+function redraw(rendering = false) {
   if (between || loading) return;
   const { revision } = screen.model;
   const plan = planFor(revision);
   if (plan) keepOpen([...plan.opened, ...shown]);
   clearLive();
+  showValues(container, plan?.commands ?? [], rendering);
   slot = draw(plan);
   outline(plan);
 }
@@ -417,8 +421,24 @@ function report() {
   const next = snapshot();
   if (last && sameSnapshot(last, next)) return;
   post({ type: "snapshot", snapshot: pack(next) });
+  boot?.step("report");
   check();
   if (openedNow().length) setTimeout(holdMenus, 300);
+}
+/** Measuring as many layers takes longer than a frame. */
+const LARGE = 100;
+/** What was drawn shows first, and its places are measured after that. */
+function reportSoon() {
+  let waits = true;
+  const once = () => {
+    if (!waits) return;
+    waits = false;
+    if (isLive()) touch();
+    else report();
+  };
+  // A frame begins before the browser draws. A hidden page has none.
+  requestAnimationFrame(() => setTimeout(once));
+  setTimeout(once, 100);
 }
 /** Measures in the next frame, or soon if the page is hidden and has no frames. */
 function touch() {
@@ -549,6 +569,7 @@ function receive(message: ToFrame) {
     case "state": {
       const before = state;
       ({ state } = message);
+      boot?.step("state");
       letGo();
       const { component } = state;
       const another = state.file !== file || component?.key !== alone?.key;
@@ -575,7 +596,7 @@ function receive(message: ToFrame) {
         followTheme();
       if (changed) return show({ ...screen });
       redraw();
-      return report();
+      return screen.model.layers.length < LARGE ? report() : reportSoon();
     }
     case "live":
       return follow(message.live);
@@ -661,6 +682,7 @@ function show(next: RunningScreen) {
 function leave() {
   clearLive();
   undraw();
+  forgetValues();
   between = true;
   rendered = false;
   const next = evaluatedModel();
@@ -680,7 +702,7 @@ function Frame() {
     if (!now) return;
     between = false;
     followTheme();
-    redraw();
+    redraw(true);
     report();
   }, [now]);
   if (!now) return null;
@@ -814,6 +836,7 @@ async function open(path: string) {
     // Nothing of the one before may stay, also if the new one does not get as far as rendering.
     clearLive();
     undraw();
+    forgetValues();
     keepOpen([]);
     blank = true;
     flushSync(render);

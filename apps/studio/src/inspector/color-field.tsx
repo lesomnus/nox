@@ -32,10 +32,12 @@ import { labelOf, spokenName, within } from "./sections";
 export function channelsOf(value: Value | undefined) {
   if (value === undefined) return undefined;
   const known = cssOf(value, "color");
-  const css =
-    dom.link?.mirror?.snapshot.tokens[known] ??
-    resolveCss("color", known)?.color ??
-    "";
+  const css = /^rgba?\([\d., ]+\)$/.test(known)
+    ? // As a browser says it. Asking for it would lay out the page again.
+      known
+    : (dom.link?.mirror?.snapshot.tokens[known] ??
+      resolveCss("color", known)?.color ??
+      "");
   const [r, g, b, a = 1] = (css.match(/[\d.]+/g) ?? []).map(Number);
   return css.startsWith("rgb") ? { r, g, b, a } : undefined;
 }

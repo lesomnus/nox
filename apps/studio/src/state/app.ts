@@ -14,6 +14,7 @@ const listeners = new Set<() => void>();
 let news = 0;
 /** Changes with what is known about the app. Layers that were asked for before can say less. */
 export const appNews = () => news;
+export const moreNews = () => void news++;
 export function setApp(next: AppInfo) {
   info = next;
   news++;

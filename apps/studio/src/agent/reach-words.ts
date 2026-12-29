@@ -61,17 +61,17 @@ export function limitOf(c: Capability, network: FrameNetwork) {
   if (c.host)
     return reaches(network, c.host)
       ? undefined
-      : `The network policy of the screen blocks ${c.host}, with or without this.`;
+      : `Studio keeps the screen from reaching ${c.host}, with or without this.`;
   return network.mode === "listed" && network.hosts.length
-    ? `The network policy lets it reach only ${network.hosts.join(", ")}.`
-    : "The network policy lets it reach only this app’s own server.";
+    ? `Studio lets it reach only ${network.hosts.join(", ")}.`
+    : "Studio lets it reach only this app’s own server.";
 }
 
 /** What holds, whatever the list says. The list is made from the code, and the policy is not. */
 export function certaintyOf({ mode, hosts }: FrameNetwork) {
   const reading = "This list is a reading of the code, not a guarantee.";
   if (mode === "open")
-    return `${reading} To block the network, set frameNetwork in nox-studio.config.ts.`;
+    return `${reading} To keep it at home, choose “Only this app” under Network in the bottom bar.`;
   return mode === "listed" && hosts.length
     ? `${reading} The browser blocks every address but ${hosts.join(", ")} and this app’s own server.`
     : `${reading} The browser blocks every address but this app’s own server.`;

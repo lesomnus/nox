@@ -1,8 +1,9 @@
 import { useState } from "react";
 import { Button, ScrollArea } from "@lesomnus/nox";
 import { useLayoutIssues } from "../canvas/layout-problems";
-import { HostName } from "../canvas/network-notice";
-import { readHost } from "../client/host-name";
+import { aboutPlace, HostName } from "../canvas/network-notice";
+import { wordsOf } from "../client/blocked-kinds";
+import { placeIn } from "../client/config-problem";
 import { reveal } from "../canvas/view";
 import { Glyph } from "../icons";
 import { iconOf } from "../layers/row";
@@ -11,6 +12,7 @@ import { openSetup, sentenceFor, useAround } from "../state/around";
 import { dismissBlocked, useBlocked } from "../state/blocked";
 import { dismissHint, useHint } from "../state/hint";
 import { useIssues, useProblems } from "../state/issues";
+import { useConfigProblem } from "../state/notices";
 import {
   askAgain,
   askNetwork,
@@ -33,11 +35,6 @@ import { showCode } from "./reveal";
 const keyOf = ({ layer, line, message }: Issue) =>
   `${layer} ${line} ${message}`;
 
-const whatIs = (host: string) => {
-  const { about } = readHost(host);
-  return about ? ` It is ${about}.` : "";
-};
-
 /** What to finish before the screen is used, linked to the layers. */
 export function IssuesPanel() {
   const code = useIssues();
@@ -53,6 +50,7 @@ export function IssuesPanel() {
   const { kept } = useNetworkState();
   const hint = useHint();
   const around = useAround();
+  const mistake = useConfigProblem();
   /** One place, which only says what is wrong if no heading does. */
   function entry(issue: Issue, index = 0, all: readonly Issue[] = [issue]) {
     const { layer: id, line, message, fix, show } = issue;
@@ -112,6 +110,7 @@ export function IssuesPanel() {
     <ScrollArea scrollbarLabel="Scroll issues">
       {hint ||
       around ||
+      mistake ||
       issues.length + problems.length + notices.length + blocked.length ? (
         <ul className="issues">
           {notices.map((notice) => (
@@ -121,6 +120,16 @@ export function IssuesPanel() {
               <small>project</small>
             </li>
           ))}
+          {mistake && (
+            <li data-notice="">
+              <Glyph name="alert" size={14} />
+              <span>
+                {placeIn(mistake)}: {mistake.message} Studio goes on with the
+                last settings that worked.
+              </span>
+              <small>project</small>
+            </li>
+          )}
           {hint && (
             <li data-notice="">
               <Glyph name="alert" size={14} />
@@ -164,13 +173,17 @@ export function IssuesPanel() {
               </button>
             </li>
           ))}
-          {blocked.map(({ to, host }) => (
+          {blocked.map(({ to, host, kinds }) => (
             <li key={`blocked ${to}`} data-blocked="">
               <Glyph name="lock" size={14} />
               <span>
-                The screen tried to reach{" "}
+                This screen wants to load{" "}
+                {wordsOf({ host, kinds }) ?? "something"} from{" "}
                 {host ? <HostName host={host} explained={false} /> : to}, which
-                the frame policy blocks.{host && whatIs(host)}
+                is blocked.
+                {host &&
+                  aboutPlace({ host, kinds: [] }) &&
+                  ` It is ${aboutPlace({ host, kinds: [] })}.`}
               </span>
               <small>network</small>
               {host ? (
@@ -179,10 +192,10 @@ export function IssuesPanel() {
                     type="button"
                     variant="outline"
                     className="issue-fix"
-                    aria-label={`Allow this host: ${host}`}
+                    aria-label={`Allow ${host}`}
                     onClick={() => askNetwork({ allow: [host] })}
                   >
-                    Allow this host
+                    Allow
                   </Button>
                   {kept.includes(host) ? (
                     <Button

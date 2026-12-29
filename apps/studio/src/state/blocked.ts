@@ -6,11 +6,17 @@ import {
   reaches,
   type BlockedReport,
 } from "../client/network";
+import { kindOf, type BlockedKind } from "../client/blocked-kinds";
 import { appInfo } from "./app";
 import { getState, setState, useStudio } from "./store";
 
 /** What a screen tried to reach. `host` is there if letting that through would help. */
-export type Blocked = { to: string; host?: string };
+export type Blocked = {
+  to: string;
+  host?: string;
+  /** What it wanted from there. */
+  kinds: readonly BlockedKind[];
+};
 
 /** A screen that asks every second must not fill the panel, nor can one that wants to. */
 const LIMIT = 20;
@@ -29,16 +35,25 @@ export function addBlocked(url: unknown, directive?: unknown) {
   if (host && helps && reaches(network, host)) return;
   const { blocked } = getState();
   const known = blocked.find((b) => b.to === to);
-  if (!to || known?.host || (known && !(host && helps))) return;
-  if (!known && blocked.length >= LIMIT) return;
-  const entry: Blocked = { to, ...(host && helps && { host }) };
+  const kind = kindOf(String(url), String(directive));
+  const isNew = {
+    host: !!host && helps && !known?.host,
+    kind: !!kind && !known?.kinds.includes(kind),
+  };
+  if (!to || (known ? !isNew.host && !isNew.kind : blocked.length >= LIMIT))
+    return;
+  const entry: Blocked = {
+    to,
+    ...(isNew.host ? { host } : known?.host && { host: known.host }),
+    kinds: [...(known?.kinds ?? []), ...(kind && isNew.kind ? [kind] : [])],
+  };
   setState({
     blocked: known
       ? blocked.map((b) => (b === known ? entry : b))
       : [...blocked, entry],
   });
 }
-function placeOf(url: string): Blocked {
+function placeOf(url: string): Omit<Blocked, "kinds"> {
   try {
     const { host, protocol } = new URL(url);
     const to = (host || protocol).slice(0, 200);

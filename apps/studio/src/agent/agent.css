@@ -247,7 +247,7 @@
   margin: 0;
   font-size: 11px;
   line-height: 15px;
-  color: var(--ui-shade-136);
+  color: var(--ui-muted);
 }
 .request {
   justify-self: end;
@@ -802,10 +802,10 @@ p.card-hint.card-hint {
   color: var(--ui-muted);
 }
 .changes li[data-kind="added"] > span {
-  color: var(--studio-added);
+  color: var(--studio-added-text);
 }
 .changes li[data-kind="removed"] > span {
-  color: var(--studio-removed);
+  color: var(--studio-removed-text);
 }
 .changes-tools {
   display: flex;
@@ -886,7 +886,7 @@ p.card-hint.card-hint {
   width: 28px;
   padding-right: 8px;
   text-align: right;
-  color: var(--ui-shade-119);
+  color: var(--ui-muted);
   user-select: none;
 }
 .diff-table [data-kind="added"] {
@@ -1061,10 +1061,6 @@ p.card-hint.card-hint {
   color: var(--ui-shade-237);
   font: 13px/18px var(--ui-font-sans);
   field-sizing: content;
-}
-.composer textarea::placeholder,
-.imports input::placeholder {
-  color: var(--ui-shade-136);
 }
 .composer footer {
   display: flex;

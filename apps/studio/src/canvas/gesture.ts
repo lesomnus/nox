@@ -21,18 +21,33 @@ export const cancelGesture = () => stop?.();
 export function startGesture(start: Point, gesture: Gesture) {
   stop?.();
   const root = document.documentElement;
+  // A change at the root is one of every element, which holds up the first moves. Most drags stay
+  // on the canvas.
+  const { target } = start as Partial<PointerEvent>;
+  const canvas =
+    target instanceof Element && target.closest<HTMLElement>(".viewport");
+  let marked: HTMLElement | undefined;
+  const mark = (place?: HTMLElement) => {
+    if (marked) {
+      marked.style.cursor = "";
+      delete marked.dataset.studioDragging;
+    }
+    marked = place;
+    if (!place) return;
+    place.style.cursor = gesture.cursor ?? "";
+    place.dataset.studioDragging = "";
+  };
   const { threshold = 2 } = gesture;
   let moved = false;
-  const begin = () => {
-    moved = true;
-    root.style.cursor = gesture.cursor ?? "";
-    root.dataset.studioDragging = "";
-  };
   const move = (event: PointerEvent) => {
     const dx = event.clientX - start.clientX;
     const dy = event.clientY - start.clientY;
     if (!moved && Math.hypot(dx, dy) < threshold) return;
-    if (!moved) begin();
+    moved = true;
+    const left =
+      event.target instanceof Node && !marked?.contains(event.target);
+    if (!marked) mark(canvas || root);
+    else if (left && marked !== root) mark(root);
     gesture.move(event, dx, dy);
   };
   const end = (event: PointerEvent) => {
@@ -49,10 +64,17 @@ export function startGesture(start: Point, gesture: Gesture) {
     event.stopImmediatePropagation();
     cancel();
   };
+  /** Text on the way is not selected. */
+  const select = (event: Event) => {
+    const isField =
+      event.target instanceof Element &&
+      event.target.closest("input, textarea");
+    if (moved || !isField) event.preventDefault();
+  };
   const finish = () => {
     stop = undefined;
-    root.style.cursor = "";
-    delete root.dataset.studioDragging;
+    mark();
+    window.removeEventListener("selectstart", select, true);
     window.removeEventListener("pointermove", move);
     window.removeEventListener("pointerup", end);
     window.removeEventListener("pointercancel", cancel);
@@ -62,5 +84,6 @@ export function startGesture(start: Point, gesture: Gesture) {
   window.addEventListener("pointerup", end);
   window.addEventListener("pointercancel", cancel);
   window.addEventListener("keydown", key, true);
+  window.addEventListener("selectstart", select, true);
   stop = cancel;
 }

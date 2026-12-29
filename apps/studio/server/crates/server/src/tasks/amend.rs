@@ -235,7 +235,7 @@ impl Core {
         let commands: Vec<_> = params.edits.iter().map(|e| e.command.clone()).collect();
         let path = &self.document(&document)?.relative;
         let scope = allowed.scope(&document, design);
-        let beside = self.beside(&document, task.changed())?;
+        let beside = self.beside((&start.source, path), task.changed())?;
         let engine = beside.as_ref().unwrap_or(&self.engine);
         let mut edited =
             guarded(|| engine.edit(&start.source, path, &scope, &commands))?.map_err(|failed| {
@@ -256,6 +256,7 @@ impl Core {
         self.expect_no_circle(&document, versions, !design, &|id| {
             Some(task.drafts.get(id)?.source.as_str())
         })?;
+        let beside = self.beside((&edited.source, path), task.changed())?;
         let model = self.model_beside(beside.as_ref(), &edited.source, path)?;
         let changes = guarded(|| self.engine.summarize(&draft.base, &edited.source, path))?;
         let revision = crate::workspace::revision(&edited.source);

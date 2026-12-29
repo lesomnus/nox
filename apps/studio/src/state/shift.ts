@@ -1,7 +1,7 @@
 import type { Layer, NodeCommand } from "../../../../tooling/catalog";
 import { isContent } from "./runs";
 import { openModel } from "./shared";
-import { moveCommands, shiftCommands, textPlaces } from "./arrange";
+import { shiftCommands, stepCommands, textPlaces } from "./arrange";
 import {
   areLoose,
   beforeUndo,
@@ -71,14 +71,9 @@ function commandsFor(
   const parent = parentOf(layers, layer.id);
   const texts = parent ? textPlaces(layers, parent) : [];
   if (parent && texts.length && layer.index !== undefined) {
-    // A space of its own, as in `{" "}`, is no step.
-    const stops = [...texts, ...siblings.flatMap((l) => l.index ?? [])];
-    stops.sort((a, b) => a - b);
-    const to =
-      stops[stops.indexOf(layer.index) + by] ?? stops.at(by < 0 ? 0 : -1)!;
-    if (to === layer.index) sayEnd(layers, ids, by);
-    const index = to > layer.index ? to + 1 : to;
-    return moveCommands(layers, ids, { parent: parent.id, index });
+    const commands = stepCommands(layers, layer, by);
+    if (!commands.length) sayEnd(layers, ids, by);
+    return commands;
   }
   const group = siblings.filter(
     (l) => l.reorderGroup && l.reorderGroup === layer.reorderGroup,

@@ -494,6 +494,25 @@ export function utilityChanges(
   }
   return changes;
 }
+/** Another value in a class for some widths, such as `md:p-10` for `md:p-8`, if it says nothing else. */
+export function variantChange(
+  name: string,
+  prop: string,
+  value: Value,
+  theme: TailwindTheme,
+): ClassChange | undefined {
+  const { prefix = "" } = theme;
+  const [, variant, utility] =
+    /^((?:\[[^\]]*\]|[^[\]])*:)([^:]*(?:\[[^\]]*\])?)$/.exec(
+      name.startsWith(prefix) ? name.slice(prefix.length) : "",
+    ) ?? [];
+  if (!variant) return;
+  const { styles } = meaningOf(utility, theme) ?? {};
+  const wanted = utilityFor(prop, value, theme);
+  if (!wanted || !styles || Object.keys(styles).join() !== prop) return;
+  const add = prefix + variant + wanted.slice(prefix.length);
+  return { remove: [name], add: [add] };
+}
 /** The class list with other values. */
 export const writeUtilities = (
   classes: readonly string[],

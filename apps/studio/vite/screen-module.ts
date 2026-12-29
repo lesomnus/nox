@@ -230,6 +230,8 @@ export async function hasTraces(
     const source = Object.values(depsOptimizer?.metadata.optimized ?? {}).find(
       (d) => normalizePath(d.file) === file,
     )?.src;
+    // Every frame runs React, and only the screens need the part of it for development.
+    if (source && /\/node_modules\/react(-dom)?\//.test(source)) return false;
     if (own === undefined && isPure(source ?? file)) return false;
     try {
       const { mtimeMs, size } = await stat(file);

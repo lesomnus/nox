@@ -91,11 +91,20 @@ export function contentOf(
   const fields: WireProperty[] = [
     { kind: "text", name: "content", ...lock(range) },
   ];
+  // A space between elements is no place, but it counts for the names.
+  let spaces = 0;
   if (all.length > 1 && all.some(isWritten))
     all.forEach((piece, i) => {
       const name = `content.${i}`;
       if (isWritten(piece) && "value" in piece)
-        fields.push({ kind: "text", name, value: piece.value });
+        fields.push({
+          kind: "text",
+          name,
+          value: piece.value,
+          ...(spaces && { place: i - spaces }),
+        });
+      else if (piece.kind === "text" && !piece.node.getFullText().trim())
+        spaces++;
       else if (!("value" in piece))
         fields.push({
           kind: "text",

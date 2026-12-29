@@ -190,7 +190,9 @@ export function textNode(node: FrameNode, text: string) {
 /** The place of a text, which can be a part of what its element shows. */
 export function rectOfText(node: FrameNode, text: string): Rect {
   const at = node.texts.findIndex((own) => own.trim() === text.trim());
-  const spot = node.spots[at];
+  // One that is alone is edited in all of its element.
+  const alone = !node.children.length && node.texts.length === 1;
+  const spot = alone ? undefined : node.spots[at];
   return spot
     ? { ...spot, x: rectOf(node).x + spot.x - node.box.x }
     : rectOf(node);

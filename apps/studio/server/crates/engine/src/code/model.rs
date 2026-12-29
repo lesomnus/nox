@@ -4,7 +4,7 @@ use serde::de::Error;
 use serde::{Deserialize, Deserializer, Serialize};
 use serde_json::Value as Json;
 
-use crate::model::{Command, NodeRemap};
+use crate::model::{Command, Model, NodeRemap};
 
 /// Byte offsets into the UTF-8 source, not UTF-16 units as in JavaScript.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -354,12 +354,21 @@ pub struct RangeHandle {
     pub range: ByteRange,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Edited {
     pub source: String,
     /// Where the nodes of the original source went, as in [`crate::apply_batch`].
     pub nodes: Vec<NodeRemap>,
     pub summary: ChangeSummary,
+    /// What [`crate::inspect`] and [`crate::preview`] say about `source`, if the edit found it out.
+    #[serde(skip)]
+    pub shown: Option<Shown>,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct Shown {
+    pub model: Model,
+    pub preview: String,
 }
 
 /// What an edit did, read from the two versions of the file rather than from the commands.

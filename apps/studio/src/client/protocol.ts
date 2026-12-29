@@ -448,6 +448,8 @@ export type Events = {
   "preview.reported": Report;
   /** What can be edited is described anew. The model of the same revision can be another one. */
   "catalog.changed": Record<string, never>;
+  /** The components that a file exports take something else now, which other files can use. */
+  "components.changed": { document: string };
   "recovery.finished": { files: Recovery };
 };
 export type ServerEvent = {

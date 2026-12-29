@@ -1,6 +1,7 @@
 import type { Layer } from "../../../../tooling/catalog";
 import type { Conditional } from "../frame/protocol";
 import { nameIn, notesFor, readConditional } from "../state/conditional";
+import { frameWidths } from "../state/queries";
 import { classesOfTag } from "../state/sheets";
 import { getState } from "../state/store";
 import { until, withSpare } from "./capture";
@@ -45,6 +46,28 @@ export function conditionalNotes(
   return notesFor(rules, layer, [name], (rule) => nameIn(rule, classes));
 }
 
+/** How wide the content of each copy of a layer is on a page of some width. */
+async function contentAt(id: string, page: number, revision: string) {
+  const nodesNow = () => {
+    const { mirror, drawn } = spareAt(page);
+    const { snapshot } = mirror ?? {};
+    return drawn &&
+      snapshot?.revision === revision &&
+      snapshot.rendered &&
+      Math.abs(snapshot.width - page) < 1
+      ? mirror!.copies(id)
+      : [];
+  };
+  await until(() => nodesNow().length > 0, "The screen could not be measured.");
+  await spareAt(page).measure();
+  return nodesNow().map(contentWidth);
+}
+/** How wide a layer is on the widest page that a frame can show. */
+export const widestOf = (id: string) =>
+  withSpare(async () => {
+    const { revision } = getState().model;
+    return Math.max(...(await contentAt(id, frameWidths.max, revision)));
+  });
 /**
  * How wide the content of a layer is once the page is as wide as `width`, if it is narrower on
  * every page below that. A rule of Nox is about this width, and a media query about the page.
@@ -52,24 +75,8 @@ export function conditionalNotes(
 export const widthAt = (id: string, width: number) =>
   withSpare(async () => {
     const { revision } = getState().model;
-    const contentAt = async (page: number) => {
-      const nodeNow = () => {
-        const { mirror, drawn } = spareAt(page);
-        const { snapshot } = mirror ?? {};
-        return drawn &&
-          snapshot?.revision === revision &&
-          snapshot.rendered &&
-          Math.abs(snapshot.width - page) < 1
-          ? mirror!.copies(id)[0]
-          : undefined;
-      };
-      await until(() => !!nodeNow(), "The screen could not be measured.");
-      await spareAt(page).measure();
-      const node = nodeNow();
-      return node && contentWidth(node);
-    };
-    const at = await contentAt(width);
-    const before = await contentAt(width - 1);
+    const [at] = await contentAt(id, width, revision);
+    const [before] = await contentAt(id, width - 1, revision);
     if (!at || !before || before >= at) return;
     return Math.floor(at) > before ? Math.floor(at) : Number(at.toFixed(2));
   });

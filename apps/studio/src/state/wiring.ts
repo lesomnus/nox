@@ -1,6 +1,6 @@
 import type { Layer, NodeCommand } from "../../../../tooling/catalog";
 import type { AnyCommand, OutlineSymbol } from "../client";
-import { quoteFor } from "../source/style";
+import { quoteFor } from "../source/quotes";
 import { attributesOf } from "./lint";
 import { scopeOf } from "./shared";
 import { parentOf, pathTo } from "./tree";
