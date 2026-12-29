@@ -120,7 +120,7 @@ function useDrawn({ revision }: Model) {
   const [late, setLate] = useState("");
   const drawn = useMeasured(() => {
     const mirror = dom.link?.mirror;
-    return !mirror || mirror.revision === revision;
+    return Number(!mirror || mirror.revision === revision);
   });
   useEffect(() => {
     if (drawn) return;
