@@ -941,6 +941,10 @@
   pointer-events: auto;
   cursor: default;
 }
+.text-lost[data-tools] {
+  padding: 4px;
+  border-color: var(--studio-line);
+}
 .text-lost p {
   margin: 0 4px 0 0;
   overflow-wrap: anywhere;

@@ -9,7 +9,7 @@ use crate::model::{Property, Value};
 use crate::parse::{Child, Element, Literal, Parsed, Range};
 use crate::print::{self, is_blank, is_space};
 use crate::style::Style;
-use crate::text::{excerpt, rewrite_text, text_of};
+use crate::text::{Atom, excerpt, read_as_is, read_text, rewrite_text, text_of};
 
 /// A child that says something. White space and comments between the others do not.
 struct Piece {
@@ -181,6 +181,91 @@ impl<'d> Content<'d> {
         }
     }
 
+    /// What a content field means, and whether that is everything.
+    fn piece(&self, name: &str) -> Result<(&Piece, bool), EditError> {
+        let part = name.strip_prefix("content.");
+        let index = match part {
+            Some(index) => index.parse().ok(),
+            None => (name == "content" && self.pieces.len() == 1).then_some(0),
+        };
+        let piece = index.and_then(|index: usize| self.pieces.get(index));
+        let piece = piece.ok_or(EditError::UnknownProperty)?;
+        Ok((piece, part.is_none()))
+    }
+
+    /// Puts tags around some characters of a text, or up to its end. Everything else stays as it is
+    /// in the source, and white space at the ends of these characters stays outside.
+    pub fn wrap(
+        &self,
+        name: &str,
+        (start, end): (usize, Option<usize>),
+        (open, close): (&str, &str),
+    ) -> Result<Change, EditError> {
+        let (piece, _) = self.piece(name)?;
+        let raw = piece.range.of(self.source);
+        let atoms = match &piece.kind {
+            PieceKind::Text(_) => read_text(raw),
+            PieceKind::Quoted(value, _) => read_as_is(value),
+            _ => return Err(EditError::LockedProperty),
+        };
+        let mut end = end.unwrap_or(atoms.len());
+        let mut start = start;
+        if end > atoms.len() || start >= end {
+            return Err(EditError::InvalidValue);
+        }
+        while start < end && is_space(atoms[start].char) {
+            start += 1;
+        }
+        while start < end && is_space(atoms[end - 1].char) {
+            end -= 1;
+        }
+        if start == end {
+            return Err(EditError::InvalidValue);
+        }
+        let (from, to) = (atoms[start].start, atoms[end - 1].end);
+        if let PieceKind::Quoted(value, _) = &piece.kind {
+            let part = |text: &str| match text {
+                "" => String::new(),
+                _ => print::expression(text),
+            };
+            let (before, inner, after) = (&value[..from], &value[from..to], &value[to..]);
+            let is_plain = |c: char| {
+                !matches!(c, '<' | '>' | '{' | '}' | '&' | '\u{a0}') && !print::is_control(c)
+            };
+            let inner = if inner.chars().all(is_plain) {
+                inner.into()
+            } else {
+                part(inner)
+            };
+            return Ok(Change {
+                range: piece.range,
+                text: format!("{}{open}{inner}{close}{}", part(before), part(after)),
+            });
+        }
+        // The space that a line break stands for is lost next to a tag.
+        let is_break = |atom: Option<&Atom>| {
+            atom.is_some_and(|a| a.char == ' ' && raw[a.start..a.end].contains('\n'))
+        };
+        let before = start.checked_sub(1).and_then(|at| atoms.get(at));
+        let before = before.filter(|a| is_break(Some(a)));
+        let first = before.map_or(from, |a| a.start);
+        let lead = before.map_or(String::new(), |a| {
+            format!("{{\" \"}}{}", &raw[a.start..a.end])
+        });
+        let trail = if is_break(atoms.get(end)) {
+            "{\" \"}"
+        } else {
+            ""
+        };
+        Ok(Change {
+            range: Range {
+                start: piece.range.start + first,
+                end: piece.range.start + to,
+            },
+            text: format!("{lead}{open}{}{close}{trail}", &raw[from..to]),
+        })
+    }
+
     /// Replaces the text of a content field that is not locked.
     pub fn change(&self, name: &str, value: &str, style: &Style) -> Result<Change, EditError> {
         let inner = self.inner.ok_or(EditError::LockedProperty)?;
@@ -194,10 +279,7 @@ impl<'d> Content<'d> {
                 },
             });
         }
-        let part = name.strip_prefix("content.");
-        let index = part.map_or(Some(0), |index| index.parse().ok());
-        let piece = index.and_then(|index: usize| self.pieces.get(index));
-        let piece = piece.ok_or(EditError::UnknownProperty)?;
+        let (piece, is_sole) = self.piece(name)?;
         match &piece.kind {
             PieceKind::Quoted(old, range) => {
                 let quote = if range.of(self.source).starts_with('\'') {
@@ -212,7 +294,7 @@ impl<'d> Content<'d> {
             }
             PieceKind::Text(_) => {
                 // A comment next to the text is not white space, so the text is not alone.
-                let is_alone = part.is_none() && self.count == 1;
+                let is_alone = is_sole && self.count == 1;
                 let element = is_alone.then_some(self.element);
                 Ok(Change {
                     range: piece.range,

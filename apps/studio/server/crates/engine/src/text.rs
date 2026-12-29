@@ -11,10 +11,10 @@ use crate::print::{self, is_control, is_space};
 use crate::style::Style;
 
 /// One character of the text and where the source has it.
-struct Atom {
-    char: char,
-    start: usize,
-    end: usize,
+pub struct Atom {
+    pub char: char,
+    pub start: usize,
+    pub end: usize,
 }
 
 /// The character reference at the start of the text, and its length.
@@ -69,7 +69,7 @@ fn is_margin(c: char) -> bool {
 }
 
 /// What JSX makes of literal text: lines are trimmed, and joined with one space.
-fn read_text(raw: &str) -> Vec<Atom> {
+pub fn read_text(raw: &str) -> Vec<Atom> {
     let mut atoms: Vec<Atom> = Vec::new();
     let mut start = 0;
     let mut lines = raw.split('\n').peekable();
@@ -95,6 +95,17 @@ fn read_text(raw: &str) -> Vec<Atom> {
         start += line.len() + 1;
     }
     atoms
+}
+
+/// The characters of a text in which nothing stands for something else.
+pub fn read_as_is(text: &str) -> Vec<Atom> {
+    text.char_indices()
+        .map(|(start, char)| Atom {
+            char,
+            start,
+            end: start + char.len_utf8(),
+        })
+        .collect()
 }
 
 fn join(atoms: &[Atom]) -> String {

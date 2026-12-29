@@ -149,7 +149,7 @@ export function drillInto(press: Press) {
 
 const texts = ["content", "label", "title", "placeholder", "alt"];
 /** Text properties of a layer that a designer can type into on the canvas. */
-function textFields(id: string) {
+export function textFields(id: string) {
   const fields = layerById(getState(), id)?.fields ?? [];
   const names = texts.flatMap((name) =>
     name === "content"

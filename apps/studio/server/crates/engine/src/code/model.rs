@@ -260,6 +260,19 @@ pub enum CodeAction {
         index: Option<usize>,
         code: String,
     },
+    /// Puts an element without children around a text, or around some characters of it.
+    WrapText {
+        id: String,
+        /// `content`, or `content.0` and so on for one among elements.
+        name: String,
+        /// The first character of the text, from 0. The start when omitted.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        start: Option<usize>,
+        /// After the last one. The end when omitted.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        end: Option<usize>,
+        code: String,
+    },
     /// The Source API: replaces the range with this handle by exactly this text.
     ReplaceRange { range: String, code: String },
     /// Gives a style sheet another text, for a person who takes a rule back. No agent may send it.

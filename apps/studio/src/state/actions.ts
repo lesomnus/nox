@@ -2,6 +2,7 @@ import type { ActionMenuItem } from "@lesomnus/nox";
 import type { Layer } from "../../../../tooling/catalog";
 import { shiftSelection } from "../canvas/edits";
 import { stackAround } from "../canvas/around";
+import { textFields } from "../canvas/pick";
 import { reveal, revealWhenShown } from "../canvas/view";
 import { isExpanded, openable } from "../frame/protocol";
 import { openAsk } from "../agent/state";
@@ -16,6 +17,7 @@ import {
 } from "./clipboard";
 import { align } from "../canvas/align";
 import { alignments, nameOfAlign } from "./align";
+import { makeLink, whyNoLink } from "./link";
 import { canBecome, componentOf, kindsFor, refusal } from "./nesting";
 import { usesNox } from "./app";
 import {
@@ -326,8 +328,9 @@ export function selectionActions(): { label: string; items: Action[] }[] {
             items: [
               {
                 label: "Edit component",
-                // With something in it, Enter selects that first.
-                shortcut: holds ? undefined : ["Enter"],
+                // Enter goes into what this use has of its own first.
+                shortcut:
+                  holds || textFields(layer.id).length ? undefined : ["Enter"],
                 disabled: state.mode !== "design",
                 run: () => void editComponent(layer.id),
               },
@@ -351,6 +354,9 @@ export function selectionActions(): { label: string; items: Action[] }[] {
                     problem: apart,
                     run: () => notify(apart),
                   },
+              ...(single && !whyNoLink(layer)
+                ? [{ label: "Make it a link", run: () => makeLink(layer.id) }]
+                : []),
               ...(canExpose(layer) && single
                 ? [
                     {
