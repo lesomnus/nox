@@ -88,9 +88,13 @@ const modulesOf = (
   { environments }: ViteDevServer,
   ids: readonly (string | undefined)[],
 ) =>
-  ids.flatMap(
-    (id) => (id && environments.client.moduleGraph.getModuleById(id)) || [],
-  );
+  ids.flatMap((id) => {
+    if (!id) return [];
+    const { moduleGraph } = environments.client;
+    const module = moduleGraph.getModuleById(id);
+    // Vite gives what is below `node_modules`, such as the part in the frames, a version.
+    return module ?? [...(moduleGraph.getModulesByFile(id) ?? [])];
+  });
 
 /**
  * The style sheets that modules need, with those of everything they import, in the order that a
@@ -227,6 +231,8 @@ export async function hasTraces(
     const source = Object.values(depsOptimizer?.metadata.optimized ?? {}).find(
       (d) => normalizePath(d.file) === file,
     )?.src;
+    // Every frame runs React, and only the screens need the part of it for development.
+    if (source && /\/node_modules\/react(-dom)?\//.test(source)) return false;
     if (own === undefined && isPure(source ?? file)) return false;
     try {
       const { mtimeMs, size } = await stat(file);
