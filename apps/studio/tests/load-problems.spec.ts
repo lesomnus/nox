@@ -322,12 +322,13 @@ test("a screen that opens with a wrong import says so, and recovers", async ({
 });
 
 test.describe("a screen that never rendered", () => {
-  const layout = `import { Badge, Stack, Text } from "@lesomnus/nox";
+  // Nox has nothing with this name, and should never get it.
+  const layout = `import { NotInNox, Stack, Text } from "@lesomnus/nox";
 
 export default () => (
   <Stack gap={8}>
     <Text>Alpha</Text>
-    <Badge>New</Badge>
+    <NotInNox>New</NotInNox>
   </Stack>
 );
 `;
@@ -336,8 +337,8 @@ export default () => (
     [
       "an import of a file that is missing",
       layout
-        .replace("Badge, ", "")
-        .replace("\n\n", `\nimport { Badge } from "./badge";\n\n`),
+        .replace("NotInNox, ", "")
+        .replace("\n\n", `\nimport { NotInNox } from "./not-there";\n\n`),
     ],
   ])
     test(`is edited as its file says, with ${what}`, async ({
@@ -357,7 +358,7 @@ export default () => (
       await expect(notice).toContainText("The screen does not run", {
         timeout: 20_000,
       });
-      await expect(notice).toContainText(/Badge|\.\/badge/);
+      await expect(notice).toContainText(/NotInNox|\.\/not-there/);
       await expect(notice).toContainText("The canvas is empty");
       await expect(studio.layers()).toHaveCount(3);
       await studio.selectLayer(0);
@@ -384,6 +385,9 @@ export default () => (
       await tidy.getByRole("button", { name: /^Tidy · 1/ }).click();
       await tidy.getByRole("button", { name: "Apply the exact one" }).click();
       await expect.poll(studio.read).toContain('gap="md"');
+      // It says so as long as it has the keyboard, and then goes.
+      await expect(tidy).toHaveText("Nothing is left to tidy up.");
+      await page.locator(".viewport").focus();
       await expect(tidy).toHaveCount(0);
       await expect(notice).toContainText("The screen does not run");
 
