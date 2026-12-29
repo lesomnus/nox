@@ -114,7 +114,7 @@ for (const height of [720, 240]) {
     const rail = area.locator('[data-scroll-area="rail"]');
     const topFade = area.locator(':scope > [aria-hidden="true"]').first();
     await expect(thumb).toBeVisible();
-    await expect(menu).toHaveCSS("overflow", "hidden");
+    await expect(menu).toHaveCSS("overflow", "clip");
     await expect(viewport).toHaveCSS("scrollbar-width", "none");
     const bounds = (await menu.boundingBox())!;
     expect(bounds.y).toBeGreaterThanOrEqual(0);
@@ -134,9 +134,11 @@ for (const height of [720, 240]) {
     await expect(handle).toHaveCSS("opacity", "1");
     const grab = (await thumb.boundingBox())!;
     const track = (await rail.boundingBox())!;
-    await page.mouse.move(grab.x + grab.width / 2, grab.y + grab.height / 2);
+    // The menu fills this viewport, so only the inner part of the handle is on it.
+    const x = grab.x + 4;
+    await page.mouse.move(x, grab.y + grab.height / 2);
     await page.mouse.down();
-    await page.mouse.move(grab.x + grab.width / 2, track.y + track.height);
+    await page.mouse.move(x, track.y + track.height);
     await page.mouse.up();
     await expect
       .poll(() =>
