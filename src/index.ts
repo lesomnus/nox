@@ -95,6 +95,7 @@ export * from "./components/liquid-gauge/liquid-gauge";
 export * from "./components/tabs/tabs";
 export * from "./components/find-bar/find-bar";
 export * from "./components/activity-heatmap/activity-heatmap";
+export * from "./components/list/list";
 export * from "./components/list-detail-pages/list-detail-pages";
 export * from "./components/media-card/media-card";
 export * from "./components/page-header/page-header";
