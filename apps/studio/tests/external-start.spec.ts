@@ -120,9 +120,7 @@ test("a setup file that is missing keeps nobody from starting", async ({
       join(scratch.root, "studio/gone.tsx"),
       "export default {};\n",
     );
-    await expect(page.locator(".issues")).not.toContainText(what, {
-      timeout: 20_000,
-    });
+    await expect(page.getByText(what)).toHaveCount(0, { timeout: 20_000 });
   } finally {
     await stop();
   }
