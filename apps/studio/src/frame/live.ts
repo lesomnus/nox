@@ -67,9 +67,13 @@ function write(styles: ReadonlyMap<HTMLElement, ReadonlyMap<string, string>>) {
   }
 }
 
-export const isLive = () => written.size > 0 || moves !== "[]";
+/** A value is typed, which maybe only React can show. */
+let typing = false;
+export const setTyping = (now: boolean) => void (typing = now);
+export const isLive = () => typing || written.size > 0 || moves !== "[]";
 /** Leaves the elements as they were before the drag. */
 export function clearLive() {
+  typing = false;
   write(new Map());
   unmove();
   unmove = () => {};
