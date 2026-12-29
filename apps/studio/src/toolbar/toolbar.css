@@ -382,7 +382,7 @@
   gap: 4px;
 }
 .issue-count[data-found="true"] {
-  color: var(--studio-warning);
+  color: var(--studio-warning-text);
 }
 .issue-count b {
   font-weight: 600;

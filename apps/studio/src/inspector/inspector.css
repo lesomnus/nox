@@ -149,9 +149,6 @@
 .inspector input::-webkit-inner-spin-button {
   display: none;
 }
-.inspector input::placeholder {
-  color: var(--ui-shade-136);
-}
 .inspector :is(.number, .field-control > input[type="text"]) {
   box-shadow: 0 0 0 1px transparent;
   border-radius: 6px;
@@ -532,7 +529,7 @@
   padding: 0;
   border: 0;
   background: none;
-  color: var(--studio-accent);
+  color: var(--studio-accent-text);
   font: inherit;
   text-decoration: underline;
   cursor: pointer;
@@ -606,7 +603,7 @@
   margin: 0 0 4px 84px;
   font-size: 11px;
   line-height: 15px;
-  color: var(--studio-warning);
+  color: var(--studio-warning-text);
 }
 .field-conditions {
   display: flex;
@@ -1095,7 +1092,7 @@
 }
 .sheet-rule > p > button:hover,
 .sheet-add > button:hover {
-  color: var(--studio-accent);
+  color: var(--studio-accent-text);
 }
 .sheet-add {
   display: flex;
