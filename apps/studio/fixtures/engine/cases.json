@@ -25196,7 +25196,6 @@
           "openingEnd": 279,
           "depth": 1,
           "container": false,
-          "locked": "Inside @media (max-width: 600px)",
           "fields": [{ "name": "padding", "value": "4px", "line": 22 }]
         },
         {
@@ -25706,11 +25705,13 @@
     "expect": { "error": true, "code": "locked_property" }
   },
   {
-    "name": "sheet: inside of an at-rule",
+    "name": "sheet: inside of a media query",
     "source": "@import \"./base.css\";\n\n/* The card. 한글 🎨 */\n.card {\n  color: #333; /* ink */\n  padding: 8px 16px;\n  border-radius: 8px;\n  transition: color 0.2s;\n\n  &:hover {\n    color: red;\n  }\n}\n\n.card:hover,\n.title {\n  gap: 4px;\n}\n\n@media (max-width: 600px) {\n  .card {\n    padding: 4px;\n  }\n}\n\n.small { gap: 4px; color: red }\n.empty {\n}\n.twice { gap: 1px; }\n.twice { gap: 2px; }\n.odd { color: red; color: blue; gap: 2px !important; width: /* c */ 3px; background: url(\"a;}b.png\") }\n",
     "options": { "file": "src/card.module.css" },
     "command": { "type": "set", "id": "r4", "name": "padding", "value": 2 },
-    "expect": { "error": true, "code": "locked_property" }
+    "expect": {
+      "output": "@import \"./base.css\";\n\n/* The card. 한글 🎨 */\n.card {\n  color: #333; /* ink */\n  padding: 8px 16px;\n  border-radius: 8px;\n  transition: color 0.2s;\n\n  &:hover {\n    color: red;\n  }\n}\n\n.card:hover,\n.title {\n  gap: 4px;\n}\n\n@media (max-width: 600px) {\n  .card {\n    padding: 2px;\n  }\n}\n\n.small { gap: 4px; color: red }\n.empty {\n}\n.twice { gap: 1px; }\n.twice { gap: 2px; }\n.odd { color: red; color: blue; gap: 2px !important; width: /* c */ 3px; background: url(\"a;}b.png\") }\n"
+    }
   },
   {
     "name": "sheet: two rules",
@@ -51064,5 +51065,491 @@
     "source": "export default () => (\n  <main>\n    <h1>Hi</h1>\n    <p>There</p>\n    <ul>\n      <li>One</li>\n    </ul>\n  </main>\n);\n",
     "command": { "type": "wrap", "id": "h1", "name": "marquee" },
     "expect": { "error": true, "code": "unavailable_component" }
+  },
+  {
+    "name": "sheet in a query: rules and what locks them",
+    "source": ".card {\n  padding: 8px;\n}\n\n@media (min-width: 768px) {\n  .card {\n    padding: 32px; /* more room */\n  }\n  .card:hover {\n    gap: 1px;\n  }\n  .row {\n    gap: 4px;\n    &:hover {\n      gap: 5px;\n    }\n  }\n}\n\n@media (max-width: 640px) {\n  .card {\n    padding: 4px;\n    color: red;\n  }\n  .empty {\n  }\n}\n\n@media (min-width: 900px) {\n  .twice {\n    gap: 1px;\n  }\n  .twice {\n    gap: 2px;\n  }\n  .split {\n    gap: 1px;\n  }\n}\n@media (min-width: 900px) {\n  .split {\n    gap: 2px;\n  }\n  @media (max-width: 1000px) {\n    .deep {\n      gap: 1px;\n    }\n  }\n}\n\n@MEDIA(width >= 40rem) {\n  .card { padding: 6px }\n}\n@container (min-width: 300px) {\n  .card {\n    gap: 1px;\n  }\n}\n@supports (display: grid) {\n  .card {\n    gap: 1px;\n  }\n}\n@layer app {\n  .card {\n    gap: 1px;\n  }\n  @media (min-width: 768px) {\n    .card {\n      gap: 1px;\n    }\n  }\n}\n.own {\n  @media (min-width: 768px) {\n    .card {\n      gap: 1px;\n    }\n  }\n}\n",
+    "options": { "file": "src/card.module.css" },
+    "expectModel": {
+      "layers": [
+        {
+          "id": "r0",
+          "name": ".card",
+          "line": 1,
+          "start": 0,
+          "end": 25,
+          "openingEnd": 25,
+          "depth": 0,
+          "container": false,
+          "fields": [{ "name": "padding", "value": "8px", "line": 2 }]
+        },
+        {
+          "id": "r1",
+          "name": "@media (min-width: 768px)",
+          "line": 5,
+          "start": 27,
+          "end": 202,
+          "openingEnd": 57,
+          "depth": 0,
+          "container": false,
+          "locked": "An at-rule",
+          "fields": []
+        },
+        {
+          "id": "r2",
+          "name": ".card",
+          "line": 6,
+          "start": 57,
+          "end": 103,
+          "openingEnd": 103,
+          "depth": 1,
+          "container": false,
+          "fields": [{ "name": "padding", "value": "32px", "line": 7 }]
+        },
+        {
+          "id": "r3",
+          "name": ".card:hover",
+          "line": 9,
+          "start": 106,
+          "end": 137,
+          "openingEnd": 137,
+          "depth": 1,
+          "container": false,
+          "locked": "Not a single class",
+          "fields": [{ "name": "gap", "value": "1px", "line": 10 }]
+        },
+        {
+          "id": "r4",
+          "name": ".row",
+          "line": 12,
+          "start": 140,
+          "end": 200,
+          "openingEnd": 165,
+          "depth": 1,
+          "container": false,
+          "fields": [{ "name": "gap", "value": "4px", "line": 13 }]
+        },
+        {
+          "id": "r5",
+          "name": "&:hover",
+          "line": 14,
+          "start": 165,
+          "end": 196,
+          "openingEnd": 196,
+          "depth": 2,
+          "container": false,
+          "locked": "Inside .row",
+          "fields": [{ "name": "gap", "value": "5px", "line": 15 }]
+        },
+        {
+          "id": "r6",
+          "name": "@media (max-width: 640px)",
+          "line": 20,
+          "start": 204,
+          "end": 296,
+          "openingEnd": 234,
+          "depth": 0,
+          "container": false,
+          "locked": "An at-rule",
+          "fields": []
+        },
+        {
+          "id": "r7",
+          "name": ".card",
+          "line": 21,
+          "start": 234,
+          "end": 279,
+          "openingEnd": 279,
+          "depth": 1,
+          "container": false,
+          "fields": [
+            { "name": "padding", "value": "4px", "line": 22 },
+            { "name": "color", "value": "red", "line": 23 }
+          ]
+        },
+        {
+          "id": "r8",
+          "name": ".empty",
+          "line": 25,
+          "start": 282,
+          "end": 294,
+          "openingEnd": 294,
+          "depth": 1,
+          "container": false,
+          "fields": []
+        },
+        {
+          "id": "r9",
+          "name": "@media (min-width: 900px)",
+          "line": 29,
+          "start": 298,
+          "end": 414,
+          "openingEnd": 328,
+          "depth": 0,
+          "container": false,
+          "locked": "An at-rule",
+          "fields": []
+        },
+        {
+          "id": "r10",
+          "name": ".twice",
+          "line": 30,
+          "start": 328,
+          "end": 354,
+          "openingEnd": 354,
+          "depth": 1,
+          "container": false,
+          "locked": "Another rule for .twice is on line 33",
+          "fields": [{ "name": "gap", "value": "1px", "line": 31 }]
+        },
+        {
+          "id": "r11",
+          "name": ".twice",
+          "line": 33,
+          "start": 357,
+          "end": 383,
+          "openingEnd": 383,
+          "depth": 1,
+          "container": false,
+          "locked": "Another rule for .twice is on line 30",
+          "fields": [{ "name": "gap", "value": "2px", "line": 34 }]
+        },
+        {
+          "id": "r12",
+          "name": ".split",
+          "line": 36,
+          "start": 386,
+          "end": 412,
+          "openingEnd": 412,
+          "depth": 1,
+          "container": false,
+          "locked": "Another rule for .split is on line 41",
+          "fields": [{ "name": "gap", "value": "1px", "line": 37 }]
+        },
+        {
+          "id": "r13",
+          "name": "@media (min-width: 900px)",
+          "line": 40,
+          "start": 415,
+          "end": 542,
+          "openingEnd": 445,
+          "depth": 0,
+          "container": false,
+          "locked": "An at-rule",
+          "fields": []
+        },
+        {
+          "id": "r14",
+          "name": ".split",
+          "line": 41,
+          "start": 445,
+          "end": 471,
+          "openingEnd": 471,
+          "depth": 1,
+          "container": false,
+          "locked": "Another rule for .split is on line 36",
+          "fields": [{ "name": "gap", "value": "2px", "line": 42 }]
+        },
+        {
+          "id": "r15",
+          "name": "@media (max-width: 1000px)",
+          "line": 44,
+          "start": 474,
+          "end": 540,
+          "openingEnd": 507,
+          "depth": 1,
+          "container": false,
+          "locked": "An at-rule",
+          "fields": []
+        },
+        {
+          "id": "r16",
+          "name": ".deep",
+          "line": 45,
+          "start": 507,
+          "end": 536,
+          "openingEnd": 536,
+          "depth": 2,
+          "container": false,
+          "locked": "Inside @media (max-width: 1000px)",
+          "fields": [{ "name": "gap", "value": "1px", "line": 46 }]
+        },
+        {
+          "id": "r17",
+          "name": "@MEDIA(width >= 40rem)",
+          "line": 51,
+          "start": 544,
+          "end": 595,
+          "openingEnd": 571,
+          "depth": 0,
+          "container": false,
+          "locked": "An at-rule",
+          "fields": []
+        },
+        {
+          "id": "r18",
+          "name": ".card",
+          "line": 52,
+          "start": 571,
+          "end": 593,
+          "openingEnd": 593,
+          "depth": 1,
+          "container": false,
+          "fields": [{ "name": "padding", "value": "6px", "line": 52 }]
+        },
+        {
+          "id": "r19",
+          "name": "@container (min-width: 300px)",
+          "line": 54,
+          "start": 596,
+          "end": 657,
+          "openingEnd": 630,
+          "depth": 0,
+          "container": false,
+          "locked": "An at-rule",
+          "fields": []
+        },
+        {
+          "id": "r20",
+          "name": ".card",
+          "line": 55,
+          "start": 630,
+          "end": 655,
+          "openingEnd": 655,
+          "depth": 1,
+          "container": false,
+          "locked": "Inside @container (min-width: 300px)",
+          "fields": [{ "name": "gap", "value": "1px", "line": 56 }]
+        },
+        {
+          "id": "r21",
+          "name": "@supports (display: grid)",
+          "line": 59,
+          "start": 658,
+          "end": 715,
+          "openingEnd": 688,
+          "depth": 0,
+          "container": false,
+          "locked": "An at-rule",
+          "fields": []
+        },
+        {
+          "id": "r22",
+          "name": ".card",
+          "line": 60,
+          "start": 688,
+          "end": 713,
+          "openingEnd": 713,
+          "depth": 1,
+          "container": false,
+          "locked": "Inside @supports (display: grid)",
+          "fields": [{ "name": "gap", "value": "1px", "line": 61 }]
+        },
+        {
+          "id": "r23",
+          "name": "@layer app",
+          "line": 64,
+          "start": 716,
+          "end": 826,
+          "openingEnd": 731,
+          "depth": 0,
+          "container": false,
+          "locked": "An at-rule",
+          "fields": []
+        },
+        {
+          "id": "r24",
+          "name": ".card",
+          "line": 65,
+          "start": 731,
+          "end": 756,
+          "openingEnd": 756,
+          "depth": 1,
+          "container": false,
+          "locked": "Inside @layer app",
+          "fields": [{ "name": "gap", "value": "1px", "line": 66 }]
+        },
+        {
+          "id": "r25",
+          "name": "@media (min-width: 768px)",
+          "line": 68,
+          "start": 759,
+          "end": 824,
+          "openingEnd": 791,
+          "depth": 1,
+          "container": false,
+          "locked": "An at-rule",
+          "fields": []
+        },
+        {
+          "id": "r26",
+          "name": ".card",
+          "line": 69,
+          "start": 791,
+          "end": 820,
+          "openingEnd": 820,
+          "depth": 2,
+          "container": false,
+          "locked": "Inside @media (min-width: 768px)",
+          "fields": [{ "name": "gap", "value": "1px", "line": 70 }]
+        },
+        {
+          "id": "r27",
+          "name": ".own",
+          "line": 74,
+          "start": 827,
+          "end": 903,
+          "openingEnd": 836,
+          "depth": 0,
+          "container": false,
+          "fields": []
+        },
+        {
+          "id": "r28",
+          "name": "@media (min-width: 768px)",
+          "line": 75,
+          "start": 836,
+          "end": 901,
+          "openingEnd": 868,
+          "depth": 1,
+          "container": false,
+          "locked": "An at-rule",
+          "fields": []
+        },
+        {
+          "id": "r29",
+          "name": ".card",
+          "line": 76,
+          "start": 868,
+          "end": 897,
+          "openingEnd": 897,
+          "depth": 2,
+          "container": false,
+          "locked": "Inside @media (min-width: 768px)",
+          "fields": [{ "name": "gap", "value": "1px", "line": 77 }]
+        }
+      ]
+    }
+  },
+  {
+    "name": "sheet in a query: set a value before a comment",
+    "source": ".card {\n  padding: 8px;\n}\n\n@media (min-width: 768px) {\n  .card {\n    padding: 32px; /* more room */\n  }\n  .card:hover {\n    gap: 1px;\n  }\n  .row {\n    gap: 4px;\n    &:hover {\n      gap: 5px;\n    }\n  }\n}\n\n@media (max-width: 640px) {\n  .card {\n    padding: 4px;\n    color: red;\n  }\n  .empty {\n  }\n}\n\n@media (min-width: 900px) {\n  .twice {\n    gap: 1px;\n  }\n  .twice {\n    gap: 2px;\n  }\n  .split {\n    gap: 1px;\n  }\n}\n@media (min-width: 900px) {\n  .split {\n    gap: 2px;\n  }\n  @media (max-width: 1000px) {\n    .deep {\n      gap: 1px;\n    }\n  }\n}\n\n@MEDIA(width >= 40rem) {\n  .card { padding: 6px }\n}\n@container (min-width: 300px) {\n  .card {\n    gap: 1px;\n  }\n}\n@supports (display: grid) {\n  .card {\n    gap: 1px;\n  }\n}\n@layer app {\n  .card {\n    gap: 1px;\n  }\n  @media (min-width: 768px) {\n    .card {\n      gap: 1px;\n    }\n  }\n}\n.own {\n  @media (min-width: 768px) {\n    .card {\n      gap: 1px;\n    }\n  }\n}\n",
+    "options": { "file": "src/card.module.css" },
+    "command": { "type": "set", "id": "r2", "name": "padding", "value": 40 },
+    "expect": {
+      "output": ".card {\n  padding: 8px;\n}\n\n@media (min-width: 768px) {\n  .card {\n    padding: 40px; /* more room */\n  }\n  .card:hover {\n    gap: 1px;\n  }\n  .row {\n    gap: 4px;\n    &:hover {\n      gap: 5px;\n    }\n  }\n}\n\n@media (max-width: 640px) {\n  .card {\n    padding: 4px;\n    color: red;\n  }\n  .empty {\n  }\n}\n\n@media (min-width: 900px) {\n  .twice {\n    gap: 1px;\n  }\n  .twice {\n    gap: 2px;\n  }\n  .split {\n    gap: 1px;\n  }\n}\n@media (min-width: 900px) {\n  .split {\n    gap: 2px;\n  }\n  @media (max-width: 1000px) {\n    .deep {\n      gap: 1px;\n    }\n  }\n}\n\n@MEDIA(width >= 40rem) {\n  .card { padding: 6px }\n}\n@container (min-width: 300px) {\n  .card {\n    gap: 1px;\n  }\n}\n@supports (display: grid) {\n  .card {\n    gap: 1px;\n  }\n}\n@layer app {\n  .card {\n    gap: 1px;\n  }\n  @media (min-width: 768px) {\n    .card {\n      gap: 1px;\n    }\n  }\n}\n.own {\n  @media (min-width: 768px) {\n    .card {\n      gap: 1px;\n    }\n  }\n}\n"
+    }
+  },
+  {
+    "name": "sheet in a query: add a declaration",
+    "source": ".card {\n  padding: 8px;\n}\n\n@media (min-width: 768px) {\n  .card {\n    padding: 32px; /* more room */\n  }\n  .card:hover {\n    gap: 1px;\n  }\n  .row {\n    gap: 4px;\n    &:hover {\n      gap: 5px;\n    }\n  }\n}\n\n@media (max-width: 640px) {\n  .card {\n    padding: 4px;\n    color: red;\n  }\n  .empty {\n  }\n}\n\n@media (min-width: 900px) {\n  .twice {\n    gap: 1px;\n  }\n  .twice {\n    gap: 2px;\n  }\n  .split {\n    gap: 1px;\n  }\n}\n@media (min-width: 900px) {\n  .split {\n    gap: 2px;\n  }\n  @media (max-width: 1000px) {\n    .deep {\n      gap: 1px;\n    }\n  }\n}\n\n@MEDIA(width >= 40rem) {\n  .card { padding: 6px }\n}\n@container (min-width: 300px) {\n  .card {\n    gap: 1px;\n  }\n}\n@supports (display: grid) {\n  .card {\n    gap: 1px;\n  }\n}\n@layer app {\n  .card {\n    gap: 1px;\n  }\n  @media (min-width: 768px) {\n    .card {\n      gap: 1px;\n    }\n  }\n}\n.own {\n  @media (min-width: 768px) {\n    .card {\n      gap: 1px;\n    }\n  }\n}\n",
+    "options": { "file": "src/card.module.css" },
+    "command": { "type": "set", "id": "r2", "name": "gap", "value": 12 },
+    "expect": {
+      "output": ".card {\n  padding: 8px;\n}\n\n@media (min-width: 768px) {\n  .card {\n    padding: 32px; /* more room */\n    gap: 12px;\n  }\n  .card:hover {\n    gap: 1px;\n  }\n  .row {\n    gap: 4px;\n    &:hover {\n      gap: 5px;\n    }\n  }\n}\n\n@media (max-width: 640px) {\n  .card {\n    padding: 4px;\n    color: red;\n  }\n  .empty {\n  }\n}\n\n@media (min-width: 900px) {\n  .twice {\n    gap: 1px;\n  }\n  .twice {\n    gap: 2px;\n  }\n  .split {\n    gap: 1px;\n  }\n}\n@media (min-width: 900px) {\n  .split {\n    gap: 2px;\n  }\n  @media (max-width: 1000px) {\n    .deep {\n      gap: 1px;\n    }\n  }\n}\n\n@MEDIA(width >= 40rem) {\n  .card { padding: 6px }\n}\n@container (min-width: 300px) {\n  .card {\n    gap: 1px;\n  }\n}\n@supports (display: grid) {\n  .card {\n    gap: 1px;\n  }\n}\n@layer app {\n  .card {\n    gap: 1px;\n  }\n  @media (min-width: 768px) {\n    .card {\n      gap: 1px;\n    }\n  }\n}\n.own {\n  @media (min-width: 768px) {\n    .card {\n      gap: 1px;\n    }\n  }\n}\n"
+    }
+  },
+  {
+    "name": "sheet in a query: add to an empty rule",
+    "source": ".card {\n  padding: 8px;\n}\n\n@media (min-width: 768px) {\n  .card {\n    padding: 32px; /* more room */\n  }\n  .card:hover {\n    gap: 1px;\n  }\n  .row {\n    gap: 4px;\n    &:hover {\n      gap: 5px;\n    }\n  }\n}\n\n@media (max-width: 640px) {\n  .card {\n    padding: 4px;\n    color: red;\n  }\n  .empty {\n  }\n}\n\n@media (min-width: 900px) {\n  .twice {\n    gap: 1px;\n  }\n  .twice {\n    gap: 2px;\n  }\n  .split {\n    gap: 1px;\n  }\n}\n@media (min-width: 900px) {\n  .split {\n    gap: 2px;\n  }\n  @media (max-width: 1000px) {\n    .deep {\n      gap: 1px;\n    }\n  }\n}\n\n@MEDIA(width >= 40rem) {\n  .card { padding: 6px }\n}\n@container (min-width: 300px) {\n  .card {\n    gap: 1px;\n  }\n}\n@supports (display: grid) {\n  .card {\n    gap: 1px;\n  }\n}\n@layer app {\n  .card {\n    gap: 1px;\n  }\n  @media (min-width: 768px) {\n    .card {\n      gap: 1px;\n    }\n  }\n}\n.own {\n  @media (min-width: 768px) {\n    .card {\n      gap: 1px;\n    }\n  }\n}\n",
+    "options": { "file": "src/card.module.css" },
+    "command": { "type": "set", "id": "r8", "name": "gap", "value": 12 },
+    "expect": {
+      "output": ".card {\n  padding: 8px;\n}\n\n@media (min-width: 768px) {\n  .card {\n    padding: 32px; /* more room */\n  }\n  .card:hover {\n    gap: 1px;\n  }\n  .row {\n    gap: 4px;\n    &:hover {\n      gap: 5px;\n    }\n  }\n}\n\n@media (max-width: 640px) {\n  .card {\n    padding: 4px;\n    color: red;\n  }\n  .empty {\n    gap: 12px;\n  }\n}\n\n@media (min-width: 900px) {\n  .twice {\n    gap: 1px;\n  }\n  .twice {\n    gap: 2px;\n  }\n  .split {\n    gap: 1px;\n  }\n}\n@media (min-width: 900px) {\n  .split {\n    gap: 2px;\n  }\n  @media (max-width: 1000px) {\n    .deep {\n      gap: 1px;\n    }\n  }\n}\n\n@MEDIA(width >= 40rem) {\n  .card { padding: 6px }\n}\n@container (min-width: 300px) {\n  .card {\n    gap: 1px;\n  }\n}\n@supports (display: grid) {\n  .card {\n    gap: 1px;\n  }\n}\n@layer app {\n  .card {\n    gap: 1px;\n  }\n  @media (min-width: 768px) {\n    .card {\n      gap: 1px;\n    }\n  }\n}\n.own {\n  @media (min-width: 768px) {\n    .card {\n      gap: 1px;\n    }\n  }\n}\n"
+    }
+  },
+  {
+    "name": "sheet in a query: unset the first of two",
+    "source": ".card {\n  padding: 8px;\n}\n\n@media (min-width: 768px) {\n  .card {\n    padding: 32px; /* more room */\n  }\n  .card:hover {\n    gap: 1px;\n  }\n  .row {\n    gap: 4px;\n    &:hover {\n      gap: 5px;\n    }\n  }\n}\n\n@media (max-width: 640px) {\n  .card {\n    padding: 4px;\n    color: red;\n  }\n  .empty {\n  }\n}\n\n@media (min-width: 900px) {\n  .twice {\n    gap: 1px;\n  }\n  .twice {\n    gap: 2px;\n  }\n  .split {\n    gap: 1px;\n  }\n}\n@media (min-width: 900px) {\n  .split {\n    gap: 2px;\n  }\n  @media (max-width: 1000px) {\n    .deep {\n      gap: 1px;\n    }\n  }\n}\n\n@MEDIA(width >= 40rem) {\n  .card { padding: 6px }\n}\n@container (min-width: 300px) {\n  .card {\n    gap: 1px;\n  }\n}\n@supports (display: grid) {\n  .card {\n    gap: 1px;\n  }\n}\n@layer app {\n  .card {\n    gap: 1px;\n  }\n  @media (min-width: 768px) {\n    .card {\n      gap: 1px;\n    }\n  }\n}\n.own {\n  @media (min-width: 768px) {\n    .card {\n      gap: 1px;\n    }\n  }\n}\n",
+    "options": { "file": "src/card.module.css" },
+    "command": { "type": "unset", "id": "r7", "name": "padding" },
+    "expect": {
+      "output": ".card {\n  padding: 8px;\n}\n\n@media (min-width: 768px) {\n  .card {\n    padding: 32px; /* more room */\n  }\n  .card:hover {\n    gap: 1px;\n  }\n  .row {\n    gap: 4px;\n    &:hover {\n      gap: 5px;\n    }\n  }\n}\n\n@media (max-width: 640px) {\n  .card {\n    color: red;\n  }\n  .empty {\n  }\n}\n\n@media (min-width: 900px) {\n  .twice {\n    gap: 1px;\n  }\n  .twice {\n    gap: 2px;\n  }\n  .split {\n    gap: 1px;\n  }\n}\n@media (min-width: 900px) {\n  .split {\n    gap: 2px;\n  }\n  @media (max-width: 1000px) {\n    .deep {\n      gap: 1px;\n    }\n  }\n}\n\n@MEDIA(width >= 40rem) {\n  .card { padding: 6px }\n}\n@container (min-width: 300px) {\n  .card {\n    gap: 1px;\n  }\n}\n@supports (display: grid) {\n  .card {\n    gap: 1px;\n  }\n}\n@layer app {\n  .card {\n    gap: 1px;\n  }\n  @media (min-width: 768px) {\n    .card {\n      gap: 1px;\n    }\n  }\n}\n.own {\n  @media (min-width: 768px) {\n    .card {\n      gap: 1px;\n    }\n  }\n}\n"
+    }
+  },
+  {
+    "name": "sheet in a query: unset the only one",
+    "source": ".card {\n  padding: 8px;\n}\n\n@media (min-width: 768px) {\n  .card {\n    padding: 32px; /* more room */\n  }\n  .card:hover {\n    gap: 1px;\n  }\n  .row {\n    gap: 4px;\n    &:hover {\n      gap: 5px;\n    }\n  }\n}\n\n@media (max-width: 640px) {\n  .card {\n    padding: 4px;\n    color: red;\n  }\n  .empty {\n  }\n}\n\n@media (min-width: 900px) {\n  .twice {\n    gap: 1px;\n  }\n  .twice {\n    gap: 2px;\n  }\n  .split {\n    gap: 1px;\n  }\n}\n@media (min-width: 900px) {\n  .split {\n    gap: 2px;\n  }\n  @media (max-width: 1000px) {\n    .deep {\n      gap: 1px;\n    }\n  }\n}\n\n@MEDIA(width >= 40rem) {\n  .card { padding: 6px }\n}\n@container (min-width: 300px) {\n  .card {\n    gap: 1px;\n  }\n}\n@supports (display: grid) {\n  .card {\n    gap: 1px;\n  }\n}\n@layer app {\n  .card {\n    gap: 1px;\n  }\n  @media (min-width: 768px) {\n    .card {\n      gap: 1px;\n    }\n  }\n}\n.own {\n  @media (min-width: 768px) {\n    .card {\n      gap: 1px;\n    }\n  }\n}\n",
+    "options": { "file": "src/card.module.css" },
+    "command": { "type": "unset", "id": "r2", "name": "padding" },
+    "expect": {
+      "output": ".card {\n  padding: 8px;\n}\n\n@media (min-width: 768px) {\n  .card {\n    /* more room */\n  }\n  .card:hover {\n    gap: 1px;\n  }\n  .row {\n    gap: 4px;\n    &:hover {\n      gap: 5px;\n    }\n  }\n}\n\n@media (max-width: 640px) {\n  .card {\n    padding: 4px;\n    color: red;\n  }\n  .empty {\n  }\n}\n\n@media (min-width: 900px) {\n  .twice {\n    gap: 1px;\n  }\n  .twice {\n    gap: 2px;\n  }\n  .split {\n    gap: 1px;\n  }\n}\n@media (min-width: 900px) {\n  .split {\n    gap: 2px;\n  }\n  @media (max-width: 1000px) {\n    .deep {\n      gap: 1px;\n    }\n  }\n}\n\n@MEDIA(width >= 40rem) {\n  .card { padding: 6px }\n}\n@container (min-width: 300px) {\n  .card {\n    gap: 1px;\n  }\n}\n@supports (display: grid) {\n  .card {\n    gap: 1px;\n  }\n}\n@layer app {\n  .card {\n    gap: 1px;\n  }\n  @media (min-width: 768px) {\n    .card {\n      gap: 1px;\n    }\n  }\n}\n.own {\n  @media (min-width: 768px) {\n    .card {\n      gap: 1px;\n    }\n  }\n}\n"
+    }
+  },
+  {
+    "name": "sheet in a query: on one line",
+    "source": ".card {\n  padding: 8px;\n}\n\n@media (min-width: 768px) {\n  .card {\n    padding: 32px; /* more room */\n  }\n  .card:hover {\n    gap: 1px;\n  }\n  .row {\n    gap: 4px;\n    &:hover {\n      gap: 5px;\n    }\n  }\n}\n\n@media (max-width: 640px) {\n  .card {\n    padding: 4px;\n    color: red;\n  }\n  .empty {\n  }\n}\n\n@media (min-width: 900px) {\n  .twice {\n    gap: 1px;\n  }\n  .twice {\n    gap: 2px;\n  }\n  .split {\n    gap: 1px;\n  }\n}\n@media (min-width: 900px) {\n  .split {\n    gap: 2px;\n  }\n  @media (max-width: 1000px) {\n    .deep {\n      gap: 1px;\n    }\n  }\n}\n\n@MEDIA(width >= 40rem) {\n  .card { padding: 6px }\n}\n@container (min-width: 300px) {\n  .card {\n    gap: 1px;\n  }\n}\n@supports (display: grid) {\n  .card {\n    gap: 1px;\n  }\n}\n@layer app {\n  .card {\n    gap: 1px;\n  }\n  @media (min-width: 768px) {\n    .card {\n      gap: 1px;\n    }\n  }\n}\n.own {\n  @media (min-width: 768px) {\n    .card {\n      gap: 1px;\n    }\n  }\n}\n",
+    "options": { "file": "src/card.module.css" },
+    "command": { "type": "set", "id": "r18", "name": "gap", "value": 3 },
+    "expect": {
+      "output": ".card {\n  padding: 8px;\n}\n\n@media (min-width: 768px) {\n  .card {\n    padding: 32px; /* more room */\n  }\n  .card:hover {\n    gap: 1px;\n  }\n  .row {\n    gap: 4px;\n    &:hover {\n      gap: 5px;\n    }\n  }\n}\n\n@media (max-width: 640px) {\n  .card {\n    padding: 4px;\n    color: red;\n  }\n  .empty {\n  }\n}\n\n@media (min-width: 900px) {\n  .twice {\n    gap: 1px;\n  }\n  .twice {\n    gap: 2px;\n  }\n  .split {\n    gap: 1px;\n  }\n}\n@media (min-width: 900px) {\n  .split {\n    gap: 2px;\n  }\n  @media (max-width: 1000px) {\n    .deep {\n      gap: 1px;\n    }\n  }\n}\n\n@MEDIA(width >= 40rem) {\n  .card { padding: 6px; gap: 3px; }\n}\n@container (min-width: 300px) {\n  .card {\n    gap: 1px;\n  }\n}\n@supports (display: grid) {\n  .card {\n    gap: 1px;\n  }\n}\n@layer app {\n  .card {\n    gap: 1px;\n  }\n  @media (min-width: 768px) {\n    .card {\n      gap: 1px;\n    }\n  }\n}\n.own {\n  @media (min-width: 768px) {\n    .card {\n      gap: 1px;\n    }\n  }\n}\n"
+    }
+  },
+  {
+    "name": "sheet in a query: with tabs and CRLF",
+    "source": "@media (min-width: 768px) {\r\n\t.card {\r\n\t\tpadding: 32px;\r\n\t}\r\n}\r\n",
+    "options": { "file": "src/card.module.css" },
+    "command": { "type": "set", "id": "r1", "name": "gap", "value": 12 },
+    "expect": {
+      "output": "@media (min-width: 768px) {\r\n\t.card {\r\n\t\tpadding: 32px;\r\n\t\tgap: 12px;\r\n\t}\r\n}\r\n"
+    }
+  },
+  {
+    "name": "sheet in a query: the rule for every width beside it",
+    "source": ".card {\n  padding: 8px;\n}\n\n@media (min-width: 768px) {\n  .card {\n    padding: 32px; /* more room */\n  }\n  .card:hover {\n    gap: 1px;\n  }\n  .row {\n    gap: 4px;\n    &:hover {\n      gap: 5px;\n    }\n  }\n}\n\n@media (max-width: 640px) {\n  .card {\n    padding: 4px;\n    color: red;\n  }\n  .empty {\n  }\n}\n\n@media (min-width: 900px) {\n  .twice {\n    gap: 1px;\n  }\n  .twice {\n    gap: 2px;\n  }\n  .split {\n    gap: 1px;\n  }\n}\n@media (min-width: 900px) {\n  .split {\n    gap: 2px;\n  }\n  @media (max-width: 1000px) {\n    .deep {\n      gap: 1px;\n    }\n  }\n}\n\n@MEDIA(width >= 40rem) {\n  .card { padding: 6px }\n}\n@container (min-width: 300px) {\n  .card {\n    gap: 1px;\n  }\n}\n@supports (display: grid) {\n  .card {\n    gap: 1px;\n  }\n}\n@layer app {\n  .card {\n    gap: 1px;\n  }\n  @media (min-width: 768px) {\n    .card {\n      gap: 1px;\n    }\n  }\n}\n.own {\n  @media (min-width: 768px) {\n    .card {\n      gap: 1px;\n    }\n  }\n}\n",
+    "options": { "file": "src/card.module.css" },
+    "command": { "type": "set", "id": "r0", "name": "padding", "value": 9 },
+    "expect": {
+      "output": ".card {\n  padding: 9px;\n}\n\n@media (min-width: 768px) {\n  .card {\n    padding: 32px; /* more room */\n  }\n  .card:hover {\n    gap: 1px;\n  }\n  .row {\n    gap: 4px;\n    &:hover {\n      gap: 5px;\n    }\n  }\n}\n\n@media (max-width: 640px) {\n  .card {\n    padding: 4px;\n    color: red;\n  }\n  .empty {\n  }\n}\n\n@media (min-width: 900px) {\n  .twice {\n    gap: 1px;\n  }\n  .twice {\n    gap: 2px;\n  }\n  .split {\n    gap: 1px;\n  }\n}\n@media (min-width: 900px) {\n  .split {\n    gap: 2px;\n  }\n  @media (max-width: 1000px) {\n    .deep {\n      gap: 1px;\n    }\n  }\n}\n\n@MEDIA(width >= 40rem) {\n  .card { padding: 6px }\n}\n@container (min-width: 300px) {\n  .card {\n    gap: 1px;\n  }\n}\n@supports (display: grid) {\n  .card {\n    gap: 1px;\n  }\n}\n@layer app {\n  .card {\n    gap: 1px;\n  }\n  @media (min-width: 768px) {\n    .card {\n      gap: 1px;\n    }\n  }\n}\n.own {\n  @media (min-width: 768px) {\n    .card {\n      gap: 1px;\n    }\n  }\n}\n"
+    }
+  },
+  {
+    "name": "sheet in a query: a state",
+    "source": ".card {\n  padding: 8px;\n}\n\n@media (min-width: 768px) {\n  .card {\n    padding: 32px; /* more room */\n  }\n  .card:hover {\n    gap: 1px;\n  }\n  .row {\n    gap: 4px;\n    &:hover {\n      gap: 5px;\n    }\n  }\n}\n\n@media (max-width: 640px) {\n  .card {\n    padding: 4px;\n    color: red;\n  }\n  .empty {\n  }\n}\n\n@media (min-width: 900px) {\n  .twice {\n    gap: 1px;\n  }\n  .twice {\n    gap: 2px;\n  }\n  .split {\n    gap: 1px;\n  }\n}\n@media (min-width: 900px) {\n  .split {\n    gap: 2px;\n  }\n  @media (max-width: 1000px) {\n    .deep {\n      gap: 1px;\n    }\n  }\n}\n\n@MEDIA(width >= 40rem) {\n  .card { padding: 6px }\n}\n@container (min-width: 300px) {\n  .card {\n    gap: 1px;\n  }\n}\n@supports (display: grid) {\n  .card {\n    gap: 1px;\n  }\n}\n@layer app {\n  .card {\n    gap: 1px;\n  }\n  @media (min-width: 768px) {\n    .card {\n      gap: 1px;\n    }\n  }\n}\n.own {\n  @media (min-width: 768px) {\n    .card {\n      gap: 1px;\n    }\n  }\n}\n",
+    "options": { "file": "src/card.module.css" },
+    "command": { "type": "set", "id": "r3", "name": "gap", "value": 2 },
+    "expect": { "error": true, "code": "locked_property" }
+  },
+  {
+    "name": "sheet in a query: two in the same query",
+    "source": ".card {\n  padding: 8px;\n}\n\n@media (min-width: 768px) {\n  .card {\n    padding: 32px; /* more room */\n  }\n  .card:hover {\n    gap: 1px;\n  }\n  .row {\n    gap: 4px;\n    &:hover {\n      gap: 5px;\n    }\n  }\n}\n\n@media (max-width: 640px) {\n  .card {\n    padding: 4px;\n    color: red;\n  }\n  .empty {\n  }\n}\n\n@media (min-width: 900px) {\n  .twice {\n    gap: 1px;\n  }\n  .twice {\n    gap: 2px;\n  }\n  .split {\n    gap: 1px;\n  }\n}\n@media (min-width: 900px) {\n  .split {\n    gap: 2px;\n  }\n  @media (max-width: 1000px) {\n    .deep {\n      gap: 1px;\n    }\n  }\n}\n\n@MEDIA(width >= 40rem) {\n  .card { padding: 6px }\n}\n@container (min-width: 300px) {\n  .card {\n    gap: 1px;\n  }\n}\n@supports (display: grid) {\n  .card {\n    gap: 1px;\n  }\n}\n@layer app {\n  .card {\n    gap: 1px;\n  }\n  @media (min-width: 768px) {\n    .card {\n      gap: 1px;\n    }\n  }\n}\n.own {\n  @media (min-width: 768px) {\n    .card {\n      gap: 1px;\n    }\n  }\n}\n",
+    "options": { "file": "src/card.module.css" },
+    "command": { "type": "set", "id": "r10", "name": "gap", "value": 3 },
+    "expect": { "error": true, "code": "locked_property" }
+  },
+  {
+    "name": "sheet in a query: the same query twice",
+    "source": ".card {\n  padding: 8px;\n}\n\n@media (min-width: 768px) {\n  .card {\n    padding: 32px; /* more room */\n  }\n  .card:hover {\n    gap: 1px;\n  }\n  .row {\n    gap: 4px;\n    &:hover {\n      gap: 5px;\n    }\n  }\n}\n\n@media (max-width: 640px) {\n  .card {\n    padding: 4px;\n    color: red;\n  }\n  .empty {\n  }\n}\n\n@media (min-width: 900px) {\n  .twice {\n    gap: 1px;\n  }\n  .twice {\n    gap: 2px;\n  }\n  .split {\n    gap: 1px;\n  }\n}\n@media (min-width: 900px) {\n  .split {\n    gap: 2px;\n  }\n  @media (max-width: 1000px) {\n    .deep {\n      gap: 1px;\n    }\n  }\n}\n\n@MEDIA(width >= 40rem) {\n  .card { padding: 6px }\n}\n@container (min-width: 300px) {\n  .card {\n    gap: 1px;\n  }\n}\n@supports (display: grid) {\n  .card {\n    gap: 1px;\n  }\n}\n@layer app {\n  .card {\n    gap: 1px;\n  }\n  @media (min-width: 768px) {\n    .card {\n      gap: 1px;\n    }\n  }\n}\n.own {\n  @media (min-width: 768px) {\n    .card {\n      gap: 1px;\n    }\n  }\n}\n",
+    "options": { "file": "src/card.module.css" },
+    "command": { "type": "set", "id": "r12", "name": "gap", "value": 3 },
+    "expect": { "error": true, "code": "locked_property" }
+  },
+  {
+    "name": "sheet in a query: a batch over several queries",
+    "source": ".card {\n  padding: 8px;\n}\n\n@media (min-width: 768px) {\n  .card {\n    padding: 32px; /* more room */\n  }\n  .card:hover {\n    gap: 1px;\n  }\n  .row {\n    gap: 4px;\n    &:hover {\n      gap: 5px;\n    }\n  }\n}\n\n@media (max-width: 640px) {\n  .card {\n    padding: 4px;\n    color: red;\n  }\n  .empty {\n  }\n}\n\n@media (min-width: 900px) {\n  .twice {\n    gap: 1px;\n  }\n  .twice {\n    gap: 2px;\n  }\n  .split {\n    gap: 1px;\n  }\n}\n@media (min-width: 900px) {\n  .split {\n    gap: 2px;\n  }\n  @media (max-width: 1000px) {\n    .deep {\n      gap: 1px;\n    }\n  }\n}\n\n@MEDIA(width >= 40rem) {\n  .card { padding: 6px }\n}\n@container (min-width: 300px) {\n  .card {\n    gap: 1px;\n  }\n}\n@supports (display: grid) {\n  .card {\n    gap: 1px;\n  }\n}\n@layer app {\n  .card {\n    gap: 1px;\n  }\n  @media (min-width: 768px) {\n    .card {\n      gap: 1px;\n    }\n  }\n}\n.own {\n  @media (min-width: 768px) {\n    .card {\n      gap: 1px;\n    }\n  }\n}\n",
+    "options": { "file": "src/card.module.css" },
+    "command": {
+      "type": "batch",
+      "commands": [
+        { "type": "set", "id": "r2", "name": "padding", "value": 40 },
+        { "type": "set", "id": "r7", "name": "padding", "value": 2 },
+        { "type": "set", "id": "r0", "name": "padding", "value": 10 }
+      ]
+    },
+    "expect": {
+      "output": ".card {\n  padding: 10px;\n}\n\n@media (min-width: 768px) {\n  .card {\n    padding: 40px; /* more room */\n  }\n  .card:hover {\n    gap: 1px;\n  }\n  .row {\n    gap: 4px;\n    &:hover {\n      gap: 5px;\n    }\n  }\n}\n\n@media (max-width: 640px) {\n  .card {\n    padding: 2px;\n    color: red;\n  }\n  .empty {\n  }\n}\n\n@media (min-width: 900px) {\n  .twice {\n    gap: 1px;\n  }\n  .twice {\n    gap: 2px;\n  }\n  .split {\n    gap: 1px;\n  }\n}\n@media (min-width: 900px) {\n  .split {\n    gap: 2px;\n  }\n  @media (max-width: 1000px) {\n    .deep {\n      gap: 1px;\n    }\n  }\n}\n\n@MEDIA(width >= 40rem) {\n  .card { padding: 6px }\n}\n@container (min-width: 300px) {\n  .card {\n    gap: 1px;\n  }\n}\n@supports (display: grid) {\n  .card {\n    gap: 1px;\n  }\n}\n@layer app {\n  .card {\n    gap: 1px;\n  }\n  @media (min-width: 768px) {\n    .card {\n      gap: 1px;\n    }\n  }\n}\n.own {\n  @media (min-width: 768px) {\n    .card {\n      gap: 1px;\n    }\n  }\n}\n"
+    }
+  },
+  {
+    "name": "sheet in a query: a value that is none",
+    "source": ".card {\n  padding: 8px;\n}\n\n@media (min-width: 768px) {\n  .card {\n    padding: 32px; /* more room */\n  }\n  .card:hover {\n    gap: 1px;\n  }\n  .row {\n    gap: 4px;\n    &:hover {\n      gap: 5px;\n    }\n  }\n}\n\n@media (max-width: 640px) {\n  .card {\n    padding: 4px;\n    color: red;\n  }\n  .empty {\n  }\n}\n\n@media (min-width: 900px) {\n  .twice {\n    gap: 1px;\n  }\n  .twice {\n    gap: 2px;\n  }\n  .split {\n    gap: 1px;\n  }\n}\n@media (min-width: 900px) {\n  .split {\n    gap: 2px;\n  }\n  @media (max-width: 1000px) {\n    .deep {\n      gap: 1px;\n    }\n  }\n}\n\n@MEDIA(width >= 40rem) {\n  .card { padding: 6px }\n}\n@container (min-width: 300px) {\n  .card {\n    gap: 1px;\n  }\n}\n@supports (display: grid) {\n  .card {\n    gap: 1px;\n  }\n}\n@layer app {\n  .card {\n    gap: 1px;\n  }\n  @media (min-width: 768px) {\n    .card {\n      gap: 1px;\n    }\n  }\n}\n.own {\n  @media (min-width: 768px) {\n    .card {\n      gap: 1px;\n    }\n  }\n}\n",
+    "options": { "file": "src/card.module.css" },
+    "command": {
+      "type": "set",
+      "id": "r2",
+      "name": "padding",
+      "value": "1em auto"
+    },
+    "expect": { "error": true, "code": "invalid_css" }
   }
 ]

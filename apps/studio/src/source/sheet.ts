@@ -169,15 +169,31 @@ function specOf(name: string): PropField | undefined {
 const lineOf = (source: string, at: number) =>
   source.slice(0, at).split("\n").length;
 
-/** Why a rule cannot be edited, because it counts only sometimes or for more than one class. */
+/** Whether a rule is a media query that stands in no other rule. */
+const isQuery = (rule: Rule) =>
+  rule.parent === undefined && /^@media(?=\s|\(|$)/i.test(rule.prelude);
+/**
+ * Why a rule cannot be edited, because it counts for more than one class or only sometimes. One
+ * that only a media query is around can be: its query says when it counts.
+ */
 function lockOf(source: string, rules: Rule[], rule: Rule) {
   if (rule.prelude.startsWith("@")) return "An at-rule";
-  if (rule.parent !== undefined) return `Inside ${rules[rule.parent].prelude}`;
+  const aroundOf = ({ parent }: Rule) =>
+    parent === undefined ? undefined : rules[parent];
+  const query = aroundOf(rule);
+  if (query && !isQuery(query)) return `Inside ${query.prelude}`;
   if (!/^\.-?[A-Za-z_][A-Za-z0-9_-]*$/.test(rule.prelude))
     return "Not a single class";
-  const other = rules.find(
-    (r) => r !== rule && r.parent === undefined && r.prelude === rule.prelude,
-  );
+  // The same query can be there more than once. Its last rule is the one that counts.
+  const other = rules.find((r) => {
+    const around = aroundOf(r);
+    return (
+      r !== rule &&
+      r.prelude === rule.prelude &&
+      (!around || isQuery(around)) &&
+      around?.prelude === query?.prelude
+    );
+  });
   if (other)
     return `Another rule for ${rule.prelude} is on line ${lineOf(source, other.start)}`;
 }
