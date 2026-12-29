@@ -80,11 +80,11 @@ test("a value that wins over a rule can go below its width", async ({
     "At every width",
   ]);
   await page.getByRole("option", { name: "Only below 768px" }).click();
-  // Two elements have the class.
+  // Two elements have the class, once those of the whole project are counted.
   await page
     .getByRole("dialog")
     .getByRole("button", { name: /^Change/ })
-    .click();
+    .click({ timeout: 60_000 });
   await expect
     .poll(() => readCss(studio))
     .toBe(css.replace("padding: 18px", "padding: 12px"));

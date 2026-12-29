@@ -120,6 +120,44 @@ test("the draft of another chat does not hide the newest answer", async ({
   await expect(answer).toBeInViewport({ ratio: 1 });
 });
 
+test.describe("a small window", () => {
+  test.use({ viewport: { width: 1024, height: 640 } });
+  test("shows the newest answer next to two drafts", async ({
+    studio,
+    page,
+  }) => {
+    const { in: button, dock } = parts(page);
+    await studio.selectLayer(0);
+    await page.keyboard.press("Control+k");
+    await ask(page, "Polish this card");
+    await expect(button("Save")).toBeVisible({ timeout: 20_000 });
+    await open(page, studio, "second.tsx", "Other screen");
+    await studio.selectLayer(2);
+    await page.keyboard.press("Control+j");
+    await ask(page, "Make the gap larger");
+    const chat = page.getByRole("log", { name: "Conversation" });
+    const answer = chat.getByText("The gap is 24px now");
+    await expect(answer).toBeVisible({ timeout: 20_000 });
+    await expect(dock).toHaveCount(2);
+    await expect(answer).toBeInViewport({ ratio: 1 });
+
+    // The draft of the other chat takes a line in both places, and opens in them.
+    const line = dock.filter({ hasText: "Draft in profile.tsx" });
+    expect((await line.boundingBox())!.height).toBeLessThan(48);
+    const other = chat
+      .getByRole("article")
+      .filter({ hasText: "· Polish this" });
+    await expect(other).toHaveCount(1);
+    expect((await other.boundingBox())!.height).toBeLessThan(48);
+    await line.getByRole("button", { name: "Show what to decide" }).click();
+    await expect(line.getByRole("button", { name: "Save" })).toBeVisible();
+    await other.locator("summary").click();
+    await expect(
+      other.getByRole("region", { name: "Changes in this draft" }),
+    ).toBeVisible();
+  });
+});
+
 test("a draft can be accepted from another screen, with its file named", async ({
   studio,
   page,

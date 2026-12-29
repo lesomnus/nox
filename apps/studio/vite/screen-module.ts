@@ -9,7 +9,7 @@ import {
 } from "vite";
 import type { StyleNow } from "../src/client/fresh";
 import { sumOf } from "../src/client/sum";
-import { SCREEN_MODULE } from "../src/frame/protocol";
+import { SAVED_QUERY, SCREEN_MODULE } from "../src/frame/protocol";
 import { isModule, isSheet } from "../src/source/sheet-names";
 import { compile } from "./compile";
 import { leavesTraces } from "./traces";
@@ -23,6 +23,8 @@ export const loaderOf = (path: string) => SCREEN_MODULE + path + END;
  * the form with the marks of the editor is a module of its own.
  */
 export const MARKED = "?nox-screen";
+/** Then comes the revision of the saved file, for the one page that shows it below a draft. */
+export const SAVED = `${MARKED}&${SAVED_QUERY}=`;
 
 /** The address under which Vite serves a file. */
 export function urlOf(root: string, id: string) {
@@ -43,8 +45,9 @@ export function urlOf(root: string, id: string) {
  */
 export function loaderCode(root: string, path: string, id: string) {
   const file = JSON.stringify(id + MARKED);
-  const url = JSON.stringify(`${urlOf(root, id)}${MARKED}&t=`);
-  return `export const load = (time) => import(/* @vite-ignore */ ${url} + time);
+  const url = JSON.stringify(urlOf(root, id));
+  return `export const load = (time, saved) =>
+  import(/* @vite-ignore */ ${url} + (saved ? ${JSON.stringify(SAVED)} + saved : ${JSON.stringify(MARKED)}) + "&t=" + time);
 import.meta.hot?.accept(${file}, (next) => globalThis.__noxReplaced?.(${JSON.stringify(path)}, next));
 import.meta.hot?.accept();
 if (0) import(${file});

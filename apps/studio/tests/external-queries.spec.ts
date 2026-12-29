@@ -130,8 +130,6 @@ test("a value in a media query of a CSS Module changes in place", async ({
     exact: true,
   });
   await expect(rule).toContainText("Does not apply at this width");
-  if (process.env.SHOTS)
-    await page.screenshot({ path: `${process.env.SHOTS}/queries.png` });
   await wide.fill("40");
   // Here it would never look like that.
   await expect(notice).toHaveCSS("padding-top", "7px");
@@ -145,8 +143,6 @@ test("a value in a media query of a CSS Module changes in place", async ({
   await expect(frameWidth(studio)).toHaveValue("800");
   await expect(notice).toHaveCSS("padding-top", "40px");
   await expect(rule).not.toContainText("Does not apply");
-  if (process.env.SHOTS)
-    await page.screenshot({ path: `${process.env.SHOTS}/queries-shown.png` });
   await rule.getByRole("button", { name: "Back to 320px" }).first().click();
   await expect(frameWidth(studio)).toHaveValue("320");
   await expect(notice).toHaveCSS("padding-top", "7px");

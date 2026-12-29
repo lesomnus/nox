@@ -367,3 +367,61 @@ test("a key that comes while the connection is lost for a moment is not dropped"
     await page.evaluate(() => delete document.documentElement.dataset.lost);
   }
 });
+
+test("a key from before anybody knew waits for the connection, and can be cancelled", async ({
+  studio,
+  page,
+}) => {
+  let cut = () => {};
+  let away = false;
+  await page.routeWebSocket(/\/v1\/events$/, (socket) => {
+    if (away) return void socket.close();
+    const server = socket.connectToServer();
+    cut = () => void Promise.all([socket.close(), server.close()]);
+  });
+  await page.reload();
+  await studio.loaded();
+  const status = page.locator(".studio-status > p[role=status]");
+  const state = page.locator(".save-state");
+  /** Presses a key as soon as the page shows that the connection is lost. */
+  const press = async (key: string) => {
+    await page.evaluate((key) => {
+      const lost = new MutationObserver(() => {
+        const text = document.querySelector(".save-state")?.textContent;
+        if (!text?.startsWith("Reconnecting")) return;
+        lost.disconnect();
+        document.querySelector(".viewport")!.dispatchEvent(
+          new KeyboardEvent("keydown", {
+            key,
+            bubbles: true,
+            cancelable: true,
+          }),
+        );
+      });
+      lost.observe(document.body, {
+        subtree: true,
+        childList: true,
+        characterData: true,
+      });
+    }, key);
+    away = true;
+    cut();
+  };
+  await studio.selectLayer(3);
+  await page.locator(".viewport").focus();
+  await press("Delete");
+  // It takes longer than a moment, and is done all the same.
+  await expect(status).toContainText("Remove Text waits");
+  expect(studio.read()).toBe(board());
+  away = false;
+  await studio.saved(board().replace(line("Beta"), ""));
+
+  await expect(state).toContainText("Saved to");
+  await studio.selectLayer(3);
+  await press("Delete");
+  await studio.button("Cancel Remove Text").click();
+  away = false;
+  await expect(state).toContainText("Saved to", { timeout: BACK });
+  await expect(status).not.toContainText("waits");
+  expect(studio.read()).toContain("Gamma");
+});

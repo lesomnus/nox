@@ -50,6 +50,7 @@ import {
   right,
   useGeometry,
   useMeasured,
+  withinFrame,
 } from "./dom";
 import {
   editable,
@@ -852,22 +853,14 @@ function Echoes() {
   const frame = useStudio((s) => s.frame);
   const selection = useStudio((s) => s.selection);
   const frames = useStudio((s) => s.frames);
-  const starts = frameStarts(frames);
-  return frames.flatMap((width, i) => {
+  return frames.flatMap((_, i) => {
     if (i === frame) return [];
-    /** What is wider than its frame does not reach into the next one. */
-    const within = (node: FrameNode): Rect => {
-      const at = rectOf(node);
-      const left = Math.max(at.x, starts[i]);
-      const right = Math.min(at.x + at.width, starts[i] + width);
-      return { ...at, x: left, width: Math.max(0, right - left) };
-    };
     return selection.flatMap((id) =>
       nodesOf(id, i).map((node, j) => (
         <Placed
           key={`${i} ${id} ${j}`}
           on={node}
-          area={() => within(node)}
+          area={() => withinFrame(rectOf(node), i)}
           className="twin echo"
         />
       )),
@@ -958,12 +951,24 @@ export function Overlay({ alt }: { alt: boolean }) {
             <>
               {selection.map((id) => {
                 const node = nodeOf(id);
-                return node && <Placed key={id} on={node} className="member" />;
+                return (
+                  node && (
+                    <Placed
+                      key={id}
+                      on={node}
+                      area={() => withinFrame(rectOf(node))}
+                      className="member"
+                    />
+                  )
+                );
               })}
               <Placed
                 className="selection"
                 data-group="true"
-                area={selectionRect}
+                area={() => {
+                  const all = selectionRect();
+                  return all && withinFrame(all);
+                }}
               >
                 {drag?.kind !== "marquee" && (
                   <SizeBadge size={() => selectionRect() ?? box} />
@@ -994,13 +999,20 @@ export function Overlay({ alt }: { alt: boolean }) {
                 {copies
                   .filter((copy) => copy !== node)
                   .map((copy, index) => (
-                    <Placed key={index} on={copy} className="twin" />
+                    <Placed
+                      key={index}
+                      on={copy}
+                      area={() => withinFrame(rectOf(copy))}
+                      className="twin"
+                    />
                   ))}
                 {!alt && !locked && drag?.kind !== "insert" && (
                   <Spacing layer={selected} node={node} />
                 )}
                 <Placed
                   on={node}
+                  // What is wider than its frame does not reach into the next one.
+                  area={() => withinFrame(rectOf(node))}
                   className="selection"
                   data-layer={selected.name}
                   data-shared={!!scopeOf(selected) || undefined}

@@ -27,7 +27,12 @@ import {
   toggleLocked,
 } from "./aside";
 import { canExpose } from "./expose";
-import { copyProperties, hasLook, pasteProperties } from "./properties";
+import {
+  copyProperties,
+  hasLook,
+  hasSizeFor,
+  pasteProperties,
+} from "./properties";
 import { editComponent, isEditable } from "./screens";
 import {
   consented,
@@ -272,6 +277,15 @@ export function selectionActions(): { label: string; items: Action[] }[] {
           disabled: locked || !layer || !hasLook(),
           run: () => void pasteProperties(),
         },
+        // Most of the time a size is not a look, so it is there only where it can be meant.
+        ...(!locked && hasSizeFor(targets)
+          ? [
+              {
+                label: "Paste properties with size",
+                run: () => void pasteProperties(true),
+              },
+            ]
+          : []),
         {
           label: "Duplicate",
           shortcut: [mod, "D"],

@@ -173,6 +173,11 @@ test("a variable of the theme in plain CSS stays one", async ({
   page,
 }) => {
   await select(studio, "Tile");
+  // Nothing is written before the elements of the whole project are counted.
+  await expect(page.getByRole("region", { name: "Style sheet" })).toContainText(
+    "used by 1 element",
+    { timeout: 60_000 },
+  );
   await drag({ studio, page }, 12);
   await page.mouse.up();
   await expect.poll(() => read(studio, "page.css")).not.toBe(plain);

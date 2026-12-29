@@ -212,8 +212,6 @@ export default function Page() {
     await rule.getByRole("button", { name: "Add override, below 750" }).click();
     await page.getByRole("menuitem", { name: "Padding…" }).click();
     await expect(rule).toContainText("A breakpoint cannot change the padding");
-    if (process.env.SHOTS)
-      await page.screenshot({ path: `${process.env.SHOTS}/own-width.png` });
     const add = page.getByRole("button", {
       name: "Add padding to .row up to 640px",
     });

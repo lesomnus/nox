@@ -14,7 +14,7 @@ import { Glyph } from "../icons";
 import { load, save } from "../state/persist";
 import { getState, nameOf, useStudio } from "../state/store";
 import { captureScreen } from "../canvas/capture";
-import { usePictureBefore, type Picture } from "./before";
+import { pictureLater, usePictureBefore, type Picture } from "./before";
 import type { FileText } from "./changes";
 import { diffLines, hunksOf, pairLines, type DiffLine } from "./diff";
 
@@ -135,14 +135,66 @@ export function DiffTable({
   );
 }
 
+/** Instead of the picture of the saved file, which can only be taken without the draft. */
+function NoPicture({
+  path,
+  revision,
+  alone,
+}: {
+  path: string;
+  revision: string;
+  alone: boolean;
+}) {
+  const [taking, setTaking] = useState(false);
+  const [problem, setProblem] = useState<string>();
+  if (!alone)
+    return (
+      <p className="card-line">
+        The picture was not ready. It cannot be taken any more, because the
+        draft changes other files as well.
+      </p>
+    );
+  return (
+    <div className="card-line" role="status">
+      <p>{problem ?? "The picture was not ready."}</p>
+      <Button
+        type="button"
+        disabled={taking}
+        onClick={() => {
+          setTaking(true);
+          setProblem(undefined);
+          pictureLater(path, revision)
+            .catch((e: Error) => setProblem(e.message))
+            .finally(() => setTaking(false));
+        }}
+      >
+        {taking ? "Taking it…" : problem ? "Try again" : "Take it now"}
+      </Button>
+    </div>
+  );
+}
+
 /** The screen before and after, as the canvas draws it. */
-function Pictures({ before }: { before: Picture }) {
+function Pictures({
+  before,
+  path,
+  saved,
+  alone,
+}: {
+  before: Picture | undefined;
+  path: string;
+  /** The revision of the file without the draft. */
+  saved: string;
+  /** Nothing else is in the draft. */
+  alone: boolean;
+}) {
   const revision = useStudio((s) => s.model.revision);
+  const frame = before?.frame;
   const [after, setAfter] = useState<Picture>();
   const [problem, setProblem] = useState<string>();
   useEffect(() => {
     let active = true;
-    captureScreen(before.frame).then(
+    captureScreen(frame).then(
       (picture) => {
         if (!active) return;
         setAfter(picture);
@@ -151,7 +203,7 @@ function Pictures({ before }: { before: Picture }) {
       (e: Error) => active && setProblem(e.message),
     );
     return () => void (active = false);
-  }, [before, revision]);
+  }, [frame, revision]);
   const picture = (name: string, { data, width, height }: Picture) => (
     <img
       src={`data:image/png;base64,${data}`}
@@ -164,7 +216,11 @@ function Pictures({ before }: { before: Picture }) {
     <div className="diff-pictures">
       <figure>
         <figcaption>Before</figcaption>
-        {picture("before", before)}
+        {before ? (
+          picture("before", before)
+        ) : (
+          <NoPicture path={path} revision={saved} alone={alone} />
+        )}
       </figure>
       <figure>
         <figcaption>After</figcaption>
@@ -214,7 +270,7 @@ export function DiffDialog({
   const drawable = open && drawn && file?.path === getState().model.file;
   const before = usePictureBefore(drawable ? file.path : undefined, saved);
   const line = file && file.path === target?.path ? target.line : undefined;
-  const pictures = looking && !!before && !line;
+  const pictures = looking && drawable && !line;
   const hunks = () => [
     ...(body.current?.querySelectorAll<HTMLElement>("[data-change]") ?? []),
   ];
@@ -278,7 +334,7 @@ export function DiffDialog({
             size="compact"
             value={pictures ? "pictures" : style}
             options={[
-              ...(before ? [{ value: "pictures", label: "Pictures" }] : []),
+              ...(drawable ? [{ value: "pictures", label: "Pictures" }] : []),
               { value: "split", label: "Side by side" },
               { value: "unified", label: "Unified" },
             ]}
@@ -328,7 +384,12 @@ export function DiffDialog({
                   <small>{tally(file)}</small>
                 </h3>
                 {pictures ? (
-                  <Pictures before={before} />
+                  <Pictures
+                    before={before}
+                    path={file.path}
+                    saved={saved}
+                    alone={texts?.length === 1}
+                  />
                 ) : (
                   <DiffTable {...file} style={style} target={line} />
                 )}

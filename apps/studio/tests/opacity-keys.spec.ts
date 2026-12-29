@@ -36,8 +36,32 @@ test("a digit is tens, and two quick ones are the number", async ({
   await studio.saved(source);
   await page.keyboard.press("Control+Shift+z");
   await studio.saved(beta("0.5"));
+  // Fully opaque is what it is without a value.
   await page.keyboard.press("0");
-  await studio.saved(beta("1"));
+  await studio.saved(source);
+  await expect(status(page)).toHaveText("Opacity 100 %.");
+});
+
+test.describe("a style sheet that makes it transparent", () => {
+  const faded = (style: string) => `export default function Page() {
+  return (
+    <main>
+      <style>{".faded { opacity: 0.4 }"}</style>
+      <p className="faded"${style}>
+        One
+      </p>
+    </main>
+  );
+}
+`;
+  test.use({ source: faded(" style={{ opacity: 0.5 }}") });
+  test("needs the value", async ({ studio, page }) => {
+    await studio.layers().filter({ hasText: "One" }).first().click();
+    await page.keyboard.press("0");
+    await studio.saved(faded(" style={{ opacity: 1 }}"));
+    await page.keyboard.press("Control+z");
+    await studio.saved(faded(" style={{ opacity: 0.5 }}"));
+  });
 });
 
 test("all that are selected get it, and the others say why not", async ({

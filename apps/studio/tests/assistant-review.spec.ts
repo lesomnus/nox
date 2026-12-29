@@ -276,6 +276,40 @@ test.describe("a tall screen", () => {
     expect(await height("before")).toBeGreaterThan(await height("after"));
   });
 
+  test("a picture that was not ready is taken below the draft", async ({
+    studio,
+    page,
+  }) => {
+    const { dock, draft, art } = parts(page);
+    let go = () => {};
+    const held = new Promise<void>((resolve) => (go = resolve));
+    await page.route(/\/frame\/capture/, async (route) => {
+      await held;
+      await route.continue();
+    });
+    await studio.selectLayer(0);
+    await ask(page, "Make this section more compact");
+    await expect(dock).toBeVisible({ timeout: 20_000 });
+    const root = art.locator('[data-nox-node="n0"]');
+    const padding = await root.evaluate((n) => getComputedStyle(n).paddingTop);
+    expect(padding).not.toBe("60px");
+    go();
+    await draft.getByRole("button", { name: "Compare" }).click();
+    const dialog = page.getByRole("dialog");
+    await dialog.getByRole("radio", { name: "Pictures" }).check();
+    const picture = (name: string) =>
+      dialog.getByRole("img", { name: `The screen ${name}` });
+    await expect(picture("after")).toBeVisible();
+    await expect(dialog).toContainText("The picture was not ready.");
+    await dialog.getByRole("button", { name: "Take it now" }).click();
+    await expect(picture("before")).toBeVisible();
+    const height = async (name: string) =>
+      Number(await picture(name).getAttribute("height"));
+    expect(await height("before")).toBeGreaterThan(await height("after"));
+    // The canvas had the draft all the time.
+    await expect(root).toHaveCSS("padding-top", padding);
+  });
+
   test("an edit that is still being saved is in the picture before a request", async ({
     studio,
     page,
