@@ -28,7 +28,7 @@ it("tells every component with its properties in a small text", () => {
   // What a preset adds, without the texts in it.
   expect(text).toContain('- column: `<Stack gap="sm" />`');
   expect(text).toMatch(/- card: `<Box .*\/>` with Stack, Text/);
-  expect(text.length).toBeLessThan(13_000);
+  expect(text.length).toBeLessThan(14_000);
 });
 
 it("tells the components of the app by their ID", () => {

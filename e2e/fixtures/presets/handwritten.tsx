@@ -1,6 +1,18 @@
 import type { CSSProperties, ReactNode } from "react";
 import {
+  Alert,
   AppShell,
+  Badge,
+  CheckboxField,
+  DangerZone,
+  DangerZoneRow,
+  EmptyState,
+  List,
+  ListItem,
+  MediaCard,
+  PageHeader,
+  Stat,
+  SwitchField,
   Button,
   Checkbox,
   Comment,
@@ -162,6 +174,23 @@ const Split = ({ children }: { children: ReactNode }) => (
       @container (width < 480px) { .split { grid-template-columns: minmax(0, 1fr) } }
     `}</style>
     <div className="split">{children}</div>
+  </>
+);
+
+const Figures = ({ children }: { children: ReactNode[] }) => (
+  <>
+    <style>{`
+      [data-frame] { container-type: inline-size }
+      .figures { display: grid; gap: 12px; grid-template-columns: repeat(3, minmax(0, 1fr)) }
+      .figures > div { box-sizing: border-box; padding: 16px }
+      @container (width < 560px) { .figures { grid-template-columns: repeat(2, minmax(0, 1fr)) } }
+      @container (width < 320px) { .figures { grid-template-columns: minmax(0, 1fr) } }
+    `}</style>
+    <div className="figures">
+      {children.map((figure, index) => (
+        <div key={index}>{figure}</div>
+      ))}
+    </div>
   </>
 );
 
@@ -766,6 +795,115 @@ export const handwritten: Record<string, () => ReactNode> = {
         <div style={{ height: 200 }}>{long}</div>
       </ScrollArea>
     </div>
+  ),
+  badges: () => (
+    <div style={row}>
+      <Badge>Active</Badge>
+      <Badge tone="success" dot>
+        Active
+      </Badge>
+      <span>Text</span>
+    </div>
+  ),
+  figures: () => (
+    <Figures>
+      <Stat
+        label="Active members"
+        value="1,284"
+        delta="4%"
+        direction="up"
+        description="since last week"
+      />
+      <Stat
+        label="Median response"
+        value="128"
+        unit="min"
+        delta="8%"
+        direction="up"
+        description="since last week"
+      />
+      <Stat
+        label="Open tickets"
+        value="9"
+        delta="3"
+        direction="down"
+        description="since last week"
+      />
+    </Figures>
+  ),
+  stat: () => (
+    <Stat
+      label="Active members"
+      value="1,284"
+      delta="4%"
+      direction="up"
+      description="since last week"
+    />
+  ),
+  "empty state": () => (
+    <EmptyState
+      title="Nothing here yet"
+      description="Say what appears here, and how."
+    />
+  ),
+  alerts: () => (
+    <div style={column}>
+      <Alert title="A new version is ready">Reload the page to get it.</Alert>
+      <Alert title="A new version is ready" tone="danger">
+        {long}
+      </Alert>
+    </div>
+  ),
+  list: () => (
+    <>
+      <List aria-label="Members">
+        <ListItem title="Mina" description="mina@example.com" />
+        <ListItem title="Alex" description="alex@example.com" />
+        <ListItem title="Noor" description="noor@example.com" />
+      </List>
+      <List aria-label="Members" size="compact" dividers>
+        <ListItem title="Mina" />
+      </List>
+    </>
+  ),
+  "media card": () => (
+    <div
+      style={{
+        display: "grid",
+        gridTemplateColumns: "repeat(2, minmax(0, 1fr))",
+        gap: 8,
+      }}
+    >
+      <MediaCard title="Title" description="Say what this is." />
+      <MediaCard title="Title" description="Say what this is." />
+    </div>
+  ),
+  "page header": () => (
+    <PageHeader title="Page" description="Say what this page is for." />
+  ),
+  "field rows": () => (
+    <div style={column}>
+      <SwitchField label="Setting" checked={false} onChange={nothing} />
+      <CheckboxField label="Option" />
+    </div>
+  ),
+  "danger zone": () => (
+    <>
+      <DangerZone title="Danger zone">
+        <DangerZoneRow
+          label="Delete this workspace"
+          description="Its projects are deleted with it. This cannot be undone."
+          action={
+            <Button type="button" variant="outline">
+              Delete
+            </Button>
+          }
+        />
+      </DangerZone>
+      <DangerZone title="Danger zone">
+        <DangerZoneRow label="Delete this workspace" />
+      </DangerZone>
+    </>
   ),
   "split layout": () => (
     <div style={{ height: 80 }}>

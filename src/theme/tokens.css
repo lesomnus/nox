@@ -62,6 +62,8 @@
   --ui-table-button-tone-direction: -1;
   --ui-pin-input-success-color: #2f8250;
   --ui-action-error-color: #9c3737;
+  --ui-info-color: #33629f;
+  --ui-warning-color: #83590e;
   --ui-button-hover-background: var(--ui-shade-34);
   --ui-menu-selected-background: var(--ui-selected);
   --ui-aurora-strength: 0.3;
@@ -188,6 +190,8 @@
   --ui-pin-input-radius: calc(1.5 * var(--ui-space));
   --ui-pin-input-error-color: #db7070;
   --ui-pin-input-success-color: #70b584;
+  --ui-info-color: #7fa9e0;
+  --ui-warning-color: #d3a557;
   --ui-action-error-color: var(--ui-pin-input-error-color);
   --ui-action-error-border: color-mix(
     in srgb,

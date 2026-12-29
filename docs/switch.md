@@ -1,14 +1,11 @@
 # Switch
 
-`label` is the accessible name and is not visible. Show the text beside the
-switch as well. The app owns the value.
-Switch is a button and adds nothing to `FormData`.
+`label` is the accessible name and is not visible. For a switch with its text in a row
+use [`SwitchField`](control-field.md). The app owns the value. Switch is a button and
+adds nothing to `FormData`.
 
 ```tsx
-<Stack direction="row" align="center" gap="md">
-  <Text width="fill">Security alerts</Text>
-  <Switch label="Security alerts" checked={alerts} onChange={setAlerts} />
-</Stack>
+<Switch label="Security alerts" checked={alerts} onChange={setAlerts} />
 ```
 
 [A form page](primitives.md#a-form-page) shows it with other fields.

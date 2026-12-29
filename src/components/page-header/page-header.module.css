@@ -1,0 +1,86 @@
+.header {
+  --nox-title-line: 1.8em;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: calc(3 * var(--ui-space));
+  box-sizing: border-box;
+  min-inline-size: 0;
+}
+.breadcrumb,
+.metadata {
+  /* A date in it is as quiet as the text around it. */
+  --ui-text-value: currentColor;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--ui-space) calc(2 * var(--ui-space));
+  min-inline-size: 0;
+  color: var(--ui-muted);
+  font-size: 0.85em;
+}
+.breadcrumb {
+  margin-block-end: calc(-1 * var(--ui-space));
+}
+.metadata {
+  column-gap: calc(3 * var(--ui-space));
+}
+.main {
+  display: flex;
+  align-items: center;
+  gap: calc(4 * var(--ui-space));
+}
+.header[data-collapsed] > .main {
+  flex-direction: column;
+  align-items: stretch;
+  gap: calc(3 * var(--ui-space));
+}
+.heading {
+  display: flex;
+  flex: 1 1 0;
+  gap: calc(2 * var(--ui-space));
+  min-inline-size: 0;
+}
+.header[data-collapsed] .heading {
+  flex: none;
+}
+/* Beside the first line of the title, whatever its own height is. */
+.leading {
+  display: flex;
+  flex: none;
+  align-items: center;
+  block-size: var(--nox-title-line);
+}
+.text {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--ui-space);
+  flex: 1 1 0;
+  min-inline-size: 0;
+}
+.title {
+  margin: 0;
+  font-size: 1.5em;
+  font-weight: 600;
+  line-height: 1.2;
+  letter-spacing: -0.03em;
+  overflow-wrap: anywhere;
+}
+.description {
+  color: var(--ui-muted);
+  overflow-wrap: anywhere;
+}
+.actions {
+  display: flex;
+  flex: 0 1 auto;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: calc(2 * var(--ui-space));
+  max-inline-size: 60%;
+}
+.header[data-collapsed] .actions {
+  justify-content: flex-start;
+  max-inline-size: none;
+}
+.tabs {
+  min-inline-size: 0;
+}

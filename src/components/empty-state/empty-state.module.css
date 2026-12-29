@@ -1,0 +1,50 @@
+/* The same alignment and colors as the notice of ResourceTable. */
+.empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: calc(4 * var(--ui-space));
+  box-sizing: border-box;
+  min-inline-size: 0;
+  padding: calc(12 * var(--ui-space)) calc(4 * var(--ui-space));
+  color: var(--ui-muted);
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+.empty[data-size="compact"] {
+  gap: calc(2 * var(--ui-space));
+  padding: var(--ui-section-padding);
+}
+.icon {
+  display: flex;
+  max-inline-size: 100%;
+}
+.icon > svg:not([width], [class]) {
+  inline-size: calc(2 * var(--ui-icon-size-small));
+  block-size: calc(2 * var(--ui-icon-size-small));
+}
+.text {
+  display: grid;
+  gap: var(--ui-space);
+  max-inline-size: 26em;
+  min-inline-size: 0;
+}
+.title {
+  margin: 0;
+  color: var(--ui-shade-237);
+  font-size: 1em;
+  font-weight: 600;
+  line-height: 1.4;
+}
+.description {
+  text-wrap: pretty;
+}
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: calc(2 * var(--ui-space));
+  /* Buttons take the color of the text around them. */
+  color: var(--ui-shade-237);
+}

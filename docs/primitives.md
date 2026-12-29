@@ -115,25 +115,34 @@ The model of the layout:
 The usual ones. The [component index](components.md) has all of them, and
 [what Nox does not have](components.md#what-nox-does-not-have).
 
-| Part of a page                                      | Use                                                                                |
-| --------------------------------------------------- | ---------------------------------------------------------------------------------- |
-| A button                                            | `Button` with `variant` `default`, `solid`, `outline` or `toolbar`                 |
-| Commands behind a "more" button                     | `ActionMenu`                                                                       |
-| A labelled input, textarea or select                | [`FormField`](form.md) around the native element                                   |
-| A menu to choose a value                            | `ValueMenu`, with `name` if a form sends the value                                 |
-| On and off                                          | [`Switch`](switch.md), also in a form. `Checkbox` for consent, or several of a few |
-| A question before a deletion                        | [`Dialog`](dialog.md), or `ConfirmButton` for something small                      |
-| A panel from the side                               | [`Drawer`](drawer.md) with a `Card fill`                                           |
-| A card with a title bar, a close button or a footer | [`Card`](card.md). Not for pictures or plain surfaces                              |
-| Titled sections, one below the other                | [`SectionLayout`, `SectionGroup`, `Section`, `SectionHeading`](section-layout.md)  |
-| Records in columns                                  | `ResourceTable` in [an app layout](app-layout.md), or [`Table`](table.md)          |
-| Label and value pairs                               | `DescriptionList`                                                                  |
-| A person                                            | `Avatar`                                                                           |
-| Dates                                               | `DateTime`, `RelativeTime`                                                         |
-| Tabs, or one of a few                               | [`Tabs`](tabs.md), `SegmentedControl`                                              |
-| A part that scrolls                                 | [`ScrollArea`](scroll-area.md)                                                     |
-| Loading                                             | [`Skeleton`](skeleton.md), [`Progress`](progress.md)                               |
-| A failed action                                     | [`ActionError`](handler-failures.md)                                               |
+| Part of a page                                      | Use                                                                                 |
+| --------------------------------------------------- | ----------------------------------------------------------------------------------- |
+| A button                                            | `Button` with `variant` `default`, `solid`, `outline` or `toolbar`                  |
+| Commands behind a "more" button                     | `ActionMenu`                                                                        |
+| A labelled input, textarea or select                | [`FormField`](form.md) around the native element                                    |
+| A menu to choose a value                            | `ValueMenu`, with `name` if a form sends the value                                  |
+| On and off                                          | [`SwitchField`](control-field.md), also in a form. `Switch` without a visible label |
+| Consent, or several of a few                        | [`CheckboxField`](control-field.md)                                                 |
+| A question before a deletion                        | [`Dialog`](dialog.md), or `ConfirmButton` for something small                       |
+| Actions that destroy something, on a page           | [`DangerZone`](danger-zone.md)                                                      |
+| A panel from the side                               | [`Drawer`](drawer.md) with a `Card fill`                                            |
+| A card with a title bar, a close button or a footer | [`Card`](card.md). Not for pictures or plain surfaces                               |
+| Titled sections, one below the other                | [`SectionLayout`, `SectionGroup`, `Section`, `SectionHeading`](section-layout.md)   |
+| The title of a page with its actions                | [`PageHeader`](page-header.md)                                                      |
+| Records in rows                                     | [`List`, `ListItem`](list.md)                                                       |
+| Records in columns                                  | `ResourceTable` in [an app layout](app-layout.md), or [`Table`](table.md)           |
+| Label and value pairs                               | `DescriptionList`                                                                   |
+| A person                                            | `Avatar`                                                                            |
+| A status                                            | [`Badge`](badge.md)                                                                 |
+| A number with its name                              | [`Stat`](stat.md)                                                                   |
+| A picture with a title                              | [`MediaCard`](media-card.md)                                                        |
+| Nothing to show                                     | [`EmptyState`](empty-state.md)                                                      |
+| A message in the page                               | [`Alert`](alert.md)                                                                 |
+| Dates                                               | `DateTime`, `RelativeTime`                                                          |
+| Tabs, or one of a few                               | [`Tabs`](tabs.md), `SegmentedControl`                                               |
+| A part that scrolls                                 | [`ScrollArea`](scroll-area.md)                                                      |
+| Loading                                             | [`Skeleton`](skeleton.md), [`Progress`](progress.md)                                |
+| A failed action                                     | [`ActionError`](handler-failures.md)                                                |
 
 How those without an example in their guide are used:
 
@@ -216,41 +225,37 @@ no component is made for them. Put each into the frame of
 
 ### A page with a header
 
+PageHeader puts its actions below the text when it is narrow. It takes a line of links
+above the title, facts and tabs as well. See [PageHeader](page-header.md).
+
 ```tsx
-import { Button, Container, Divider, Stack, Text } from "@lesomnus/nox";
+import {
+  Button,
+  Container,
+  Divider,
+  PageHeader,
+  Stack,
+  Text,
+} from "@lesomnus/nox";
 
 export default function BillingPage() {
   return (
     <Container maxWidth={1120} paddingY="xl">
       <Stack gap="xl">
-        <Stack
-          direction="row"
-          align="center"
-          gap="lg"
-          below={{
-            width: 480,
-            direction: "column",
-            align: "stretch",
-            gap: "md",
-          }}
-        >
-          <Stack width="fill" gap="xs">
-            <Text as="h1" variant="title">
-              Billing
-            </Text>
-            <Text as="p" variant="muted">
-              Plans, invoices and the address on them.
-            </Text>
-          </Stack>
-          <Stack direction="row" wrap gap="sm" shrink={0}>
-            <Button type="button" variant="outline">
-              Export
-            </Button>
-            <Button type="button" variant="solid">
-              Change plan
-            </Button>
-          </Stack>
-        </Stack>
+        <PageHeader
+          title="Billing"
+          description="Plans, invoices and the address on them."
+          actions={
+            <>
+              <Button type="button" variant="outline">
+                Export
+              </Button>
+              <Button type="button" variant="solid">
+                Change plan
+              </Button>
+            </>
+          }
+        />
         <Divider decorative />
         <Text as="p">The content of the page.</Text>
       </Stack>
@@ -261,21 +266,24 @@ export default function BillingPage() {
 
 ### A card grid
 
-A plain card is a Stack with a background. Nox has no component for a statistic.
+A plain card is a Stack with a background. [Stat](stat.md) is what is in it here.
+`tone` says whether a change is good, and `direction` where it went.
 
 ```tsx
-import { Grid, Stack, Text } from "@lesomnus/nox";
+import { Grid, Stack, Stat } from "@lesomnus/nox";
 
 const figures = [
-  { label: "Active members", value: "48", change: "+4%", good: true },
-  { label: "Median response", value: "2h 10m", change: "+8%", good: false },
-  { label: "Satisfaction", value: "94%", change: "+1%", good: true },
-  { label: "Tickets closed", value: "1,284", change: "+12%", good: true },
-];
+  { label: "Active members", value: "48", delta: "4%", tone: "success" },
+  { label: "Median response", value: "2h 10m", delta: "8%", tone: "danger" },
+  { label: "Satisfaction", value: "94%", delta: "1%", tone: "success" },
+  { label: "Tickets closed", value: "1,284", delta: "12%", tone: "success" },
+] as const;
 
 export default function FiguresPage() {
   return (
     <Grid
+      role="list"
+      aria-label="Figures"
       columns={4}
       gap="md"
       below={[
@@ -283,20 +291,15 @@ export default function FiguresPage() {
         { width: 340, columns: 1 },
       ]}
     >
-      {figures.map(({ label, value, change, good }) => (
+      {figures.map((figure) => (
         <Stack
-          key={label}
-          gap="xs"
+          key={figure.label}
+          role="listitem"
           padding="lg"
           radius="lg"
           background="surface"
         >
-          <Text color="muted">{label}</Text>
-          <Text variant="title">{value}</Text>
-          <Text variant="caption">
-            <Text color={good ? "success" : "danger"}>{change}</Text> since last
-            week
-          </Text>
+          <Stat {...figure} direction="up" description="since last week" />
         </Stack>
       ))}
     </Grid>
@@ -306,23 +309,23 @@ export default function FiguresPage() {
 
 ### A list page
 
-A toolbar that wraps, rows that open a record, and an empty state. PanelItemAnchor
-makes a whole row a link. Rows that open nothing are a Stack with
-`role="listitem"`. Do not put a button or a second link into a row that is a link.
+A toolbar that wraps, rows that open a record, and an empty state. `href` of a
+[ListItem](list.md) makes the whole row a link, and buttons in its `actions` still work.
 
-ResourceTable shows records in columns, with an empty state of its own. On a narrow
-screen it scrolls sideways, so use rows like these if a phone has to show
-everything. A Grid in the row, with `below`, gives columns that stack.
+ResourceTable shows records in columns. On a narrow screen it scrolls sideways, so use
+a List if a phone has to show everything. A Grid in rows of your own, with `below`,
+gives columns that stack.
 
 ```tsx
 import {
   Avatar,
-  Box,
+  Badge,
   Button,
+  EmptyState,
   FormField,
-  PanelItemAnchor,
+  List,
+  ListItem,
   Stack,
-  Text,
   ValueMenu,
 } from "@lesomnus/nox";
 import { useState } from "react";
@@ -368,46 +371,39 @@ export default function PeoplePage() {
         </FormField>
       </Stack>
       {shown.length > 0 ? (
-        <Stack role="list" aria-label="People" gap="xs">
+        <List aria-label="People">
           {shown.map((person) => (
-            <Box key={person.email} role="listitem">
-              <PanelItemAnchor href={`#/people/${person.email}`}>
-                <Stack
-                  direction="row"
-                  align="center"
-                  gap="md"
-                  width="fill"
-                  paddingY="xs"
-                >
-                  <Avatar name={person.name} size={40} aria-hidden />
-                  <Stack width="fill">
-                    <Text weight="semibold" truncate title={person.name}>
-                      {person.name}
-                    </Text>
-                    <Text variant="caption" truncate title={person.email}>
-                      {person.email}
-                    </Text>
-                  </Stack>
-                  <Text variant="muted">{person.state}</Text>
-                </Stack>
-              </PanelItemAnchor>
-            </Box>
+            <ListItem
+              key={person.email}
+              href={`#/people/${person.email}`}
+              leading={<Avatar name={person.name} size={40} aria-hidden />}
+              title={person.name}
+              description={person.email}
+              trailing={
+                <Badge tone={person.state === "Active" ? "success" : "neutral"}>
+                  {person.state}
+                </Badge>
+              }
+            />
           ))}
-        </Stack>
+        </List>
       ) : (
-        <Stack align="center" gap="md" paddingY="xl">
-          <Text align="center">Nobody matches this search.</Text>
-          <Button
-            type="button"
-            variant="outline"
-            onClick={() => {
-              setQuery("");
-              setRole("all");
-            }}
-          >
-            Clear filters
-          </Button>
-        </Stack>
+        <EmptyState
+          title="Nobody matches this search"
+          titleAs="h2"
+          actions={
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => {
+                setQuery("");
+                setRole("all");
+              }}
+            >
+              Clear filters
+            </Button>
+          }
+        />
       )}
     </Stack>
   );
@@ -419,8 +415,7 @@ export default function PeoplePage() {
 Two columns that stack, a hint and an error, and actions that stay in sight.
 `hint` and `error` of FormField are read with the control, and `error` marks it as
 invalid. The label of a field starts 10px from the edge of the control, which is
-`--ui-form-control-radius`. Text beside it uses the same. `label` of Switch is only
-for screen readers, so show the text as well.
+`--ui-form-control-radius`. [SwitchField](control-field.md) starts there as well.
 
 ```tsx
 import {
@@ -430,7 +425,7 @@ import {
   FormField,
   Grid,
   Stack,
-  Switch,
+  SwitchField,
   Text,
 } from "@lesomnus/nox";
 import { useState } from "react";
@@ -475,10 +470,12 @@ export default function ContactPage() {
                 onChange={(event) => setEmail(event.target.value)}
               />
             </FormField>
-            <Stack direction="row" align="center" gap="md" paddingX={inset}>
-              <Text width="fill">Product news</Text>
-              <Switch label="Product news" checked={news} onChange={setNews} />
-            </Stack>
+            <SwitchField
+              label="Product news"
+              description="About once a month."
+              checked={news}
+              onChange={setNews}
+            />
           </Stack>
         </Grid>
       </Container>
@@ -500,7 +497,8 @@ export default function ContactPage() {
 
 The bar at the bottom can cover a field that gets the focus. If the form is longer
 than a screen, give its controls `style={{ scrollMarginBlock: 72 }}`. To ask before
-a deletion, see [Confirm a deletion](dialog.md#confirm-a-deletion).
+a deletion, see [Confirm a deletion](dialog.md#confirm-a-deletion). A page for
+settings has such actions in a [DangerZone](danger-zone.md) at its end.
 
 ### A detail page with a sidebar
 
@@ -509,6 +507,7 @@ and a button on it, and a part that scrolls on its own.
 
 ```tsx
 import {
+  Badge,
   Box,
   Button,
   Container,
@@ -567,14 +566,8 @@ export default function ClipPage({ src }: { src: string }) {
                 x={8}
                 y={8}
                 maxWidth="calc(100% - 16px)"
-                paddingX="sm"
-                paddingY={2}
-                radius="full"
-                background="canvas"
               >
-                <Text size="xs" truncate>
-                  In review
-                </Text>
+                <Badge tone="info">In review</Badge>
               </LayerItem>
               <LayerItem anchor="center">
                 <Button type="button" variant="solid" aria-label="Play">
@@ -1102,7 +1095,9 @@ theme. Prefer a name to a number: names follow the theme.
 | `muted`       | `#a0a0a0` | `#5f5f5f` | Secondary text                                  |
 | `subtle`      | `#888888` | `#777777` | Separators and hints that nobody has to read    |
 | `brand`       | `#d9ff30` | `#d9ff30` | The accent. Too light for text in a light theme |
+| `info`        | `#7fa9e0` | `#33629f` | Something to know                               |
 | `success`     | `#70b584` | `#2f8250` | Good news                                       |
+| `warning`     | `#d3a557` | `#83590e` | Something to look at before it goes wrong       |
 | `danger`      | `#db7070` | `#9c3737` | Errors and destructive actions                  |
 | `canvas`      | `#101010` | `#fcfcfc` | The page                                        |
 | `surface`     | `#181818` | `#f7f7f7` | Cards and panels on the page                    |
@@ -1399,26 +1394,27 @@ and Flexible.
 | Text field      | `<FormField label="Label"><input /></FormField>`                                                             |
 | Text area       | `<FormField label="Label"><textarea rows={3} /></FormField>`                                                 |
 | Section columns | `<SectionGroup columns="2fr 3fr" collapseAt={400}>` with a [`SectionColumn`](section-layout.md) on each side |
+| Figures         | `<Grid columns={3} gap="md">` with a [`Stat`](stat.md) in each card, fewer in a row when it is narrow        |
 | Discussion      | `<Stack>` with [comments](comment.md), reactions, a reply and a composer                                     |
 
 ## Common mistakes
 
 Seen in screens that coding agents built with this package:
 
-| What went wrong                                                                                   | Instead                                                                                            |
-| ------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
-| `SettingsSection`, `ToggleRow`, `MemberRow` or `MediaCard` made for one page, without being asked | Write them inline. See the [rules](#rules-for-coding-agents)                                       |
-| Nothing said about the statistic, the badge or the empty state that Nox does not have             | Name it in the answer                                                                              |
-| A Stack with `maxWidth` that became as narrow as its text                                         | Its parent centers it, so it hugs. Add `width="fill"` next to `maxWidth`                           |
-| Short words broken in the middle in a tight row                                                   | `shrink={0}` or `minWidth="min-content"` for that Text. See [Sizing](#long-text-in-a-row)          |
-| An email address broken in the middle of a word on a phone                                        | `truncate` and `title`. Do not use `lines` for a value without spaces                              |
-| A status or a button that left the name 90px on a phone                                           | Give the row `below` with `direction: "column"`, or make the end part shorter                      |
-| "Stack below 640px" that happened at 696px of the screen                                          | `below` measures the element. Subtract the gutters, or use a media query for a screen size         |
-| A breakpoint so small that it never applied                                                       | Compute the narrowest width: 320px of screen minus the gutters is 296px                            |
-| Two sizes of text for no reason: 16px controls beside 14px text                                   | Set `size` for all text of a component, or leave it out                                            |
-| `fontFamily` in `style` of the page                                                               | Not needed. The stylesheet sets the font on `html`                                                 |
-| Truncated text that is as wide as its content                                                     | The parent has `align="start"`, or a hugging Stack is around it. See [Sizing](#long-text-in-a-row) |
-| A button that submits the form by accident                                                        | Button has no default `type`. Write `type="button"`                                                |
+| What went wrong                                                                                  | Instead                                                                                                 |
+| ------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------- |
+| `SettingsSection`, `ToggleRow`, `MemberRow` or `StatCard` made for one page, without being asked | Write them inline, with `SwitchField`, `ListItem` and `Stat`. See the [rules](#rules-for-coding-agents) |
+| Nothing said about a part that Nox does not have, such as breadcrumbs                            | Name it in the answer                                                                                   |
+| A Stack with `maxWidth` that became as narrow as its text                                        | Its parent centers it, so it hugs. Add `width="fill"` next to `maxWidth`                                |
+| Short words broken in the middle in a tight row                                                  | `shrink={0}` or `minWidth="min-content"` for that Text. See [Sizing](#long-text-in-a-row)               |
+| An email address broken in the middle of a word on a phone                                       | `truncate` and `title`. Do not use `lines` for a value without spaces                                   |
+| A status or a button that left the name 90px on a phone                                          | Give the row `below` with `direction: "column"`, or make the end part shorter                           |
+| "Stack below 640px" that happened at 696px of the screen                                         | `below` measures the element. Subtract the gutters, or use a media query for a screen size              |
+| A breakpoint so small that it never applied                                                      | Compute the narrowest width: 320px of screen minus the gutters is 296px                                 |
+| Two sizes of text for no reason: 16px controls beside 14px text                                  | Set `size` for all text of a component, or leave it out                                                 |
+| `fontFamily` in `style` of the page                                                              | Not needed. The stylesheet sets the font on `html`                                                      |
+| Truncated text that is as wide as its content                                                    | The parent has `align="start"`, or a hugging Stack is around it. See [Sizing](#long-text-in-a-row)      |
+| A button that submits the form by accident                                                       | Button has no default `type`. Write `type="button"`                                                     |
 
 ## When you are asked for a component
 
@@ -1474,60 +1470,10 @@ export function FormActions({ changed, onCancel, ...props }: FormActionsProps) {
 A bar that stays at the bottom belongs to the page, as in
 [A form page](#a-form-page), and not to this component.
 
-### A wrapper: page header
+### A panel
 
 ```tsx
-import { Stack, Text, type StackProps, type TextProps } from "@lesomnus/nox";
-import type { ReactNode } from "react";
-
-export type PageHeaderProps = Omit<StackProps, "title" | "children"> & {
-  title: ReactNode;
-  titleAs?: TextProps["as"];
-  description?: ReactNode;
-  /** Buttons at the end of the row, or below the text when it is narrow. */
-  actions?: ReactNode;
-};
-
-export function PageHeader({
-  title,
-  titleAs = "h1",
-  description,
-  actions,
-  ...props
-}: PageHeaderProps) {
-  return (
-    <Stack
-      direction="row"
-      align="center"
-      gap="lg"
-      width="fill"
-      below={{ width: 480, direction: "column", align: "stretch", gap: "md" }}
-      {...props}
-    >
-      <Stack width="fill" gap="xs">
-        <Text as={titleAs} variant="title">
-          {title}
-        </Text>
-        {description != null && (
-          <Text as="p" variant="muted">
-            {description}
-          </Text>
-        )}
-      </Stack>
-      {actions != null && (
-        <Stack direction="row" wrap gap="sm" shrink={0}>
-          {actions}
-        </Stack>
-      )}
-    </Stack>
-  );
-}
-```
-
-### A card and a list row
-
-```tsx
-import { Avatar, Stack, Text, type StackProps } from "@lesomnus/nox";
+import { Stack, Text, type StackProps } from "@lesomnus/nox";
 import { useId, type ReactNode } from "react";
 
 export type PanelProps = Omit<StackProps, "title"> & { title: ReactNode };
@@ -1551,35 +1497,6 @@ export function Panel({ title, children, ...props }: PanelProps) {
     </Stack>
   );
 }
-
-export type PersonRowProps = Omit<StackProps, "children"> & {
-  name: string;
-  email: string;
-  /** A status or a button. It keeps its width. */
-  end?: ReactNode;
-};
-
-/** Put rows into <Stack role="list">. */
-export function PersonRow({ name, email, end, ...props }: PersonRowProps) {
-  return (
-    <Stack role="listitem" direction="row" align="center" gap="md" {...props}>
-      <Avatar name={name} size={40} aria-hidden />
-      <Stack width="fill">
-        <Text weight="semibold" truncate title={name}>
-          {name}
-        </Text>
-        <Text variant="caption" truncate title={email}>
-          {email}
-        </Text>
-      </Stack>
-      {end != null && (
-        <Stack direction="row" gap="sm" shrink={0}>
-          {end}
-        </Stack>
-      )}
-    </Stack>
-  );
-}
 ```
 
 ### A form row
@@ -1589,17 +1506,8 @@ FormField labels a native control that is its only child, and connects `hint` an
 `--ui-form-control-radius`. Text beside it uses the same.
 
 ```tsx
-import {
-  FormField,
-  Stack,
-  Switch,
-  Text,
-  type FormFieldProps,
-  type StackProps,
-} from "@lesomnus/nox";
-import type { ComponentPropsWithRef, ReactNode, Ref } from "react";
-
-const inset = "var(--ui-form-control-radius)";
+import { FormField, type FormFieldProps } from "@lesomnus/nox";
+import type { ComponentPropsWithRef, Ref } from "react";
 
 export type TextRowProps = Omit<FormFieldProps, "children"> & {
   /** For the input. The other props and `ref` belong to the row. */
@@ -1611,36 +1519,6 @@ export function TextRow({ input, ...props }: TextRowProps) {
     <FormField required={input?.required} {...props}>
       <input {...input} />
     </FormField>
-  );
-}
-
-export type SwitchRowProps = Omit<StackProps, "children" | "onChange"> & {
-  label: string;
-  hint?: ReactNode;
-  checked: boolean;
-  onChange: (checked: boolean) => void;
-};
-
-/** `label` of Switch is only for screen readers, so the row shows it as well. */
-export function SwitchRow({
-  label,
-  hint,
-  checked,
-  onChange,
-  ...props
-}: SwitchRowProps) {
-  return (
-    <Stack direction="row" align="center" gap="md" paddingX={inset} {...props}>
-      <Stack width="fill">
-        <Text size="md">{label}</Text>
-        {hint != null && (
-          <Text size="sm" color="muted">
-            {hint}
-          </Text>
-        )}
-      </Stack>
-      <Switch label={label} checked={checked} onChange={onChange} />
-    </Stack>
   );
 }
 ```
@@ -1687,101 +1565,16 @@ export function SplitView({
 
 `SplitLayout` is something else: panes that a person resizes.
 
-### An overlay on media
-
-```tsx
-import {
-  Button,
-  Icon,
-  Image,
-  Layer,
-  LayerItem,
-  Stack,
-  Text,
-  type StackProps,
-} from "@lesomnus/nox";
-
-export type MediaCardProps = Omit<
-  StackProps,
-  "title" | "children" | "onPlay"
-> & {
-  title: string;
-  src: string;
-  /** Describe the image, or pass "" when the title says it all. */
-  alt: string;
-  badge?: string;
-  onPlay?: () => void;
-};
-
-export function MediaCard({
-  title,
-  src,
-  alt,
-  badge,
-  onPlay,
-  ...props
-}: MediaCardProps) {
-  return (
-    <Stack gap="sm" {...props}>
-      <Layer>
-        <Image
-          src={src}
-          alt={alt}
-          width="fill"
-          ratio="16 / 9"
-          radius="lg"
-          placeholder="raised"
-        />
-        {badge && (
-          <LayerItem
-            anchor="top-left"
-            x={8}
-            y={8}
-            maxWidth="calc(100% - 16px)"
-            paddingX="sm"
-            paddingY={2}
-            radius="full"
-            background="canvas"
-          >
-            <Text size="xs" truncate>
-              {badge}
-            </Text>
-          </LayerItem>
-        )}
-        {onPlay && (
-          <LayerItem anchor="center">
-            <Button
-              type="button"
-              variant="solid"
-              aria-label={`Play ${title}`}
-              onClick={onPlay}
-            >
-              <Icon name="play" size="lg" />
-            </Button>
-          </LayerItem>
-        )}
-      </Layer>
-      <Text as="h3" variant="subheading" lines={2}>
-        {title}
-      </Text>
-    </Stack>
-  );
-}
-```
-
-Give text on a picture a background of its own. Nobody knows how light the picture
-is.
-
 ### Do and do not
 
-| Do                                       | Do not                                                            |
-| ---------------------------------------- | ----------------------------------------------------------------- |
-| `<Stack direction="row" gap="sm">`       | `<div style={{ display: "flex", gap: 8 }}>`                       |
-| `<Stack gap="md" {...props}>`            | `<Stack {...props} gap="md">`, which ignores what the page passes |
-| `<Text as="h2" variant="heading">`       | `<h2 style={{ fontSize: 19 }}>`                                   |
-| `<Text color="muted">`                   | `<Text style={{ color: "#a0a0a0" }}>`                             |
-| `<Stack padding="lg">`                   | A Box with padding around a Stack without anything else           |
-| `<PersonRow width="fill" />` on the page | `width={480}` inside PersonRow                                    |
+| Do                                           | Do not                                                            |
+| -------------------------------------------- | ----------------------------------------------------------------- |
+| `<Stack direction="row" gap="sm">`           | `<div style={{ display: "flex", gap: 8 }}>`                       |
+| `<Stack gap="md" {...props}>`                | `<Stack {...props} gap="md">`, which ignores what the page passes |
+| `<Text as="h2" variant="heading">`           | `<h2 style={{ fontSize: 19 }}>`                                   |
+| `<Text color="muted">`                       | `<Text style={{ color: "#a0a0a0" }}>`                             |
+| `<Stack padding="lg">`                       | A Box with padding around a Stack without anything else           |
+| `<Panel width="fill" title="…">` on the page | `width={480}` inside Panel                                        |
 
 ## Working on Nox itself
 
