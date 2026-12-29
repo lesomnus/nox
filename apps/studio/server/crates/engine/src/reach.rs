@@ -17,6 +17,7 @@ use oxc::semantic::{NodeId, Semantic, SemanticBuilder, SymbolId};
 use oxc::span::{GetSpan, SourceType, Span};
 use serde::{Deserialize, Serialize};
 
+use crate::address::unescaped;
 use crate::document::revision;
 use crate::sheet::is_sheet;
 use crate::text::decoded;
@@ -344,27 +345,7 @@ fn address_of(text: &str, complete: bool) -> Address {
 
 /// The addresses that a piece of CSS loads. Those of the page itself are left out.
 fn css_addresses(text: &str) -> Vec<Address> {
-    let mut plain = String::new();
-    let mut chars = text.chars().peekable();
-    while let Some(c) = chars.next() {
-        if c != '\\' {
-            plain.push(c);
-            continue;
-        }
-        let mut digits = String::new();
-        while digits.len() < 6
-            && let Some(digit) = chars.next_if(char::is_ascii_hexdigit)
-        {
-            digits.push(digit);
-        }
-        match u32::from_str_radix(&digits, 16) {
-            Ok(code) => {
-                plain.extend(char::from_u32(code));
-                chars.next_if(char::is_ascii_whitespace);
-            }
-            Err(_) => plain.extend(chars.next()),
-        }
-    }
+    let plain = unescaped(text);
     let lower = plain.to_ascii_lowercase();
     let mut found = Vec::new();
     let mut add = |url: &str, complete: bool| {

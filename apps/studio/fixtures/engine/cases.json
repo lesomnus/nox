@@ -5041,7 +5041,11 @@
       "id": "n0",
       "source": "<Comment author=\"A\" actions={<Text>B</Text>} />"
     },
-    "expect": { "error": true, "code": "invalid_snippet" }
+    "expect": {
+      "error": true,
+      "code": "invalid_snippet",
+      "message": "This cannot be pasted: Comment actions is not a fixed value."
+    }
   },
   {
     "name": "paste: a handler that does nothing is still code",
@@ -5051,7 +5055,11 @@
       "id": "n0",
       "source": "<Switch label=\"A\" checked={false} onChange={() => {}} />"
     },
-    "expect": { "error": true, "code": "invalid_snippet" }
+    "expect": {
+      "error": true,
+      "code": "invalid_snippet",
+      "message": "This cannot be pasted: Switch onChange is not a fixed value."
+    }
   },
   {
     "name": "insert: a dialog somewhere inside a link",
@@ -10463,7 +10471,11 @@
       "id": "n0",
       "source": "<Box padding={size} />"
     },
-    "expect": { "error": true, "code": "invalid_snippet" }
+    "expect": {
+      "error": true,
+      "code": "invalid_snippet",
+      "message": "This cannot be pasted: Box padding is not a fixed value."
+    }
   },
   {
     "name": "paste: rejects a handler",
@@ -10473,43 +10485,71 @@
       "id": "n0",
       "source": "<Button onClick={() => {}}>x</Button>"
     },
-    "expect": { "error": true, "code": "invalid_snippet" }
+    "expect": {
+      "error": true,
+      "code": "invalid_snippet",
+      "message": "This cannot be pasted: Button onClick is not a fixed value."
+    }
   },
   {
     "name": "paste: rejects code between tags",
     "source": "import { Box, Grid, Stack, Text } from \"@lesomnus/nox\";\nexport default function Screen() {\n  return (\n    <Stack gap={16} direction=\"row\">\n      <Text>One</Text>\n      <Text\n        as=\"p\"\n      >\n        Two\n      </Text>\n      <Text>Three</Text>\n      <Box padding={8}>\n        <Text>Four</Text>\n        {/* kept */}\n        <Text>Five</Text>\n      </Box>\n    </Stack>\n  );\n}\n",
     "command": { "type": "paste", "id": "n0", "source": "<Text>{name}</Text>" },
-    "expect": { "error": true, "code": "invalid_snippet" }
+    "expect": {
+      "error": true,
+      "code": "invalid_snippet",
+      "message": "This cannot be pasted: Text holds something other than text and elements."
+    }
   },
   {
     "name": "paste: rejects a spread",
     "source": "import { Box, Grid, Stack, Text } from \"@lesomnus/nox\";\nexport default function Screen() {\n  return (\n    <Stack gap={16} direction=\"row\">\n      <Text>One</Text>\n      <Text\n        as=\"p\"\n      >\n        Two\n      </Text>\n      <Text>Three</Text>\n      <Box padding={8}>\n        <Text>Four</Text>\n        {/* kept */}\n        <Text>Five</Text>\n      </Box>\n    </Stack>\n  );\n}\n",
     "command": { "type": "paste", "id": "n0", "source": "<Box {...props} />" },
-    "expect": { "error": true, "code": "invalid_snippet" }
+    "expect": {
+      "error": true,
+      "code": "invalid_snippet",
+      "message": "This cannot be pasted: Box takes properties from code."
+    }
   },
   {
     "name": "paste: rejects a plain element",
     "source": "import { Box, Grid, Stack, Text } from \"@lesomnus/nox\";\nexport default function Screen() {\n  return (\n    <Stack gap={16} direction=\"row\">\n      <Text>One</Text>\n      <Text\n        as=\"p\"\n      >\n        Two\n      </Text>\n      <Text>Three</Text>\n      <Box padding={8}>\n        <Text>Four</Text>\n        {/* kept */}\n        <Text>Five</Text>\n      </Box>\n    </Stack>\n  );\n}\n",
     "command": { "type": "paste", "id": "n0", "source": "<dialog />" },
-    "expect": { "error": true, "code": "invalid_snippet" }
+    "expect": {
+      "error": true,
+      "code": "invalid_snippet",
+      "message": "This cannot be pasted: dialog is neither a component of Nox nor an element that Studio knows."
+    }
   },
   {
     "name": "paste: rejects a plain element inside",
     "source": "import { Box, Grid, Stack, Text } from \"@lesomnus/nox\";\nexport default function Screen() {\n  return (\n    <Stack gap={16} direction=\"row\">\n      <Text>One</Text>\n      <Text\n        as=\"p\"\n      >\n        Two\n      </Text>\n      <Text>Three</Text>\n      <Box padding={8}>\n        <Text>Four</Text>\n        {/* kept */}\n        <Text>Five</Text>\n      </Box>\n    </Stack>\n  );\n}\n",
     "command": { "type": "paste", "id": "n0", "source": "<Box><b>x</b></Box>" },
-    "expect": { "error": true, "code": "invalid_snippet" }
+    "expect": {
+      "error": true,
+      "code": "invalid_snippet",
+      "message": "This cannot be pasted: b is in Box, which only takes components."
+    }
   },
   {
     "name": "paste: rejects an unknown component",
     "source": "import { Box, Grid, Stack, Text } from \"@lesomnus/nox\";\nexport default function Screen() {\n  return (\n    <Stack gap={16} direction=\"row\">\n      <Text>One</Text>\n      <Text\n        as=\"p\"\n      >\n        Two\n      </Text>\n      <Text>Three</Text>\n      <Box padding={8}>\n        <Text>Four</Text>\n        {/* kept */}\n        <Text>Five</Text>\n      </Box>\n    </Stack>\n  );\n}\n",
     "command": { "type": "paste", "id": "n0", "source": "<Script />" },
-    "expect": { "error": true, "code": "invalid_snippet" }
+    "expect": {
+      "error": true,
+      "code": "invalid_snippet",
+      "message": "This cannot be pasted: Script is neither a component of Nox nor an element that Studio knows."
+    }
   },
   {
     "name": "paste: rejects a member",
     "source": "import { Box, Grid, Stack, Text } from \"@lesomnus/nox\";\nexport default function Screen() {\n  return (\n    <Stack gap={16} direction=\"row\">\n      <Text>One</Text>\n      <Text\n        as=\"p\"\n      >\n        Two\n      </Text>\n      <Text>Three</Text>\n      <Box padding={8}>\n        <Text>Four</Text>\n        {/* kept */}\n        <Text>Five</Text>\n      </Box>\n    </Stack>\n  );\n}\n",
     "command": { "type": "paste", "id": "n0", "source": "<Nox.Box />" },
-    "expect": { "error": true, "code": "invalid_snippet" }
+    "expect": {
+      "error": true,
+      "code": "invalid_snippet",
+      "message": "This cannot be pasted: Nox.Box is neither a component of Nox nor an element that Studio knows."
+    }
   },
   {
     "name": "paste: rejects an unknown property",
@@ -10531,7 +10571,11 @@
       "id": "n0",
       "source": "<Box padding={-1} />"
     },
-    "expect": { "error": true, "code": "invalid_snippet" }
+    "expect": {
+      "error": true,
+      "code": "invalid_snippet",
+      "message": "This cannot be pasted: Box padding has a value that it cannot have."
+    }
   },
   {
     "name": "paste: rejects a property twice",
@@ -10541,7 +10585,11 @@
       "id": "n0",
       "source": "<Box padding={1} padding={2} />"
     },
-    "expect": { "error": true, "code": "invalid_snippet" }
+    "expect": {
+      "error": true,
+      "code": "invalid_snippet",
+      "message": "This cannot be pasted: Box padding is there twice."
+    }
   },
   {
     "name": "paste: rejects text outside an element",
@@ -10561,7 +10609,11 @@
       "id": "n0",
       "source": "<Icon name=\"add\">x</Icon>"
     },
-    "expect": { "error": true, "code": "invalid_snippet" }
+    "expect": {
+      "error": true,
+      "code": "invalid_snippet",
+      "message": "This cannot be pasted: Icon holds no text."
+    }
   },
   {
     "name": "paste: rejects a comment",
@@ -10571,7 +10623,11 @@
       "id": "n0",
       "source": "<Box>{/* x */}</Box>"
     },
-    "expect": { "error": true, "code": "invalid_snippet" }
+    "expect": {
+      "error": true,
+      "code": "invalid_snippet",
+      "message": "This cannot be pasted: Box holds something other than text and elements."
+    }
   },
   {
     "name": "paste: rejects a way out of the snippet",
@@ -10599,13 +10655,21 @@
     "name": "paste: rejects a fragment",
     "source": "import { Box, Grid, Stack, Text } from \"@lesomnus/nox\";\nexport default function Screen() {\n  return (\n    <Stack gap={16} direction=\"row\">\n      <Text>One</Text>\n      <Text\n        as=\"p\"\n      >\n        Two\n      </Text>\n      <Text>Three</Text>\n      <Box padding={8}>\n        <Text>Four</Text>\n        {/* kept */}\n        <Text>Five</Text>\n      </Box>\n    </Stack>\n  );\n}\n",
     "command": { "type": "paste", "id": "n0", "source": "<><Text>a</Text></>" },
-    "expect": { "error": true, "code": "invalid_snippet" }
+    "expect": {
+      "error": true,
+      "code": "invalid_snippet",
+      "message": "This cannot be pasted: A fragment is neither a component of Nox nor an element that Studio knows."
+    }
   },
   {
     "name": "paste: rejects a type argument",
     "source": "import { Box, Grid, Stack, Text } from \"@lesomnus/nox\";\nexport default function Screen() {\n  return (\n    <Stack gap={16} direction=\"row\">\n      <Text>One</Text>\n      <Text\n        as=\"p\"\n      >\n        Two\n      </Text>\n      <Text>Three</Text>\n      <Box padding={8}>\n        <Text>Four</Text>\n        {/* kept */}\n        <Text>Five</Text>\n      </Box>\n    </Stack>\n  );\n}\n",
     "command": { "type": "paste", "id": "n0", "source": "<Box<string> />" },
-    "expect": { "error": true, "code": "invalid_snippet" }
+    "expect": {
+      "error": true,
+      "code": "invalid_snippet",
+      "message": "This cannot be pasted: Box<string> is neither a component of Nox nor an element that Studio knows."
+    }
   },
   {
     "name": "paste: rejects nesting that is not allowed",
@@ -10615,7 +10679,11 @@
       "id": "n0",
       "source": "<Stack><GridItem /></Stack>"
     },
-    "expect": { "error": true, "code": "invalid_snippet" }
+    "expect": {
+      "error": true,
+      "code": "invalid_snippet",
+      "message": "This cannot be pasted: GridItem does not belong in Stack."
+    }
   },
   {
     "name": "paste: an entity in a property stays as it is",
@@ -10633,7 +10701,11 @@
     "name": "paste: rejects true between tags",
     "source": "import { Box, Grid, Stack, Text } from \"@lesomnus/nox\";\nexport default function Screen() {\n  return (\n    <Stack gap={16} direction=\"row\">\n      <Text>One</Text>\n      <Text\n        as=\"p\"\n      >\n        Two\n      </Text>\n      <Text>Three</Text>\n      <Box padding={8}>\n        <Text>Four</Text>\n        {/* kept */}\n        <Text>Five</Text>\n      </Box>\n    </Stack>\n  );\n}\n",
     "command": { "type": "paste", "id": "n0", "source": "<Text>{true}</Text>" },
-    "expect": { "error": true, "code": "invalid_snippet" }
+    "expect": {
+      "error": true,
+      "code": "invalid_snippet",
+      "message": "This cannot be pasted: Text holds something other than text and elements."
+    }
   },
   {
     "name": "paste: rejects too many tags",
@@ -10835,7 +10907,11 @@
       "id": "n1",
       "source": "<Box><><Text>P</Text></></Box>"
     },
-    "expect": { "error": true, "code": "invalid_snippet" }
+    "expect": {
+      "error": true,
+      "code": "invalid_snippet",
+      "message": "This cannot be pasted: A fragment is neither a component of Nox nor an element that Studio knows."
+    }
   },
   {
     "name": "paste: rejects a value with parts",
@@ -10857,7 +10933,11 @@
       "id": "n1",
       "source": "<Box width=\"wide\"></Box>"
     },
-    "expect": { "error": true, "code": "invalid_snippet" }
+    "expect": {
+      "error": true,
+      "code": "invalid_snippet",
+      "message": "This cannot be pasted: Box width has a value that it cannot have."
+    }
   },
   {
     "name": "unwrap: tracks and rules go with the container",
@@ -12983,7 +13063,11 @@
         "source": "<Stack gap={size} />"
       }
     ],
-    "expect": { "error": true, "code": "invalid_snippet" }
+    "expect": {
+      "error": true,
+      "code": "invalid_snippet",
+      "message": "This cannot be pasted: Stack gap is not a fixed value."
+    }
   },
   {
     "name": "wrap with a container that has to be imported under another name",
@@ -13026,7 +13110,11 @@
       "id": "n0",
       "source": "<Grid below={{ width: 480, columns: count }} />"
     },
-    "expect": { "error": true, "code": "invalid_snippet" }
+    "expect": {
+      "error": true,
+      "code": "invalid_snippet",
+      "message": "This cannot be pasted: Grid below is not a fixed value."
+    }
   },
   {
     "name": "renumber: gives a second ID a number and its references follow",
@@ -15648,7 +15736,11 @@
       "id": "n0",
       "source": "<FormField label=\"Name\"><input onChange={f} /></FormField>"
     },
-    "expect": { "error": true, "code": "invalid_snippet" }
+    "expect": {
+      "error": true,
+      "code": "invalid_snippet",
+      "message": "This cannot be pasted: input onChange is not a fixed value."
+    }
   },
   {
     "name": "paste: a control with an unknown type",
@@ -15658,7 +15750,11 @@
       "id": "n0",
       "source": "<FormField label=\"Name\"><input type=\"submit\" /></FormField>"
     },
-    "expect": { "error": true, "code": "invalid_snippet" }
+    "expect": {
+      "error": true,
+      "code": "invalid_snippet",
+      "message": "This cannot be pasted: input type is not a property that can come from anywhere."
+    }
   },
   {
     "name": "paste: a control with a repeated property",
@@ -15668,7 +15764,11 @@
       "id": "n0",
       "source": "<FormField label=\"Name\"><input name=\"a\" name=\"b\" /></FormField>"
     },
-    "expect": { "error": true, "code": "invalid_snippet" }
+    "expect": {
+      "error": true,
+      "code": "invalid_snippet",
+      "message": "This cannot be pasted: input name is there twice."
+    }
   },
   {
     "name": "paste: a control with a spread",
@@ -15678,7 +15778,11 @@
       "id": "n0",
       "source": "<FormField label=\"Name\"><input {...a} /></FormField>"
     },
-    "expect": { "error": true, "code": "invalid_snippet" }
+    "expect": {
+      "error": true,
+      "code": "invalid_snippet",
+      "message": "This cannot be pasted: input takes properties from code."
+    }
   },
   {
     "name": "paste: a control with content",
@@ -15688,7 +15792,11 @@
       "id": "n0",
       "source": "<FormField label=\"Name\"><textarea>a</textarea></FormField>"
     },
-    "expect": { "error": true, "code": "invalid_snippet" }
+    "expect": {
+      "error": true,
+      "code": "invalid_snippet",
+      "message": "This cannot be pasted: textarea holds nothing."
+    }
   },
   {
     "name": "paste: a control outside a field",
@@ -15698,13 +15806,21 @@
       "id": "n0",
       "source": "<Stack><input /></Stack>"
     },
-    "expect": { "error": true, "code": "invalid_snippet" }
+    "expect": {
+      "error": true,
+      "code": "invalid_snippet",
+      "message": "This cannot be pasted: input is in Stack and not in FormField."
+    }
   },
   {
     "name": "paste: a control on its own",
     "source": "import { Stack } from \"@lesomnus/nox\";\nexport default function A() {\n  return <Stack></Stack>;\n}\n",
     "command": { "type": "paste", "id": "n0", "source": "<input />" },
-    "expect": { "error": true, "code": "invalid_snippet" }
+    "expect": {
+      "error": true,
+      "code": "invalid_snippet",
+      "message": "This cannot be pasted: input has no label around it."
+    }
   },
   {
     "name": "paste: a control in a field that is in a stack",
@@ -15726,7 +15842,11 @@
       "id": "n0",
       "source": "<FormField label=\"Name\"><b>a</b></FormField>"
     },
-    "expect": { "error": true, "code": "invalid_snippet" }
+    "expect": {
+      "error": true,
+      "code": "invalid_snippet",
+      "message": "This cannot be pasted: b is in FormField, which only takes components."
+    }
   },
   {
     "name": "slot: shows elements in properties",
@@ -51743,7 +51863,11 @@
       "id": "n0",
       "source": "<Section aria-label=\"A\" style={{ alignContent: \"end\" }} />"
     },
-    "expect": { "error": true, "code": "invalid_snippet" }
+    "expect": {
+      "error": true,
+      "code": "invalid_snippet",
+      "message": "This cannot be pasted: Section style is not a property that can come from anywhere."
+    }
   },
   {
     "name": "paste: puts a drawn div of HTML",
@@ -51814,7 +51938,11 @@
       "id": "h0",
       "source": "<div style={{ background: \"url(x)\" }} />"
     },
-    "expect": { "error": true, "code": "invalid_snippet" }
+    "expect": {
+      "error": true,
+      "code": "invalid_snippet",
+      "message": "This cannot be pasted: div style background loads a file from an address."
+    }
   },
   {
     "name": "paste: refuses an escape in a style",
@@ -51824,7 +51952,11 @@
       "id": "h0",
       "source": "<div style={{ background: \"\\\\75rl(x)\" }} />"
     },
-    "expect": { "error": true, "code": "invalid_snippet" }
+    "expect": {
+      "error": true,
+      "code": "invalid_snippet",
+      "message": "This cannot be pasted: div style background loads a file from an address."
+    }
   },
   {
     "name": "paste: refuses a style from code",
@@ -51834,7 +51966,11 @@
       "id": "h0",
       "source": "<div style={style} />"
     },
-    "expect": { "error": true, "code": "invalid_snippet" }
+    "expect": {
+      "error": true,
+      "code": "invalid_snippet",
+      "message": "This cannot be pasted: div style is not a fixed value."
+    }
   },
   {
     "name": "paste: refuses a spread in a style",
@@ -51844,7 +51980,11 @@
       "id": "h0",
       "source": "<div style={{ ...style }} />"
     },
-    "expect": { "error": true, "code": "invalid_snippet" }
+    "expect": {
+      "error": true,
+      "code": "invalid_snippet",
+      "message": "This cannot be pasted: div style is not a fixed value."
+    }
   },
   {
     "name": "paste: refuses a style that is a text",
@@ -51854,7 +51994,11 @@
       "id": "h0",
       "source": "<div style=\"color: red\" />"
     },
-    "expect": { "error": true, "code": "invalid_snippet" }
+    "expect": {
+      "error": true,
+      "code": "invalid_snippet",
+      "message": "This cannot be pasted: div style is not a fixed value."
+    }
   },
   {
     "name": "paste: refuses a handler of HTML",
@@ -51864,17 +52008,23 @@
       "id": "h0",
       "source": "<button type=\"button\" onClick={() => {}}>Go</button>"
     },
-    "expect": { "error": true, "code": "invalid_snippet" }
+    "expect": {
+      "error": true,
+      "code": "invalid_snippet",
+      "message": "This cannot be pasted: button onClick is not a fixed value."
+    }
   },
   {
-    "name": "paste: refuses an address of a link",
+    "name": "paste: takes an address of a link",
     "source": "export default () => (\n  <main>\n    <h1>Hi</h1>\n  </main>\n);\n",
     "command": {
       "type": "paste",
       "id": "h0",
       "source": "<a href=\"https://example.com\">Go</a>"
     },
-    "expect": { "error": true, "code": "invalid_snippet" }
+    "expect": {
+      "output": "export default () => (\n  <main>\n    <h1>Hi</h1>\n    <a href=\"https://example.com\">Go</a>\n  </main>\n);\n"
+    }
   },
   {
     "name": "paste: refuses a picture with an address",
@@ -51884,7 +52034,11 @@
       "id": "h0",
       "source": "<img src=\"https://example.com/a.png\" />"
     },
-    "expect": { "error": true, "code": "invalid_snippet" }
+    "expect": {
+      "error": true,
+      "code": "invalid_snippet",
+      "message": "This cannot be pasted: img src points to another site."
+    }
   },
   {
     "name": "paste: refuses HTML that is set as text",
@@ -51894,7 +52048,11 @@
       "id": "h0",
       "source": "<div dangerouslySetInnerHTML={{ __html: \"x\" }} />"
     },
-    "expect": { "error": true, "code": "invalid_snippet" }
+    "expect": {
+      "error": true,
+      "code": "invalid_snippet",
+      "message": "This cannot be pasted: div dangerouslySetInnerHTML is not a fixed value."
+    }
   },
   {
     "name": "paste: refuses a script in a div",
@@ -51904,7 +52062,11 @@
       "id": "h0",
       "source": "<div><script>x</script></div>"
     },
-    "expect": { "error": true, "code": "invalid_snippet" }
+    "expect": {
+      "error": true,
+      "code": "invalid_snippet",
+      "message": "This cannot be pasted: script is neither a component of Nox nor an element that Studio knows."
+    }
   },
   {
     "name": "paste: refuses a frame in a div",
@@ -51914,13 +52076,21 @@
       "id": "h0",
       "source": "<div><iframe /></div>"
     },
-    "expect": { "error": true, "code": "invalid_snippet" }
+    "expect": {
+      "error": true,
+      "code": "invalid_snippet",
+      "message": "This cannot be pasted: iframe is neither a component of Nox nor an element that Studio knows."
+    }
   },
   {
     "name": "paste: refuses code in a div",
     "source": "export default () => (\n  <main>\n    <h1>Hi</h1>\n  </main>\n);\n",
     "command": { "type": "paste", "id": "h0", "source": "<div>{name}</div>" },
-    "expect": { "error": true, "code": "invalid_snippet" }
+    "expect": {
+      "error": true,
+      "code": "invalid_snippet",
+      "message": "This cannot be pasted: div holds something other than text and elements."
+    }
   },
   {
     "name": "paste: refuses a component in HTML",
@@ -51930,19 +52100,31 @@
       "id": "h0",
       "source": "<div><Text>One</Text></div>"
     },
-    "expect": { "error": true, "code": "invalid_snippet" }
+    "expect": {
+      "error": true,
+      "code": "invalid_snippet",
+      "message": "This cannot be pasted: Text is in an element of HTML, which only takes others."
+    }
   },
   {
     "name": "paste: refuses a fragment in HTML",
     "source": "export default () => (\n  <main>\n    <h1>Hi</h1>\n  </main>\n);\n",
     "command": { "type": "paste", "id": "h0", "source": "<div><>One</></div>" },
-    "expect": { "error": true, "code": "invalid_snippet" }
+    "expect": {
+      "error": true,
+      "code": "invalid_snippet",
+      "message": "This cannot be pasted: A fragment is neither a component of Nox nor an element that Studio knows."
+    }
   },
   {
     "name": "paste: refuses something in a tag that holds nothing",
     "source": "export default () => (\n  <main>\n    <h1>Hi</h1>\n  </main>\n);\n",
     "command": { "type": "paste", "id": "h0", "source": "<hr>One</hr>" },
-    "expect": { "error": true, "code": "invalid_snippet" }
+    "expect": {
+      "error": true,
+      "code": "invalid_snippet",
+      "message": "This cannot be pasted: hr holds nothing."
+    }
   },
   {
     "name": "paste: refuses a text in a row",
@@ -51952,7 +52134,11 @@
       "id": "h0",
       "source": "<table><tbody><tr>One</tr></tbody></table>"
     },
-    "expect": { "error": true, "code": "invalid_snippet" }
+    "expect": {
+      "error": true,
+      "code": "invalid_snippet",
+      "message": "This cannot be pasted: tr holds no text."
+    }
   },
   {
     "name": "paste: refuses a block in a paragraph",
@@ -51972,7 +52158,11 @@
       "id": "h0",
       "source": "<div title=\"a\" title=\"b\" />"
     },
-    "expect": { "error": true, "code": "invalid_snippet" }
+    "expect": {
+      "error": true,
+      "code": "invalid_snippet",
+      "message": "This cannot be pasted: div title is there twice."
+    }
   },
   {
     "name": "sheet in a query: rules and what locks them",
@@ -52459,5 +52649,539 @@
       "value": "1em auto"
     },
     "expect": { "error": true, "code": "invalid_css" }
+  },
+  {
+    "name": "paste: Nox style: an address",
+    "source": "import { Stack, Text } from \"@lesomnus/nox\";\n\nexport default () => (\n  <Stack>\n    <Text>One</Text>\n  </Stack>\n);\n",
+    "command": {
+      "type": "paste",
+      "id": "n0",
+      "source": "<Text style={{ background: \"url(https://x.example/a.png)\" }}>A</Text>"
+    },
+    "expect": {
+      "error": true,
+      "code": "invalid_snippet",
+      "message": "This cannot be pasted: Text style background loads a file from an address."
+    }
+  },
+  {
+    "name": "paste: Nox style: an escaped address",
+    "source": "import { Stack, Text } from \"@lesomnus/nox\";\n\nexport default () => (\n  <Stack>\n    <Text>One</Text>\n  </Stack>\n);\n",
+    "command": {
+      "type": "paste",
+      "id": "n0",
+      "source": "<Text style={{ background: \"u\\\\72l(//x.example)\" }}>A</Text>"
+    },
+    "expect": {
+      "error": true,
+      "code": "invalid_snippet",
+      "message": "This cannot be pasted: Text style is not a fixed value."
+    }
+  },
+  {
+    "name": "paste: Nox style: a set of images",
+    "source": "import { Stack, Text } from \"@lesomnus/nox\";\n\nexport default () => (\n  <Stack>\n    <Text>One</Text>\n  </Stack>\n);\n",
+    "command": {
+      "type": "paste",
+      "id": "n0",
+      "source": "<Stack style={{ background: \"image-set('https://x.example/a.png' 1x)\" }} />"
+    },
+    "expect": {
+      "error": true,
+      "code": "invalid_snippet",
+      "message": "This cannot be pasted: Stack style background loads a file from an address."
+    }
+  },
+  {
+    "name": "paste: Nox style: fixed values",
+    "source": "import { Stack, Text } from \"@lesomnus/nox\";\n\nexport default () => (\n  <Stack>\n    <Text>One</Text>\n  </Stack>\n);\n",
+    "command": {
+      "type": "paste",
+      "id": "n0",
+      "source": "<Stack style={{ background: \"linear-gradient(red, blue)\", boxShadow: \"0 1px 2px rgb(0 0 0 / 20%)\" }} />"
+    },
+    "expect": {
+      "output": "import { Stack, Text } from \"@lesomnus/nox\";\n\nexport default () => (\n  <Stack>\n    <Text>One</Text>\n    <Stack\n      style={{\n        background: \"linear-gradient(red, blue)\",\n        boxShadow: \"0 1px 2px rgb(0 0 0 / 20%)\",\n      }}\n    />\n  </Stack>\n);\n"
+    }
+  },
+  {
+    "name": "paste: Nox property: an address in background",
+    "source": "import { Stack, Text } from \"@lesomnus/nox\";\n\nexport default () => (\n  <Stack>\n    <Text>One</Text>\n  </Stack>\n);\n",
+    "command": {
+      "type": "paste",
+      "id": "n0",
+      "source": "<Stack background=\"url(https://x.example/a.png)\" />"
+    },
+    "expect": {
+      "error": true,
+      "code": "invalid_snippet",
+      "message": "This cannot be pasted: Stack background loads a file from an address."
+    }
+  },
+  {
+    "name": "paste: Nox property: a local address in background",
+    "source": "import { Stack, Text } from \"@lesomnus/nox\";\n\nexport default () => (\n  <Stack>\n    <Text>One</Text>\n  </Stack>\n);\n",
+    "command": {
+      "type": "paste",
+      "id": "n0",
+      "source": "<Stack background=\"url(/a.png)\" />"
+    },
+    "expect": {
+      "error": true,
+      "code": "invalid_snippet",
+      "message": "This cannot be pasted: Stack background loads a file from an address."
+    }
+  },
+  {
+    "name": "paste: Nox property: an address among the parts of background",
+    "source": "import { Stack, Text } from \"@lesomnus/nox\";\n\nexport default () => (\n  <Stack>\n    <Text>One</Text>\n  </Stack>\n);\n",
+    "command": {
+      "type": "paste",
+      "id": "n0",
+      "source": "<Box background=\"no-repeat URL( '//x.example/a.png' )\" />"
+    },
+    "expect": {
+      "error": true,
+      "code": "invalid_snippet",
+      "message": "This cannot be pasted: Box background has a value that it cannot have."
+    }
+  },
+  {
+    "name": "paste: Nox property: a color in background",
+    "source": "import { Stack, Text } from \"@lesomnus/nox\";\n\nexport default () => (\n  <Stack>\n    <Text>One</Text>\n  </Stack>\n);\n",
+    "command": {
+      "type": "paste",
+      "id": "n0",
+      "source": "<Stack background=\"color-mix(in srgb, red 20%, transparent)\" />"
+    },
+    "expect": {
+      "output": "import { Stack, Text } from \"@lesomnus/nox\";\n\nexport default () => (\n  <Stack>\n    <Text>One</Text>\n    <Stack background=\"color-mix(in srgb, red 20%, transparent)\" />\n  </Stack>\n);\n"
+    }
+  },
+  {
+    "name": "paste: Nox property: an address in a placeholder",
+    "source": "import { Stack, Text } from \"@lesomnus/nox\";\n\nexport default () => (\n  <Stack>\n    <Text>One</Text>\n  </Stack>\n);\n",
+    "command": {
+      "type": "paste",
+      "id": "n0",
+      "source": "<Image src=\"/a.png\" alt=\"\" placeholder=\"url(//x.example)\" />"
+    },
+    "expect": {
+      "error": true,
+      "code": "invalid_snippet",
+      "message": "This cannot be pasted: Image placeholder loads a file from an address."
+    }
+  },
+  {
+    "name": "paste: Nox property: a class with an address",
+    "source": "import { Stack, Text } from \"@lesomnus/nox\";\n\nexport default () => (\n  <Stack>\n    <Text>One</Text>\n  </Stack>\n);\n",
+    "command": {
+      "type": "paste",
+      "id": "n0",
+      "source": "<Stack className=\"bg-[url(//x.example/a.png)]\" />"
+    },
+    "expect": {
+      "error": true,
+      "code": "invalid_snippet",
+      "message": "This cannot be pasted: Stack className loads a file from an address."
+    }
+  },
+  {
+    "name": "paste: Nox property: a picture of another site",
+    "source": "import { Stack, Text } from \"@lesomnus/nox\";\n\nexport default () => (\n  <Stack>\n    <Text>One</Text>\n  </Stack>\n);\n",
+    "command": {
+      "type": "paste",
+      "id": "n0",
+      "source": "<Avatar name=\"Ann\" src=\"https://x.example/a.png\" />"
+    },
+    "expect": {
+      "error": true,
+      "code": "invalid_snippet",
+      "message": "This cannot be pasted: Avatar src points to another site."
+    }
+  },
+  {
+    "name": "paste: Nox property: a picture of the app",
+    "source": "import { Stack, Text } from \"@lesomnus/nox\";\n\nexport default () => (\n  <Stack>\n    <Text>One</Text>\n  </Stack>\n);\n",
+    "command": {
+      "type": "paste",
+      "id": "n0",
+      "source": "<Avatar name=\"Ann\" src=\"/ann.png\" />"
+    },
+    "expect": {
+      "output": "import { Stack, Text, Avatar } from \"@lesomnus/nox\";\n\nexport default () => (\n  <Stack>\n    <Text>One</Text>\n    <Avatar name=\"Ann\" src=\"/ann.png\" />\n  </Stack>\n);\n"
+    }
+  },
+  {
+    "name": "paste: Nox property: a link that runs code",
+    "source": "import { Stack, Text } from \"@lesomnus/nox\";\n\nexport default () => (\n  <Stack>\n    <Text>One</Text>\n  </Stack>\n);\n",
+    "command": {
+      "type": "paste",
+      "id": "n0",
+      "source": "<LinkButton href=\"java&#9;script:alert(1)\">Go</LinkButton>"
+    },
+    "expect": {
+      "error": true,
+      "code": "invalid_snippet",
+      "message": "This cannot be pasted: LinkButton href is an address that Studio does not know."
+    }
+  },
+  {
+    "name": "paste: Nox property: words about an address",
+    "source": "import { Stack, Text } from \"@lesomnus/nox\";\n\nexport default () => (\n  <Stack>\n    <Text>One</Text>\n  </Stack>\n);\n",
+    "command": {
+      "type": "paste",
+      "id": "n0",
+      "source": "<Image src=\"/a.png\" alt=\"Use url(x) here\" />"
+    },
+    "expect": {
+      "output": "import { Stack, Text, Image } from \"@lesomnus/nox\";\n\nexport default () => (\n  <Stack>\n    <Text>One</Text>\n    <Image src=\"/a.png\" alt=\"Use url(x) here\" />\n  </Stack>\n);\n"
+    }
+  },
+  {
+    "name": "paste: HTML: a link inside the app",
+    "source": "export default () => (\n  <main>\n    <h1>Hi</h1>\n  </main>\n);\n",
+    "command": {
+      "type": "paste",
+      "id": "h0",
+      "source": "<a href=\"/x\">Orders</a>"
+    },
+    "expect": {
+      "output": "export default () => (\n  <main>\n    <h1>Hi</h1>\n    <a href=\"/x\">Orders</a>\n  </main>\n);\n"
+    }
+  },
+  {
+    "name": "paste: HTML: a link to another site",
+    "source": "export default () => (\n  <main>\n    <h1>Hi</h1>\n  </main>\n);\n",
+    "command": {
+      "type": "paste",
+      "id": "h0",
+      "source": "<a href=\"https://x.example/\" target=\"_blank\" rel=\"noreferrer\">Out</a>"
+    },
+    "expect": {
+      "output": "export default () => (\n  <main>\n    <h1>Hi</h1>\n    <a href=\"https://x.example/\" target=\"_blank\" rel=\"noreferrer\">\n      Out\n    </a>\n  </main>\n);\n"
+    }
+  },
+  {
+    "name": "paste: HTML: a link that runs code",
+    "source": "export default () => (\n  <main>\n    <h1>Hi</h1>\n  </main>\n);\n",
+    "command": {
+      "type": "paste",
+      "id": "h0",
+      "source": "<a href=\" JavaScript:alert(1)\">Out</a>"
+    },
+    "expect": {
+      "error": true,
+      "code": "invalid_snippet",
+      "message": "This cannot be pasted: a href is an address that Studio does not know."
+    }
+  },
+  {
+    "name": "paste: HTML: a link with data",
+    "source": "export default () => (\n  <main>\n    <h1>Hi</h1>\n  </main>\n);\n",
+    "command": {
+      "type": "paste",
+      "id": "h0",
+      "source": "<a href=\"data:text/html,x\">Out</a>"
+    },
+    "expect": {
+      "error": true,
+      "code": "invalid_snippet",
+      "message": "This cannot be pasted: a href is an address that Studio does not know."
+    }
+  },
+  {
+    "name": "paste: HTML: a picture of the app",
+    "source": "export default () => (\n  <main>\n    <h1>Hi</h1>\n  </main>\n);\n",
+    "command": {
+      "type": "paste",
+      "id": "h0",
+      "source": "<img src=\"/logo.png\" alt=\"Logo\" width={32} />"
+    },
+    "expect": {
+      "output": "export default () => (\n  <main>\n    <h1>Hi</h1>\n    <img src=\"/logo.png\" alt=\"Logo\" width={32} />\n  </main>\n);\n"
+    }
+  },
+  {
+    "name": "paste: HTML: a picture next to the page",
+    "source": "export default () => (\n  <main>\n    <h1>Hi</h1>\n  </main>\n);\n",
+    "command": {
+      "type": "paste",
+      "id": "h0",
+      "source": "<img src=\"logo.png?a=b:c\" alt=\"\" />"
+    },
+    "expect": {
+      "output": "export default () => (\n  <main>\n    <h1>Hi</h1>\n    <img src=\"logo.png?a=b:c\" alt=\"\" />\n  </main>\n);\n"
+    }
+  },
+  {
+    "name": "paste: HTML: a picture in the text",
+    "source": "export default () => (\n  <main>\n    <h1>Hi</h1>\n  </main>\n);\n",
+    "command": {
+      "type": "paste",
+      "id": "h0",
+      "source": "<img src=\"data:image/png;base64,iVBORw0KGgo=\" alt=\"\" />"
+    },
+    "expect": {
+      "output": "export default () => (\n  <main>\n    <h1>Hi</h1>\n    <img src=\"data:image/png;base64,iVBORw0KGgo=\" alt=\"\" />\n  </main>\n);\n"
+    }
+  },
+  {
+    "name": "paste: HTML: a picture of another site",
+    "source": "export default () => (\n  <main>\n    <h1>Hi</h1>\n  </main>\n);\n",
+    "command": {
+      "type": "paste",
+      "id": "h0",
+      "source": "<img src=\"https://x.example/a.png\" alt=\"\" />"
+    },
+    "expect": {
+      "error": true,
+      "code": "invalid_snippet",
+      "message": "This cannot be pasted: img src points to another site."
+    }
+  },
+  {
+    "name": "paste: HTML: a picture of another site without a scheme",
+    "source": "export default () => (\n  <main>\n    <h1>Hi</h1>\n  </main>\n);\n",
+    "command": {
+      "type": "paste",
+      "id": "h0",
+      "source": "<img src=\"/\\x.example/a.png\" alt=\"\" />"
+    },
+    "expect": {
+      "error": true,
+      "code": "invalid_snippet",
+      "message": "This cannot be pasted: img src points to another site."
+    }
+  },
+  {
+    "name": "paste: HTML: a picture with a list of files",
+    "source": "export default () => (\n  <main>\n    <h1>Hi</h1>\n  </main>\n);\n",
+    "command": {
+      "type": "paste",
+      "id": "h0",
+      "source": "<img srcSet=\"/a.png 1x\" alt=\"\" />"
+    },
+    "expect": {
+      "error": true,
+      "code": "invalid_snippet",
+      "message": "This cannot be pasted: img srcSet is not a property that can come from anywhere."
+    }
+  },
+  {
+    "name": "paste: HTML: a form that sends elsewhere",
+    "source": "export default () => (\n  <main>\n    <h1>Hi</h1>\n  </main>\n);\n",
+    "command": {
+      "type": "paste",
+      "id": "h0",
+      "source": "<form action=\"https://x.example/\"><p>A</p></form>"
+    },
+    "expect": {
+      "error": true,
+      "code": "invalid_snippet",
+      "message": "This cannot be pasted: form action points to another site."
+    }
+  },
+  {
+    "name": "paste: HTML: a form of the app",
+    "source": "export default () => (\n  <main>\n    <h1>Hi</h1>\n  </main>\n);\n",
+    "command": {
+      "type": "paste",
+      "id": "h0",
+      "source": "<form action=\"/find\"><label htmlFor=\"q\">Find</label><input id=\"q\" name=\"q\" type=\"search\" /></form>"
+    },
+    "expect": {
+      "output": "export default () => (\n  <main>\n    <h1>Hi</h1>\n    <form action=\"/find\">\n      <label htmlFor=\"q\">Find</label>\n      <input id=\"q\" name=\"q\" type=\"search\" />\n    </form>\n  </main>\n);\n"
+    }
+  },
+  {
+    "name": "paste: HTML: words with a look",
+    "source": "export default () => (\n  <main>\n    <h1>Hi</h1>\n  </main>\n);\n",
+    "command": {
+      "type": "paste",
+      "id": "h0",
+      "source": "<p>One <b>two</b> <em>three</em><br /><small lang=\"en\">four</small></p>"
+    },
+    "expect": {
+      "output": "export default () => (\n  <main>\n    <h1>Hi</h1>\n    <p>\n      One <b>two</b> <em>three</em>\n      <br />\n      <small lang=\"en\">four</small>\n    </p>\n  </main>\n);\n"
+    }
+  },
+  {
+    "name": "paste: HTML: a class with another name",
+    "source": "export default () => (\n  <main>\n    <h1>Hi</h1>\n  </main>\n);\n",
+    "command": {
+      "type": "paste",
+      "id": "h0",
+      "source": "<p class=\"lead\">A</p>"
+    },
+    "expect": {
+      "error": true,
+      "code": "invalid_snippet",
+      "message": "This cannot be pasted: p class is called className here."
+    }
+  },
+  {
+    "name": "paste: HTML: a class with an address",
+    "source": "export default () => (\n  <main>\n    <h1>Hi</h1>\n  </main>\n);\n",
+    "command": {
+      "type": "paste",
+      "id": "h0",
+      "source": "<p className=\"bg-[url(//x.example/a.png)]\">A</p>"
+    },
+    "expect": {
+      "error": true,
+      "code": "invalid_snippet",
+      "message": "This cannot be pasted: p className loads a file from an address."
+    }
+  },
+  {
+    "name": "paste: HTML: attributes that only tell",
+    "source": "export default () => (\n  <main>\n    <h1>Hi</h1>\n  </main>\n);\n",
+    "command": {
+      "type": "paste",
+      "id": "h0",
+      "source": "<ul role=\"list\" aria-label=\"All\" data-state=\"open\"><li id=\"one\">A</li></ul>"
+    },
+    "expect": {
+      "output": "export default () => (\n  <main>\n    <h1>Hi</h1>\n    <ul role=\"list\" aria-label=\"All\" data-state=\"open\">\n      <li id=\"one\">A</li>\n    </ul>\n  </main>\n);\n"
+    }
+  },
+  {
+    "name": "paste: HTML: an attribute that nobody knows",
+    "source": "export default () => (\n  <main>\n    <h1>Hi</h1>\n  </main>\n);\n",
+    "command": {
+      "type": "paste",
+      "id": "h0",
+      "source": "<p onclick=\"x()\">A</p>"
+    },
+    "expect": {
+      "error": true,
+      "code": "invalid_snippet",
+      "message": "This cannot be pasted: p onclick is not a property that can come from anywhere."
+    }
+  },
+  {
+    "name": "paste: HTML: a value that a property cannot have",
+    "source": "export default () => (\n  <main>\n    <h1>Hi</h1>\n  </main>\n);\n",
+    "command": {
+      "type": "paste",
+      "id": "h0",
+      "source": "<a href=\"/x\" target=\"top\">A</a>"
+    },
+    "expect": {
+      "error": true,
+      "code": "invalid_snippet",
+      "message": "This cannot be pasted: a target has a value that it cannot have."
+    }
+  },
+  {
+    "name": "paste: HTML: a style with a font",
+    "source": "export default () => (\n  <main>\n    <h1>Hi</h1>\n  </main>\n);\n",
+    "command": {
+      "type": "paste",
+      "id": "h0",
+      "source": "<p style={{ fontFamily: \"'Inter', sans-serif\", fontSize: 12 }}>A</p>"
+    },
+    "expect": {
+      "output": "export default () => (\n  <main>\n    <h1>Hi</h1>\n    <p style={{ fontFamily: \"'Inter', sans-serif\", fontSize: 12 }}>A</p>\n  </main>\n);\n"
+    }
+  },
+  {
+    "name": "paste: HTML: a frame",
+    "source": "export default () => (\n  <main>\n    <h1>Hi</h1>\n  </main>\n);\n",
+    "command": {
+      "type": "paste",
+      "id": "h0",
+      "source": "<div><iframe src=\"/x\" /></div>"
+    },
+    "expect": {
+      "error": true,
+      "code": "invalid_snippet",
+      "message": "This cannot be pasted: iframe is neither a component of Nox nor an element that Studio knows."
+    }
+  },
+  {
+    "name": "paste: HTML: the first of two problems",
+    "source": "export default () => (\n  <main>\n    <h1>Hi</h1>\n  </main>\n);\n",
+    "command": {
+      "type": "paste",
+      "id": "h0",
+      "source": "<div><p onClick={() => {}}>A</p><img src=\"//x.example\" /></div>"
+    },
+    "expect": {
+      "error": true,
+      "code": "invalid_snippet",
+      "message": "This cannot be pasted: p onClick is not a fixed value."
+    }
+  },
+  {
+    "name": "an emptied text: insert into it",
+    "source": "import { Box, Stack, Text } from \"@lesomnus/nox\";\n\nexport default () => (\n  <Stack>\n    <Box>{\"\"}</Box>\n    <Text>One</Text>\n  </Stack>\n);\n",
+    "command": { "type": "insert", "id": "n1", "name": "Text" },
+    "expect": {
+      "output": "import { Box, Stack, Text } from \"@lesomnus/nox\";\n\nexport default () => (\n  <Stack>\n    <Box>\n      <Text>Text</Text>\n    </Box>\n    <Text>One</Text>\n  </Stack>\n);\n"
+    }
+  },
+  {
+    "name": "an emptied text: paste into it",
+    "source": "import { Box, Stack, Text } from \"@lesomnus/nox\";\n\nexport default () => (\n  <Stack>\n    <Box>{\"\"}</Box>\n    <Text>One</Text>\n  </Stack>\n);\n",
+    "command": { "type": "paste", "id": "n1", "source": "<Text>A</Text>" },
+    "expect": {
+      "output": "import { Box, Stack, Text } from \"@lesomnus/nox\";\n\nexport default () => (\n  <Stack>\n    <Box>\n      <Text>A</Text>\n    </Box>\n    <Text>One</Text>\n  </Stack>\n);\n"
+    }
+  },
+  {
+    "name": "an emptied text: move into it",
+    "source": "import { Box, Stack, Text } from \"@lesomnus/nox\";\n\nexport default () => (\n  <Stack>\n    <Box>{\"\"}</Box>\n    <Text>One</Text>\n  </Stack>\n);\n",
+    "command": { "type": "reparent", "id": "n2", "parent": "n1" },
+    "expect": {
+      "output": "import { Box, Stack, Text } from \"@lesomnus/nox\";\n\nexport default () => (\n  <Stack>\n    <Box>\n      <Text>One</Text>\n    </Box>\n  </Stack>\n);\n"
+    }
+  },
+  {
+    "name": "an emptied text: insert at a place in it",
+    "source": "import { Box, Stack, Text } from \"@lesomnus/nox\";\n\nexport default () => (\n  <Stack>\n    <Box>{\"\"}</Box>\n    <Text>One</Text>\n  </Stack>\n);\n",
+    "command": { "type": "insert", "id": "n1", "name": "Text", "index": 0 },
+    "expect": {
+      "output": "import { Box, Stack, Text } from \"@lesomnus/nox\";\n\nexport default () => (\n  <Stack>\n    <Box>\n      <Text>Text</Text>\n    </Box>\n    <Text>One</Text>\n  </Stack>\n);\n"
+    }
+  },
+  {
+    "name": "an emptied text: no such place in it",
+    "source": "import { Box, Stack, Text } from \"@lesomnus/nox\";\n\nexport default () => (\n  <Stack>\n    <Box>{\"\"}</Box>\n    <Text>One</Text>\n  </Stack>\n);\n",
+    "command": { "type": "insert", "id": "n1", "name": "Text", "index": 1 },
+    "expect": {
+      "output": "import { Box, Stack, Text } from \"@lesomnus/nox\";\n\nexport default () => (\n  <Stack>\n    <Box>\n      <Text>Text</Text>\n    </Box>\n    <Text>One</Text>\n  </Stack>\n);\n"
+    }
+  },
+  {
+    "name": "an emptied text of HTML: insert into it",
+    "source": "export default () => (\n  <main>\n    <div>{\"\"}</div>\n    <p>a <b>{\"\"}</b></p>\n  </main>\n);\n",
+    "command": { "type": "insert", "id": "h1", "name": "p" },
+    "expect": {
+      "output": "export default () => (\n  <main>\n    <div>\n      <p>Text</p>\n    </div>\n    <p>a <b>{\"\"}</b></p>\n  </main>\n);\n"
+    }
+  },
+  {
+    "name": "an emptied text of HTML: a line break in a line",
+    "source": "export default () => (\n  <main>\n    <div>{\"\"}</div>\n    <p>a <b>{\"\"}</b></p>\n  </main>\n);\n",
+    "command": { "type": "insert", "id": "h3", "name": "br" },
+    "expect": {
+      "output": "export default () => (\n  <main>\n    <div>{\"\"}</div>\n    <p>a <b><br /></b></p>\n  </main>\n);\n"
+    }
+  },
+  {
+    "name": "an emptied text: insert into its lines",
+    "source": "import { Stack, Text } from \"@lesomnus/nox\";\n\nexport default () => (\n  <Stack>\n    <Stack>\n      {''}\n    </Stack>\n    <p> {\"\"}</p>\n    <Text>One</Text>\n  </Stack>\n);\n",
+    "command": { "type": "insert", "id": "n1", "name": "Text" },
+    "expect": {
+      "output": "import { Stack, Text } from \"@lesomnus/nox\";\n\nexport default () => (\n  <Stack>\n    <Stack>\n      <Text>Text</Text>\n    </Stack>\n    <p> {\"\"}</p>\n    <Text>One</Text>\n  </Stack>\n);\n"
+    }
+  },
+  {
+    "name": "an emptied text: a space beside it stays",
+    "source": "import { Stack, Text } from \"@lesomnus/nox\";\n\nexport default () => (\n  <Stack>\n    <Stack>\n      {''}\n    </Stack>\n    <p> {\"\"}</p>\n    <Text>One</Text>\n  </Stack>\n);\n",
+    "command": { "type": "insert", "id": "h2", "name": "br" },
+    "expect": { "error": true, "code": "unknown_node" }
   }
 ]

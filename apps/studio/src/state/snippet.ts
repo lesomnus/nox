@@ -121,7 +121,7 @@ export function rootsOf(tsx: string, html = false): string[] | undefined {
     // The edit server looks closer at what a native control is in and has.
     if (
       !Object.hasOwn(components, tag[2]) &&
-      !(html && htmlInfo(tag[2])?.template) &&
+      !(html && htmlInfo(tag[2])) &&
       !(depth && controls.includes(tag[2]))
     )
       return;

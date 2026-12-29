@@ -72,6 +72,7 @@ fn error(e: EditError) -> Json {
         // Only the reasons of HTML are the same in both engines.
         EditError::UnavailableComponent(Some(_))
         | EditError::NeedsScope(_)
+        | EditError::InvalidSnippet(Some(_))
         | EditError::InvalidName(_)
         | EditError::NameTaken(_)
         | EditError::NotSiblings(_) => {

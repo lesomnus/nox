@@ -9,7 +9,7 @@ use super::outline::{component, find};
 use super::snippet::{self, Nature, Snippet, nature};
 use super::syntax::{Element, Function, Import, Item, Syntax, encloses, read};
 use super::verify::is_top;
-use crate::edit::{Change, Placement, is_block};
+use crate::edit::{Change, Placement, emptied, is_block};
 use crate::imports::{self, Spot};
 use crate::parse::{self, Range};
 use crate::print::{is_blank, is_space};
@@ -979,6 +979,18 @@ impl<'a> File<'a> {
         let Some(closing) = element.closing else {
             return Ok(Some(self.open_up(element, &snippet)));
         };
+        if let Some(range) = emptied(self.source, element.opening.end, closing) {
+            let outer = indent(self.source, range.start);
+            let is_open = starts_line(self.source, range.start);
+            let text = if is_block(self.source, element.range) && !is_open {
+                let inner = format!("{outer}{}", self.step());
+                let text = snippet.indented(&inner, newline);
+                format!("{newline}{inner}{text}{newline}{outer}")
+            } else {
+                snippet.indented(outer, newline)
+            };
+            return Ok(Some(Change { range, text }));
+        }
         if let Some(next) = element.children.get(index) {
             let indent = indent(self.source, next.start);
             let text = snippet.indented(indent, newline);

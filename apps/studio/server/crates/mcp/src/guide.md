@@ -134,7 +134,7 @@ To replace similar siblings by the new component, `expose` what differs, `duplic
 
 `studio_catalog` lists the app's own components under `project`. Insert one by its `id`, such as `/src/components/card#Card`; its import is added. Their properties are set like those of Nox.
 
-`paste` adds a whole piece of the design at once. It takes catalog components under their own names with literal properties, and imports them itself. Plain HTML goes with a `className` and a `style` of fixed values. Use `insert_jsx` for anything else.
+`paste` adds a whole piece of the design at once. It takes catalog components under their own names with literal properties, and imports them itself. Plain HTML goes with a `className` and a `style` of fixed values. `href` can be any page, but `src` and the like only an address of the app such as `/logo.png`, and no value may have `url()` or anything else in it that loads something. Use `insert_jsx` for anything else.
 
 Code commands write TSX. `code` is one complete piece of syntax; elements and imports are formatted for you.
 

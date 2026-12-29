@@ -20,7 +20,8 @@ pub enum EditError {
     /// The property has no such part.
     InvalidPath,
     InvalidIndex,
-    InvalidSnippet,
+    /// With the part that cannot be pasted and why, if it is one.
+    InvalidSnippet(Option<String>),
     NotContainer,
     /// Nothing tells what the screen shows.
     NoRoot,
@@ -61,7 +62,7 @@ impl EditError {
             Self::OutOfRange => "out_of_range",
             Self::InvalidPath => "invalid_path",
             Self::InvalidIndex => "invalid_index",
-            Self::InvalidSnippet => "invalid_snippet",
+            Self::InvalidSnippet(_) => "invalid_snippet",
             Self::NotContainer => "not_container",
             Self::NoRoot => "no_root",
             Self::NotChild(_) => "not_child",
@@ -91,7 +92,10 @@ impl fmt::Display for EditError {
             Self::InvalidValue => "This value is not allowed for the property.",
             Self::RequiredProperty => "This component needs the property.",
             Self::InvalidIndex => "This position does not exist.",
-            Self::InvalidSnippet => {
+            Self::InvalidSnippet(Some(why)) => {
+                return write!(f, "This cannot be pasted: {why}.");
+            }
+            Self::InvalidSnippet(None) => {
                 "Only Nox components and plain HTML with fixed properties can be pasted."
             }
             Self::NotContainer => "Choose a container.",

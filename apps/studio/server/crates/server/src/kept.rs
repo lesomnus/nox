@@ -22,7 +22,6 @@ const GROWTH: usize = 32 * 1024 * 1024;
 
 #[derive(Serialize, Deserialize)]
 #[serde(tag = "line", rename_all = "camelCase")]
-#[expect(clippy::large_enum_variant)] // One at a time is read or written.
 enum Line<'a> {
     Format {
         version: u32,

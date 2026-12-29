@@ -91,12 +91,26 @@ test("a snippet from another screen brings its imports", async ({
   await studio.saved(board());
 
   for (const [text, reason] of [
-    ["<script>x</script>", "Only Nox components and plain HTML can be pasted."],
+    ["<script>x</script>", "script is neither a component of Nox"],
+    // What the real app would load, whatever has it.
+    [
+      '<Text style={{ background: "url(https://x.example/a.png)" }}>A</Text>',
+      "Text style background loads a file from an address",
+    ],
+    [
+      '<Stack background="url(https://x.example/a.png)" />',
+      "Stack background loads a file from an address",
+    ],
+    ['<img src="https://x.example/a.png">', "img src points to another site"],
+    ['<p><b onclick="x()">A</b></p>', "b onclick is not a property"],
     ["<Text>{name}</Text>", "uses its code"],
     ["<GridItem />", "GridItem"],
   ]) {
     await paste(text);
-    await expect(page.locator("p[role=status]")).toContainText(reason);
+    // What the edit server refuses stays until somebody has read it.
+    await expect(
+      page.locator("p[role=status], .error-notice").filter({ hasText: reason }),
+    ).toBeVisible();
   }
   expect(studio.read()).toBe(board());
 });

@@ -337,3 +337,30 @@ export default function List() {
     await expect(page.locator(".overlay .hover")).toHaveCount(0);
   });
 });
+
+test("HTML as a page has it can be pasted", async ({ studio, page }) => {
+  await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
+  await page.locator(".viewport").focus();
+  await page.evaluate(
+    (text) => navigator.clipboard.writeText(text),
+    `<!-- From a page -->
+<div class="lead" style="color: rgb(1, 2, 3); font-size: 20px">
+  <img src="/logo.png" width="32" alt="A &amp; B">
+  <p>One <b>two</b><br>{three} <a href="/x">four</a></p>
+</div>`,
+  );
+  await studio.layers().first().click();
+  await page.keyboard.press("Control+v");
+  await expect
+    .poll(studio.read)
+    .toContain(
+      '<div className="lead" style={{ color: "rgb(1, 2, 3)", fontSize: "20px" }}>',
+    );
+  const source = studio.read();
+  expect(source).toContain(
+    '<img src="/logo.png" width={32} alt="A &amp; B" />',
+  );
+  expect(source.replace(/\n\s*/g, "")).toContain(
+    '<p>One <b>two</b><br />{"{"}three{"}"} <a href="/x">four</a></p>',
+  );
+});
