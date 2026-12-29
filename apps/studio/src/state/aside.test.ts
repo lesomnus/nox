@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
 import type { Layer } from "../../../../tooling/catalog";
-import { found } from "./aside";
+import { carried, found } from "./aside";
 
 const layer = (id: string, name: string, opening = `<${name}>`) =>
   ({ id, name, opening }) as Layer;
@@ -26,4 +26,23 @@ it("trusts the ID in the same file, and nothing that is not one", () => {
   expect(found(layers, { ...kept, id: "n9" }, true)).toEqual([]);
   for (const other of [null, "n1", { id: 1 }, {}])
     expect(found(layers, other, true)).toEqual([]);
+});
+
+it("knows a layer again that an undo brings back", () => {
+  const start = {
+    revision: "a",
+    locked: ["n1", "n2"],
+    hidden: ["n2"],
+    gone: [],
+  };
+  // Without n1, what is behind it has other IDs.
+  const without = carried(start, "b", (id) => (id === "n1" ? "" : "n1"));
+  expect(without).toEqual({
+    ...{ locked: ["n1"], hidden: ["n1"] },
+    gone: [{ list: "locked", id: "n1", revision: "a" }],
+  });
+  const later = carried({ revision: "b", ...without }, "c", (id) => id);
+  expect(later.gone).toHaveLength(1);
+  const back = carried({ revision: "c", ...later }, "a", () => "n2");
+  expect(back).toEqual({ locked: ["n2", "n1"], hidden: ["n2"], gone: [] });
 });
