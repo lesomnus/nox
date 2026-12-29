@@ -208,18 +208,31 @@ test("the button that opened a dialog is not pressed again by the next Enter", a
   await expect(dialog).toHaveCount(0);
 });
 
-test("a dialog or a menu that closes leaves the keyboard to the canvas", async ({
+test("Escape leads from a dialog to what opened it, and from a menu to the canvas", async ({
   studio,
   page,
 }) => {
   await studio.resize(1500, 800);
   await studio.selectLayer(0);
   const popups = page.locator("dialog,[role=menu],.setting-menu");
-  const openers = [
+  const dialogs = [
     page.getByRole("button", { name: "New screen" }).first(),
     page.getByRole("button", { name: "Insert", exact: true }),
     page.getByRole("button", { name: "Quick actions" }),
     page.getByRole("button", { name: "Keyboard shortcuts" }),
+  ];
+  for (const opener of dialogs) {
+    await opener.click();
+    await expect(popups.first()).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(popups).toHaveCount(0);
+    await expect(opener).toBeFocused();
+    // Also after a click, because the keyboard goes on from there.
+    expect(await opener.evaluate((e) => e.matches(":focus-visible"))).toBe(
+      true,
+    );
+  }
+  const openers = [
     page.getByRole("button", { name: /^Zoom \d+%/ }),
     page.getByRole("button", { name: "Layer actions" }),
     page.getByRole("button", { name: "Change component" }),
@@ -241,6 +254,13 @@ test("a dialog or a menu that closes leaves the keyboard to the canvas", async (
   await page.keyboard.press("Escape");
   await expect(popups).toHaveCount(0);
   await expect(menu).toBeFocused();
+  // So does a layer with its own menu.
+  const layer = studio.layers().nth(1);
+  await layer.click({ button: "right" });
+  await expect(page.getByRole("menu")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(popups).toHaveCount(0);
+  await expect(layer).toBeFocused();
   // A text field keeps the keyboard.
   const search = page.getByRole("searchbox").or(editor(page, /^Search/));
   await search.first().focus();
