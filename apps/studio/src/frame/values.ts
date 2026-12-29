@@ -56,8 +56,15 @@ function givenBy(command: Drawn, layers: readonly Layer[]): Given | undefined {
   return { path: [name], value };
 }
 
-/** Shows these values and takes back the ones of the last time that are not among them. */
-export function showValues(container: Element, commands: readonly Drawn[]) {
+/**
+ * Shows these values and takes back the ones of the last time that are not among them. In an effect
+ * of React, which is `rendering` then, they are there as soon as that is done.
+ */
+export function showValues(
+  container: Element,
+  commands: readonly Drawn[],
+  rendering: boolean,
+) {
   const override = overrideProps();
   if (!override) return;
   const layers = commands.length ? (evaluatedModel()?.layers ?? []) : [];
@@ -80,7 +87,7 @@ export function showValues(container: Element, commands: readonly Drawn[]) {
   if (!changes.length) return;
   const fibers = fibersOf(container, new Set(changes.map(([, c]) => c.id)));
   const next = new Map([...shown].filter(([key]) => wanted.has(key)));
-  flushSync(() => {
+  const apply = () => {
     for (const [key, change] of changes) {
       const last = shown.get(key);
       const back = !wanted.has(key);
@@ -96,6 +103,8 @@ export function showValues(container: Element, commands: readonly Drawn[]) {
         override(fiber, change.path, back ? last!.before : change.value);
       }
     }
-  });
+  };
+  if (rendering) apply();
+  else flushSync(apply);
   shown = next;
 }

@@ -221,14 +221,14 @@ function planFor(revision: string) {
   const plan = state?.plans.find((p) => p.revision === revision);
   return plan && { ...plan, commands: withoutShown(plan.commands) };
 }
-/** Draws on the version that is shown. Without a plan for it, one is on its way. */
-function redraw() {
+/** Draws on the version that is shown, which React may be `rendering`. Without a plan for it, one is on its way. */
+function redraw(rendering = false) {
   if (between || loading) return;
   const { revision } = screen.model;
   const plan = planFor(revision);
   if (plan) keepOpen([...plan.opened, ...shown]);
   clearLive();
-  showValues(container, plan?.commands ?? []);
+  showValues(container, plan?.commands ?? [], rendering);
   slot = draw(plan);
   outline(plan);
 }
@@ -694,7 +694,7 @@ function Frame() {
     if (!now) return;
     between = false;
     followTheme();
-    redraw();
+    redraw(true);
     report();
   }, [now]);
   if (!now) return null;
