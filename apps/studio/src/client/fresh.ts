@@ -58,6 +58,10 @@ export async function keepFresh(
   if (await stale()) again();
 }
 
+/** The dev server went away. Vite loads the page again once it is back, and takes nothing until then. */
+let away = false;
+import.meta.hot?.on("vite:ws:disconnect", () => void (away = true));
+
 /** Waits until Vite answers over its own connection. Its client holds messages back until then. */
 export const connected = () =>
   new Promise<void>((resolve) => {
@@ -70,6 +74,6 @@ export const connected = () =>
     };
     const limit = setTimeout(answer, 5000);
     hot.on(CONNECTED, answer);
-    hot.send(CONNECTED);
+    if (!away) hot.send(CONNECTED);
   });
 const CONNECTED = "nox:connected";
