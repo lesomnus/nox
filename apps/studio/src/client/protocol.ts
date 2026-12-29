@@ -323,6 +323,8 @@ export type HistoryEntry = {
   by: Author;
   at: number;
   undone: boolean;
+  /** Set while it is undone. What was undone last has the highest number, and is redone first. */
+  undoneAs: number | null;
   /** What an AI session wrote into it that a person agreed to by name. */
   acknowledged: Capability[];
   documents: {
@@ -802,6 +804,11 @@ export type Operations = {
       /** There is nothing to check with. */
       unavailable?: boolean;
     };
+    result: None;
+  };
+  /** Counts the steps of `documents` as steps of `document`. */
+  "history.follow": {
+    params: { document: string; documents: string[] };
     result: None;
   };
   "history.undo": Travel;

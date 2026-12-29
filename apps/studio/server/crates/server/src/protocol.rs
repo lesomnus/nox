@@ -1,5 +1,7 @@
 //! Wire types. See PROTOCOL.md.
 
+use std::collections::BTreeSet;
+
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
@@ -120,6 +122,8 @@ pub enum Request {
     CheckRead(CheckAsk),
     #[serde(rename = "history.read")]
     HistoryRead(HistoryRead),
+    #[serde(rename = "history.follow")]
+    HistoryFollow(HistoryFollow),
     #[serde(rename = "history.undo")]
     HistoryUndo(HistoryStep),
     #[serde(rename = "history.redo")]
@@ -804,8 +808,16 @@ pub struct HistoryRead {
     pub entry: String,
 }
 
+/// Counts the steps in `documents` as steps of `document`: a screen and its style sheets.
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct HistoryFollow {
+    pub document: String,
+    pub documents: BTreeSet<String>,
+}
+
 /// Without `entry`, the latest entry of the caller that can be undone or redone, optionally only
-/// among those that changed `document`.
+/// among those that changed `document` or what the caller follows with it.
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct HistoryStep {

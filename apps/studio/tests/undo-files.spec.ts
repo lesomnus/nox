@@ -1,5 +1,5 @@
-import { copyFileSync, rmSync } from "node:fs";
-import { basename, relative } from "node:path";
+import { copyFileSync, readFileSync, rmSync } from "node:fs";
+import { basename, dirname, relative, resolve } from "node:path";
 import { expect, profile, Studio, test } from "./studio";
 
 // Every other file loads the page again.
@@ -123,4 +123,89 @@ test("undo stops at a save from outside and says so", async ({
   await page.keyboard.press("Control+z");
   await expect.poll(second.read).toBe(formatted);
   expect(studio.read()).toBe(at(430));
+});
+
+const css = `.card {
+  gap: 8px;
+}
+`;
+const styled = `import { Stack } from "@lesomnus/nox";
+import styles from "./card.module.css";
+
+export default function Page() {
+  return (
+    <Stack gap={8}>
+      <p>Alpha</p>
+      <section className={styles.card}>Card</section>
+    </Stack>
+  );
+}
+`;
+test.describe("a screen with a style sheet", () => {
+  test.use({ source: styled, files: { "card.module.css": css } });
+  const without = styled.replace("      <p>Alpha</p>\n", "");
+  const undo = "Control+z";
+  const redo = "Control+Shift+z";
+
+  test("is one history, which a later edit goes on with", async ({
+    studio,
+    page,
+  }) => {
+    const sheet = () =>
+      readFileSync(resolve(dirname(studio.file), "card.module.css"), "utf8");
+    const redoing = page.getByRole("button", { name: "Redo", exact: true });
+    const remove = async () => {
+      await studio.layers().filter({ hasText: "p" }).first().click();
+      await page.keyboard.press("Delete");
+      await studio.saved(without);
+    };
+    const gap = async (value: number) => {
+      await studio.layers().filter({ hasText: "section" }).first().click();
+      const field = page
+        .getByRole("region", { name: "Style sheet" })
+        .getByRole("textbox", { name: "gap of" });
+      await field.fill(String(value));
+      await field.press("Enter");
+      await expect.poll(sheet).toContain(`gap: ${value}px`);
+    };
+
+    // What was undone last comes back first, whichever file it is in.
+    await remove();
+    await gap(12);
+    await page.keyboard.press(undo);
+    await expect.poll(sheet).toBe(css);
+    expect(studio.read()).toBe(without);
+    await page.keyboard.press(undo);
+    await studio.saved(styled);
+    await page.keyboard.press(redo);
+    await studio.saved(without);
+    expect(sheet()).toBe(css);
+    await page.keyboard.press(redo);
+    await expect.poll(sheet).toContain("gap: 12px");
+    await page.keyboard.press(undo);
+    await page.keyboard.press(undo);
+    await studio.saved(styled);
+
+    // The edit of the sheet comes after the one that was undone, which is over then.
+    await gap(16);
+    await expect(redoing).toBeDisabled();
+    await page.keyboard.press(undo);
+    await expect.poll(sheet).toBe(css);
+    await page.keyboard.press(redo);
+    await expect.poll(sheet).toContain("gap: 16px");
+    await expect(redoing).toBeDisabled();
+    expect(studio.read()).toBe(styled);
+
+    // The other way around.
+    await page.keyboard.press(undo);
+    await expect.poll(sheet).toBe(css);
+    await remove();
+    await expect(redoing).toBeDisabled();
+    await page.keyboard.press(undo);
+    await studio.saved(styled);
+    await page.keyboard.press(redo);
+    await studio.saved(without);
+    await expect(redoing).toBeDisabled();
+    expect(sheet()).toBe(css);
+  });
 });

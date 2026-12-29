@@ -687,6 +687,7 @@ impl Core {
             Request::CheckResolve(p) => self.resolve_check(actor, p),
             Request::CheckRead(p) => self.read_check(actor, &p),
             Request::HistoryRead(p) => self.read_history(&p),
+            Request::HistoryFollow(p) => self.follow(actor, p),
             Request::HistoryUndo(p) => self.travel(actor, p, Direction::Undo),
             Request::HistoryRedo(p) => self.travel(actor, p, Direction::Redo),
         }

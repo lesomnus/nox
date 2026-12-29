@@ -14,7 +14,7 @@ use std::path::{Path, PathBuf};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
-use crate::history::Entry;
+use crate::history::{Entry, Views};
 
 const VERSION: u32 = 1;
 /// How much may be appended before the file is written anew.
@@ -56,6 +56,9 @@ pub struct State {
     pub revisions: BTreeMap<String, String>,
     /// The hashed keys of the sessions that own entries. Whoever has the key gets the session back.
     pub owners: BTreeMap<String, String>,
+    /// What each of them sees as one history.
+    #[serde(default)]
+    pub views: Views,
 }
 
 #[derive(Default)]

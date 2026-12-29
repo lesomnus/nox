@@ -180,3 +180,131 @@ async fn a_history_that_was_cut_off_is_used_as_far_as_it_fits() {
         );
     }
 }
+
+const VIEW: [&str; 3] = ["a.tsx", "b.tsx", "c.tsx"];
+
+/// A step over files that a session sees as one history, for the first of them.
+async fn step_in_view(client: &Client, op: &str) -> Value {
+    let mut leases = Vec::new();
+    let mut first = Value::Null;
+    for path in VIEW {
+        let document = client.open(path).await;
+        let token = client.acquire(&document.id).await;
+        leases.push(json!({ "document": document.id, "token": token }));
+        if first.is_null() {
+            first = json!(document.id);
+        }
+    }
+    let params = json!({ "document": first, "leases": leases });
+    let reply = client.call(op, params).await;
+    client
+        .ok("lease.release", json!({ "leases": leases }))
+        .await;
+    reply
+}
+
+async fn let_go(client: &Client, document: &str) {
+    let token = client.acquire(document).await;
+    let leases = json!([{ "document": document, "token": token }]);
+    client
+        .ok("lease.release", json!({ "leases": leases }))
+        .await;
+}
+
+async fn follow_view(client: &Client) {
+    let mut documents = Vec::new();
+    for path in VIEW {
+        documents.push(client.open(path).await.id);
+    }
+    let params = json!({ "document": documents[0], "documents": documents[1..] });
+    client.ok("history.follow", params).await;
+}
+
+/// What a person expects of undo and redo: every edit of any of the files is one step of one line,
+/// and an edit ends what could be redone. Restarts in between change nothing.
+#[tokio::test]
+async fn edits_of_files_that_are_seen_together_are_one_history() {
+    for seed in 1..=6_u64 {
+        let files = VIEW.map(|path| (path, "gap=0"));
+        let mut server = Server::start(&files).await;
+        let mut one = server.client("human").await;
+        follow_view(&one).await;
+        let mut key = one.key.clone();
+        // The versions of all files, of which `at` is the present one.
+        let mut line = vec![["gap=0".to_owned(), "gap=0".to_owned(), "gap=0".to_owned()]];
+        let mut at = 0;
+        let mut random = seed * 7919;
+        let mut next = |below: u64| {
+            random = random
+                .wrapping_mul(6_364_136_223_846_793_005)
+                .wrapping_add(1_442_695_040_888_963_407);
+            (random >> 33) % below
+        };
+        for turn in 1..=40 {
+            match next(10) {
+                0..=3 => {
+                    let mut now = line[at].clone();
+                    let file = usize::try_from(next(3)).unwrap();
+                    now[file] = format!("gap={turn}");
+                    let document = one.open(VIEW[file]).await;
+                    one.save(&document, &now[file]).await;
+                    let_go(&one, &document.id).await;
+                    line.truncate(at + 1);
+                    line.push(now);
+                    at += 1;
+                }
+                4..=6 => {
+                    let reply = step_in_view(&one, "history.undo").await;
+                    assert_eq!(reply["ok"], at > 0, "seed {seed}, turn {turn}: {reply}");
+                    at = at.saturating_sub(1);
+                }
+                7..=8 => {
+                    let reply = step_in_view(&one, "history.redo").await;
+                    let is_there = at + 1 < line.len();
+                    assert_eq!(reply["ok"], is_there, "seed {seed}, turn {turn}: {reply}");
+                    at += usize::from(is_there);
+                }
+                _ => {
+                    drop(one);
+                    server = server.restart().await;
+                    one = back(&server, &key).await;
+                    // Without any steps it is somebody new.
+                    if one.key != key {
+                        follow_view(&one).await;
+                        key = one.key.clone();
+                    }
+                }
+            }
+            let now = VIEW.map(|path| server.text(path));
+            assert_eq!(now, line[at], "seed {seed}, turn {turn}");
+        }
+    }
+}
+
+#[tokio::test]
+async fn an_edit_of_one_file_ends_what_could_be_redone_in_the_others() {
+    let server = Server::start(&VIEW.map(|path| (path, "gap=0"))).await;
+    let (one, two) = (server.client("human").await, server.client("human").await);
+    follow_view(&one).await;
+    follow_view(&two).await;
+    let save = async |client: &Client, path: &str, text: &str| {
+        let document = client.open(path).await;
+        client.save(&document, text).await;
+        let_go(client, &document.id).await;
+    };
+    save(&one, "a.tsx", "gap=1").await;
+    step_in_view(&one, "history.undo").await;
+    save(&two, "c.tsx", "gap=3").await;
+    step_in_view(&two, "history.undo").await;
+    save(&one, "b.tsx", "gap=2").await;
+    // The other window keeps its own steps.
+    let redo = history(&one).await["redo"].clone();
+    assert_eq!(redo, json!({ &two.session: "h-2" }));
+    step_in_view(&one, "history.undo").await;
+    step_in_view(&two, "history.redo").await;
+    let again = step_in_view(&one, "history.redo").await;
+    assert_eq!(again["result"]["entry"]["id"], "h-3");
+    assert_eq!(VIEW.map(|p| server.text(p)), ["gap=0", "gap=2", "gap=3"]);
+    let more = step_in_view(&one, "history.redo").await;
+    assert_eq!(more["error"]["code"], "history_empty");
+}
