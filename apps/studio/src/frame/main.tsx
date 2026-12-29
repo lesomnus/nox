@@ -418,6 +418,21 @@ function report() {
   check();
   if (openedNow().length) setTimeout(holdMenus, 300);
 }
+/** Measuring as many layers takes longer than a frame. */
+const LARGE = 100;
+/** What was drawn shows first, and its places are measured after that. */
+function reportSoon() {
+  let waits = true;
+  const once = () => {
+    if (!waits) return;
+    waits = false;
+    if (isLive()) touch();
+    else report();
+  };
+  // A frame begins before the browser draws. A hidden page has none.
+  requestAnimationFrame(() => setTimeout(once));
+  setTimeout(once, 100);
+}
 /** Measures in the next frame, or soon if the page is hidden and has no frames. */
 function touch() {
   if (isLive()) {
@@ -573,7 +588,7 @@ function receive(message: ToFrame) {
         followTheme();
       if (changed) return show({ ...screen });
       redraw();
-      return report();
+      return screen.model.layers.length < LARGE ? report() : reportSoon();
     }
     case "live":
       return follow(message.live);
