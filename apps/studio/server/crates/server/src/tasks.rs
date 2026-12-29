@@ -70,7 +70,10 @@ fn is_value(command: &EditCommand) -> bool {
         EditCommand::Design(c) => leaves(&c.action).iter().all(|a| {
             matches!(
                 a,
-                Action::Set { .. } | Action::Unset { .. } | Action::Class { .. }
+                Action::Set { .. }
+                    | Action::Unset { .. }
+                    | Action::Class { .. }
+                    | Action::Rule { .. }
             )
         }),
     }

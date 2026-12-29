@@ -18,6 +18,7 @@ import { isAmendable } from "../client/state";
 import type {
   EditResult,
   EditSession,
+  EditOptions,
   EditState,
   HistoryEntry,
   NodeCommand,
@@ -1645,6 +1646,8 @@ export type RunOptions = {
   extend?: string;
   /** A file that comes with it, for `runCode`. */
   create?: { path: string; source: string };
+  /** Edits of style sheets that are saved in the same step. Outside of drafts only. */
+  beside?: EditOptions["beside"];
 };
 
 /** How long the canvas may take to show what an edit selects. */
@@ -1798,6 +1801,7 @@ function runNow(
   options: RunOptions = {},
 ): Promise<boolean> {
   const { at = state.model.revision, follow, summary, extend } = options;
+  const { beside } = options;
   const { layers } = modelAt(at) ?? state.model;
   const twins = twinsOf(flat(command), layers);
   const all = twins.length ? [...flat(command), ...twins] : command;
@@ -1810,11 +1814,12 @@ function runNow(
   const values = !renames.length && setsValues(single);
   if (!leaving && denied(values)) return Promise.resolve(false);
   return finish(
-    renames.length
+    renames.length || beside
       ? session.applyCode([...single, ...renames], {
           at,
           summary: summary ?? session.describe(single, layers),
           extend,
+          beside,
           free: leaving,
         })
       : session.apply(scoped, { at, summary, extend, free: leaving }),
@@ -1833,17 +1838,17 @@ export function runCode(
   commands: readonly AnyCommand[],
   summary: string,
   at = state.model.revision,
-  options: Pick<RunOptions, "follow" | "extend" | "create"> = {},
+  options: Pick<RunOptions, "follow" | "extend" | "create" | "beside"> = {},
 ): Promise<boolean> {
   const later = onceFree([], summary, () =>
     runCode(commands, summary, at, options),
   );
   if (later) return later;
-  const { follow, extend, create } = options;
+  const { follow, extend, create, beside } = options;
   const { layers } = session.modelOf(at) ?? state.model;
   if (denied()) return Promise.resolve(false);
   return finish(
-    session.applyCode(commands, { at, summary, extend, create }),
+    session.applyCode(commands, { at, summary, extend, create, beside }),
     { layers, at },
     follow,
   );

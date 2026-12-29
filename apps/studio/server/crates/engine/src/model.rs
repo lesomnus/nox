@@ -521,6 +521,18 @@ pub enum Action {
     Renumber {
         id: String,
     },
+    /// Only for a style sheet: makes a rule for a class if there is none in this media query, or in
+    /// none without `query`. `id` is the class with its dot, such as `.card`, and `query` is what
+    /// follows `@media`. With `name` the rule says this value then.
+    Rule {
+        id: String,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        query: Option<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        name: Option<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        value: Option<Value>,
+    },
     /// All of the commands or none. Their IDs refer to the source before the batch.
     Batch {
         commands: Vec<Command>,

@@ -1420,7 +1420,7 @@ impl<'a> Document<'a> {
                 let edited = self.edited(Some(removal(&self.source, slot.range)));
                 Ok(edited.touching(vec![parent.range.start]))
             }
-            Action::Batch { .. } | Action::Undo | Action::Redo => {
+            Action::Rule { .. } | Action::Batch { .. } | Action::Undo | Action::Redo => {
                 Err(EditError::UnsupportedCommand)
             }
         }
@@ -3577,7 +3577,7 @@ impl Tracker {
                 *id = self.current(id)?;
                 *to = self.current(to)?;
             }
-            Action::Batch { .. } | Action::Undo | Action::Redo => {}
+            Action::Rule { .. } | Action::Batch { .. } | Action::Undo | Action::Redo => {}
         }
         Ok(action)
     }

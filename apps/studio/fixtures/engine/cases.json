@@ -52023,7 +52023,7 @@
           "openingEnd": 137,
           "depth": 1,
           "container": false,
-          "locked": "Not a single class",
+          "locked": "A rule for :hover",
           "fields": [{ "name": "gap", "value": "1px", "line": 10 }]
         },
         {
@@ -52459,5 +52459,462 @@
       "value": "1em auto"
     },
     "expect": { "error": true, "code": "invalid_css" }
+  },
+  {
+    "name": "sheet, a new rule: in a query of its own",
+    "source": ".card {\n  gap: 24px;\n}\n",
+    "options": { "file": "src/card.module.css" },
+    "command": {
+      "type": "rule",
+      "id": ".card",
+      "query": "(max-width: 640px)",
+      "name": "gap",
+      "value": 8
+    },
+    "expect": {
+      "output": ".card {\n  gap: 24px;\n}\n\n@media (max-width: 640px) {\n  .card {\n    gap: 8px;\n  }\n}\n"
+    }
+  },
+  {
+    "name": "sheet, a new rule: behind the rule and its comment",
+    "source": ".card {\n  gap: 24px;\n} /* rows */\n.row {\n  gap: 1px;\n}\n",
+    "options": { "file": "src/card.module.css" },
+    "command": {
+      "type": "rule",
+      "id": ".card",
+      "query": "(max-width: 640px)",
+      "name": "gap",
+      "value": 8
+    },
+    "expect": {
+      "output": ".card {\n  gap: 24px;\n} /* rows */\n\n@media (max-width: 640px) {\n  .card {\n    gap: 8px;\n  }\n}\n\n.row {\n  gap: 1px;\n}\n"
+    }
+  },
+  {
+    "name": "sheet, a new rule: with an empty line that is there",
+    "source": ".card {\n  gap: 24px;\n}\n\n.row {\n  gap: 1px;\n}\n",
+    "options": { "file": "src/card.module.css" },
+    "command": {
+      "type": "rule",
+      "id": ".card",
+      "query": "(max-width: 640px)",
+      "name": "gap",
+      "value": 8
+    },
+    "expect": {
+      "output": ".card {\n  gap: 24px;\n}\n\n@media (max-width: 640px) {\n  .card {\n    gap: 8px;\n  }\n}\n\n.row {\n  gap: 1px;\n}\n"
+    }
+  },
+  {
+    "name": "sheet, a new rule: in the block with this query",
+    "source": ".card {\n  gap: 24px;\n}\n\n@media (max-width:640px) {\n  .row {\n    gap: 1px;\n  }\n}\n",
+    "options": { "file": "src/card.module.css" },
+    "command": {
+      "type": "rule",
+      "id": ".card",
+      "query": "(max-width: 640px)",
+      "name": "gap",
+      "value": 8
+    },
+    "expect": {
+      "output": ".card {\n  gap: 24px;\n}\n\n@media (max-width:640px) {\n  .row {\n    gap: 1px;\n  }\n\n  .card {\n    gap: 8px;\n  }\n}\n"
+    }
+  },
+  {
+    "name": "sheet, a new rule: in an empty block",
+    "source": ".card {\n  gap: 24px;\n}\n\n@media (max-width: 640px) {\n}\n",
+    "options": { "file": "src/card.module.css" },
+    "command": {
+      "type": "rule",
+      "id": ".card",
+      "query": "(max-width: 640px)",
+      "name": "gap",
+      "value": 8
+    },
+    "expect": {
+      "output": ".card {\n  gap: 24px;\n}\n\n@media (max-width: 640px) {\n  .card {\n    gap: 8px;\n  }\n}\n"
+    }
+  },
+  {
+    "name": "sheet, a new rule: not in a block before the rule",
+    "source": "@media (max-width: 640px) {\n  .row {\n    gap: 1px;\n  }\n}\n\n.card {\n  gap: 24px;\n}\n",
+    "options": { "file": "src/card.module.css" },
+    "command": {
+      "type": "rule",
+      "id": ".card",
+      "query": "(max-width: 640px)",
+      "name": "gap",
+      "value": 8
+    },
+    "expect": {
+      "output": "@media (max-width: 640px) {\n  .row {\n    gap: 1px;\n  }\n}\n\n.card {\n  gap: 24px;\n}\n\n@media (max-width: 640px) {\n  .card {\n    gap: 8px;\n  }\n}\n"
+    }
+  },
+  {
+    "name": "sheet, a new rule: before a narrower one",
+    "source": ".card {\n  gap: 24px;\n}\n\n/* phones */\n@media (max-width: 400px) {\n  .card {\n    gap: 1px;\n  }\n}\n",
+    "options": { "file": "src/card.module.css" },
+    "command": {
+      "type": "rule",
+      "id": ".card",
+      "query": "(max-width: 640px)",
+      "name": "gap",
+      "value": 8
+    },
+    "expect": {
+      "output": ".card {\n  gap: 24px;\n}\n\n@media (max-width: 640px) {\n  .card {\n    gap: 8px;\n  }\n}\n\n/* phones */\n@media (max-width: 400px) {\n  .card {\n    gap: 1px;\n  }\n}\n"
+    }
+  },
+  {
+    "name": "sheet, a new rule: after a wider one",
+    "source": ".card {\n  gap: 24px;\n}\n\n@media (max-width: 60rem) {\n  .card {\n    gap: 1px;\n  }\n}\n",
+    "options": { "file": "src/card.module.css" },
+    "command": {
+      "type": "rule",
+      "id": ".card",
+      "query": "(max-width: 640px)",
+      "name": "gap",
+      "value": 8
+    },
+    "expect": {
+      "output": ".card {\n  gap: 24px;\n}\n\n@media (max-width: 60rem) {\n  .card {\n    gap: 1px;\n  }\n}\n\n@media (max-width: 640px) {\n  .card {\n    gap: 8px;\n  }\n}\n"
+    }
+  },
+  {
+    "name": "sheet, a new rule: from a width up, between two",
+    "source": ".card {\n  gap: 24px;\n}\n\n@media (min-width: 600px) {\n  .card {\n    gap: 1px;\n  }\n}\n\n@media (width >= 1000px) {\n  .card {\n    gap: 1px;\n  }\n}\n",
+    "options": { "file": "src/card.module.css" },
+    "command": {
+      "type": "rule",
+      "id": ".card",
+      "query": "(min-width: 768px)",
+      "name": "gap",
+      "value": 8
+    },
+    "expect": {
+      "output": ".card {\n  gap: 24px;\n}\n\n@media (min-width: 600px) {\n  .card {\n    gap: 1px;\n  }\n}\n\n@media (min-width: 768px) {\n  .card {\n    gap: 8px;\n  }\n}\n\n@media (width >= 1000px) {\n  .card {\n    gap: 1px;\n  }\n}\n"
+    }
+  },
+  {
+    "name": "sheet, a new rule: the block with this query is after a narrower one",
+    "source": ".card {\n  gap: 24px;\n}\n\n@media (max-width: 400px) {\n  .card {\n    gap: 1px;\n  }\n}\n\n@media (max-width: 640px) {\n  .row {\n    gap: 1px;\n  }\n}\n",
+    "options": { "file": "src/card.module.css" },
+    "command": {
+      "type": "rule",
+      "id": ".card",
+      "query": "(max-width: 640px)",
+      "name": "gap",
+      "value": 8
+    },
+    "expect": {
+      "output": ".card {\n  gap: 24px;\n}\n\n@media (max-width: 640px) {\n  .card {\n    gap: 8px;\n  }\n}\n\n@media (max-width: 400px) {\n  .card {\n    gap: 1px;\n  }\n}\n\n@media (max-width: 640px) {\n  .row {\n    gap: 1px;\n  }\n}\n"
+    }
+  },
+  {
+    "name": "sheet, a new rule: the other side",
+    "source": ".card {\n  gap: 24px;\n}\n\n@media (max-width: 640px) {\n  .card {\n    gap: 1px;\n  }\n}\n",
+    "options": { "file": "src/card.module.css" },
+    "command": {
+      "type": "rule",
+      "id": ".card",
+      "query": "(width > 640px)",
+      "name": "gap",
+      "value": 8
+    },
+    "expect": {
+      "output": ".card {\n  gap: 24px;\n}\n\n@media (max-width: 640px) {\n  .card {\n    gap: 1px;\n  }\n}\n\n@media (width > 640px) {\n  .card {\n    gap: 8px;\n  }\n}\n"
+    }
+  },
+  {
+    "name": "sheet, a new rule: in the rule that is there",
+    "source": ".card {\n  gap: 24px;\n}\n\n@media (max-width: 640px) {\n  .card {\n    gap: 1px;\n  }\n}\n",
+    "options": { "file": "src/card.module.css" },
+    "command": {
+      "type": "rule",
+      "id": ".card",
+      "query": "(max-width: 640px)",
+      "name": "gap",
+      "value": 8
+    },
+    "expect": {
+      "output": ".card {\n  gap: 24px;\n}\n\n@media (max-width: 640px) {\n  .card {\n    gap: 8px;\n  }\n}\n"
+    }
+  },
+  {
+    "name": "sheet, a new rule: one that is there, without a value",
+    "source": ".card {\n  gap: 24px;\n}\n\n@media (max-width: 640px) {\n  .card {\n    gap: 1px;\n  }\n}\n",
+    "options": { "file": "src/card.module.css" },
+    "command": { "type": "rule", "id": ".card", "query": "(max-width: 640px)" },
+    "expect": {
+      "output": ".card {\n  gap: 24px;\n}\n\n@media (max-width: 640px) {\n  .card {\n    gap: 1px;\n  }\n}\n"
+    }
+  },
+  {
+    "name": "sheet, a new rule: two that are there",
+    "source": ".card {\n  gap: 24px;\n}\n\n@media (max-width: 640px) {\n  .card {\n    gap: 1px;\n  }\n}\n\n@media (max-width: 640px) {\n  .card {\n    gap: 1px;\n  }\n}\n",
+    "options": { "file": "src/card.module.css" },
+    "command": {
+      "type": "rule",
+      "id": ".card",
+      "query": "(max-width: 640px)",
+      "name": "gap",
+      "value": 8
+    },
+    "expect": { "error": true, "code": "locked_property" }
+  },
+  {
+    "name": "sheet, a new rule: after a state",
+    "source": ".card {\n  gap: 24px;\n}\n\n.card:hover {\n  gap: 1px;\n}\n",
+    "options": { "file": "src/card.module.css" },
+    "command": {
+      "type": "rule",
+      "id": ".card",
+      "query": "(max-width: 640px)",
+      "name": "gap",
+      "value": 8
+    },
+    "expect": {
+      "output": ".card {\n  gap: 24px;\n}\n\n.card:hover {\n  gap: 1px;\n}\n\n@media (max-width: 640px) {\n  .card {\n    gap: 8px;\n  }\n}\n"
+    }
+  },
+  {
+    "name": "sheet, a new rule: inside of a layer",
+    "source": "@layer app {\n  .card {\n    gap: 1px;\n  }\n}\n\n.cards {\n  gap: 2px;\n}\n",
+    "options": { "file": "src/card.module.css" },
+    "command": {
+      "type": "rule",
+      "id": ".card",
+      "query": "(max-width: 640px)",
+      "name": "gap",
+      "value": 8
+    },
+    "expect": {
+      "output": "@layer app {\n  .card {\n    gap: 1px;\n  }\n}\n\n@media (max-width: 640px) {\n  .card {\n    gap: 8px;\n  }\n}\n\n.cards {\n  gap: 2px;\n}\n"
+    }
+  },
+  {
+    "name": "sheet, a new rule: with tabs and CRLF",
+    "source": ".card {\r\n\tgap: 24px;\r\n}\r\n",
+    "options": { "file": "src/card.module.css" },
+    "command": {
+      "type": "rule",
+      "id": ".card",
+      "query": "(max-width: 640px)",
+      "name": "gap",
+      "value": 8
+    },
+    "expect": {
+      "output": ".card {\r\n\tgap: 24px;\r\n}\r\n\r\n@media (max-width: 640px) {\r\n\t.card {\r\n\t\tgap: 8px;\r\n\t}\r\n}\r\n"
+    }
+  },
+  {
+    "name": "sheet, a new rule: on one line",
+    "source": ".card { gap: 24px } .row { gap: 1px }",
+    "options": { "file": "src/card.module.css" },
+    "command": {
+      "type": "rule",
+      "id": ".card",
+      "query": "(max-width: 640px)",
+      "name": "gap",
+      "value": 8
+    },
+    "expect": {
+      "output": ".card { gap: 24px }\n\n@media (max-width: 640px) {\n  .card {\n    gap: 8px;\n  }\n}\n\n.row { gap: 1px }"
+    }
+  },
+  {
+    "name": "sheet, a new rule: without a value",
+    "source": ".card {\n  gap: 24px;\n}\n",
+    "options": { "file": "src/card.module.css" },
+    "command": { "type": "rule", "id": ".card", "query": "(max-width: 640px)" },
+    "expect": {
+      "output": ".card {\n  gap: 24px;\n}\n\n@media (max-width: 640px) {\n  .card {\n  }\n}\n"
+    }
+  },
+  {
+    "name": "sheet, a new rule: for every width",
+    "source": ".row {\n  gap: 1px;\n}\n\n\n",
+    "options": { "file": "src/card.module.css" },
+    "command": { "type": "rule", "id": ".card", "name": "gap", "value": 8 },
+    "expect": {
+      "output": ".row {\n  gap: 1px;\n}\n\n.card {\n  gap: 8px;\n}\n"
+    }
+  },
+  {
+    "name": "sheet, a new rule: for every width in an empty file",
+    "source": "",
+    "options": { "file": "src/card.module.css" },
+    "command": { "type": "rule", "id": ".card" },
+    "expect": { "output": ".card {\n}\n" }
+  },
+  {
+    "name": "sheet, a new rule: for every width behind a byte order mark",
+    "source": "﻿@import \"./a.css\";",
+    "options": { "file": "src/card.module.css" },
+    "command": { "type": "rule", "id": ".card", "name": "gap", "value": 8 },
+    "expect": { "output": "﻿@import \"./a.css\";\n\n.card {\n  gap: 8px;\n}\n" }
+  },
+  {
+    "name": "sheet, a new rule: for every width before one in a query",
+    "source": "/* The row. */\n.row {\n  gap: 1px;\n}\n\n/* The card. */\n/* Phones. */\n@media (max-width: 640px) {\n  .card {\n    gap: 1px;\n  }\n}\n",
+    "options": { "file": "src/card.module.css" },
+    "command": { "type": "rule", "id": ".card", "name": "gap", "value": 8 },
+    "expect": {
+      "output": "/* The row. */\n.row {\n  gap: 1px;\n}\n\n.card {\n  gap: 8px;\n}\n\n/* The card. */\n/* Phones. */\n@media (max-width: 640px) {\n  .card {\n    gap: 1px;\n  }\n}\n"
+    }
+  },
+  {
+    "name": "sheet, a new rule: in a query with no rule for every width",
+    "source": ".row {\n  gap: 1px;\n}\n",
+    "options": { "file": "src/card.module.css" },
+    "command": {
+      "type": "rule",
+      "id": ".card",
+      "query": "(max-width: 640px)",
+      "name": "gap",
+      "value": 8
+    },
+    "expect": {
+      "output": ".row {\n  gap: 1px;\n}\n\n@media (max-width: 640px) {\n  .card {\n    gap: 8px;\n  }\n}\n"
+    }
+  },
+  {
+    "name": "sheet, a new rule: several steps",
+    "source": ".card {\n  gap: 24px;\n}\n\n.row {\n  gap: 1px;\n}\n",
+    "options": { "file": "src/card.module.css" },
+    "commands": [
+      {
+        "type": "rule",
+        "id": ".card",
+        "query": "(max-width: 640px)",
+        "name": "gap",
+        "value": 8
+      },
+      {
+        "type": "rule",
+        "id": ".card",
+        "query": "(max-width: 640px)",
+        "name": "padding",
+        "value": 4
+      },
+      { "type": "unset", "id": "r0", "name": "gap" },
+      { "type": "set", "id": "r1", "name": "gap", "value": 2 }
+    ],
+    "expect": {
+      "output": ".card {\n}\n\n@media (max-width: 640px) {\n  .card {\n    gap: 8px;\n    padding: 4px;\n  }\n}\n\n.row {\n  gap: 2px;\n}\n",
+      "nodes": [
+        { "from": "r0", "to": "r0" },
+        { "from": "r1", "to": "r3" }
+      ]
+    }
+  },
+  {
+    "name": "sheet, a new rule: a query that is more than that",
+    "source": ".card {\n  gap: 24px;\n}\n",
+    "options": { "file": "src/card.module.css" },
+    "command": {
+      "type": "rule",
+      "id": ".card",
+      "query": "(max-width: 640px) { } @media (a:b)",
+      "name": "gap",
+      "value": 8
+    },
+    "expect": { "error": true, "code": "invalid_value" }
+  },
+  {
+    "name": "sheet, a new rule: a query that stays open",
+    "source": ".card {\n  gap: 24px;\n}\n",
+    "options": { "file": "src/card.module.css" },
+    "command": {
+      "type": "rule",
+      "id": ".card",
+      "query": "(max-width: 640px",
+      "name": "gap",
+      "value": 8
+    },
+    "expect": { "error": true, "code": "invalid_value" }
+  },
+  {
+    "name": "sheet, a new rule: no query",
+    "source": ".card {\n  gap: 24px;\n}\n",
+    "options": { "file": "src/card.module.css" },
+    "command": {
+      "type": "rule",
+      "id": ".card",
+      "query": "",
+      "name": "gap",
+      "value": 8
+    },
+    "expect": { "error": true, "code": "invalid_value" }
+  },
+  {
+    "name": "sheet, a new rule: no class",
+    "source": ".card {\n  gap: 24px;\n}\n",
+    "options": { "file": "src/card.module.css" },
+    "command": {
+      "type": "rule",
+      "id": "r0",
+      "query": "(max-width: 640px)",
+      "name": "gap",
+      "value": 8
+    },
+    "expect": { "error": true, "code": "invalid_value" }
+  },
+  {
+    "name": "sheet, a new rule: a value that is none",
+    "source": ".card {\n  gap: 24px;\n}\n",
+    "options": { "file": "src/card.module.css" },
+    "command": {
+      "type": "rule",
+      "id": ".card",
+      "query": "(max-width: 640px)",
+      "name": "gap",
+      "value": "red"
+    },
+    "expect": { "error": true, "code": "invalid_css" }
+  },
+  {
+    "name": "sheet, a new rule: a property without a control",
+    "source": ".card {\n  gap: 24px;\n}\n",
+    "options": { "file": "src/card.module.css" },
+    "command": {
+      "type": "rule",
+      "id": ".card",
+      "query": "(max-width: 640px)",
+      "name": "transition",
+      "value": "none"
+    },
+    "expect": { "error": true, "code": "unknown_property" }
+  },
+  {
+    "name": "sheet, a new rule: a value that is missing",
+    "source": ".card {\n  gap: 24px;\n}\n",
+    "options": { "file": "src/card.module.css" },
+    "command": {
+      "type": "rule",
+      "id": ".card",
+      "query": "(max-width: 640px)",
+      "name": "gap"
+    },
+    "expect": { "error": true, "code": "invalid_value" }
+  },
+  {
+    "name": "sheet, a new rule: a broken file",
+    "source": ".card {\n",
+    "options": { "file": "src/card.module.css" },
+    "command": {
+      "type": "rule",
+      "id": ".card",
+      "query": "(max-width: 640px)",
+      "name": "gap",
+      "value": 8
+    },
+    "expect": { "error": true, "code": "syntax" }
+  },
+  {
+    "name": "rule: only for a style sheet",
+    "source": "import { Stack as Row, Text } from \"@lesomnus/nox\";\nexport function Card(){return <Row gap={/* next */ 8} onClick={save}><Text>{user.name}</Text></Row>}",
+    "command": { "type": "rule", "id": ".card", "name": "gap", "value": 8 },
+    "expect": { "error": true, "code": "unsupported_command" }
   }
 ]

@@ -7,15 +7,18 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
+  ValueMenu,
 } from "@lesomnus/nox";
 import type {
   Layer,
   WireLayer,
   WireProperty,
 } from "../../../../tooling/catalog";
+import { askAbout } from "../agent/state";
 import { dom } from "../canvas/dom";
 import {
   clearPreview,
+  clearPreviewAfter,
   cssOf,
   isToken,
   previewProps,
@@ -24,13 +27,20 @@ import {
 import { showSheet } from "../code/reveal";
 import { Glyph } from "../icons";
 import { problem } from "../source/value";
+import { usesNox } from "../state/app";
+import { partsOf } from "../state/conditional";
+import { giveClass, homeFor, needsClass } from "../state/give-class";
 import {
+  canHold,
   declared,
+  moveDeclaration,
   reachOf,
   RELOAD_MS,
   rulesByQuery,
   setDeclarations,
+  sheetNow,
   settleRule,
+  usePlainSheets,
   useSheetClasses,
   useSheetFile,
   useSheets,
@@ -40,13 +50,19 @@ import {
 } from "../state/sheets";
 import {
   appliesAt,
+  keyOf,
+  queriesFor,
   queryHeading,
+  queryOf,
   queryWords,
+  ruleFor,
   whenOf,
   widthFor,
+  winnerOver,
 } from "../state/queries";
-import { setState, useStudio, type Value } from "../state/store";
+import { getState, setState, useStudio, type Value } from "../state/store";
 import { channelsOf, hexOf, spelled, ThemeColors } from "./color-field";
+import { goToRule } from "./conditions";
 import { calculate } from "./math";
 import {
   closePanel,
@@ -63,7 +79,7 @@ export function StyleSheets({ layer }: { layer: Layer }) {
   const classes = useSheetClasses(layer) ?? [];
   const paths = [...new Set(classes.map((c) => c.path))];
   const opened = useSheets(paths);
-  if (!classes.length) return null;
+  if (!classes.length) return <GiveClass layer={layer} />;
   return (
     <section className="inspector-section" aria-label="Style sheet">
       <h3>Style sheet</h3>
@@ -84,6 +100,63 @@ export function StyleSheets({ layer }: { layer: Layer }) {
           )
         );
       })}
+    </section>
+  );
+}
+
+/** Values for some widths only need a rule, and a rule needs a class. */
+function GiveClass({ layer }: { layer: Layer }) {
+  const source = useStudio((s) => s.source);
+  const screen = useStudio((s) => s.model.file);
+  const isWanted = needsClass(layer);
+  const plain = usePlainSheets(isWanted);
+  const [busy, setBusy] = useState(false);
+  const [reason, setReason] = useState("");
+  if (!isWanted || !plain) return null;
+  const home = homeFor(source, screen, plain);
+  // Nox has values for some widths without a style sheet.
+  if (!home && usesNox()) return null;
+  const give = async () => {
+    setBusy(true);
+    setReason((await giveClass(layer, home!, plain)) ?? "");
+    setBusy(false);
+  };
+  return (
+    <section className="inspector-section" aria-label="Style sheet">
+      <h3>Style sheet</h3>
+      <p className="inspector-hint">
+        {home
+          ? "This element has no class. With one, a value can count at some widths only."
+          : "This element has no class, and the screen imports no style sheet to write one in."}
+      </p>
+      {home ? (
+        <Button
+          type="button"
+          variant="outline"
+          disabled={busy}
+          title={`Writes a rule in ${home.path}, with what this element says for itself`}
+          onClick={give}
+        >
+          Give it a class
+        </Button>
+      ) : (
+        <Button
+          type="button"
+          variant="outline"
+          onClick={() =>
+            askAbout(
+              "Give this element a class in a style sheet of this screen, with what its style says.",
+            )
+          }
+        >
+          Ask the assistant
+        </Button>
+      )}
+      {reason && (
+        <p className="field-note" role="alert">
+          {reason}
+        </p>
+      )}
     </section>
   );
 }
@@ -139,10 +212,10 @@ function Rules({
       {all.map(({ query, rules }) => (
         <Fragment key={query ?? ""}>
           {query && <QueryHeading query={query} />}
-          {rules.map((rule) => (
+          {rules.map(({ rule, query, nth }) => (
             <RuleFields
               key={rule.id}
-              {...{ layer, file, rule, query }}
+              {...{ layer, file, rule, query, nth }}
               className={name}
               counting={!uses}
             />
@@ -234,6 +307,8 @@ type RuleProps = {
   rule: WireLayer;
   /** The media query around it. */
   query?: string;
+  /** Which one it is of several that count at the same widths. */
+  nth?: number;
   className: string;
   /** Nobody can edit before it is known whom that would change. */
   counting: boolean;
@@ -243,13 +318,19 @@ const common = [
   ...["color", "background-color", "border-radius", "padding", "gap"],
   "font-size",
 ];
+const ordinals = ["1st", "2nd", "3rd"];
+const ordinal = (nth: number) => ordinals[nth - 1] ?? `${nth}th`;
 function RuleFields(props: RuleProps) {
-  const { layer, file, rule, query, className, counting } = props;
+  const { layer, file, rule, query, nth, className, counting } = props;
   const [adding, setAdding] = useState<string>();
   const { document, path } = file;
   const name = path.split("/").at(-1);
   const missing = common.filter((c) => !rule.fields.some((f) => f.name === c));
-  const called = query ? `${rule.name} ${queryWords(query)}` : rule.name;
+  const which = nth === undefined ? "" : `${ordinal(nth)} rule`;
+  const called = [
+    query ? `${rule.name} ${queryWords(query)}` : rule.name,
+    ...(which ? [which] : []),
+  ].join(", ");
   return (
     <div
       className="sheet-rule"
@@ -259,6 +340,7 @@ function RuleFields(props: RuleProps) {
     >
       <p>
         <code>{rule.name}</code>
+        {which && <span className="sheet-nth">{which}</span>}
         <button
           type="button"
           data-nox-focus-ring=""
@@ -287,7 +369,7 @@ function RuleFields(props: RuleProps) {
         ) : (
           <Declaration
             key={field.name}
-            {...{ layer, document, className, query, counting }}
+            {...{ layer, file, rule, className, query, called, counting }}
             name={field.name}
             value={String(field.value)}
           />
@@ -296,7 +378,7 @@ function RuleFields(props: RuleProps) {
       {adding && missing.includes(adding) && (
         <Declaration
           key={adding}
-          {...{ layer, document, className, query, counting }}
+          {...{ layer, file, rule, className, query, called, counting }}
           name={adding}
           fresh
         />
@@ -364,24 +446,30 @@ const pixels = /^(-?(?:\d+\.?\d*|\.\d+))px$/;
 /** One declaration, which is saved with Enter or by leaving the field. */
 function Declaration({
   layer,
-  document,
+  file,
+  rule,
   className,
   query,
+  called: ruleName,
   name,
   value,
   counting,
   fresh = false,
 }: {
   layer: Layer;
-  document: string;
+  file: SheetFile;
+  rule: WireLayer;
   className: string;
   query?: string;
+  /** What the rule is called, which tells it from the others of the class. */
+  called: string;
   name: string;
   value?: string;
   counting: boolean;
   fresh?: boolean;
 }) {
   const id = useId();
+  const { document } = file;
   const [draft, setDraft] = useState<string>();
   const [picking, setPicking] = useState(false);
   const { explain, reason } = useReason();
@@ -389,7 +477,19 @@ function Declaration({
   /** What the file said when somebody began to type. */
   const base = useRef<{ value: string | undefined }>(undefined);
   const { key, spec } = declared(name);
-  const called = `${name} of .${className}${query ? ` ${queryWords(query)}` : ""}`;
+  const called = `${name} of ${ruleName}`;
+  const mine = (useSheetClasses(layer) ?? [])
+    .filter((c) => c.path === file.path)
+    .map((c) => c.name);
+  /** What decides in place of this rule on a page of some width. */
+  const beats = (width: number) =>
+    winnerOver(file.rules, mine, rule, name, width);
+  const ownValue = layer.fields.find(
+    (f) =>
+      [key, `style/${key}`].includes(f.name) &&
+      f.value !== undefined &&
+      !f.utility,
+  );
   // Where the rule does not count, the element would show what it never looks like.
   const isShown = useStudio(
     (s) => !query || s.frames.every((width) => appliesAt(whenOf(query), width)),
@@ -413,7 +513,8 @@ function Declaration({
   };
   /** Only this element shows it at once. The others follow with the style sheet. */
   const preview = (next: Value) => {
-    if (!isShown) return;
+    // Nor what another rule, or the element itself, says otherwise.
+    if (!isShown || ownValue || getState().frames.some(beats)) return;
     const field = layer.fields.find((f) =>
       [key, `style/${key}`].includes(f.name),
     );
@@ -437,7 +538,7 @@ function Declaration({
         query,
       )
     )
-      setTimeout(clearPreview, RELOAD_MS);
+      clearPreviewAfter(RELOAD_MS);
     else clearPreview();
     if (saving.current !== mark) return;
     saving.current = undefined;
@@ -545,9 +646,16 @@ function Declaration({
               }
             }}
           />
+          {value !== undefined && (
+            <Where
+              {...{ file, className, query, name, counting, called }}
+              explain={explain}
+            />
+          )}
         </div>
       </Row>
       {reason}
+      <Beaten {...{ file, name, query, beats, isOwn: !!ownValue }} />
       {query && <AtWidth query={query} />}
       {picking && (
         <div
@@ -580,6 +688,129 @@ function Declaration({
     </>
   );
 }
+/** Tells what decides in place of a rule at the width of the frame, and leads there. */
+function Beaten({
+  file,
+  name,
+  query,
+  beats,
+  isOwn,
+}: {
+  file: SheetFile;
+  name: string;
+  query?: string;
+  beats: (width: number) => WireLayer | undefined;
+  isOwn: boolean;
+}) {
+  const width = useStudio((s) => s.frameWidth);
+  // That it does not apply here is said already.
+  if (query && appliesAt(whenOf(query), width) === false) return null;
+  if (isOwn)
+    return (
+      <p className="sheet-width">The value of the element itself wins here</p>
+    );
+  const winner = beats(width);
+  if (!winner) return null;
+  const around = queryOf(file.rules, winner);
+  const nth = rulesByQuery(file, winner.name.slice(1))
+    .flatMap(({ rules }) => rules)
+    .find(({ rule }) => rule.id === winner.id)?.nth;
+  const where = [
+    ...(around ? [queryWords(around)] : []),
+    ...(nth ? [`${ordinal(nth)} rule`] : around ? [] : [`line ${winner.line}`]),
+  ].join(", ");
+  return (
+    <p className="sheet-width">
+      Another rule wins here:{" "}
+      <button
+        type="button"
+        className="link"
+        data-nox-focus-ring=""
+        title="Go to that rule"
+        onClick={() =>
+          goToRule({ file, rule: winner }, partsOf(declared(name).key))
+        }
+      >
+        {winner.name}, {where}
+      </button>
+    </p>
+  );
+}
+
+/** Lets a declaration count on one side of a width only, or another value be there. */
+function Where({
+  file,
+  className,
+  query,
+  name,
+  counting,
+  called,
+  explain,
+}: {
+  file: SheetFile;
+  className: string;
+  query?: string;
+  name: string;
+  counting: boolean;
+  called: string;
+  explain: (text: string) => void;
+}) {
+  const width = useStudio((s) => s.frameWidth);
+  const all = queriesFor(file.rules, width);
+  const isHere = (q: string) => !!query && keyOf(q) === keyOf(query);
+  const places = [
+    ...(query && !all.some(isHere) ? [query] : []),
+    ...all.map((q) => (isHere(q) ? query! : q)),
+  ];
+  const says = (q: string) =>
+    ruleFor(file.rules, className, q)?.fields.some((f) => f.name === name);
+  const items = [
+    { value: "", label: "At every width" },
+    ...places.map((q) => ({ value: q, label: `Only ${queryWords(q)}` })),
+  ];
+  const more = query
+    ? []
+    : places
+        .filter((q) => !says(q))
+        .map((q) => ({
+          value: `+${q}`,
+          label: `Another value ${queryWords(q)}`,
+        }));
+  const choose = async (value: string) => {
+    const keep = value.startsWith("+");
+    const to = (keep ? value.slice(1) : value) || undefined;
+    if (to === query) return;
+    explain("");
+    if (!canHold(file, className, to))
+      return explain(
+        `.${className} has a rule ${to ? queryWords(to) : "for every width"} that Studio cannot change. Edit it in the source.`,
+      );
+    const { document } = file;
+    if (!(await moveDeclaration(document, className, name, query, to, keep)))
+      return;
+    // The rule can be new, and so is its field.
+    requestAnimationFrame(() => {
+      const now = sheetNow(document);
+      const rule = now && ruleFor(now.rules, className, to);
+      if (now && rule)
+        goToRule({ file: now, rule }, partsOf(declared(name).key));
+    });
+  };
+  return (
+    <ValueMenu
+      className="sheet-where"
+      label={`Where the ${called} counts`}
+      variant="compact"
+      minMenuWidth={200}
+      disabled={counting}
+      value={query ?? ""}
+      valueIcon={<Glyph name="frames" size={13} />}
+      groups={[{ items }, ...(more.length ? [{ items: more }] : [])]}
+      choose={choose}
+    />
+  );
+}
+
 /** Asked once for a rule, before the canvas changes one that other elements have as well. */
 export function SheetDialog() {
   const open = useStudio((s) => s.dialog === "sheet");

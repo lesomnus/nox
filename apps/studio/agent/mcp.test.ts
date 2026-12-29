@@ -1116,7 +1116,7 @@ export function ProfileCard({ wide }: { wide: boolean }) {
     const path = "card.module.css";
     const rule = { type: "set", id: "r1", name: "color", value: "green" };
     expect(await refuse(path, rule)).toContain(
-      "`.card:hover` cannot be changed: Not a single class.",
+      "`.card:hover` cannot be changed: A rule for :hover.",
     );
     const camel = { ...rule, id: "r0", name: "borderRadius" };
     expect(await refuse(path, camel)).toContain("use `border-radius`");
@@ -1280,14 +1280,33 @@ export function ProfileCard({ wide }: { wide: boolean }) {
     const condition = "@media (min-width: 768px)";
     expect(layers[0].condition).toBeUndefined();
     expect(layers[2]).toMatchObject({ name: ".card", condition });
-    expect(layers[3].locked).toBe("Not a single class");
+    expect(layers[3].locked).toBe("A rule for :hover");
     const set = { type: "set", id: "r2", name: "padding", value: 40 };
     const edited = await use("studio_edit", {
       ...{ path, revision, commands: [set] },
     });
     expect(edited.error).toBeUndefined();
     const { source } = await use("studio_read", { path, include: ["source"] });
-    expect(source).toBe(css.replace("32px", "40px"));
+    const changed = css.replace("32px", "40px");
+    expect(source).toBe(changed);
+
+    // One that is not there yet.
+    const rule = { type: "rule", id: ".card", query: "(max-width: 640px)" };
+    const made = await use("studio_edit", {
+      ...{ path, revision: edited.revision },
+      commands: [{ ...rule, name: "padding", value: 4 }],
+    });
+    expect(made.error).toBeUndefined();
+    const after = await use("studio_read", { path, include: ["source"] });
+    expect(after.source).toBe(
+      `${changed}
+@media (max-width: 640px) {
+  .card {
+    padding: 4px;
+  }
+}
+`,
+    );
   });
 
   it("starts in the component that the task is about", async () => {

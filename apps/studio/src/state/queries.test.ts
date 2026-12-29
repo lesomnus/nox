@@ -3,12 +3,15 @@ import { inspectSheet } from "../source/sheet";
 import {
   appliesAt,
   declarationFor,
+  keyOf,
+  queriesFor,
   queryHeading,
   queryOf,
   queryWords,
   ruleFor,
   whenOf,
   widthFor,
+  winnerOver,
 } from "./queries";
 
 const css = `@media (min-width: 768px) {
@@ -112,4 +115,79 @@ it("finds the declaration that a field is about", () => {
   expect(declarationFor(["padding-inline", "gap"], all)).toBe("padding-inline");
   expect(declarationFor(["color"], ["color"])).toBe("color");
   expect(declarationFor(["color"], all)).toBeUndefined();
+});
+
+const rulesIn = (css: string) =>
+  inspectSheet(css, "card.module.css", "").wire.layers;
+describe("where a value can go", () => {
+  it("offers both sides of what the sheet has, in its own words", () => {
+    const rules = rulesIn(`.card { gap: 1px }
+@media (max-width:640px) { .row { gap: 1px } }
+@media (min-width: 48rem) and (max-width: 900px) { .row { gap: 1px } }
+@media (width >= 1000px) { .row { gap: 1px } }
+@media print { .row { gap: 1px } }`);
+    expect(queriesFor(rules, 960)).toEqual([
+      "@media (max-width:640px)",
+      "@media (width > 640px)",
+      "@media (width < 1000px)",
+      "@media (width >= 1000px)",
+    ]);
+  });
+  it("starts from the width of the frame if there is none", () => {
+    expect(queriesFor(rulesIn(".card { gap: 1px }"), 483)).toEqual([
+      "@media (max-width: 480px)",
+      "@media (width > 480px)",
+    ]);
+  });
+  it("offers no more than the four widths that are close", () => {
+    const css = [100, 200, 300, 400, 500, 600]
+      .map((w) => `@media (min-width: ${w}px) { .a { gap: 1px } }`)
+      .join("\n");
+    const found = queriesFor(rulesIn(css), 580);
+    expect(found).toHaveLength(8);
+    expect(found[0]).toBe("@media (width < 300px)");
+  });
+  it("knows the same query in other words", () => {
+    expect(keyOf("@media (width <= 640px)")).toBe(keyOf(narrow));
+    expect(keyOf("@media (max-height: 1px)")).not.toBe(
+      keyOf("@media (max-height: 2px)"),
+    );
+  });
+});
+
+describe("the rule that wins", () => {
+  const rules = rulesIn(`.card { gap: 24px; padding: 4px; border: none }
+@media (max-width: 640px) { .card { gap: 8px } }
+@media (max-width: 800px) { .card { gap: 10px; padding-left: 1px; border-bottom: none } }
+@media (width <= 640px) { .card { row-gap: 11px } }
+.other { gap: 1px }
+.card:hover { gap: 2px }
+@container (min-width: 1px) { .card { gap: 3px } }`);
+  const at = (line: number, depth = 1) =>
+    rules.find((r) => r.line === line && r.depth === depth)!;
+  const over = (
+    line: number,
+    name: string,
+    width: number,
+    classes = ["card"],
+  ) =>
+    winnerOver(rules, classes, at(line, line === 1 ? 0 : 1), name, width)?.line;
+  it("is the last one that applies and says all of it", () => {
+    expect(over(1, "gap", 480)).toBe(3);
+    expect(over(2, "gap", 480)).toBe(3);
+    expect(over(2, "row-gap", 480)).toBe(4);
+    expect(over(3, "gap", 480)).toBeUndefined();
+    expect(over(1, "gap", 960)).toBeUndefined();
+    expect(over(1, "gap", 480, ["card", "other"])).toBe(5);
+  });
+  it("is none if only a side is said otherwise", () => {
+    expect(over(1, "padding", 480)).toBeUndefined();
+    expect(over(1, "border", 480)).toBeUndefined();
+  });
+  it("is one that is important, wherever it stands", () => {
+    const rules = rulesIn(`.card { gap: 1px !important }
+@media (max-width: 640px) { .card { gap: 8px } }`);
+    expect(winnerOver(rules, ["card"], rules[2], "gap", 480)?.line).toBe(1);
+    expect(winnerOver(rules, ["card"], rules[0], "gap", 480)).toBeUndefined();
+  });
 });

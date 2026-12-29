@@ -1,10 +1,17 @@
 import type { Layer } from "../../../../tooling/catalog";
 import type { Conditional } from "../frame/protocol";
-import { nameIn, notesFor, readConditional } from "../state/conditional";
+import {
+  inWords,
+  nameIn,
+  notesFor,
+  readConditional,
+} from "../state/conditional";
 import { frameWidths } from "../state/queries";
+import { appInfo } from "../state/app";
 import { classesOfTag } from "../state/sheets";
-import { getState } from "../state/store";
+import { getState, layerById } from "../state/store";
 import { until, withSpare } from "./capture";
+import type { FrameNode } from "./mirror";
 import { contentWidth, dom, nodeOf, useMeasured } from "./dom";
 import { spareAt } from "./spare";
 
@@ -44,6 +51,29 @@ export function conditionalNotes(
   if (!rules.length) return [];
   const classes = classesOfTag(layer.opening, source, file);
   return notesFor(rules, layer, [name], (rule) => nameIn(rule, classes));
+}
+
+/** What hides an element or something around it, in words, or undefined if nothing does. */
+export function hiddenBy(node: FrameNode) {
+  let at: FrameNode | undefined = node;
+  while (at && at.look.display !== "none") at = at.parent;
+  if (!at) return;
+  const rule = readConditional(at.look.paint?.conditional)
+    .filter((r) => r.applies && r.styles.display && !r.beaten?.length)
+    .at(-1);
+  if (rule?.styles.display !== "none")
+    return at === node ? "Hidden" : "Hidden with what is around it";
+  const state = getState();
+  const layer = at.id ? layerById(state, at.id) : undefined;
+  const { source, model } = state;
+  const name = nameIn(
+    rule,
+    layer ? classesOfTag(layer.opening, source, model.file) : [],
+  );
+  const dot =
+    rule.isClass && !name.startsWith(".") && !appInfo().tailwind ? "." : "";
+  const isWidth = rule.when.every((c) => c.is === "width" && !c.of);
+  return `Hidden ${isWidth ? "at this width" : "now"} by ${dot}${name}, ${inWords(rule.when)}`;
 }
 
 /** How wide the content of each copy of a layer is on a page of some width. */

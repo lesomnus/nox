@@ -430,6 +430,14 @@ function stepOf(c: Command, layers: readonly Known[]): Step {
         text: `Made ${what} of ${called(c.id)} a property of its component, ${code(c.as)}`,
       };
     }
+    case "rule": {
+      const where = c.query ? ` at ${c.query}` : "";
+      return {
+        text: c.name
+          ? `Set ${c.name} of ${c.id}${where} to ${cut(said(c.value), 60)}`
+          : `Added a rule for ${c.id}${where}`,
+      };
+    }
     case "renumber":
       return whole((what) => `Gave ${what} an ID of its own`);
     case "add_state":
