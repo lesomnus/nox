@@ -93,6 +93,24 @@ const headingLevel = {
   ...choice("h1", "h2", "h3", "h4", "h5", "h6"),
   default: "h2",
 } as const;
+const level3 = { ...headingLevel, default: "h3" } as const;
+const tone = {
+  ...choice("neutral", "info", "success", "warning", "danger"),
+  default: "neutral",
+} as const;
+/** Text or a small element at the start or the end of something. */
+const facts = {
+  accepts: "any",
+  suits: ["Text", "Badge", "Avatar", "Icon"],
+} as const;
+const buttons = { accepts: "any", suits: ["Button", "LinkButton"] } as const;
+const row = { label: required(slotText), description: slotText } as const;
+const rowSlots = {
+  label: { ...label, required: true },
+  description: label,
+} as const;
+/** A title that can be a link or a button, which covers everything around it. */
+const pressed = { href: text, target: text, disabled: flag } as const;
 
 export const components = {
   Button: define<P<"Button">>()({
@@ -991,5 +1009,245 @@ export const components = {
     },
     controls: true,
     example: "components-comment--discussion",
+  }),
+  Badge: define<P<"Badge">>()({
+    id: "nox.badge",
+    category: "Data",
+    props: {
+      tone,
+      size: { ...choice("xs", "sm", "md"), default: "sm" },
+      dot: flag,
+    },
+    slots: { children: { ...label, required: true }, icon: label },
+    example: "components-badge--default",
+  }),
+  Stat: define<P<"Stat">>()({
+    id: "nox.stat",
+    category: "Data",
+    props: {
+      label: required(slotText),
+      value: slotText,
+      unit: slotText,
+      delta: slotText,
+      direction: choice("up", "down"),
+      tone,
+      description: slotText,
+      pending: flag,
+    },
+    slots: {
+      label: { ...label, required: true },
+      value: label,
+      unit: label,
+      delta: label,
+      description: label,
+      trailing: facts,
+    },
+    bindings: { value: { type: "ReactNode" }, pending: { type: "boolean" } },
+    example: "components-stat--cards",
+  }),
+  EmptyState: define<P<"EmptyState">>()({
+    id: "nox.empty-state",
+    category: "Data",
+    props: {
+      title: required(slotText),
+      titleAs: {
+        ...choice("h1", "h2", "h3", "h4", "h5", "h6", "p"),
+        default: "h3",
+      },
+      description: slotText,
+      size: { ...choice("default", "compact"), default: "default" },
+    },
+    slots: {
+      title: { ...label, required: true },
+      description: anything,
+      icon: { ...anything, suits: ["Icon", "Image"] },
+      actions: buttons,
+    },
+    example: "components-emptystate--default",
+  }),
+  Alert: define<P<"Alert">>()({
+    id: "nox.alert",
+    category: "Data",
+    props: {
+      tone: {
+        ...choice("info", "success", "warning", "danger"),
+        default: "info",
+      },
+      title: slotText,
+      dismissLabel: { ...text, default: "Dismiss" },
+    },
+    slots: {
+      children: anything,
+      title: label,
+      icon: { ...anything, suits: ["Icon"] },
+      actions: buttons,
+    },
+    events: { onDismiss: { signature: "() => void" } },
+    example: "components-alert--tones",
+  }),
+  List: define<P<"List">>()({
+    id: "nox.list",
+    category: "Data",
+    props: {
+      size: { ...choice("default", "compact"), default: "default" },
+      dividers: flag,
+      ...labelled,
+    },
+    slots: {
+      children: { accepts: ["ListItem"], suits: ["ListItem"] },
+    },
+    // Which rows are chosen is state of the app, and the type wants them only with the handler.
+    omitted: ["selection", "value"],
+    events: { onValueChange: { signature: "(value) => void" } },
+    example: "components-list--plain",
+  }),
+  ListItem: define<P<"ListItem">>()({
+    id: "nox.list-item",
+    category: "Data",
+    props: {
+      title: required(slotText),
+      description: slotText,
+      metadata: slotText,
+      truncate: on,
+      ...pressed,
+      value: text,
+    },
+    slots: {
+      title: { ...label, required: true },
+      description: label,
+      leading: { ...anything, suits: ["Avatar", "Icon", "Image"] },
+      metadata: facts,
+      trailing: facts,
+      actions: buttons,
+    },
+    events: { onClick: press },
+    omitted: ["rel"],
+    parents: ["List"],
+    example: "components-list--links",
+  }),
+  MediaCard: define<P<"MediaCard">>()({
+    id: "nox.media-card",
+    category: "Media",
+    props: {
+      title: required(slotText),
+      titleAs: level3,
+      src: text,
+      alt: text,
+      ratio: {
+        ...ratio,
+        css: true,
+        syntax: "ratio",
+        default: "16 / 9",
+      },
+      description: slotText,
+      metadata: slotText,
+      ...pressed,
+    },
+    slots: {
+      title: { ...label, required: true },
+      media: { ...anything, suits: ["Image"] },
+      topStart: { ...anything, suits: ["Badge"] },
+      topEnd: { ...anything, suits: ["Badge"] },
+      center: buttons,
+      description: anything,
+      metadata: facts,
+      actions: buttons,
+    },
+    bindings: { src: { type: "string" } },
+    events: { onClick: press },
+    omitted: ["rel"],
+    example: "components-mediacard--pressable",
+  }),
+  PageHeader: define<P<"PageHeader">>()({
+    id: "nox.page-header",
+    category: "Sections",
+    props: {
+      title: required(slotText),
+      titleAs: { ...headingLevel, default: "h1" },
+      titleId: text,
+      description: slotText,
+      metadata: slotText,
+      collapseAt: { ...pixels, default: 480 },
+    },
+    slots: {
+      title: { ...label, required: true },
+      description: anything,
+      breadcrumb: { ...anything, suits: ["LinkButton"] },
+      leading: { ...anything, suits: ["Button", "Avatar"] },
+      actions: buttons,
+      metadata: facts,
+      tabs: { ...anything, suits: ["Tabs"] },
+    },
+    example: "components-pageheader--default",
+  }),
+  SwitchField: define<P<"SwitchField">>()({
+    id: "nox.switch-field",
+    category: "Controls",
+    props: {
+      ...row,
+      variant: { ...choice("default", "compact"), default: "default" },
+      disabled: flag,
+      pending: flag,
+      checked: required({ kind: "boolean" }),
+    },
+    slots: rowSlots,
+    bindings: {
+      checked: { type: "boolean", required: true },
+      controlRef: { type: "Ref<HTMLButtonElement>" },
+    },
+    events: {
+      onChange: { signature: "(checked: boolean) => void", required: true },
+    },
+    controls: true,
+    example: "components-controlfield--switches",
+  }),
+  CheckboxField: define<P<"CheckboxField">>()({
+    id: "nox.checkbox-field",
+    category: "Controls",
+    props: {
+      ...row,
+      defaultChecked: flag,
+      disabled: flag,
+      indeterminate: flag,
+      ...submitted,
+      required: flag,
+      form: text,
+    },
+    slots: rowSlots,
+    bindings: {
+      ...checkable,
+      controlRef: { type: "Ref<HTMLInputElement>" },
+    },
+    events: { onChange: { signature: "(event: ChangeEvent) => void" } },
+    controls: true,
+    example: "components-controlfield--checkboxes",
+  }),
+  DangerZone: define<P<"DangerZone">>()({
+    id: "nox.danger-zone",
+    category: "Sections",
+    props: {
+      title: required(slotText),
+      titleAs: headingLevel,
+      description: slotText,
+      ...labelled,
+    },
+    slots: {
+      children: { ...anything, suits: ["DangerZoneRow"] },
+      title: { ...label, required: true },
+      description: anything,
+    },
+    example: "components-dangerzone--default",
+  }),
+  DangerZoneRow: define<P<"DangerZoneRow">>()({
+    id: "nox.danger-zone-row",
+    category: "Sections",
+    props: row,
+    slots: {
+      ...rowSlots,
+      description: anything,
+      action: buttons,
+    },
+    parents: ["DangerZone"],
+    example: "components-dangerzone--default",
   }),
 };

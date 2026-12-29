@@ -1,0 +1,58 @@
+# List
+
+Rows about records that need no columns. For columns use a [table](table.md).
+
+```tsx
+<List aria-label="Members" dividers>
+  {members.map((member) => (
+    <ListItem
+      key={member.id}
+      href={`/members/${member.id}`}
+      leading={<Avatar name={member.name} aria-hidden />}
+      title={member.name}
+      description={member.email}
+      trailing={<Badge tone="success">Active</Badge>}
+      actions={
+        <Button type="button" aria-label={`Edit ${member.name}`}>
+          <Icon name="edit" />
+        </Button>
+      }
+    />
+  ))}
+</List>
+```
+
+A row has a `title`, a `description` below it, something `leading`, and at its end
+`metadata`, `trailing` and `actions`. The end goes below the text when the row is
+narrow, and the actions stay beside it.
+
+- **A row that opens something**: `href` makes the whole row a link and `onClick` without
+  it a button, with the name of the title. Buttons in `actions` still work on their own.
+  For the router of an app call `preventDefault` in `onClick` and navigate there.
+  `aria-current="page"` marks the open one.
+- **Long text** ends with an ellipsis, and the full text is in the tooltip of the
+  browser. `truncate={false}` wraps it instead.
+- `size="compact"` makes rows lower and `dividers` puts lines between them. The list has
+  no surface: put it into a `Section` or a `Stack` with a background.
+
+It renders `ul` and `li`. Tab goes through the links and buttons, as in any list.
+
+## Choose from a list
+
+```tsx
+<List aria-label="Plan" selection="single" value={plan} onValueChange={setPlan}>
+  <ListItem value="free" title="Free" />
+  <ListItem value="team" title="Team" />
+</List>
+```
+
+With `selection` the list is a `listbox`. `value` is a string or `null` for `"single"`,
+and an array for `"multiple"`. Every row needs its own `value`. A row cannot have a link
+or `actions` then, because an option has no controls inside.
+
+Tab reaches one row. The arrows, Home, End and the first letters move the focus, and
+Space or Enter choose. Moving alone chooses nothing.
+
+For a few short options in a form use `Radio`, `SegmentedControl` or a
+[menu](menu-surface.md). For many with a search use
+[`SearchChoice`](search-choice.md).

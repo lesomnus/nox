@@ -1,0 +1,56 @@
+.badge {
+  display: inline-flex;
+  align-items: center;
+  vertical-align: middle;
+  box-sizing: border-box;
+  max-inline-size: 100%;
+  min-inline-size: 0;
+  gap: 0.4em;
+  padding: calc(0.5 * var(--ui-space)) calc(2 * var(--ui-space));
+  border-radius: 9999px;
+  /* Opaque, so that it can be read on a picture or a selected row as well. */
+  background: color-mix(in srgb, var(--nox-tone) 14%, var(--ui-shade-24));
+  color: var(--nox-tone-text);
+  font-size: var(--ui-date-picker-font-size);
+  font-weight: 500;
+  line-height: 16px;
+  text-align: start;
+}
+.badge[data-size="xs"] {
+  padding-inline: calc(1.5 * var(--ui-space));
+  font-size: var(--ui-table-font-size);
+}
+.badge[data-size="md"] {
+  padding-inline: calc(2.5 * var(--ui-space));
+  font-size: 0.875rem;
+  line-height: 20px;
+}
+.dot {
+  flex: none;
+  inline-size: 0.5em;
+  block-size: 0.5em;
+  border-radius: 50%;
+  background: var(--nox-tone);
+}
+.icon {
+  display: inline-flex;
+  flex: none;
+}
+.icon > svg {
+  inline-size: 1.1em;
+  block-size: 1.1em;
+}
+.label {
+  min-inline-size: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+@media (forced-colors: active) {
+  .badge {
+    border: 1px solid;
+  }
+  .dot {
+    background: CanvasText;
+  }
+}

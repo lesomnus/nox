@@ -229,7 +229,7 @@ Each with its properties; `studio_catalog` has their limits and details. SIZING 
 - AspectRatio (container): ratio="1 / 1"|"4 / 3"|"3 / 2"|"16 / 9"|"9 / 16", SIZING, SURFACE
 [and the other components]
 
-Design tokens, for the properties that take them, with their pixels unless the app has a theme of its own: space (xs=4, sm=8, md=12, lg=16, xl=24); color (text, value, muted, subtle, brand, success, danger, canvas, surface, raised, field, selected, line, line-strong); radius (xs=2, sm=4, md=6, lg=10, xl=12, full=9999); fontSize (xs=11, sm=12, md=14, lg=15, xl=20, 2xl=24); font (sans, mono); iconSize (sm, md, lg).
+Design tokens, for the properties that take them, with their pixels unless the app has a theme of its own: space (xs=4, sm=8, md=12, lg=16, xl=24); color (text, value, muted, subtle, brand, info, success, warning, danger, canvas, surface, raised, field, selected, line, line-strong); radius (xs=2, sm=4, md=6, lg=10, xl=12, full=9999); fontSize (xs=11, sm=12, md=14, lg=15, xl=20, 2xl=24); font (sans, mono); iconSize (sm, md, lg).
 
 `insert` also takes presets, with `nox.preset.` in front of the name. What each adds:
 
@@ -256,6 +256,7 @@ Design tokens, for the properties that take them, with their pixels unless the a
 - menu-field: `<FormField label="Option" />` with ValueMenu
 - setting-row: `<Stack direction="row" align="center" justify="space-between" gap="md" wrap />` with Text, Switch
 - section-columns: `<SectionGroup columns="2fr 3fr" collapseAt={400} />` with SectionColumn, Section, SectionHeading, Text
+- figures: `<Grid columns={3} gap="md" below={[{ width: 560, columns: 2 }, { width: 320, columns: 1 }]} />` with Box, Stat
 - discussion: `<Stack />` with Comment, Stack, Text, CommentActions, ReactionPicker, CommentReactions, CommentThread, Mention, CommentComposer
 
 Sections in columns get the same height, and a short one then spreads its rows. The sections of `section-columns` have `style={{ alignContent: "start" }}` against that. Start from the preset, and give every `Section` that you write next to a taller one the same.
