@@ -10,7 +10,7 @@ import {
   useSheets,
 } from "../state/sheets";
 import type { Value } from "../state/store";
-import { clearPreview } from "./preview";
+import { clearPreview, clearPreviewAfter } from "./preview";
 
 /*
  * The rule of a style sheet that an element has its look from. The handles on the canvas change it
@@ -136,7 +136,7 @@ export async function saveRule(
   const saved = await agreeTo(document, className)
     .then((yes) => yes && setDeclarations(document, className, values, was))
     .finally(() => setSaving(false));
-  if (saved) setTimeout(clearPreview, RELOAD_MS);
+  if (saved) clearPreviewAfter(RELOAD_MS);
   else clearPreview();
   setTimeout(() => handled === rule && holdRule(undefined), SETTLED_MS);
 }

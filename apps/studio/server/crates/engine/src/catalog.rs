@@ -631,13 +631,14 @@ impl Catalog {
     }
 
     /// The arrangements by what somebody would call them as a component, such as `Badge`, with what
-    /// an `insert` calls them.
+    /// an `insert` calls them. Without those whose name is a component by now, which is meant then.
     pub(crate) fn arrangements(&self) -> impl Iterator<Item = (String, &str)> {
         let names = self.presets.iter().map(|preset| preset.name.as_str());
         names.filter_map(|name| {
             let parts = name.strip_prefix("nox.preset.")?.split('-');
             let capital = |part: &str| part[..1].to_uppercase() + &part[1..];
-            Some((parts.map(capital).collect(), name))
+            let short: String = parts.map(capital).collect();
+            self.component(&short).is_none().then_some((short, name))
         })
     }
 

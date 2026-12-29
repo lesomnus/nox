@@ -1,0 +1,72 @@
+.stat {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: calc(3 * var(--ui-space));
+  box-sizing: border-box;
+  min-inline-size: 0;
+}
+.text {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--ui-space);
+  flex: 1 1 0;
+  min-inline-size: 0;
+}
+.label {
+  color: var(--ui-muted);
+  overflow-wrap: anywhere;
+}
+.value {
+  font-size: 1.5em;
+  font-weight: 600;
+  line-height: 1.2;
+  letter-spacing: -0.03em;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.unit {
+  margin-inline-start: 0.4em;
+  color: var(--ui-muted);
+  font-size: 0.6em;
+  font-weight: 500;
+  letter-spacing: normal;
+}
+.none {
+  color: var(--ui-muted);
+}
+.change {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: var(--ui-space);
+  color: var(--ui-muted);
+  font-size: 0.85em;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.change > * {
+  min-inline-size: 0;
+}
+.delta {
+  color: var(--nox-tone-text);
+  font-weight: 500;
+}
+.delta > svg {
+  inline-size: 1em;
+  block-size: 1em;
+  margin-inline-end: 0.2em;
+  vertical-align: -0.1em;
+}
+/* A placeholder is as high as the line that it stands for. */
+.value > [data-skeleton],
+.change > [data-skeleton] {
+  max-inline-size: 100%;
+  margin-block: calc((1lh - 1em) / 2);
+}
+.trailing {
+  display: flex;
+  flex: 0 1 auto;
+  max-inline-size: 50%;
+  min-inline-size: 0;
+  color: var(--ui-muted);
+}

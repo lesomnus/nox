@@ -72,7 +72,7 @@ inside the app normally avoid that extra filesystem setup.
 
 ## Compare existing components with main
 
-`e2e/existing-components.spec.ts` compares the stories of every component with the ones of an earlier commit. It reads the box and the computed styles of each element, not pixels, and allows a difference of 1px in a box. It also compares the values of all theme tokens. `e2e/baseline` holds what it expects, and `commit.txt` in it names the commit. A new component is left out until a baseline has it.
+`e2e/existing-components.spec.ts` compares the stories of every component with the ones of an earlier commit. It reads the box and the computed styles of each element, not pixels, and allows a difference of 1px in a box. It also compares the values of all theme tokens. `e2e/baseline` holds what it expects, and `commit.txt` in it names the commit. A new component is left out until a baseline has it. To add only that one, build Storybook and run `NOX_BASELINE=record npx playwright test existing-components -g "Components/Badge looks"`.
 
 ```sh
 npm run build-storybook

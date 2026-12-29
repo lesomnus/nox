@@ -124,6 +124,37 @@ const paths = {
       <path d="M4.6 12.2a3.7 3.7 0 0 1 6.8 0M9.8 6.5a1.8 1.8 0 1 1-3.6 0 1.8 1.8 0 0 1 3.6 0z" />
     </>
   ),
+  Badge: (
+    <>
+      <rect x="1.5" y="5" width="13" height="6" rx="3" />
+      <path d="M4.5 8h0M7 8h4.5" />
+    </>
+  ),
+  Stat: <path d="M2.5 4h5M2.5 7.5h7M2.5 10h7M12.5 12V4M10.5 6l2-2 2 2" />,
+  EmptyState: (
+    <>
+      <path d="M2.5 3h11v10h-11z" strokeDasharray="2 1.6" />
+      <path d="M5.5 7h5M6.5 9.5h3" />
+    </>
+  ),
+  Alert: (
+    <>
+      <path d="M2 4h12v8H2z" />
+      <path d="M4.5 6.5v1.8M4.5 10h0M7 7h5M7 9.3h3" />
+    </>
+  ),
+  List: <path d="M3 4h0M3 8h0M3 12h0M5.5 4H13M5.5 8H13M5.5 12H13" />,
+  ListItem: <path d="M2.5 5h11v6h-11zM5 8h0M7 8h4" />,
+  MediaCard: (
+    <path d="M3 2.5h10v11H3zM3 8.5h10M5 8.5 7.5 6l2 2 1.2-1.2L13 8.5M5 11h4" />
+  ),
+  PageHeader: <path d="M2.5 4.5h6M2.5 7h4M10.5 4h3v3h-3zM2.5 11h11" />,
+  DangerZone: (
+    <>
+      <path d="M2.5 3h11v10h-11zM2.5 6.5h11" />
+      <path d="M8 8.3v1.5M8 11.3h0" />
+    </>
+  ),
   PageTransition: (
     <>
       <path d="M2.5 3.5h5v9h-5z" opacity=".35" />
@@ -272,6 +303,11 @@ const alike: Record<string, GlyphName> = {
   "nox.preset.menu-field": "ValueMenu",
   "nox.preset.setting-row": "Switch",
   "nox.preset.discussion": "CommentThread",
+  "nox.preset.badge": "Badge",
+  "nox.preset.figures": "Stat",
+  SwitchField: "Switch",
+  CheckboxField: "Checkbox",
+  DangerZoneRow: "ListItem",
   CommentActions: "Button",
   CommentDateDivider: "Divider",
   CommentFormatToolbar: "PageToolbar",

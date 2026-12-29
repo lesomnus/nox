@@ -1,0 +1,23 @@
+.neutral,
+.info,
+.success,
+.warning,
+.danger {
+  /* Small text on a tint of its own color needs more contrast than the color has. */
+  --nox-tone-text: color-mix(in srgb, var(--nox-tone) 80%, var(--ui-shade-255));
+}
+.neutral {
+  --nox-tone: var(--ui-muted);
+}
+.info {
+  --nox-tone: var(--ui-info-color);
+}
+.success {
+  --nox-tone: var(--ui-pin-input-success-color);
+}
+.warning {
+  --nox-tone: var(--ui-warning-color);
+}
+.danger {
+  --nox-tone: var(--ui-action-error-color);
+}

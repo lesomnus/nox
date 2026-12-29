@@ -263,14 +263,14 @@ A task records what was asked, who works on it, and what it may change. It is al
 
 **Scope.** A task without permission for a change cannot make it, whichever command it uses.
 
-| Field                  | Allows                                                                                                                                                                                            |
-| ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `targets[].components` | These top-level components, with everything inside them                                                                                                                                           |
-| `targets[].functions`  | These functions, or handlers by their path, such as `ProfileCard.toggleFollow`                                                                                                                    |
-| `targets[].jsx`        | The JSX of these components and nothing else of them                                                                                                                                              |
-| `operations`           | Design commands by `type`: `set` (also for `class`, `list` and `renumber`), `unset`, `insert`, `move`, `reparent`, `wrap`, `unwrap`, `retag`, `paste`, `duplicate`, `remove`, `extract`, `expose` |
-| `code`                 | `jsx`: elements, attributes and the expressions in them. `logic`: state, handlers and other code of a component.                                                                                  |
-| `imports`              | Modules whose imports may change, by exact specifier. `*` allows every module.                                                                                                                    |
+| Field                  | Allows                                                                                                                                                                                                    |
+| ---------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `targets[].components` | These top-level components, with everything inside them                                                                                                                                                   |
+| `targets[].functions`  | These functions, or handlers by their path, such as `ProfileCard.toggleFollow`                                                                                                                            |
+| `targets[].jsx`        | The JSX of these components and nothing else of them                                                                                                                                                      |
+| `operations`           | Design commands by `type`: `set` (also for `class`, `list`, `renumber` and `rule`), `unset`, `insert`, `move`, `reparent`, `wrap`, `unwrap`, `retag`, `paste`, `duplicate`, `remove`, `extract`, `expose` |
+| `code`                 | `jsx`: elements, attributes and the expressions in them. `logic`: state, handlers and other code of a component.                                                                                          |
+| `imports`              | Modules whose imports may change, by exact specifier. `*` allows every module.                                                                                                                            |
 
 A target without `components`, `functions` and `jsx` is the whole file, and a task shows `components: null` for it. The server refuses a command whose type is not allowed. The engine then compares the file before and after each command, so a `replace_body` that also changes the JSX needs the permission for JSX. Importing a Nox component that a design command inserts needs no permission of its own. Design commands do not lend their permission to code: without `code: ["jsx"]`, send them in a batch of their own.
 
@@ -350,6 +350,20 @@ The engine looks at the `className` that the draft has when the edit applies. Th
 ```json
 { "type": "set", "id": "r0", "name": "border-radius", "value": 12 }
 ```
+
+`rule` makes a rule for a class, with a declaration if it has a `name`. `id` is the class with its dot, and `query` what follows `@media`:
+
+```json
+{
+  "type": "rule",
+  "id": ".card",
+  "query": "(max-width: 640px)",
+  "name": "gap",
+  "value": 8
+}
+```
+
+It goes after the rules of the class that it wins over, and before those for less of the widths. A query that is there already is used if it is in between. If the class has a rule in this query, that one gets the value, or `locked_property` refuses it. Without `query` the rule is for every width. The rules after it have other IDs then, which the answer has in `nodes`.
 
 A number gets the unit `px` where the property takes a length. A field with `locked` is refused with `locked_property`; it is in a nested rule or in an at-rule other than one `@media` at the top of the file, has no plain selector of one class, or another declaration or another rule in the same query can replace it. Other commands fail with `unsupported_command`. A sheet has no components. A task of an AI session can change one if its target is the whole file and `operations` has `set` or `unset`. `task.run`, undo and history are the same as for TSX.
 

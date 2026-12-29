@@ -1,10 +1,11 @@
 import { inspectSheet } from "../source/sheet";
+import { queryWords } from "./queries";
 
 /** One rule of a style sheet that a draft is different in. */
 export type RuleChange = {
   path: string;
   kind: "added" | "changed" | "removed";
-  /** What it is for, such as `.item:hover` or `.item at @media (width < 600px)`. */
+  /** What it is for, such as `.item:hover` or `.item below 600px`. */
   selector: string;
   /** The classes of the elements that it applies to, as far as it names some. */
   classes: string[];
@@ -42,6 +43,10 @@ function classesOf(selector: string, outer: string[]) {
   return [...new Set(all)];
 }
 
+/** Where a rule counts, such as `up to 600px`. What is not a media query stays as code. */
+const whereOf = (rule: string) =>
+  /^@media(?=\s|\()/i.test(rule) ? queryWords(rule) : `in ${rule}`;
+
 function rulesOf(source: string, path: string) {
   const { wire, broken } = inspectSheet(source, path, "");
   if (broken) return;
@@ -73,7 +78,9 @@ function rulesOf(source: string, path: string) {
       ...{ path, classes, line, key, parent },
       ...{ start, end, head: layer.openingEnd },
       selector:
-        plain.length && at.length ? `${selector} at ${at.join(" ")}` : selector,
+        plain.length && at.length
+          ? `${selector} ${at.map(whereOf).join(" ")}`
+          : selector,
       said: new Map(fields.map((f) => [f.name, String(f.value)])),
     });
   }

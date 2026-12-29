@@ -592,7 +592,8 @@ impl Operation {
             Action::Set { .. }
             | Action::Class { .. }
             | Action::List { .. }
-            | Action::Renumber { .. } => Self::Set,
+            | Action::Renumber { .. }
+            | Action::Rule { .. } => Self::Set,
             Action::Unset { .. } => Self::Unset,
             Action::Insert { .. } => Self::Insert,
             Action::Move { .. } => Self::Move,

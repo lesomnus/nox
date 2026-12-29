@@ -28,6 +28,7 @@ the components, so do not choose from it.
 | A page in it whose toolbar stays while the body scrolls | `DetailPage`                | [App layout](app-layout.md)                    |
 | A page in it that is one table                          | `ListPage`                  | [App layout](app-layout.md)                    |
 | The bar at the top with a title, a search and actions   | `PageToolbar`, `PageSearch` | [App layout](app-layout.md)                    |
+| The title of a page with its description and actions    | `PageHeader`                | [PageHeader](page-header.md)                   |
 | A part that scrolls on its own                          | `ScrollArea`                | [ScrollArea](scroll-area.md)                   |
 | Two or more panes that a person resizes                 | `SplitLayout`               | [README](../README.md)                         |
 | One pane that a person resizes                          | `ResizeHandle`              | [README](../README.md)                         |
@@ -38,6 +39,8 @@ the components, so do not choose from it.
 | ----------------------------------------------------- | -------------------------------------------------------- | ---------------------------------------- |
 | A card with a title, a close button or a footer       | `Card`, with `CardActions` in the footer                 | [Card](card.md)                          |
 | A plain card or panel                                 | `Stack` with `background="surface"`, `padding`, `radius` | [Primitives](primitives.md#a-card-grid)  |
+| A card with a picture or a video                      | `MediaCard`                                              | [MediaCard](media-card.md)               |
+| Actions that delete or archive something, on a page   | `DangerZone`, `DangerZoneRow`                            | [DangerZone](danger-zone.md)             |
 | Titled sections of settings or details, in one column | `SectionLayout`, `SectionGroup`, `Section`               | [Sections](section-layout.md)            |
 | The title of a section with its actions               | `SectionHeading`                                         | [Sections](section-layout.md)            |
 | Sections side by side that stack when narrow          | `SectionGroup columns`, `SectionColumn`                  | [Sections](section-layout.md)            |
@@ -78,7 +81,9 @@ To arrange the parts of a navigation panel yourself: `NavigationPanelRoot`
 | A labelled input, textarea or select             | `FormField` around the native element                        | [Form](form.md)                          |
 | A form with fields in one or more columns        | `Form`                                                       | [Form](form.md)                          |
 | On and off, one setting                          | `Switch`                                                     | [Switch](switch.md)                      |
+| The same in a row with a label and a description | `SwitchField`                                                | [SwitchField](control-field.md)          |
 | Consent in a form, several of a few              | `Checkbox`                                                   | [Record details](resource-components.md) |
+| The same with a label that everybody sees        | `CheckboxField`                                              | [CheckboxField](control-field.md)        |
 | One of a few, all visible                        | `Radio`, or `SegmentedControl` for two to five short options | [README](../README.md)                   |
 | One of several from a menu                       | `ValueMenu`. Its options are `{ value, label }`              | [Menus](menu-surface.md)                 |
 | The same with an icon or text in front           | `PrefixValueMenu`. `IconValueMenu` is its old name           | [Menus](menu-surface.md)                 |
@@ -122,23 +127,26 @@ menu are `MenuItem` `MenuItemAnchor` `MenuItemLabel` `MenuIcon` `MenuGroupLabel`
 
 ## Data
 
-| You need                                                  | Use                                                                                                                                              | Guide                                    |
-| --------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------- |
-| Records in columns, with loading, empty and failed states | `ResourceTable`, and `ResourceTableStatus` at its end                                                                                            | [App layout](app-layout.md)              |
-| Any other table                                           | `Table` with `TableHeader` `TableBody` `TableFooter` `TableRow` `TableHead` `TableCell` `TableCaption`, in a `TableSection` or `TableScrollArea` | [Table](table.md)                        |
-| A filter in the head of a column                          | `TableColumnFilter`, or `TableFilterButton` with `TableColumnFilterDialog`                                                                       | [Table](table.md)                        |
-| Label and value pairs                                     | `DescriptionList`                                                                                                                                | [Record details](resource-components.md) |
-| A person or a team as a circle                            | `Avatar`. Beside a visible name add `aria-hidden`                                                                                                | [Primitives](primitives.md#a-list-page)  |
-| A small badge on an icon                                  | `BadgedIcon`                                                                                                                                     | [README](../README.md)                   |
-| A date and time, "5 minutes ago"                          | `DateTime`, `RelativeTime`                                                                                                                       | [Record details](resource-components.md) |
-| A duration, a running clock                               | `DurationDisplay`, `ElapsedTime`                                                                                                                 | [README](../README.md)                   |
-| A short number, such as 1.2K                              | `CompactNumber`                                                                                                                                  | [README](../README.md)                   |
-| An id, a long path, a file                                | `IdentifierValue`, `PathValue`, `FileChip`                                                                                                       | [README](../README.md)                   |
-| A picture to zoom                                         | `ImageViewer`, with `ImageViewerViewport` and `ImageViewerControls`                                                                              | [ImageViewer](image-viewer.md)           |
-| Activity per day, activity of one agent, a level          | `ActivityHeatmap`, `ActivityDots`, `LiquidGauge`                                                                                                 | [ActivityHeatmap](activity-heatmap.md)   |
-| A sound level                                             | `AudioWaveform`                                                                                                                                  | Its types                                |
-| Code or a difference between two texts                    | `SourceEditor`, `SourceDiff` from `@lesomnus/nox/editor`                                                                                         | [Contract](contract.md)                  |
-| Terminals                                                 | `TerminalWorkbench` from `@lesomnus/nox/terminal`                                                                                                | [Contract](contract.md)                  |
+| You need                                                    | Use                                                                                                                                              | Guide                                    |
+| ----------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------- |
+| Records in columns, with loading, empty and failed states   | `ResourceTable`, and `ResourceTableStatus` at its end                                                                                            | [App layout](app-layout.md)              |
+| Records in rows without columns, as links or to choose from | `List`, `ListItem`                                                                                                                               | [List](list.md)                          |
+| A number with its name and how it changed                   | `Stat`                                                                                                                                           | [Stat](stat.md)                          |
+| The state of a record in a word                             | `Badge`                                                                                                                                          | [Badge](badge.md)                        |
+| Any other table                                             | `Table` with `TableHeader` `TableBody` `TableFooter` `TableRow` `TableHead` `TableCell` `TableCaption`, in a `TableSection` or `TableScrollArea` | [Table](table.md)                        |
+| A filter in the head of a column                            | `TableColumnFilter`, or `TableFilterButton` with `TableColumnFilterDialog`                                                                       | [Table](table.md)                        |
+| Label and value pairs                                       | `DescriptionList`                                                                                                                                | [Record details](resource-components.md) |
+| A person or a team as a circle                              | `Avatar`. Beside a visible name add `aria-hidden`                                                                                                | [Primitives](primitives.md#a-list-page)  |
+| A small badge on an icon                                    | `BadgedIcon`                                                                                                                                     | [README](../README.md)                   |
+| A date and time, "5 minutes ago"                            | `DateTime`, `RelativeTime`                                                                                                                       | [Record details](resource-components.md) |
+| A duration, a running clock                                 | `DurationDisplay`, `ElapsedTime`                                                                                                                 | [README](../README.md)                   |
+| A short number, such as 1.2K                                | `CompactNumber`                                                                                                                                  | [README](../README.md)                   |
+| An id, a long path, a file                                  | `IdentifierValue`, `PathValue`, `FileChip`                                                                                                       | [README](../README.md)                   |
+| A picture to zoom                                           | `ImageViewer`, with `ImageViewerViewport` and `ImageViewerControls`                                                                              | [ImageViewer](image-viewer.md)           |
+| Activity per day, activity of one agent, a level            | `ActivityHeatmap`, `ActivityDots`, `LiquidGauge`                                                                                                 | [ActivityHeatmap](activity-heatmap.md)   |
+| A sound level                                               | `AudioWaveform`                                                                                                                                  | Its types                                |
+| Code or a difference between two texts                      | `SourceEditor`, `SourceDiff` from `@lesomnus/nox/editor`                                                                                         | [Contract](contract.md)                  |
+| Terminals                                                   | `TerminalWorkbench` from `@lesomnus/nox/terminal`                                                                                                | [Contract](contract.md)                  |
 
 To arrange the parts of a description list yourself: `DescriptionListRoot`
 `DescriptionListRow` `DescriptionListTerm` `DescriptionListDetails`
@@ -160,12 +168,14 @@ To arrange the parts of a description list yourself: `DescriptionListRoot`
 
 ## Feedback
 
-| You need                            | Use                                 | Guide                                   |
-| ----------------------------------- | ----------------------------------- | --------------------------------------- |
-| Placeholders while something loads  | `Skeleton`, in a `SkeletonGroup`    | [Skeleton](skeleton.md)                 |
-| How far something is                | `Progress`                          | [Progress](progress.md)                 |
-| An action that failed, with a retry | `ActionError` with `useAsyncAction` | [Handler failures](handler-failures.md) |
-| A shake for a wrong answer          | `useShake`                          | [Shake](shake.md)                       |
+| You need                                 | Use                                 | Guide                                   |
+| ---------------------------------------- | ----------------------------------- | --------------------------------------- |
+| Placeholders while something loads       | `Skeleton`, in a `SkeletonGroup`    | [Skeleton](skeleton.md)                 |
+| How far something is                     | `Progress`                          | [Progress](progress.md)                 |
+| An action that failed, with a retry      | `ActionError` with `useAsyncAction` | [Handler failures](handler-failures.md) |
+| A message in the page, such as a warning | `Alert`                             | [Alert](alert.md)                       |
+| Nothing to show yet, nothing found       | `EmptyState`                        | [EmptyState](empty-state.md)            |
+| A shake for a wrong answer               | `useShake`                          | [Shake](shake.md)                       |
 
 ## Motion and decoration
 
@@ -183,19 +193,14 @@ Only when somebody asks for it. `AnimatedText` `AnimatedCompactNumber`
 
 Compose these inline from primitives, and say so in your answer.
 
-| Missing                                  | Nearest                                                                         |
-| ---------------------------------------- | ------------------------------------------------------------------------------- |
-| Statistic, metric card                   | [A Stack with three Texts](primitives.md#a-card-grid)                           |
-| Empty state of a page or a list of cards | [A centered Stack](primitives.md#a-list-page). `ResourceTable` has `empty`      |
-| Status, badge, tag                       | A `Text` with a color token, or a `Stack` with `radius="full"`                  |
-| Alert, banner, toast                     | A `Stack` with `border` and `role="status"`. `CardStack` queues notices         |
-| Page header with a title and description | [A row](primitives.md#a-page-with-a-header). `PageToolbar` has one line         |
-| Destructive button                       | `Button` with `<Text color="danger">`, `ConfirmButton`, or a `Dialog` before it |
-| Hint or error text of a field            | [A Text under the FormField](primitives.md#a-form-page)                         |
-| List of rows that is not a table         | [A Stack with `role="list"`](primitives.md#a-list-page)                         |
-| Breadcrumbs, pagination, stepper         | Links in a row, `ResourceTable onMore`, `SlidingPages`                          |
-| Accordion                                | `RevealPanel` with a Button                                                     |
-| File upload, number field, time field    | `FormField` with a native `input`                                               |
-| Charts                                   | None, except `ActivityHeatmap`                                                  |
-| A date without a time                    | A native `<time>` with a text that you format                                   |
-| Menu icon, icon-only round button        | `Button` with a word, or your own SVG and `aria-label`                          |
+| Missing                               | Nearest                                                                           |
+| ------------------------------------- | --------------------------------------------------------------------------------- |
+| Destructive button                    | `Button` with `<Text color="danger">`, `ConfirmButton`, or a `Dialog` before it   |
+| Hint or error text of a field         | [A Text under the FormField](primitives.md#a-form-page)                           |
+| Toast that appears and goes by itself | `Alert` in the page. `CardStack` queues notices                                   |
+| Breadcrumbs, pagination, stepper      | Links in the `breadcrumb` of `PageHeader`, `ResourceTable onMore`, `SlidingPages` |
+| Accordion                             | `RevealPanel` with a Button                                                       |
+| File upload, number field, time field | `FormField` with a native `input`                                                 |
+| Charts                                | None, except `ActivityHeatmap`                                                    |
+| A date without a time                 | A native `<time>` with a text that you format                                     |
+| Menu icon, icon-only round button     | `Button` with a word, or your own SVG and `aria-label`                            |

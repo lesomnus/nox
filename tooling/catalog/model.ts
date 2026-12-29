@@ -367,7 +367,19 @@ export type NodeCommand =
    * Give the static IDs of an element that another one has already a new number. References next
    * to it follow. Solves a `duplicate_id`.
    */
-  | { type: "renumber"; id: string };
+  | { type: "renumber"; id: string }
+  /**
+   * Only for a style sheet: makes a rule for a class if there is none in this media query, or in
+   * none without `query`. `id` is the class with its dot, such as `.card`, and `query` is what
+   * follows `@media`. With `name` the rule says this value then.
+   */
+  | {
+      type: "rule";
+      id: string;
+      query?: string;
+      name?: string;
+      value?: Value;
+    };
 export type EditCommand =
   | NodeCommand
   /** All of the commands or none. Their IDs refer to the source before the batch. */

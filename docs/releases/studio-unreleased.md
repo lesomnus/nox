@@ -4,6 +4,7 @@ What comes after the last tag. Move it into the notes of the next version.
 
 ## Added
 
+- **More components in Insert** — Badge, Stat, Empty state, Alert, List, Media card, Page header, Switch field, Checkbox field and Danger zone, and an arrangement of Figures. What was “Badge” is called “Pill” now, and “Checkbox field” is “Checkbox below a label”.
 - **Apply a suggestion of Tidy on its own** — Every line that has an answer gets **Apply**, also if it changes the look, and `Enter` on a line applies it and goes on to the next one. Where two values would do, each has a button, such as `lg (16)` and `xl (24)`. A group has **Apply all**. Each is one step for undo. What only the assistant can do has **Ask the assistant** per line and per group.
 - **Words that break and what does not fit** — Issues lists them for every width on the canvas, such as "At 320 px, “Visa” breaks in the middle of the word", with a dashed mark on the layer in that frame. With **Compare widths** on, Tidy has them in a group of their own.
 - **Apps without Nox.** `F` and `R` draw a `div`, and an empty screen has the same templates as a new one, made of plain HTML. A text that is pasted becomes a `p`.
@@ -11,9 +12,14 @@ What comes after the last tag. Move it into the notes of the next version.
 - **Make it a link** — In the menu of a text, or with `Ctrl+K` for the words that are selected while you edit it. A file that has the `Link` of its router gets another one of those.
 - **Screens instead of addresses** — **Go to a page** and links list the screens of the app and fill in the address, from the router or from the name of the file. If a preview goes to one of them, the notice offers **Open**.
 - **Cells of a table** — The menu of a cell selects all cells of its column, of its row, or of the table.
-- **Values for some widths change in place** — **Style sheet** shows the rules inside `@media` under a heading such as "Up to 640px" or "From 768px up", and their values can be edited, in a CSS Module and in plain CSS. If the frame is too wide or too narrow for a rule, its fields say so, and **Show at 800px** changes the width of the frame. A second click returns. Studio makes no new rules for a width. Rules inside `@container`, `@layer` or `@supports`, for `:hover` and nested ones stay locked, and so does a class that two rules for the same query set.
+- **Values for some widths change in place** — **Style sheet** shows the rules inside `@media` under a heading such as "Up to 640px" or "From 768px up", and their values can be edited, in a CSS Module and in plain CSS. If the frame is too wide or too narrow for a rule, its fields say so, and **Show at 800px** changes the width of the frame. A second click returns. Rules inside `@container`, `@layer` or `@supports`, for `:hover` and nested ones stay locked, and so does a class that two rules for the same query set.
 - The line at a field, such as "Also 32px from 768px up, by .card", leads to that rule.
 - **Both sides of a width** — The menu at a value that wins over a rule for some widths now has both: "Only above 640px" and "Only up to 640px". The second writes the value into the rule, or into a class such as `md:p-8` if the project has the setting for Tailwind.
+- **A value for some widths, where no rule is yet** — The button in each field of **Style sheet** chooses where the value counts. "Another value up to 640px" writes a second one that only counts there, and "Only up to 640px" moves the value. Studio writes the `@media` if the style sheet does not have it, behind the rule that it changes. It offers the widths that the style sheet uses already, or else that of the frame.
+- **Give it a class** — In an app without Nox and Tailwind, an element without a class gets one with a click, in the style sheet that the screen uses. The rule takes over what the `style` of the element said. It is one step for undo.
+- **Another rule wins here** — A field of **Style sheet** says when another rule or the element itself decides about its value at this width, and leads to that rule. Typing shows nothing on the canvas then. It showed the value and jumped back.
+- **A border on one side** — **Sides** under **Border** chooses one line for all sides or one for each. The styles `borderTop`, `borderRight`, `borderBottom` and `borderLeft` can be edited in a style sheet as well.
+- Agents can make a rule in a style sheet with `rule`.
 - Agents can `set` and `unset` declarations inside `@media` too. `studio_read` lists such a rule with its query as `condition`.
 
 ## Changed
@@ -30,6 +36,13 @@ What comes after the last tag. Move it into the notes of the next version.
 - **+** in a breakpoint has **Padding…**, which says why a breakpoint cannot change it, and leads to a rule for a width in the style sheet or to the assistant.
 - What there is to know when a project opens is in one line above the canvas, with **Show** to open it. Before, the notices about the network and the setup file covered the upper half of the screen.
 - The notice about the network says what the screen wants from each place, such as a picture, a font or data, and what is missing if it stays blocked. It counts every place that it lists.
+
+- **Only up to 640px** and **Only above 640px** are one step for undo when they move a value from the element into its class. They were two.
+- Rules for the same widths are under one heading, also if their queries are written in different ways, and are told apart as "1st rule" and "2nd rule".
+- A locked rule such as `.grid:hover` says that it is "A rule for :hover".
+- The changes of a draft in a style sheet say when they count, such as "Changed .grid up to 640px", instead of the code of the query.
+- The fields of a flex container and of a grid show as soon as the `display` of an HTML element is one of them. They were behind **More**.
+- A selected element that a rule hides says so, "Hidden at this width by .menu, up to 640px", instead of "0 × 0".
 
 ## Fixed
 

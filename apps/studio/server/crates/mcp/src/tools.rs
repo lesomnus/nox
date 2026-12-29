@@ -143,7 +143,7 @@ pub fn list() -> Vec<Value> {
         tool(
             "studio_edit",
             "Edit a screen",
-            "Changes one file of your task with design commands (set, unset, class, list, insert, move, reparent, wrap, duplicate, remove, extract, expose) and code commands (add_state, add_function, insert_jsx, set_attribute and others). The draft changes, not the file on disk. Returns what changed by symbol, the new revision, the layers that changed or are new, the node IDs that are others now, and `type_errors` if the code does not fit the types of the app. If a command is refused, `details.index` names it and nothing changes. Sending the same call again after a lost answer does not apply it twice. `extract` needs the whole file, and `expose` the component that gets the property: if the task has less, this asks the person for it and waits for the answer. After `extract`, the answer has what it `made`: the ID of the instance, its properties, and the layers and the source of the new component. `layout_problems` are what the page found after the edit and not before, at the width that the person looks at.",
+            "Changes one file of your task with design commands (set, unset, class, list, rule, insert, move, reparent, wrap, duplicate, remove, extract, expose) and code commands (add_state, add_function, insert_jsx, set_attribute and others). The draft changes, not the file on disk. Returns what changed by symbol, the new revision, the layers that changed or are new, the node IDs that are others now, and `type_errors` if the code does not fit the types of the app. If a command is refused, `details.index` names it and nothing changes. Sending the same call again after a lost answer does not apply it twice. `extract` needs the whole file, and `expose` the component that gets the property: if the task has less, this asks the person for it and waits for the answer. After `extract`, the answer has what it `made`: the ID of the instance, its properties, and the layers and the source of the new component. `layout_problems` are what the page found after the edit and not before, at the width that the person looks at.",
             edit,
             json!({ "required": ["path", "revision", "commands"] }),
         ),
@@ -250,7 +250,7 @@ const OPERATIONS: [&str; 13] = [
     "expose",
 ];
 /// Design commands that need the permission for `set`.
-const WITH_SET: [&str; 3] = ["class", "list", "renumber"];
+const WITH_SET: [&str; 4] = ["class", "list", "renumber", "rule"];
 const CODE: [&str; 11] = [
     "set_attribute",
     "insert_jsx",
@@ -285,9 +285,9 @@ fn command() -> Value {
         "type": "object",
         "properties": {
             "type": { "enum": types },
-            "id": text("Node ID, such as n2, h3 or x1, or r0 for a rule of a CSS Module. All design commands, set_attribute and insert_jsx."),
-            "name": text("Property (set, unset, list), which is a CSS property such as border-radius in a CSS Module, component or preset (insert, wrap), component or HTML tag (retag), the new component (extract), the property with the value, or children (expose), attribute (set_attribute), state variable (add_state), or exported name (add_import, remove_import)."),
-            "value": { "type": ["string", "number", "boolean", "array", "object"], "description": "set: the new value. An array or object for a property that takes one: `below` ([{ \"width\": 480, \"direction\": \"column\" }]), `columns` and `rows` ([\"1fr\", 200]) or `style` of an HTML element. list with op insert: the new item." },
+            "id": text("Node ID, such as n2, h3 or x1, or r0 for a rule of a style sheet. rule: the class with its dot, such as .card. All design commands, set_attribute and insert_jsx."),
+            "name": text("Property (set, unset, list, rule), which is a CSS property such as border-radius in a CSS Module, component or preset (insert, wrap), component or HTML tag (retag), the new component (extract), the property with the value, or children (expose), attribute (set_attribute), state variable (add_state), or exported name (add_import, remove_import)."),
+            "value": { "type": ["string", "number", "boolean", "array", "object"], "description": "set, rule: the new value. An array or object for a property that takes one: `below` ([{ \"width\": 480, \"direction\": \"column\" }]), `columns` and `rows` ([\"1fr\", 200]) or `style` of an HTML element. list with op insert: the new item." },
             "path": { "type": "array", "items": { "type": ["string", "integer"] }, "description": "set, unset, list: the way to a part of the property. [0, \"direction\"] of `below` is the direction in its first rule, [1] of `columns` the second track, [\"padding\"] of `style` one style." },
             "add": names("class: classes to add to `className`, one per item. They take the place of the first removed one, or go to the end."),
             "remove": names("class: classes to take away. Those that are not named here stay as they are."),
@@ -299,6 +299,7 @@ fn command() -> Value {
             "parent": text("reparent: node ID of the new container."),
             "index": { "type": "integer", "minimum": 0, "description": "insert, reparent, paste, insert_jsx: the place among the children, where texts count too. The end if omitted. list: the place of the item, which remove and move need." },
             "source": text("paste: elements as JSX. Only catalog components under their own names, with literal properties."),
+            "query": text("rule: the media query that a new rule of a style sheet counts in, such as (max-width: 640px). Without one it counts at every width."),
             "component": text("add_state, add_function, add_const: the component that gets it. Without one, add_function and add_const go to the top level of the file."),
             "symbol": text("replace_body, replace_declaration, remove_declaration: a name from the outline."),
             "code": text("TSX. One element or several next to each other, one expression, declaration, or block with braces, depending on the type."),
@@ -2209,7 +2210,7 @@ export default function Screen() {
         let source = ".a { color: red; }\n.a:hover { color: blue; }\n";
         let layers = read(source, "a.module.css", None);
         assert_eq!(layers[0]["properties"], json!({ "color": "red" }));
-        assert_eq!(layers[1]["locked"], "Not a single class");
+        assert_eq!(layers[1]["locked"], "A rule for :hover");
     }
 
     #[test]
@@ -2221,7 +2222,7 @@ export default function Screen() {
         let conditions = json!([null, null, query, null, null, null]);
         assert_eq!(json!(of("condition")), conditions);
         assert_eq!(layers[2]["properties"], json!({ "gap": "2px" }));
-        assert_eq!(layers[3]["locked"], "Not a single class");
+        assert_eq!(layers[3]["locked"], "A rule for :hover");
         assert_eq!(layers[5]["locked"], "Inside @layer x");
     }
 }

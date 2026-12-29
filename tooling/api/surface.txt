@@ -103,6 +103,21 @@ type ActivityHeatmapProps<T extends ActivityHeatmapDay>
   ...DOMAttributes without children
   ...HTMLAttributes
   ...RefAttributes
+component Alert(AlertProps)
+  default tone = "info"
+type AlertProps
+  actions?: ReactNode
+  children?: ReactNode
+  dismissLabel?: string
+  icon?: ReactNode
+  onDismiss?: () => void
+  title?: ReactNode
+  tone?: Exclude<Tone, "neutral">
+  ...AriaAttributes
+  ...Attributes
+  ...DOMAttributes
+  ...HTMLAttributes
+  ...RefAttributes
 component AnchoredMenu
   anchor: HTMLElement
   autoFocus?: boolean
@@ -268,6 +283,20 @@ type AvatarProps
   ...HTMLAttributes
   ...RefAttributes
 const BRAND_COLOR: "#d9ff30"
+component Badge(BadgeProps)
+  default dot = false
+  default size = "sm"
+  default tone = "neutral"
+type BadgeProps
+  dot?: boolean
+  icon?: ReactNode
+  size?: "xs" | "sm" | "md"
+  tone?: Tone
+  ...AriaAttributes
+  ...Attributes
+  ...DOMAttributes
+  ...HTMLAttributes
+  ...RefAttributes
 component BadgedIcon(BadgedIconProps)
   default badgeClassName = ""
   default position = "top-right"
@@ -603,6 +632,19 @@ type CardStackProps<T>
 type CardStackSlot = "card" | "front" | "back" | "exiting" | "scroll" | "viewport"
 component Checkbox(CheckboxProps)
   default indeterminate = false
+component CheckboxField(CheckboxFieldProps)
+type CheckboxFieldProps
+  controlRef?: Ref<HTMLInputElement>
+  description?: ReactNode
+  disabled?: boolean
+  indeterminate?: boolean
+  label: ReactNode
+  ...AriaAttributes
+  ...Attributes
+  ...DOMAttributes without children
+  ...HTMLAttributes
+  ...InputHTMLAttributes without accept, alt, autoComplete, capture, formAction, formEncType, formMethod, formNoValidate, formTarget, height, list, max, maxLength, min, minLength, multiple, pattern, placeholder, readOnly, size, src, step, type, width
+  ...RefAttributes
 component CheckboxIndicator(CheckboxIndicatorProps)
   default checked = false
   default indeterminate = false
@@ -890,6 +932,28 @@ type CopyButtonProps
   ...DOMAttributes without children, onClick
   ...HTMLAttributes
 const DEFAULT_THEME_STORAGE_KEY: "nox.theme"
+component DangerZone(DangerZoneProps)
+  default titleAs = "h2"
+type DangerZoneProps
+  children?: ReactNode
+  description?: ReactNode
+  title: ReactNode
+  titleAs?: "h1" | "h2" | "h3" | "h4" | "h5" | "h6"
+  ...AriaAttributes
+  ...Attributes
+  ...DOMAttributes
+  ...HTMLAttributes
+  ...RefAttributes
+component DangerZoneRow(DangerZoneRowProps)
+type DangerZoneRowProps
+  action?: ReactNode
+  description?: ReactNode
+  label: ReactNode
+  ...AriaAttributes
+  ...Attributes
+  ...DOMAttributes without children
+  ...HTMLAttributes
+  ...RefAttributes
 component DatePicker(DatePickerProps)
 type DatePickerDateInfo
   className?: string
@@ -1210,6 +1274,21 @@ type ElapsedTimeProps
   motion?: TextMotion
   shouldAnimate?: (element: HTMLElement) => boolean
   startedAt?: number
+component EmptyState(EmptyStateProps)
+  default size = "default"
+  default titleAs = "h3"
+type EmptyStateProps
+  actions?: ReactNode
+  description?: ReactNode
+  icon?: ReactNode
+  size?: "default" | "compact"
+  title: ReactNode
+  titleAs?: "h1" | "h2" | "h3" | "h4" | "h5" | "h6" | "p"
+  ...AriaAttributes
+  ...Attributes
+  ...DOMAttributes without children
+  ...HTMLAttributes
+  ...RefAttributes
 component FieldLabel(FieldLabelProps)
   default helpPlacement = "top-start"
 type FieldLabelProps
@@ -1656,6 +1735,9 @@ type LiquidGaugeProps
   ...AriaAttributes
   ...DOMAttributes
   ...HTMLAttributes
+component List(ListProps)
+  default dividers = false
+  default size = "default"
 component ListDetailPages
   detail: ReactNode
   list: ReactNode
@@ -1666,9 +1748,65 @@ component ListDetailPages
   ...DOMAttributes without children, onChange
   ...HTMLAttributes
   ...RefAttributes
+component ListItem(ListItemProps)
+  default disabled = false
+  default truncate = true
+type ListItemProps
+  actions?: ReactNode
+  description?: ReactNode
+  disabled?: boolean
+  leading?: ReactNode
+  metadata?: ReactNode
+  onClick?: (event: MouseEvent<HTMLElement>) => void
+  title: ReactNode
+  trailing?: ReactNode
+  truncate?: boolean
+  value?: string
+  ...AnchorHTMLAttributes without download, hrefLang, media, ping, referrerPolicy, type
+  ...AriaAttributes
+  ...Attributes
+  ...DOMAttributes without children
+  ...HTMLAttributes
+  ...RefAttributes
 component ListPage(ResourcePageProps)
+type ListProps
+  dividers?: boolean
+  size?: "default" | "compact"
+  ...AriaAttributes
+  ...Attributes
+  ...DOMAttributes without onChange
+  ...HTMLAttributes without defaultValue
+  ...RefAttributes
+  | { onValueChange: (value: string) => void; selection: "single"; value: string | null }
+  | { onValueChange: (value: string[]) => void; selection: "multiple"; value: readonly string[] }
+  | { onValueChange?: undefined; selection?: undefined; value?: undefined }
 const MAX_STIPPLE_METABALLS: 32
 const MONOSPACE_FONT_FALLBACK: "\"Geist Mono Variable\", ui-monospace, SFMono-Regular, Consolas, monospace"
+component MediaCard(MediaCardProps)
+  default alt = ""
+  default ratio = "16 / 9"
+  default titleAs = "h3"
+type MediaCardProps
+  actions?: ReactNode
+  alt?: string
+  center?: ReactNode
+  description?: ReactNode
+  disabled?: boolean
+  media?: ReactNode
+  metadata?: ReactNode
+  onClick?: (event: MouseEvent<HTMLElement>) => void
+  ratio?: NonNullable<CSSProperties["aspectRatio"]>
+  src?: string
+  title: ReactNode
+  titleAs?: "h1" | "h2" | "h3" | "h4" | "h5" | "h6"
+  topEnd?: ReactNode
+  topStart?: ReactNode
+  ...AnchorHTMLAttributes without download, hrefLang, ping, referrerPolicy, type
+  ...AriaAttributes
+  ...Attributes
+  ...DOMAttributes without children
+  ...HTMLAttributes
+  ...RefAttributes
 component Mention
   ...AriaAttributes
   ...Attributes
@@ -1869,6 +2007,25 @@ type NavigationPanelTitleProps
   ...AriaAttributes
   ...Attributes
   ...DOMAttributes
+  ...HTMLAttributes
+  ...RefAttributes
+component PageHeader(PageHeaderProps)
+  default collapseAt = 480
+  default titleAs = "h1"
+type PageHeaderProps
+  actions?: ReactNode
+  breadcrumb?: ReactNode
+  collapseAt?: number
+  description?: ReactNode
+  leading?: ReactNode
+  metadata?: ReactNode
+  tabs?: ReactNode
+  title: ReactNode
+  titleAs?: "h1" | "h2" | "h3" | "h4" | "h5" | "h6"
+  titleId?: string
+  ...AriaAttributes
+  ...Attributes
+  ...DOMAttributes without children
   ...HTMLAttributes
   ...RefAttributes
 component PageSearch
@@ -2647,6 +2804,24 @@ type StackProps
   ...DOMAttributes
   ...HTMLAttributes
   ...RefAttributes
+component Stat(StatProps)
+  default pending = false
+  default tone = "neutral"
+type StatProps
+  delta?: ReactNode
+  description?: ReactNode
+  direction?: "up" | "down"
+  label: ReactNode
+  pending?: boolean
+  tone?: Tone
+  trailing?: ReactNode
+  unit?: ReactNode
+  value?: ReactNode
+  ...AriaAttributes
+  ...Attributes
+  ...DOMAttributes without children
+  ...HTMLAttributes
+  ...RefAttributes
 component StippleBackground(StippleBackgroundProps)
 type StippleBackgroundProps
   active?: boolean
@@ -2747,6 +2922,21 @@ component Switch(SwitchProps)
   default disabled = false
   default pending = false
   default variant = "default"
+component SwitchField(SwitchFieldProps)
+type SwitchFieldProps
+  checked: boolean
+  controlRef?: Ref<HTMLButtonElement>
+  description?: ReactNode
+  disabled?: boolean
+  label: ReactNode
+  onChange: (checked: boolean) => void
+  pending?: boolean
+  variant?: "default" | "compact"
+  ...AriaAttributes
+  ...Attributes
+  ...DOMAttributes without children
+  ...HTMLAttributes
+  ...RefAttributes
 type SwitchProps
   checked: boolean
   disabled?: boolean
@@ -3093,7 +3283,8 @@ type ToggleButtonProps
   ...ButtonHTMLAttributes
   ...DOMAttributes
   ...HTMLAttributes
-type UIMessage = "Show comment actions" | "Comment actions" | "Hide replies" | "1 reply" | "{count} replies" | "React" | "React with {reaction}" | "Scroll reactions" | "Formatting" | "Daily activity" | "Activity intensity" | "Less" | "More" | "Search" | "Search options" | "Search results" | "Close search" | "Result {current} of {count}" | "Image preview" | "Drag to move the image when zoomed in." | "Loading image…" | "The image could not be loaded." | "Image zoom" | "Choose date" | "Calendar for {label}" | "Previous month" | "Next month" | "Today" | "Filter by {label}" | "Clear" | "Apply" | "Clear date" | "Done" | "{count} selected" | "Choose a start date" | "Choose an end date" | "This selection is unavailable." | "Search {label}" | "Scroll {label} choices" | "Scroll {label}" | "No matches" | "Recently selected" | "Loading…" | "Could not load choices" | "Clear {label}" | "Cancel" | "Confirm" | "Working…" | "Action failed" | "Dismiss error" | "Action failed. Please try again." | "Retry" | "Edit {label}" | "{label} choices" | "Inherited: {value}" | "Reset to inherited value" | "{label} custom value" | "Terminal {number}" | "Terminal tabs" | "Close {name}" | "New terminal" | "Hide terminal" | "Workspace terminal" | "Resize terminal" | "Resize panes" | "Reconnect" | "Copied" | "Copy" | "Remove tag {tag}" | "About {label}" | "Copy failed" | "Clipboard access failed. Use the terminal context menu to copy."
+type Tone = "neutral" | "info" | "success" | "warning" | "danger"
+type UIMessage = "Show comment actions" | "Comment actions" | "Hide replies" | "1 reply" | "{count} replies" | "React" | "React with {reaction}" | "Scroll reactions" | "Formatting" | "Daily activity" | "Activity intensity" | "Less" | "More" | "Search" | "Search options" | "Search results" | "Close search" | "Result {current} of {count}" | "Image preview" | "Drag to move the image when zoomed in." | "Loading image…" | "The image could not be loaded." | "Image zoom" | "Choose date" | "Calendar for {label}" | "Previous month" | "Next month" | "Today" | "Filter by {label}" | "Clear" | "Apply" | "Clear date" | "Done" | "{count} selected" | "Choose a start date" | "Choose an end date" | "This selection is unavailable." | "Search {label}" | "Scroll {label} choices" | "Scroll {label}" | "No matches" | "Recently selected" | "Loading…" | "Could not load choices" | "Clear {label}" | "Cancel" | "Confirm" | "Working…" | "Action failed" | "Dismiss error" | "Dismiss" | "Increase" | "Decrease" | "Action failed. Please try again." | "Retry" | "Edit {label}" | "{label} choices" | "Inherited: {value}" | "Reset to inherited value" | "{label} custom value" | "Terminal {number}" | "Terminal tabs" | "Close {name}" | "New terminal" | "Hide terminal" | "Workspace terminal" | "Resize terminal" | "Resize panes" | "Reconnect" | "Copied" | "Copy" | "Remove tag {tag}" | "About {label}" | "Copy failed" | "Clipboard access failed. Use the terminal context menu to copy."
 component UIProvider
   children: ReactNode
   locale?: string
@@ -3262,7 +3453,9 @@ const themeTokens.color.value: "var(--ui-text-value)"
 const themeTokens.color.muted: "var(--ui-muted)"
 const themeTokens.color.subtle: "var(--ui-shade-136)"
 const themeTokens.color.brand: "var(--ui-brand-color)"
+const themeTokens.color.info: "var(--ui-info-color)"
 const themeTokens.color.success: "var(--ui-pin-input-success-color)"
+const themeTokens.color.warning: "var(--ui-warning-color)"
 const themeTokens.color.danger: "var(--ui-action-error-color)"
 const themeTokens.color.canvas: "var(--ui-shade-16)"
 const themeTokens.color.surface: "var(--ui-section-background)"
@@ -3487,6 +3680,15 @@ type DatePickerSelectionProps
   | { defaultValue?: DatePickerRange | null; getSelectionDates?: DatePickerSelectionResolver; mode: "range"; onChange?: (value: DatePickerRange | null) => unknown; value?: DatePickerRange | null }
   | { defaultValue?: readonly string[]; getSelectionDates?: DatePickerSelectionResolver; mode: "multiple"; onChange?: (value: string[]) => unknown; value?: readonly string[] }
   | { defaultValue?: string | null; getSelectionDates?: never; mode?: "single"; onChange?: (value: string | null) => unknown; value?: string | null }
+type FieldProps
+  description?: ReactNode
+  disabled?: boolean
+  label: ReactNode
+  ...AriaAttributes
+  ...Attributes
+  ...DOMAttributes without children, onChange
+  ...HTMLAttributes
+  ...RefAttributes
 type FormattedNumber
   digits: string
   leading: string
@@ -3502,10 +3704,19 @@ type LinkProps
 type Location
   href: string
   state: unknown
+type PressTargetProps
+  disabled?: boolean
+  onClick?: (event: MouseEvent<HTMLElement>) => void
+  ...AnchorHTMLAttributes without download, hrefLang, media, ping, referrerPolicy, type
+  ...HTMLAttributes without about, accessKey, autoCapitalize, autoCorrect, autoFocus, autoSave, className, color, content, contentEditable, contextMenu, datatype, defaultChecked, defaultValue, dir, draggable, enterKeyHint, exportparts, hidden, id, inert, inlist, inputMode, is, itemID, itemProp, itemRef, itemScope, itemType, lang, nonce, part, popover, popoverTarget, popoverTargetAction, prefix, property, radioGroup, resource, results, rev, role, security, slot, spellCheck, style, suppressContentEditableWarning, suppressHydrationWarning, tabIndex, title, translate, typeof, unselectable, vocab
 type ReactionProps
   myReactions?: readonly string[]
   onToggle: (reaction: string) => void
 type Resize = (id: string, ratio: number) => void
+type SelectionProps
+  | { onValueChange: (value: string) => void; selection: "single"; value: string | null }
+  | { onValueChange: (value: string[]) => void; selection: "multiple"; value: readonly string[] }
+  | { onValueChange?: undefined; selection?: undefined; value?: undefined }
 type SharedProps
   children: ReactNode
   leading?: ReactNode
@@ -3678,6 +3889,7 @@ type Timestamp = Date | string | number
 --ui-hover
 --ui-icon-size
 --ui-icon-size-small
+--ui-info-color
 --ui-link-button-border
 --ui-link-button-color
 --ui-link-button-height
@@ -3823,3 +4035,4 @@ type Timestamp = Date | string | number
 --ui-text-value
 --ui-toggle-button-border
 --ui-toolbar-button-width
+--ui-warning-color

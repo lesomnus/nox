@@ -1,3 +1,4 @@
+import { borderSides } from "./shorthand";
 import {
   themeTokens,
   type ThemeTokenKind,
@@ -66,7 +67,11 @@ const themed: Readonly<Record<string, ThemeTokenKind>> = {
   ...{ color: "color", background: "color", backgroundColor: "color" },
   ...{ border: "color", borderColor: "color", borderRadius: "radius" },
   ...Object.fromEntries(corners.map((c) => [`border${c}Radius`, "radius"])),
+  ...Object.fromEntries(borderSides.map((name) => [name, "color"])),
 };
+/** What is a width, a style and a color in one. */
+const isLine = (name: string) =>
+  name === "border" || borderSides.some((side) => side === name);
 const tokenCss = (kind: ThemeTokenKind): Readonly<Record<string, string>> =>
   themeTokens[kind];
 const plainOf = (name: string) => name.replace(/^style\//, "");
@@ -92,7 +97,7 @@ export function toSource<V>(
   if (!isStyle(layer, name) || isUtility(layer, name)) return value;
   const tokens = tokenCss(themed[own]);
   if (!Object.hasOwn(tokens, value)) return value;
-  return own === "border" ? `1px solid ${tokens[value]}` : tokens[value];
+  return isLine(own) ? `1px solid ${tokens[value]}` : tokens[value];
 }
 /** The other way around, for people to read. */
 export function fromSource<V>(
@@ -101,7 +106,7 @@ export function fromSource<V>(
   value: V,
 ): V | string {
   const own = plainOf(name);
-  if (!layer || !Object.hasOwn(themed, own) || own === "border") return value;
+  if (!layer || !Object.hasOwn(themed, own) || isLine(own)) return value;
   if (!hasTheme(layer)) return value;
   if (!isStyle(layer, name) || isUtility(layer, name)) return value;
   const css = typeof value === "number" ? `${value}px` : value;

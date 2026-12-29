@@ -110,6 +110,25 @@ export const presets = {
   CommentFormatToolbar: empty(
     'items={[{ label: "Bold", value: "**", icon: "B" }, { label: "Italic", value: "_", icon: "I" }]} onSelect={() => {}}',
   ),
+  Badge: element("", "Active"),
+  Stat: empty(
+    'label="Active members" value="1,284" delta="4%" direction="up" tone="success" description="since last week"',
+  ),
+  EmptyState: empty(
+    'title="Nothing here yet" description="Say what appears here, and how."',
+  ),
+  Alert: element(
+    'title="A new version is ready"',
+    "Reload the page to get it.",
+  ),
+  List: element('aria-label="Members"'),
+  ListItem: empty('title="Mina"'),
+  MediaCard: empty('title="Title" description="Say what this is."'),
+  PageHeader: empty('title="Page" description="Say what this page is for."'),
+  SwitchField: empty('label="Setting" checked={false} onChange={() => {}}'),
+  CheckboxField: empty('label="Option"'),
+  DangerZone: element('title="Danger zone"'),
+  DangerZoneRow: empty('label="Delete this workspace"'),
 } satisfies Record<Name, Snippet>;
 
 /**
@@ -168,6 +187,14 @@ export const starters: Partial<Record<Name, string>> = {
   CommentThread: `<Comment author="Alex" metadata="09:12">
   It has the numbers of today now.
 </Comment>`,
+  List: `<ListItem title="Mina" description="mina@example.com" />
+<ListItem title="Alex" description="alex@example.com" />
+<ListItem title="Noor" description="noor@example.com" />`,
+  DangerZone: `<DangerZoneRow
+  label="Delete this workspace"
+  description="Its projects are deleted with it. This cannot be undone."
+  action={<Button type="button" variant="outline">Delete</Button>}
+/>`,
 };
 
 export type PaletteItem = {
@@ -317,9 +344,9 @@ export const layoutPresets: readonly PaletteItem[] = [
   ),
   item(
     "badge",
-    "Badge",
+    "Pill",
     "Box",
-    "A short word about the state of something",
+    "A round box for a short text. A Badge has the colors of a status",
     element(
       'width="hug" paddingX="sm" radius="full" background="raised" border="line"',
     ),
@@ -386,9 +413,9 @@ export const layoutPresets: readonly PaletteItem[] = [
   ),
   item(
     "checkbox-field",
-    "Checkbox field",
+    "Checkbox below a label",
     "FormField",
-    "A checkbox with a label that everybody sees",
+    "A checkbox with its label above it, like the fields around it",
     element('label="Option"'),
     "Controls",
     `<Checkbox aria-label="Option" />`,
@@ -441,6 +468,25 @@ export const layoutPresets: readonly PaletteItem[] = [
     <Text>Say what else to know.</Text>
   </Section>
 </SectionColumn>`,
+  ),
+  item(
+    "figures",
+    "Figures",
+    "Grid",
+    "Cards with a number and how it changed, fewer in a row when it is narrow",
+    element(
+      'columns={3} gap="md" below={[{ width: 560, columns: 2 }, { width: 320, columns: 1 }]}',
+    ),
+    "Data",
+    `<Box padding="lg" radius="lg" background="surface">
+  <Stat label="Active members" value="1,284" delta="4%" direction="up" tone="success" description="since last week" />
+</Box>
+<Box padding="lg" radius="lg" background="surface">
+  <Stat label="Median response" value="128" unit="min" delta="8%" direction="up" tone="danger" description="since last week" />
+</Box>
+<Box padding="lg" radius="lg" background="surface">
+  <Stat label="Open tickets" value="9" delta="3" direction="down" tone="success" description="since last week" />
+</Box>`,
   ),
   item(
     "discussion",

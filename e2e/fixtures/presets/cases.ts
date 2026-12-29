@@ -241,6 +241,19 @@ export const cases: Record<string, string> = {
     "ScrollArea",
     `<div style={{ height: 200 }}>${long}</div>`,
   )}</div>`,
+  badges: use(
+    "row",
+    use("Badge") + use("Badge", undefined, 'dot tone="success"') + use("Text"),
+  ),
+  figures: use("figures"),
+  stat: use("Stat"),
+  "empty state": use("EmptyState"),
+  alerts: use("column", use("Alert") + use("Alert", long, 'tone="danger"')),
+  list: use("List") + use("List", use("ListItem"), 'size="compact" dividers'),
+  "media card": use("Grid", use("MediaCard").repeat(2)),
+  "page header": use("PageHeader"),
+  "field rows": use("column", use("SwitchField") + use("CheckboxField")),
+  "danger zone": use("DangerZone") + use("DangerZone", use("DangerZoneRow")),
   "split layout": `<div style={{ height: 80 }}>${use("SplitLayout")}</div>`,
 };
 

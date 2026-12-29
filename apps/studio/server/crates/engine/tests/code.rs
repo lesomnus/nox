@@ -854,8 +854,12 @@ fn code_cannot_name_a_component_that_is_nowhere() {
     );
     let error = refused(&[insert_jsx("<Bage />")]).error.to_string();
     assert!(error.contains("Did you mean Badge"), "{error}");
+    // There is an arrangement of that name as well, and the component is meant.
+    assert!(!error.contains("nox.preset.badge"), "{error}");
+    let error = refused(&[insert_jsx("<Pric />")]).error.to_string();
+    assert!(error.contains("Did you mean Price"), "{error}");
     assert!(
-        error.contains("Badge is an arrangement: use `insert` with nox.preset.badge."),
+        error.contains("Price is an arrangement: use `insert` with nox.preset.price."),
         "{error}"
     );
     let error = refused(&[insert_jsx("<Card />")]).error.to_string();

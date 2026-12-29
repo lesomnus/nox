@@ -1,0 +1,30 @@
+.press.press {
+  position: static;
+  display: inline;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  letter-spacing: inherit;
+  text-align: inherit;
+  text-decoration: none;
+  overflow-wrap: inherit;
+  white-space: inherit;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.press:is(:disabled, [aria-disabled="true"]) {
+  cursor: default;
+}
+/* The surface takes the press, and the ring is above what is on it. */
+.press.press::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: var(--ui-focus-ring-radius);
+}
+.press.press::before {
+  z-index: 2;
+}

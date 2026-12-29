@@ -50,7 +50,7 @@ const htmlSections = new Map([
   ),
   ...list(
     "Appearance",
-    "className style boxShadow opacity borderWidth borderStyle borderColor",
+    "className style boxShadow opacity borderTop borderRight borderBottom borderLeft borderWidth borderStyle borderColor",
   ),
   ...list(
     "Appearance",
@@ -62,7 +62,7 @@ const isLook = (layer: Layer, name: string) =>
   isPrimitive(layer) && /^(className$|style($|\/))/.test(name);
 /** The styles that stay hidden until they are set. */
 const quiet =
-  "flexDirection flexWrap alignItems justifyContent justifyItems gridTemplateColumns gap rowGap columnGap position top right bottom left zIndex minWidth maxWidth minHeight maxHeight flexGrow flexShrink alignSelf justifySelf overflow paddingTop paddingRight paddingBottom paddingLeft marginTop marginRight marginBottom marginLeft border borderRadius boxShadow opacity lineHeight letterSpacing title".split(
+  "flexDirection flexWrap alignItems justifyContent justifyItems gridTemplateColumns gap rowGap columnGap position top right bottom left zIndex minWidth maxWidth minHeight maxHeight flexGrow flexShrink alignSelf justifySelf overflow paddingTop paddingRight paddingBottom paddingLeft marginTop marginRight marginBottom marginLeft border borderTop borderRight borderBottom borderLeft borderRadius boxShadow opacity lineHeight letterSpacing title".split(
     " ",
   );
 const text = "variant as font size weight align wrap lines truncate color";
@@ -172,6 +172,8 @@ export function labelOf(given: string, layer: Layer) {
   const last = path.at(-1);
   const part = partOfShorthand(given);
   if (part && ofAxis(part)) return ownLabel(layer, `padding${part.part}`);
+  if (part && /^border(Top|Right|Bottom|Left)$/.test(lastName(part.base)))
+    return `${inWords(lastName(part.base))} ${part.part}`;
   if (part)
     return inWords(
       `${lastName(part.base)

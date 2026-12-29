@@ -90,6 +90,105 @@ export function widthFor(when: readonly Condition[], now: number) {
   return now <= most ? now : round >= least ? round : most;
 }
 
+type Width = Extract<Condition, { is: "width" }>;
+const said: Readonly<Record<Width["than"], (px: string) => string>> = {
+  ">=": (px) => `(min-width: ${px})`,
+  ">": (px) => `(width > ${px})`,
+  "<=": (px) => `(max-width: ${px})`,
+  "<": (px) => `(width < ${px})`,
+};
+const otherSide = { ">=": "<", ">": "<=", "<=": ">", "<": ">=" } as const;
+/** The same for two queries that ask for the same. */
+export const keyOf = (query: string) =>
+  isKnown(whenOf(query)) ? JSON.stringify(whenOf(query)) : query;
+/** As many widths as a menu can offer, those next to the width of the frame. */
+const MOST_WIDTHS = 4;
+/**
+ * The media queries that a value can go to: both sides of each width that the style sheet has a
+ * query for, in its own words, or else of the width of the frame.
+ */
+export function queriesFor(rules: readonly Rule[], frame: number): string[] {
+  const found = new Map<string, string>();
+  const edges = new Set<number>();
+  const note = (query: string) => {
+    const key = keyOf(query);
+    if (!found.has(key)) found.set(key, query);
+  };
+  const sides: Width[] = [];
+  for (const { name, depth } of rules) {
+    if (depth || !/^@media(?=\s|\()/i.test(name)) continue;
+    const when = whenOf(name);
+    const [only] = when;
+    if (when.length !== 1 || only.is !== "width") continue;
+    note(name);
+    sides.push(only);
+    edges.add(only.width);
+  }
+  if (!sides.length) {
+    const width = Math.round(frame / 10) * 10;
+    sides.push({ is: "width", than: "<=", width });
+    edges.add(width);
+  }
+  for (const side of sides)
+    for (const than of [side.than, otherSide[side.than]])
+      note(`@media ${said[than](`${side.width}px`)}`);
+  const near = [...edges]
+    .sort((a, b) => Math.abs(a - frame) - Math.abs(b - frame))
+    .slice(0, MOST_WIDTHS);
+  return [...found.values()]
+    .map((query) => ({ query, side: whenOf(query)[0] as Width }))
+    .filter(({ side }) => near.includes(side.width))
+    .sort(
+      (a, b) =>
+        a.side.width - b.side.width ||
+        (a.side.than < b.side.than ? -1 : a.side.than > b.side.than ? 1 : 0),
+    )
+    .map(({ query }) => query);
+}
+
+/** The styles that a declaration is about, such as the four sides for `padding`. */
+const partsIn = (name: string) =>
+  name === "padding-inline"
+    ? partsOf("paddingX")
+    : name === "padding-block"
+      ? partsOf("paddingY")
+      : name === "border"
+        ? [...partsOf(name), "borderRight", "borderBottom", "borderLeft"]
+        : partsOf(camel(name));
+/**
+ * The rule of the same style sheet that decides about a declaration in place of its own on a page
+ * of some width. Only those for one of these classes, which count as much as each other.
+ */
+export function winnerOver<T extends WireLayer>(
+  rules: readonly T[],
+  classes: readonly string[],
+  own: T,
+  name: string,
+  width: number,
+): T | undefined {
+  const parts = partsIn(name);
+  const isImportant = (rule: T) =>
+    rule.fields.some(
+      (f) =>
+        String(f.value).includes("!") &&
+        parts.every((p) => partsIn(f.name).includes(p)),
+    );
+  const others = rules.filter((rule, i) => {
+    if (rule === own || !rule.name.startsWith(".") || rule.depth > 1)
+      return false;
+    if (!classes.includes(rule.name.slice(1))) return false;
+    const query = queryOf(rules, rule);
+    const counts =
+      !rule.depth || (query && appliesAt(whenOf(query), width) === true);
+    const says = rule.fields.some((f) =>
+      parts.every((p) => partsIn(f.name).includes(p)),
+    );
+    if (!counts || !says) return false;
+    return isImportant(rule) || (i > rules.indexOf(own) && !isImportant(own));
+  });
+  return others.filter(isImportant).at(-1) ?? others.at(-1);
+}
+
 const camel = (name: string) =>
   name.replace(/-([a-z])/g, (_, c: string) => c.toUpperCase());
 /** Which of some declarations is about these styles, such as `padding` about `paddingTop`. */
