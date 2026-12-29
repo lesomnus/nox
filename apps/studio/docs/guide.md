@@ -113,7 +113,11 @@ A container decides where the elements in it are, so Studio changes what the con
 
 - **Everything in a Stack, a Grid or a flex or grid element** — Its **Align** or **Justify** changes, which is what the control **Alignment** in Properties does.
 - **Some of it** — Those elements get an **Align self** or, in a grid, a **Justify self**. Along the direction of a Stack there is no such thing. Studio then says so.
-- **In anything else**, such as a Box, nothing is aligned. Press `Shift+A` to put a Stack around it first.
+- **An HTML element that puts what is in it one below another**, which most do — One element with a width gets margins of `auto`, and one with text gets a **Text align**. If all of them are selected, the container becomes a flex column with the alignment, in one step. The status bar says what was written. Where that does not work, it says what does.
+- **In a Box** and other components without a direction, nothing is aligned. Press `Shift+A` to put a Stack around it first.
+- **The outermost element** has only the page around it. An HTML element with a width or a max width gets margins of `auto`. Around a component, put something with `Shift+A` first.
+
+A container in the middle is only as wide as what is in it. If that makes it narrower than before, the status bar says so, and **Fill** gives it the full width again.
 
 Distributing puts the free space between the elements, so it needs all of them, and a container that is larger than they are.
 
@@ -121,8 +125,11 @@ Distributing puts the free space between the elements, so it needs all of them, 
 
 `Ctrl+Alt+C` copies the properties of an element, and `Ctrl+Alt+V` gives them to everything that is selected, in one step. Both are in the menu of a right click, too. It works from one screen to another.
 
-- **Copied** are the layout, the size, the spacing, the typography and the appearance that the element has of its own, with the `style` and the classes of HTML. Its text, what is in it, its name, its handlers and its place in a Grid or a Layer stay behind.
+- **Copied** are the layout, the spacing, the typography and the appearance that the element has of its own, with the `style` and the classes of HTML. Its text, what is in it, its name, its handlers and its place in a Grid or a Layer stay behind.
 - **Pasted** is what the other element has a property for. What it has besides stays as it is. The status bar tells what was left out, such as “Pasted 5 properties; Button has no gap.”
+- **The width and the height**, with their limits, stay as they are. **Paste properties with size** in the menu takes them along, from one element to another of the same component.
+- **What would do nothing** is left out, such as a gap in an element that is not a flex or grid one.
+- **Between components and HTML**, the names and values change: `radius` becomes `borderRadius`, `direction` becomes `flexDirection`, and a token such as `md` becomes its pixels where there are no tokens. The status bar tells that, too.
 - A property that code decides is neither copied nor replaced.
 
 ### How it looks
