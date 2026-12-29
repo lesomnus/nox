@@ -2217,9 +2217,9 @@ export default function Screen() {
         let source = ".a { gap: 1px; }\n@media (min-width: 768px) {\n  .a { gap: 2px; }\n  .a:hover { gap: 3px; }\n}\n@layer x {\n  .a { gap: 4px; }\n}\n";
         let layers = read(source, "a.module.css", None);
         let of = |name: &str| -> Vec<_> { layers.iter().map(|l| l[name].clone()).collect() };
-        let query = json!("@media (min-width: 768px)");
-        let none = Value::Null;
-        assert_eq!(of("condition"), [&none, &none, &query, &none, &none, &none]);
+        let query = "@media (min-width: 768px)";
+        let conditions = json!([null, null, query, null, null, null]);
+        assert_eq!(json!(of("condition")), conditions);
         assert_eq!(layers[2]["properties"], json!({ "gap": "2px" }));
         assert_eq!(layers[3]["locked"], "Not a single class");
         assert_eq!(layers[5]["locked"], "Inside @layer x");
