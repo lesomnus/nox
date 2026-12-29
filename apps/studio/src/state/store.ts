@@ -713,16 +713,37 @@ listeners.add(followConnection);
 /** Whether Studio only just lost the connection, which is mostly back at once. */
 export const comesBack = () =>
   !state.edit.connected && Date.now() - (lost ?? Date.now()) < BLIP_MS;
-/** Ends when Studio is connected again, or when that takes too long. */
-const back = () =>
-  new Promise<void>((resolve) => {
-    const end = () => {
+/** What was done before anybody could know of a lost connection waits for so long. */
+const BACK_MS = 10_000;
+/**
+ * Ends when Studio is connected again, or when that takes too long. The status bar names the action
+ * meanwhile. Returns whether it is still wanted.
+ */
+const back = (said: string, ids: readonly string[]) =>
+  new Promise<boolean>((resolve) => {
+    const end = (wanted: boolean) => {
       stop();
       clearTimeout(late);
-      resolve();
+      clearTimeout(tell);
+      setState({ waits: state.waits.filter((w) => w !== own) });
+      resolve(wanted);
     };
-    const stop = subscribe(() => state.edit.connected && end());
-    const late = setTimeout(end, (lost ?? Date.now()) + BLIP_MS - Date.now());
+    let own: Wait = {
+      ...{ said, ids, choice: false, told: false },
+      at: state.model.revision,
+      wanted: () => true,
+      leave: () => end(false),
+      cancel: () => end(false),
+    };
+    setState({ waits: [...state.waits, own] });
+    const stop = subscribe(() => state.edit.connected && end(true));
+    const late = setTimeout(end, BACK_MS, true);
+    const tell = setTimeout(() => {
+      const told = { ...own, told: true };
+      const waits = state.waits.map((w) => (w === own ? told : w));
+      own = told;
+      setState({ waits });
+    }, BLIP_MS);
   });
 /** Whether another window has the file for a moment. Nobody knows that without the server. */
 const comesFree = () =>
@@ -738,19 +759,25 @@ function onceFree(
   act: (ids: string[]) => unknown,
 ): Promise<boolean> | undefined {
   if (leaving || !(comesFree() || comesBack())) return;
+  const removes = said.startsWith(REMOVE);
   const { revision: at } = state.model;
   const screen = session;
   const go = async () => {
     const now = ids.flatMap((id) => nameIn(id, at, state.model.revision) || []);
     if (ids.length && !now.length) {
-      // Whoever wanted to remove it has nothing left to do.
-      if (!said.startsWith(REMOVE)) session.refuseAction(said, GONE);
+      // Whoever wanted to remove it has nothing left to do, but did not do it either.
+      if (removes)
+        notify("The layer was gone already, so nothing was removed.");
+      else session.refuseAction(said, GONE);
       return false;
     }
     return (await act(now)) !== false;
   };
   // `act` looks again, and says why nothing happens if the connection is still lost.
-  if (comesBack()) return back().then(() => session === screen && go());
+  if (comesBack())
+    return back(said, ids).then(
+      (wanted) => wanted && session === screen && go(),
+    );
   return whenFree(go, undefined, { said, ids });
 }
 const REMOVE = "Remove";
