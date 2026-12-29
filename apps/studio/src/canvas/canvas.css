@@ -188,7 +188,7 @@
   position: absolute;
   z-index: var(--z-notice);
   /* Next to the rulers. */
-  inset: 32px 16px auto 32px;
+  inset: 32px 16px 0 32px;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -226,31 +226,106 @@
 .away-notice a {
   color: var(--studio-accent-text);
 }
-.network-notice small {
+.first-notices small {
   margin-left: 6px;
   color: var(--ui-muted);
   font-size: 11px;
   font-weight: 400;
 }
-.network-notice > div {
-  display: grid;
-  gap: 6px;
+.first-notices {
+  display: flex;
+  flex-direction: column;
+  max-width: min(560px, 100%);
+  /* What opens ends above the middle of the canvas. */
+  max-height: calc(50% - 32px);
+  overflow: hidden;
+  border: 1px solid var(--studio-line-strong);
+  border-radius: 8px;
+  background: var(--studio-panel);
+  font-size: 12px;
+  line-height: 17px;
 }
-.network-notice ul {
-  display: grid;
-  gap: 4px;
-  max-height: 200px;
+.first-notices > button {
+  display: flex;
+  flex: none;
+  gap: 8px;
+  align-items: center;
+  min-width: 0;
+  padding: 6px 12px;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.first-notices > button:hover {
+  background: var(--ui-hover);
+}
+.first-notices > button .glyph {
+  flex: none;
+}
+.first-notices > button > span {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.first-notices > button b {
+  margin-left: 8px;
+  color: var(--ui-muted);
+  font-weight: 500;
+}
+.first-notices > button small {
+  color: var(--studio-accent-text);
+}
+.first-notices > ul {
+  min-height: 0;
   margin: 0;
   padding: 0;
   overflow: auto;
   list-style: none;
 }
-.network-notice label {
+.first-notices > ul > li {
+  display: flex;
+  gap: 10px;
+  padding: 10px 14px;
+  border-top: 1px solid var(--studio-line);
+}
+.first-notices > ul > li > .glyph {
+  flex: none;
+}
+.first-notices li > div {
+  display: grid;
+  flex: 1;
+  gap: 6px;
+  min-width: 0;
+}
+.first-notices p {
+  margin: 0;
+  color: var(--ui-muted);
+}
+.first-notices code {
+  overflow-wrap: anywhere;
+  font-family: var(--ui-font-mono);
+  font-size: 11px;
+}
+.first-notices a {
+  color: var(--studio-accent-text);
+}
+.first-notices li ul {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  overflow: auto;
+  list-style: none;
+}
+.first-notices label {
   display: flex;
   gap: 8px;
   align-items: center;
 }
-.network-notice pre {
+.first-notices pre {
   max-height: 160px;
   margin: 0;
   padding: 8px 10px;
@@ -258,7 +333,7 @@
   border-radius: 6px;
   background: var(--ui-hover);
 }
-.network-notice .network-assistant {
+.first-notices .network-assistant {
   display: flex;
   gap: 6px;
   color: var(--ui-shade-237);

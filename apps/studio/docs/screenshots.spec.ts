@@ -217,13 +217,16 @@ test("network", async ({ studio, page }) => {
     .screen()
     .locator("body")
     .evaluate(() => {
-      for (const url of [
-        "http://localhost:4000/campaigns",
-        "https://fonts.googleapis.com/css2?family=Inter",
-      ])
-        fetch(url).catch(() => {});
+      fetch("http://localhost:4000/campaigns").catch(() => {});
+      const link = document.createElement("link");
+      link.rel = "stylesheet";
+      link.href = "https://fonts.googleapis.com/css2?family=Inter";
+      document.head.append(link);
     });
-  const notice = page.getByRole("status", { name: "Network of the screen" });
+  const bar = page.getByRole("region", { name: "Notices" });
+  await expect(bar).toContainText("3 other places");
+  await bar.getByRole("button", { name: /Show$/ }).click();
+  const notice = bar.getByRole("group", { name: "Network of the screen" });
   await expect(notice.getByRole("checkbox")).toHaveCount(3);
   await notice.getByRole("checkbox").first().check();
   await shoot(page, "network");

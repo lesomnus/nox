@@ -3,6 +3,7 @@ import { copyCommands, moveCommands, textPlaces } from "../state/arrange";
 import { shift } from "../state/shift";
 import { appInfo, usesNox } from "../state/app";
 import { isLockedLayer, whyHeld } from "../state/aside";
+import { isUnsure, onceKnown } from "../state/known";
 import { guidesNow, guidesShown } from "../state/guides";
 import { isUtility } from "../state/html";
 import { stepsOf, utilityFor } from "../state/tailwind";
@@ -11,6 +12,7 @@ import {
   fitsRoot,
   homeless,
   isLine,
+  takesWord,
   refusal,
   refusalOfNew,
   ROOT,
@@ -544,18 +546,27 @@ type Target = {
 function containersNow(
   layers: readonly Layer[],
   takes: (layer: Layer) => boolean,
+  /** The line of text that something is dragged out of. */
+  from?: Layer,
 ): Target[] {
   return (dom.link?.mirror?.nodes ?? []).flatMap((node) => {
     const layer = node.id && layers.find((l) => l.id === node.id);
-    if (!layer || !layer.container) return [];
+    if (!layer || !(layer.container || isLine(layer))) return [];
     // A paragraph is no obstacle for what cannot go into it.
     if (isLine(layer) && !takes(layer)) return [];
     const holder = holderIn(node);
     const parent = parentOf(layers, layer.id);
+    // A word stays a word: from one line it goes into another one, and not between them.
+    const joins =
+      from &&
+      from !== layer &&
+      isLine(layer) &&
+      !pathTo(layers, layer.id).some((l) => l !== layer && isLine(l));
     return [
       {
         takes: takes(layer),
         beside:
+          !joins &&
           isLoose(layer) &&
           !!parent &&
           takes(parent) &&
@@ -767,7 +778,11 @@ function move(press: Press, layer: Layer) {
     targets ??= containersNow(
       layers,
       (layer) =>
-        !inside(layer.id) && dragged.every((l) => fits(layers, layer, l)),
+        !inside(layer.id) &&
+        dragged.every(
+          (l) => fits(layers, layer, l) || takesWord(layers, layer, l),
+        ),
+      around && isLine(around) ? around : undefined,
     ).filter((t) => !inside(t.layer.id));
     const aimed = aim.at(targets, point, now);
     // On a line of text the pointer is easily a bit above or below it.
@@ -1176,8 +1191,8 @@ export function locateInsert(
   return refusedBy;
 }
 /** The selection, or its closest ancestor, that accepts a component, or anything at all. */
-export function insertTarget(name?: string) {
-  const { model, selected } = getState();
+export function insertTarget(name?: string, selected = getState().selected) {
+  const { model } = getState();
   const { layers } = model;
   let layer = layers.find((l) => l.id === selected) ?? layers[0];
   const takes = (layer: Layer) =>
@@ -1208,12 +1223,19 @@ function takesAnyOnce(layers: readonly Layer[], layer: Layer) {
   if (!known.has(layer)) known.set(layer, takesAny(layers, layer));
   return known.get(layer)!;
 }
-/** Insert next to the selection. */
+/** Insert next to the selection, or into it. */
 export function insertAtSelection(name: string) {
+  const { model, selected } = getState();
+  const layer = layerById(getState(), selected) ?? model.layers[0];
+  return isUnsure(layer)
+    ? onceKnown(layer, (id) => insertAt(name, id))
+    : insertAt(name, selected);
+}
+function insertAt(name: string, selected: string) {
   if (fitsRoot(getState().model.layers, name)) return insertShown(ROOT, name);
-  const target = insertTarget(name);
+  const target = insertTarget(name, selected);
   if (!target) {
-    const { layers, selected } = { ...getState(), ...getState().model };
+    const { layers } = getState().model;
     const layer = layers.find((l) => l.id === selected) ?? layers[0];
     notify(
       homeless(layers, name) ??
@@ -1224,7 +1246,7 @@ export function insertAtSelection(name: string) {
   }
   // Next to the selection when it is a direct child, at the end otherwise.
   const { layers } = getState().model;
-  let child = layers.find((l) => l.id === getState().selected);
+  let child = layers.find((l) => l.id === selected);
   while (child && parentOf(layers, child.id) !== target)
     child = parentOf(layers, child.id);
   return insertShown(

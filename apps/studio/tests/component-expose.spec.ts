@@ -1,5 +1,5 @@
 import type { Page } from "@playwright/test";
-import { readFileSync } from "node:fs";
+import { readFileSync, writeFileSync } from "node:fs";
 import { expect, test, type Studio } from "./studio";
 
 const source = `import { Stack, Text } from "@lesomnus/nox";
@@ -258,15 +258,7 @@ test.describe("with the types of the app", () => {
     await studio.choose("variant", "outline");
     let now = source.replace("<Offer />", '<Offer variant="outline" />');
     await studio.saved(now);
-    // Studio reads the types of the app again after each change, and knows of the content last.
-    await expect(
-      page.getByRole("button", { name: "Insert into Offer", exact: true }),
-    ).toBeVisible({ timeout: 60_000 });
-    await page.locator(".viewport").focus();
-    await page.keyboard.press("/");
-    const find = page.getByRole("combobox", { name: "Find a component" });
-    await find.fill("text");
-    await find.press("Enter");
+    await insertText(page);
     now = now.replace(
       '<Offer variant="outline" />',
       `<Offer variant="outline">
@@ -275,6 +267,111 @@ test.describe("with the types of the app", () => {
     );
     await studio.saved(now);
     await expect(studio.screen().getByRole("button")).toHaveText("Text");
+  });
+});
+
+/** Puts a text into the selection, or next to it if nothing goes in. */
+async function insertText(page: Page) {
+  await page.locator(".viewport").focus();
+  await page.keyboard.press("/");
+  const find = page.getByRole("combobox", { name: "Find a component" });
+  await find.fill("text");
+  await find.press("Enter");
+}
+/** The types of the app are never read here, so only the source can tell. */
+test("content goes into a component as soon as it takes some", async ({
+  studio,
+  page,
+}) => {
+  const other = studio.file.replace("profile.tsx", "offer.tsx");
+  await edit(studio, "Buy", "Offer");
+  await studio.click(studio.screen().getByText("Buy"));
+  await studio.button("Make a property…").click();
+  await dialog(page).getByRole("radio", { name: "What is inside" }).check();
+  await submit(page);
+  await expect(dialog(page)).toHaveCount(0);
+  await expect
+    .poll(() => readFileSync(other, "utf8"))
+    .toContain("children?: React.ReactNode");
+  await leave(studio, page);
+  await expect(
+    page.locator('[role="treeitem"][aria-selected="true"]'),
+  ).toContainText("Offer");
+  await insertText(page);
+  const inside = source.replace(
+    "<Offer />",
+    `<Offer>
+        <Text>Text</Text>
+      </Offer>`,
+  );
+  await studio.saved(inside);
+  await expect(studio.screen().getByRole("button")).toHaveText("Text");
+});
+
+test("the open screen follows a component that changes in another program", async ({
+  studio,
+  page,
+}) => {
+  const other = studio.file.replace("profile.tsx", "offer.tsx");
+  // From here on the edit server watches that file.
+  await edit(studio, "Buy", "Offer");
+  await leave(studio, page);
+  const props = `{ tone = "calm", children }: { tone?: "calm" | "loud"; children?: React.ReactNode }`;
+  writeFileSync(other, offer.replace("Offer()", `Offer(${props})`));
+  const tone = page.getByRole("combobox", { name: "Tone", exact: true });
+  await expect(tone).toHaveText("calm");
+  await expect(
+    page.getByRole("button", { name: "Insert into Offer", exact: true }),
+  ).toBeVisible();
+  // It takes less again.
+  writeFileSync(other, offer);
+  await expect(tone).toHaveCount(0);
+  await expect(
+    page.getByRole("button", { name: "Insert into Offer", exact: true }),
+  ).toHaveCount(0);
+});
+
+test.describe("a component whose source does not tell what it takes", () => {
+  const typed = `import type { Props } from "./props";\n${offer.replace("Offer()", "Offer(props: Props)")}`;
+  test.use({
+    types: true,
+    files: {
+      "offer.tsx": typed,
+      "props.ts": "export type Props = { tone?: string };\n",
+    },
+  });
+  test("gets an insert once its types are read", async ({ studio, page }) => {
+    await studio.click(studio.screen().getByText("Buy"));
+    await expect(page.getByLabel("Tone", { exact: true })).toBeVisible({
+      timeout: 60_000,
+    });
+    // The answer takes long enough to be worth a word.
+    let answer = () => {};
+    const seen = new Promise<void>((resolve) => (answer = resolve));
+    await page.route("**/__nox/app/settled", async (route) => {
+      const response = await route.fetch();
+      await seen;
+      await route.fulfill({ response });
+    });
+    writeFileSync(
+      studio.file.replace("profile.tsx", "props.ts"),
+      "export type Props = { tone?: string; children?: React.ReactNode };\n",
+    );
+    await insertText(page);
+    await expect(page.locator(".studio-status")).toContainText(
+      "Reading what Offer takes…",
+    );
+    answer();
+    const inside = source.replace(
+      "<Offer />",
+      `<Offer>
+        <Text>Text</Text>
+      </Offer>`,
+    );
+    await studio.saved(inside);
+    await expect(page.locator(".studio-status")).not.toContainText(
+      "Reading what",
+    );
   });
 });
 

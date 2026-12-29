@@ -18,6 +18,7 @@ import {
   type ToFrame,
   type Trial,
 } from "../frame/protocol";
+import { boot } from "../client/boot";
 import { gestureActive } from "./gesture";
 import {
   heightDuring,
@@ -57,6 +58,13 @@ const PATIENCE_MS = 1000;
 const FOLLOW_MS = 500;
 const CAPTURE_MS = 15_000;
 type CapturedMessage = Extract<FromFrame, { type: "captured" }>;
+
+const briefly = (message: FromFrame) => {
+  const { type } = message;
+  const { file, revision } =
+    type === "snapshot" || type === "measured" ? message.snapshot : {};
+  return { type, file, revision, at: Math.round(performance.now()) };
+};
 
 /** Every element has a box, and so have the texts next to something else. */
 const boxCount = ({ nodes }: Page) =>
@@ -303,6 +311,7 @@ export class FrameLink {
     )
       return;
     const message = e.data?.nox;
+    if (message && boot) boot.heard = briefly(message);
     switch (message?.type) {
       case undefined:
         return;
@@ -403,6 +412,7 @@ export class FrameLink {
       height.shown !== this.height.shown;
     this.height = height;
     this.events.measured(this, version);
+    boot?.step("frame");
     if (changed) this.events.resized();
     done();
   }

@@ -215,6 +215,10 @@ pub struct Property {
     /// `parts` has one rule that is written without an array around it.
     #[serde(default, skip_serializing_if = "is_false")]
     pub single: bool,
+    /// The place of a text among the children the way `Layer::index` counts them, if it is not the
+    /// number in the name. That one counts the spaces between elements as well.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub place: Option<usize>,
     /// Only for a component that the catalog does not know.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub kind: Option<Kind>,

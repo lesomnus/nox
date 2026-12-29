@@ -601,6 +601,136 @@ async fn something_goes_into_a_component_that_takes_it_only_in_the_draft() {
     assert!(page.source.contains("<Divider />"), "{}", page.source);
 }
 
+const PLAIN: &str = "import { Stack, Text } from \"@lesomnus/nox\";\nexport function Card() {\n  return (\n    <Stack>\n      <Text>A</Text>\n    </Stack>\n  );\n}\n";
+const USE: &str =
+    "import { Card } from \"./card\";\nexport default function Page() {\n  return <Card />;\n}\n";
+
+/// The catalog with what the types said when the files had these versions.
+fn typed(card: &Value, read: &[(&str, &str)]) -> String {
+    let mut all: Value = serde_json::from_str(include_str!(
+        "../../../../../../../tooling/catalog/catalog.json"
+    ))
+    .unwrap();
+    let mut component = json!({
+        "id": "/card#Card", "name": "Card", "export": "Card", "modules": ["/card"],
+        "from": "/card", "container": false, "text": false, "fields": [],
+        "template": "<{tag} />",
+    });
+    for (name, value) in card.as_object().unwrap() {
+        component[name] = value.clone();
+    }
+    let read: std::collections::BTreeMap<_, _> = read
+        .iter()
+        .map(|(path, source)| (*path, nox_studio_server::workspace::revision(source)))
+        .collect();
+    all["project"] = json!({ "components": [component], "read": read });
+    all.to_string()
+}
+
+async fn typed_server(files: &[(&str, &str)], card: Value, read: &[(&str, &str)]) -> Server {
+    let dir = workspace(files);
+    let path = dir.path().join("catalog.json");
+    std::fs::write(&path, typed(&card, read)).unwrap();
+    Server::tsx_in(dir, |settings| settings.catalog = Some(path)).await
+}
+
+/// Whether something goes into the card on the page, and its properties.
+async fn card_on(client: &crate::support::Client, page: &str) -> (bool, Vec<String>) {
+    let opened = client.ok("document.open", json!({ "path": page })).await;
+    let layer = opened["document"]["model"]["layers"][0].clone();
+    let fields = layer["fields"].as_array().unwrap().iter();
+    let names = fields.map(|f| f["name"].as_str().unwrap().to_owned());
+    (layer["container"] == true, names.collect())
+}
+
+#[tokio::test]
+async fn a_saved_edit_tells_at_once_what_a_component_takes() {
+    let files = [("page.tsx", USE), ("card.tsx", PLAIN)];
+    // The types are those from before, and nobody reads them again.
+    let server = typed_server(&files, json!({}), &[("card.tsx", PLAIN)]).await;
+    let human = server.client("human").await;
+    let card = human.open("card.tsx").await;
+    assert_eq!(card_on(&human, "page.tsx").await, (false, vec![]));
+    let mut events = human.subscribe().await;
+    let look = json!({ "type": "expose", "id": "n1", "name": "weight", "as": "look" });
+    let expose = json!({ "type": "expose", "id": "n0", "name": "children", "as": "children" });
+    let task = begin(&human, &human, &[&card]).await;
+    human
+        .batch(&task, json!([edit(&card, look), edit(&card, expose)]))
+        .await;
+    human.commit(&task).await;
+    let told = events.wait("components.changed").await;
+    assert_eq!(told["document"], card.id);
+    let (takes, fields) = card_on(&human, "page.tsx").await;
+    assert!(takes);
+    assert_eq!(fields, ["look"]);
+
+    let page = human.open("page.tsx").await;
+    let insert = json!({ "type": "insert", "id": "x0", "name": "Divider", "index": 0 });
+    let task = begin(&human, &human, &[&page]).await;
+    let made = human.batch(&task, json!([edit(&page, insert)])).await;
+    assert!(made[0].source.contains("<Card>\n"), "{}", made[0].source);
+}
+
+#[tokio::test]
+async fn what_a_component_does_not_take_any_more_is_gone_at_once() {
+    let before = PLAIN.replace(
+        "Card()",
+        "Card({ children, tone }: { children?: React.ReactNode; tone?: \"a\" | \"b\"; size?: number })",
+    );
+    let known = json!({ "container": true, "text": true, "fields": [
+        { "name": "tone", "kind": "choice", "options": ["a", "b"] },
+        { "name": "size", "kind": "number" },
+    ] });
+    let read = [("card.tsx", before.as_str())];
+    let all = vec!["tone".to_owned(), "size".to_owned()];
+    let files = [("page.tsx", USE), ("card.tsx", before.as_str())];
+    let server = typed_server(&files, known.clone(), &read).await;
+    let human = server.client("human").await;
+    assert_eq!(card_on(&human, "page.tsx").await, (true, all.clone()));
+
+    let after = PLAIN.replace("Card()", "Card({ tone }: { tone?: \"a\" | \"b\" | \"c\" })");
+    crate::support::write(&server.path("card.tsx"), &after);
+    let (takes, fields) = card_on(&human, "page.tsx").await;
+    assert!(!takes);
+    assert_eq!(fields, ["tone"]);
+    let opened = human
+        .ok("document.open", json!({ "path": "page.tsx" }))
+        .await;
+    let options = &opened["document"]["model"]["layers"][0]["fields"][0]["options"];
+    assert_eq!(*options, json!(["a", "b", "c"]));
+
+    // The source does not tell what comes from another file, so what is known stays.
+    let elsewhere = PLAIN.replace("Card()", "Card(props: CardProps)");
+    crate::support::write(&server.path("card.tsx"), &elsewhere);
+    assert_eq!(card_on(&human, "page.tsx").await, (true, all));
+
+    // The configuration decides, whatever the source says.
+    let mut decided = known;
+    decided["decided"] = json!(true);
+    let server = typed_server(&files, decided, &read).await;
+    let human = server.client("human").await;
+    crate::support::write(&server.path("card.tsx"), &after);
+    assert!(card_on(&human, "page.tsx").await.0);
+}
+
+#[tokio::test]
+async fn a_component_that_another_file_passes_on_is_followed() {
+    let index = "export * from \"./card\";\n";
+    let page = USE.replace("./card", "./parts");
+    let card = PLAIN.replace("Card()", "Card({ children }: React.PropsWithChildren)");
+    let files = [
+        ("page.tsx", page.as_str()),
+        ("parts/index.ts", index),
+        ("parts/card.tsx", card.as_str()),
+    ];
+    let read = [("parts/index.ts", index), ("parts/card.tsx", PLAIN)];
+    let known = json!({ "id": "/parts#Card", "modules": ["/parts"], "from": "/parts" });
+    let server = typed_server(&files, known, &read).await;
+    let human = server.client("human").await;
+    assert!(card_on(&human, "page.tsx").await.0);
+}
+
 #[tokio::test]
 async fn a_css_module_is_edited_and_undone_like_a_screen() {
     const CSS: &str = ".card {\n  gap: 4px; /* ink */\n}\n\n.card:hover {\n  gap: 8px;\n}\n";

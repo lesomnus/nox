@@ -1,6 +1,8 @@
+import { createHash } from "node:crypto";
 import {
   mkdirSync,
   mkdtempSync,
+  readFileSync,
   rmSync,
   utimesSync,
   writeFileSync,
@@ -418,6 +420,7 @@ it("takes the configuration into account", async () => {
     container: false,
     text: false,
     parents: ["Stack"],
+    decided: true,
     hiddenProps: ["level"],
     presetLabels: ["Calm"],
   });
@@ -459,6 +462,15 @@ it("says what a screen takes, and keeps the answer until a file changes", async 
     fresh: false,
   });
   const next = scanner.scan(request, false).found;
+  // The edit server compares these with the files as they are.
+  const revision = (path: string) =>
+    createHash("sha256")
+      .update(readFileSync(join(root, path)))
+      .digest("hex");
+  const { read } = scanner.scan(request, false);
+  expect(read["src/ui/tag.tsx"]).toBe(revision("src/ui/tag.tsx"));
+  expect(read["src/ui/tag.tsx"]).not.toBe(scanned.read["src/ui/tag.tsx"]);
+  expect(read["src/ui/card.tsx"]).toBe(scanned.read["src/ui/card.tsx"]);
   expect(next.project.components[1].fields).toEqual([
     { name: "wide", kind: "boolean", required: true },
   ]);

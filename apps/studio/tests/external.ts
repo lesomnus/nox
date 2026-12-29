@@ -11,6 +11,7 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { createInterface } from "node:readline";
 import { stripVTControlCharacters } from "node:util";
+import { attachStall, watch } from "./stall";
 import { expect, slowEvents, Studio } from "./studio";
 
 // Studio as a dev tool of an app that is not in this repository. The app is a copy of one in
@@ -109,7 +110,7 @@ export class App {
       });
       void ended.then(() => failed(new Error(`Studio ended:\n${log}`)));
     });
-    return { url, stop };
+    return { url, stop, log: () => log.split("\n").slice(-50) };
   }
 }
 
@@ -145,13 +146,16 @@ export const test = base.extend<
     },
     { scope: "worker", timeout: 300_000 },
   ],
-  studio: async ({ app, example, page }, use) => {
+  studio: async ({ app, example, page }, use, info) => {
     app.git("checkout", "--quiet", ".");
-    const { url, stop } = await app.start(
+    const { url, stop, log } = await app.start(
       process.env.NOX_STUDIO_SERVER ?? built("nox-studio-server"),
     );
     const errors: string[] = [];
     page.on("pageerror", (e) => errors.push(e.message));
+    const explain = watch(page);
+    const tell = async () =>
+      attachStall(info, await explain({ "The servers": log() }));
     try {
       await slowEvents(page);
       // As in `studio.ts`. The screen follows Studio, and Nox is dark by itself.
@@ -162,10 +166,17 @@ export const test = base.extend<
       await page.goto(url);
       const file = join(app.root, example.screen);
       const studio = new Studio(page, url, file);
-      await expect(studio.layers().first()).toBeVisible({ timeout: 60_000 });
-      await studio.loaded();
+      const started = async () => {
+        await expect(studio.layers().first()).toBeVisible({ timeout: 60_000 });
+        await studio.loaded();
+      };
+      await started().catch(async (e) => {
+        await tell();
+        throw e;
+      });
       page.setDefaultTimeout(10_000);
       await use(studio);
+      if (info.errors.length) await tell();
       expect(errors).toEqual([]);
     } finally {
       await stop();

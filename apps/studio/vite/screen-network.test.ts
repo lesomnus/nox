@@ -1,4 +1,10 @@
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import {
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  utimesSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
@@ -96,6 +102,41 @@ test("puts the file back if the change did not work", async () => {
   expect(network.now.mode).toBe("same-origin");
 });
 
+test("tells where the mistake is, and goes on with what worked", async () => {
+  const good = `export default {\n  frameNetwork: "listed",\n  frameHosts: ["a.dev"],\n};\n`;
+  const network = await of(good);
+  const tell = vi.fn();
+  const error = vi.fn();
+  network.follow({ info: () => {}, error }, tell);
+  const saved = async (source: string, times: number) => {
+    writeFileSync(path(), source);
+    // Whatever is saved before the file is watched changes nothing, so it is saved again.
+    await vi.waitFor(
+      () => {
+        utimesSync(path(), new Date(), new Date());
+        expect(tell).toHaveBeenCalledTimes(times);
+      },
+      { timeout: 8000, interval: 300 },
+    );
+    return network.about().configProblem;
+  };
+  try {
+    expect(await saved(good.replace(`"listed",`, `"listed"`), 1)).toEqual({
+      file: "nox-studio.config.ts",
+      line: 3,
+      message: "',' expected.",
+    });
+    expect(error.mock.lastCall![0]).toContain("last settings that worked");
+    expect(network.now).toEqual({ mode: "listed", hosts: ["a.dev"] });
+    const wrong = await saved(good.replace("listed", "all"), 2);
+    expect(wrong).not.toHaveProperty("line");
+    expect(wrong!.message).toContain("all");
+    expect(await saved(good + "\n", 3)).toBeUndefined();
+  } finally {
+    await network.close();
+  }
+}, 20_000);
+
 test("creates a missing file only when the person agrees", async () => {
   const network = await of();
   const answer = await network.change({ allow: ["a.dev"] });
@@ -132,7 +173,9 @@ test("follows a file that a person writes, and a broken one opens nothing", asyn
     writeFileSync(path(), `export default { frameNetwork: "everything" };`);
     await vi.waitFor(() => expect(log.error).toHaveBeenCalled(), 10_000);
     expect(network.now.mode).toBe("same-origin");
-    expect(tell).toHaveBeenCalledTimes(1);
+    // The pages say what is wrong.
+    await vi.waitFor(() => expect(tell).toHaveBeenCalledTimes(2), 10_000);
+    expect(network.about().configProblem).toBeDefined();
   } finally {
     await network.close();
   }

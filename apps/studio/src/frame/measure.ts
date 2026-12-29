@@ -130,7 +130,7 @@ type Known = {
   id?: string;
   look: Look;
   texts?: string[];
-  /** The texts are only a part of what the element shows. */
+  /** The places of the texts are measured as well. */
   spots?: boolean;
   empty: boolean;
   instance?: true;
@@ -167,7 +167,7 @@ function readElement(node: Element): Known {
     ...(id && { id }),
     look: shared(look),
     ...(texts.length && { texts }),
-    ...(texts.length && node.childNodes.length > 1 && { spots: true }),
+    ...(texts.length && { spots: true }),
     empty: !node.firstChild,
   };
 }

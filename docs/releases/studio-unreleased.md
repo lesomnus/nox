@@ -20,9 +20,18 @@ What comes after the last tag. Move it into the notes of the next version.
 - The key `0` removes the opacity instead of writing `opacity: 1`, unless a class makes the element transparent.
 - A breakpoint of a Stack or a Grid says whose width it is about, "Below 750px of this Stack's own width (now 640px)", and warns if it always applies because the element never gets as wide.
 - **+** in a breakpoint has **Padding…**, which says why a breakpoint cannot change it, and leads to a rule for a width in the style sheet or to the assistant.
+- What there is to know when a project opens is in one line above the canvas, with **Show** to open it. Before, the notices about the network and the setup file covered the upper half of the screen.
+- The notice about the network says what the screen wants from each place, such as a picture, a font or data, and what is missing if it stays blocked. It counts every place that it lists.
 
 ## Fixed
 
+- What you insert goes into a component of another file right after that component got its content as a property. Studio reads from the source what a component takes, also after a change in the Code panel or in another program, and no longer waits for the types of the app. The inspector has the new properties at once as well, and loses those that are gone.
+- If only the types of the app can tell what a component takes and they are being read again, an insert waits for them for up to five seconds, and the status bar says so. It went next to the component before.
+- The arrow keys move the last of several elements past the end of a sentence. It said "This position does not exist." if only a space was between two of them.
+- A link that is dragged from one paragraph into another lands among the words under the pointer, also if the paragraph has nothing but words. It landed between the paragraphs.
+- Every new import of a package goes to the other packages, above the files of the app, and in the order of their names if the file has that. Only `react` did.
+- The preview keeps what somebody did in it when another program empties the file for a moment to write it. Studio showed the empty file in between.
+- Section columns can be cut and pasted into another screen.
 - An element that was locked or hidden while designing is so again after it is deleted and the deletion is undone.
 - Messages call an element what Layers calls it, instead of the path of its file.
 - An arrow key on the only element of a container says that it is alone there.
@@ -36,3 +45,5 @@ What comes after the last tag. Move it into the notes of the next version.
 - **A class that a draft removed.** If a draft takes a class out of a CSS Module and its code still uses it, the errors of the draft name both.
 - **Direction** of a Stack says which breakpoint wins over it, as **Gap** and **Align** do.
 - **Grid template columns** shows in grey how many columns a class gives, where it said None.
+- A mistake in `nox-studio.config.ts` that you save while Studio runs is told in the page, with the line, and in **Issues**. Before, only the terminal had it. Studio goes on with the last settings that worked.
+- If the file of a window is gone, Studio opens the `screen` of the configuration, or else one that could be drawn. It could open one that does not run.

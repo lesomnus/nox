@@ -401,6 +401,12 @@ fn check(
             continue;
         }
         let field = own.fields.iter().find(|f| f.name == *name);
+        if let Some((_, Initializer::Expression(at, _))) = value
+            && name == "style"
+            && catalog.begins_with_style(at.of(source))
+        {
+            continue;
+        }
         if let Some((_, Initializer::Expression(_, literal))) = value
             && idle
             && (name == "style" || (field.is_none() && own.has_binding(name)))

@@ -84,6 +84,7 @@ export async function connectStudio({
   const not: string[] = [];
   let first = await firstScreen(not, recent);
   let { problem } = first;
+  boot?.step("screen");
   if (first.current) follow(first as Opened);
   const known = sessionStorage.getItem(KEY);
   if (known && !(await claim(known.split(" ")[0])))
@@ -101,6 +102,7 @@ export async function connectStudio({
     },
   });
   await client.connect();
+  boot?.step("socket");
   for (;;) {
     let path = first.current;
     if (path === undefined) {
@@ -112,7 +114,9 @@ export async function connectStudio({
       problem = undefined;
     }
     try {
-      return { client, edit: await EditSession.open(client, path), problem };
+      const edit = await EditSession.open(client, path);
+      boot?.step("document");
+      return { client, edit, problem };
     } catch (e) {
       const { code = "failed", message } = e as StudioError;
       if (isAway(code)) throw e;

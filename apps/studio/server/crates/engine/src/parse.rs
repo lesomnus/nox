@@ -112,6 +112,8 @@ pub struct Parsed {
     pub elements: Vec<Element>,
     /// The members of the object types that the file declares, by name.
     pub types: HashMap<String, Option<Fields>>,
+    /// The names of all members of those types that are complete where they are declared.
+    pub complete: HashMap<String, Every>,
     /// Every `test ? yes : no`.
     pub conditionals: Vec<Conditional>,
 }
@@ -223,6 +225,14 @@ pub struct Passed {
     pub open: usize,
     /// Where the argument starts.
     pub start: usize,
+}
+
+/// The names of all props of a component, also of those that no editor can offer.
+#[derive(Debug, Clone, Default)]
+pub struct Every {
+    pub names: Vec<String>,
+    /// The type of the file that has the others.
+    pub rest: Option<String>,
 }
 
 /// The type of the props of a component.
@@ -452,6 +462,7 @@ pub fn parse(source: &str) -> Parsed {
                     _ => None,
                 })
                 .collect(),
+            complete: result.program.body.iter().filter_map(complete).collect(),
             types: result
                 .program
                 .body
@@ -763,6 +774,90 @@ fn object_type(statement: &Statement) -> Option<(String, Option<Fields>)> {
         },
         _ => None,
     }
+}
+
+/// The names of all members of the types that the file declares, if they are all there.
+fn complete(statement: &Statement) -> Option<(String, Every)> {
+    let alias = |it: &TSTypeAliasDeclaration| {
+        let every = every(&it.type_annotation).filter(|_| it.type_parameters.is_none())?;
+        Some((it.id.name.to_string(), every))
+    };
+    let interface = |it: &TSInterfaceDeclaration| {
+        let names = names_of(&it.body.body).filter(|_| it.extends.is_empty())?;
+        Some((it.id.name.to_string(), Every { names, rest: None }))
+    };
+    match statement {
+        Statement::TSTypeAliasDeclaration(it) => alias(it),
+        Statement::TSInterfaceDeclaration(it) => interface(it),
+        Statement::ExportDeclaration(it) => match &it.declaration {
+            ast::Declaration::TSTypeAliasDeclaration(it) => alias(it),
+            ast::Declaration::TSInterfaceDeclaration(it) => interface(it),
+            _ => None,
+        },
+        _ => None,
+    }
+}
+
+fn names_of(members: &[TSSignature]) -> Option<Vec<String>> {
+    let name = |member: &TSSignature| match member {
+        TSSignature::TSPropertySignature(it) => key(&it.key),
+        TSSignature::TSMethodSignature(it) => key(&it.key),
+        _ => None,
+    };
+    members.iter().map(name).collect()
+}
+
+fn every(it: &TSType) -> Option<Every> {
+    match it {
+        TSType::TSTypeLiteral(it) => Some(Every {
+            names: names_of(&it.members)?,
+            rest: None,
+        }),
+        TSType::TSTypeReference(it) => {
+            let given = it.type_arguments.as_ref().and_then(|it| it.params.first());
+            let name = match &it.type_name {
+                TSTypeName::IdentifierReference(it) => it.name.as_str(),
+                TSTypeName::QualifiedName(it) if it.right.name == "PropsWithChildren" => {
+                    it.right.name.as_str()
+                }
+                _ => return None,
+            };
+            if name == "PropsWithChildren" {
+                let mut all = given.map_or(Some(Every::default()), every)?;
+                all.names.push(CHILDREN.into());
+                return Some(all);
+            }
+            given.is_none().then(|| Every {
+                names: Vec::new(),
+                rest: Some(name.into()),
+            })
+        }
+        _ => None,
+    }
+}
+
+fn every_parameter(it: &FormalParameters) -> Option<Every> {
+    match it.items.first() {
+        Some(first) => every(&first.type_annotation.as_ref()?.type_annotation),
+        None => it.rest.is_none().then(Every::default),
+    }
+}
+
+/// Only of a function that nothing wraps, except what leaves its props as they are.
+fn every_in_variable(it: &VariableDeclarator) -> Option<Every> {
+    let mut value = it.init.as_ref().filter(|_| it.type_annotation.is_none())?;
+    while let Expression::CallExpression(call) = value {
+        let name = match &call.callee {
+            Expression::Identifier(it) => it.name.as_str(),
+            Expression::StaticMemberExpression(it) => it.property.name.as_str(),
+            _ => return None,
+        };
+        if name != "memo" {
+            return None;
+        }
+        value = call.arguments.first()?.as_expression()?;
+    }
+    every_parameter(variable_function(it)?.0)
 }
 
 /// Names that are no properties a designer sets.
@@ -1423,7 +1518,8 @@ impl Reader<'_> {
         &mut self,
         name: &BindingIdentifier,
         span: Span,
-        props: (Option<Props>, Defaults),
+        (props, every): (Option<Props>, Option<Every>),
+        defaults: Defaults,
         is_code: bool,
     ) {
         if let Some(scope) = self.scopes.last() {
@@ -1432,8 +1528,9 @@ impl Reader<'_> {
                 at: name.span.start as usize,
                 range: span.into(),
                 scope: *scope,
-                props: props.0,
-                defaults: props.1,
+                props,
+                every,
+                defaults,
                 is_component: is_code && name.name.starts_with(|c: char| c.is_ascii_uppercase()),
                 is_top: self.scopes.len() == 1,
             });
@@ -1595,7 +1692,8 @@ impl<'a> Visit<'a> for Reader<'_> {
                 it.body.as_deref().map(Body::Block),
                 &self.constants,
             );
-            self.declare(id, it.span, (parameter(&it.params), given), true);
+            let props = (parameter(&it.params), every_parameter(&it.params));
+            self.declare(id, it.span, props, given, true);
         }
         self.parsed.regions.push(it.span.into());
         walk::walk_function(self, it, flags);
@@ -1664,7 +1762,7 @@ impl<'a> Visit<'a> for Reader<'_> {
         if it.r#type == ClassType::ClassDeclaration
             && let Some(id) = &it.id
         {
-            self.declare(id, it.span, (None, Vec::new()), true);
+            self.declare(id, it.span, (None, None), Vec::new(), true);
         }
         if let Some(heritage) = &it.heritage {
             self.ignore(&heritage.expression);
@@ -1680,7 +1778,8 @@ impl<'a> Visit<'a> for Reader<'_> {
             let given = variable_function(it)
                 .map(|(params, body)| defaults(params, body, &self.constants))
                 .unwrap_or_default();
-            self.declare(id, it.span, (variable_props(it), given), is_code);
+            let props = (variable_props(it), every_in_variable(it));
+            self.declare(id, it.span, props, given, is_code);
         }
         walk::walk_variable_declarator(self, it);
     }

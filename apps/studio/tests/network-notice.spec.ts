@@ -62,11 +62,15 @@ test.use({
 const configOf = (studio: Studio) =>
   join(dirname(studio.file), "nox-studio.config.ts");
 const partsOf = (page: Page) => {
-  const notice = page.getByRole("status", { name: "Network of the screen" });
+  const bar = page.getByRole("region", { name: "Notices" });
+  const notice = bar.getByRole("group", { name: "Network of the screen" });
   const button = (name: string | RegExp) =>
     notice.getByRole("button", { name });
   return {
+    bar,
     notice,
+    /** The bar is one line until somebody opens it. */
+    show: () => bar.getByRole("button", { name: /Show$/ }).click(),
     button,
     menu: page.getByRole("button", { name: /^Network of the screen:/ }),
   };
@@ -94,15 +98,21 @@ test.describe("with a configuration that is written out", () => {
     page,
     others: { hosts, asked },
   }) => {
-    const { notice, button, menu } = partsOf(page);
-    await expect(notice).toContainText(`The screen tried to reach ${hosts[0]}`);
+    const { bar, notice, show, button, menu } = partsOf(page);
+    const title = `This screen wants to load data from ${hosts[0]}`;
+    await expect(bar).toContainText(title);
+    await expect(notice).toHaveCount(0);
+    await show();
+    await expect(notice).toContainText(title);
+    await expect(notice).toContainText("It is on this computer.");
     await expect(notice).toContainText(
-      `this computer, port ${hosts[0].split(":")[1]}`,
+      "If it stays blocked, content may be missing.",
     );
+    await expect(notice).not.toContainText(/policy|host/i);
     await expect(notice).not.toContainText("assistant");
-    await expect(studio.screen().getByText("tried to reach")).toHaveCount(0);
+    await expect(studio.screen().getByText("wants to load")).toHaveCount(0);
     expect(asked).toEqual([]);
-    await button("Allow this host").click();
+    await button("Allow").click();
     await expect(bought(studio)).toHaveText("To buy: milk");
     await expect(notice).toHaveCount(0);
     expect(readFileSync(configOf(studio), "utf8")).toBe(
@@ -125,21 +135,24 @@ test.describe("with a configuration that is written out", () => {
     page,
     others: { hosts, asked },
   }) => {
-    const { notice, button } = partsOf(page);
+    const { bar, notice, show, button } = partsOf(page);
+    await show();
     await button("Keep blocked").click();
-    await expect(notice).toHaveCount(0);
+    await expect(bar).toHaveCount(0);
     await page.reload();
     await studio.loaded();
     const blocked = await issues(page);
-    await expect(blocked).toContainText(`tried to reach ${hosts[0]}`);
-    await expect(notice).toHaveCount(0);
+    await expect(blocked).toContainText(
+      `wants to load data from ${hosts[0]}, which is blocked. It is on this computer.`,
+    );
+    await expect(bar).toHaveCount(0);
     await blocked.getByRole("button", { name: /Ask again/ }).click();
     await expect(notice).toBeVisible();
     await blocked.getByRole("button", { name: /^Keep blocked/ }).click();
     await expect(notice).toHaveCount(0);
     expect(readFileSync(configOf(studio), "utf8")).toBe(strict);
     expect(asked).toEqual([]);
-    await blocked.getByRole("button", { name: /^Allow this host/ }).click();
+    await blocked.getByRole("button", { name: /^Allow / }).click();
     await expect(bought(studio)).toHaveText("To buy: milk");
     await expect(blocked).toHaveCount(0);
   });
@@ -151,9 +164,11 @@ test.describe("with a configuration that is written out", () => {
       page,
       others: { hosts, asked },
     }) => {
-      const { notice, button } = partsOf(page);
-      await expect(notice).toHaveCount(1);
-      await expect(notice).toContainText("The screen tried to reach 3 hosts");
+      const { bar, notice, show, button } = partsOf(page);
+      await expect(bar).toContainText(
+        "This screen wants to load things from 3 other places",
+      );
+      await show();
       await expect(button("Tick what to allow")).toBeDisabled();
       const tick = (host: string) =>
         notice.getByRole("checkbox", { name: host });
@@ -175,8 +190,8 @@ test.describe("with a configuration that is written out", () => {
     page,
     others: { hosts },
   }) => {
-    const { notice, button } = partsOf(page);
-    await expect(notice).toBeVisible();
+    const { bar, notice, show, button } = partsOf(page);
+    await expect(bar).toBeVisible();
     // A server that takes no sockets is reached all the same.
     const socket = () =>
       studio
@@ -194,8 +209,11 @@ test.describe("with a configuration that is written out", () => {
           `ws://${hosts[0]}/live`,
         );
     expect(await socket()).toBe("blocked");
-    await expect(notice).toContainText(`tried to reach ${hosts[0]}`);
-    await button("Allow this host").click();
+    await show();
+    await expect(notice).toContainText(
+      `wants to load data and live updates from ${hosts[0]}`,
+    );
+    await button("Allow").click();
     await expect(bought(studio)).toHaveText("To buy: milk");
     expect(await socket()).toBe("sent");
     await expect(notice).toHaveCount(0);
@@ -220,7 +238,8 @@ test.describe("with a configuration that is written out", () => {
             body: "",
           });
     });
-    const { notice, button } = partsOf(page);
+    const { bar, notice, show, button } = partsOf(page);
+    await show();
     await button("Keep blocked").click();
     const load = () =>
       studio
@@ -234,12 +253,16 @@ test.describe("with a configuration that is written out", () => {
           body.style.fontFamily = "Probe";
         });
     await load();
+    // As many as are listed.
+    await expect(bar).toContainText("things from 2 other places");
+    await show();
+    await expect(notice).toContainText("things from 2 other places");
+    await expect(notice.getByRole("listitem")).toHaveText([
+      "fonts.googleapis.coma style sheet (fonts)",
+      "fonts.gstatic.coma font, needed by fonts.googleapis.com",
+    ]);
     await expect(notice).toContainText(
-      "The screen tried to reach fonts.googleapis.com",
-    );
-    const files = notice.getByRole("listitem").nth(1);
-    await expect(files).toHaveText(
-      "fonts.gstatic.comneeded by fonts.googleapis.com",
+      "If they stay blocked, text may show in another font.",
     );
     const boxes = notice.getByRole("checkbox");
     await expect(boxes).toHaveCount(2);
@@ -270,7 +293,8 @@ test.describe("with a configuration that is written out", () => {
         page,
         others: { hosts, asked },
       }) => {
-        const { notice, button } = partsOf(page);
+        const { bar, show, button } = partsOf(page);
+        await show();
         await button("Keep blocked").click();
         const file = `/@fs/${join(dirname(studio.file), "work.js")}`;
         await studio
@@ -285,7 +309,7 @@ test.describe("with a configuration that is written out", () => {
             },
             [kind === "blob" ? work : "", file, hosts[1]],
           );
-        await expect(notice).toContainText(`tried to reach ${hosts[1]}`);
+        await expect(bar).toContainText(`load data from ${hosts[1]}`);
         await expect(await issues(page)).toHaveCount(2);
         expect(asked).toEqual([]);
       });
@@ -296,7 +320,8 @@ test.describe("with a configuration that is written out", () => {
     page,
     others: { hosts },
   }) => {
-    const { notice, button } = partsOf(page);
+    const { bar, notice, show, button } = partsOf(page);
+    await show();
     await button("Keep blocked").click();
     const frame = (await (await studio.node(0).elementHandle())!.ownerFrame())!;
     const own = new URL(studio.url).host;
@@ -319,13 +344,14 @@ test.describe("with a configuration that is written out", () => {
     );
     const blocked = await issues(page);
     await expect(blocked).toHaveCount(6);
-    await expect(notice).toHaveCount(0);
+    await expect(bar).toHaveCount(0);
     await expect(blocked.getByRole("button", { name: /^Allow/ })).toHaveCount(
       1,
     );
     await say("http://user:Trust%20me@xn--80ak6aa92e.com/<b>x</b>?Allow");
+    await show();
     await expect(notice).toContainText(
-      "The screen tried to reach аррӏе.com (xn--80ak6aa92e.com)",
+      "wants to load data from аррӏе.com (xn--80ak6aa92e.com)",
     );
     await expect(notice).not.toContainText("Trust");
     await expect(notice.locator("b")).toHaveCount(0);
@@ -396,8 +422,9 @@ export default { frameNetwork: "same-origin", frameHosts: [...hosts] };
     others: { hosts },
   }) => {
     await context.grantPermissions(["clipboard-read", "clipboard-write"]);
-    const { notice, button } = partsOf(page);
-    await button("Allow this host").click();
+    const { notice, show, button } = partsOf(page);
+    await show();
+    await button("Allow").click();
     await expect(notice).toContainText("because it computes frameHosts");
     const lines = `frameNetwork: "listed",\nframeHosts: ["${hosts[0]}"],`;
     await expect(notice.locator("pre")).toHaveText(lines);
@@ -423,9 +450,10 @@ test.describe("without a configuration", () => {
     page,
     others: { hosts, asked },
   }) => {
-    const { notice, button, menu } = partsOf(page);
+    const { notice, show, button, menu } = partsOf(page);
     await expect(menu).toHaveText("Network: only this app");
-    const news = "Studio now keeps screens from reaching other hosts";
+    const news = "Studio now asks before a screen loads anything";
+    await show();
     await expect(notice).toContainText(news);
     await expect(notice.getByRole("link")).toHaveAttribute(
       "href",
@@ -434,14 +462,15 @@ test.describe("without a configuration", () => {
     // It is there until somebody has answered it.
     await page.reload();
     await studio.loaded();
+    await show();
     await expect(notice).toContainText(news);
     await button("Keep blocked").click();
     const blocked = await issues(page);
     await blocked.getByRole("button", { name: /Ask again/ }).click();
-    await expect(notice).toContainText(`tried to reach ${hosts[0]}`);
+    await expect(notice).toContainText(`load data from ${hosts[0]}`);
     await expect(notice).not.toContainText(news);
 
-    await button("Allow this host").click();
+    await button("Allow").click();
     await expect(notice).toContainText("has no configuration of Studio yet");
     expect(existsSync(configOf(studio))).toBe(false);
     expect(asked).toEqual([]);
@@ -463,7 +492,7 @@ test.describe("with an open network", () => {
     page,
     others: { hosts, asked },
   }) => {
-    const { notice, button, menu } = partsOf(page);
+    const { bar, notice, show, menu } = partsOf(page);
     await expect(bought(studio)).toHaveText("To buy: milk");
     await expect(menu).toHaveText("Network: open");
     await change(page, "Only this app");
@@ -472,8 +501,9 @@ test.describe("with an open network", () => {
       open.replace("open", "same-origin"),
     );
     // Somebody chose it, so nothing is new about it.
-    await expect(notice).not.toContainText("Studio now keeps");
-    await expect(notice).toContainText(`tried to reach ${hosts[0]}`);
+    await show();
+    await expect(notice).toContainText(`load data from ${hosts[0]}`);
+    await expect(notice).not.toContainText("Studio now asks");
     await expect(bought(studio)).toHaveText("To buy:");
     // The page of Studio came with the open policy, and holds a frame that leaves all the same.
     asked.length = 0;
@@ -482,13 +512,60 @@ test.describe("with an open network", () => {
       Event.prototype.preventDefault = () => {};
       setTimeout(() => (location.href = `http://${host}/left?secret`));
     }, hosts[1]);
-    await expect(notice).toContainText("tried to reach 2 hosts");
+    await expect(bar.getByRole("status")).toHaveText("Notices");
+    await expect(notice).toContainText("things from 2 other places");
+    await expect(notice.getByRole("listitem").nth(1)).toContainText(
+      "another page, on this computer",
+    );
     expect(asked).toEqual([]);
     // And back.
     await change(page, "Open to every address");
     await expect(menu).toHaveText("Network: open");
     await expect(bought(studio)).toHaveText("To buy: milk");
     await expect(notice).toHaveCount(0);
+  });
+});
+
+test.describe("with a mistake in the configuration", () => {
+  test.use({ config: strict });
+
+  test("the page says where it is, and Studio goes on", async ({
+    studio,
+    page,
+    others: { hosts },
+  }) => {
+    const { bar, notice, show, button } = partsOf(page);
+    await expect(bar).toContainText(`load data from ${hosts[0]}`);
+    const broken = strict.replace(
+      `"same-origin",`,
+      `"same-origin"\n  port: 1,`,
+    );
+    writeFileSync(configOf(studio), broken);
+    await expect(bar).toContainText("nox-studio.config.ts has a mistake");
+    await expect(bar).toContainText("+1 more");
+    await show();
+    const mistake = bar.getByRole("group", { name: "Settings of Studio" });
+    const what = "nox-studio.config.ts, line 3: ',' expected.";
+    const goesOn = "Studio goes on with the last settings that worked.";
+    await expect(mistake).toContainText(what);
+    await expect(mistake).toContainText(goesOn);
+    // All that is open leaves the middle of the canvas free.
+    await expect(notice).toBeVisible();
+    const canvas = (await page.locator(".canvas-area").boundingBox())!;
+    const box = (await bar.boundingBox())!;
+    expect(box.y + box.height).toBeLessThan(canvas.y + canvas.height / 2);
+    await mistake.getByRole("button", { name: "Not now" }).click();
+    await expect(mistake).toHaveCount(0);
+    await button("Keep blocked").click();
+    await expect(bar).toHaveCount(0);
+
+    await page.getByRole("button", { name: /Issues?$/ }).click();
+    const issue = page.locator(".issues [data-notice]");
+    await expect(issue).toContainText(what);
+    await expect(issue).toContainText(goesOn);
+    writeFileSync(configOf(studio), strict);
+    await expect(issue).toHaveCount(0);
+    await expect(bar).toHaveCount(0);
   });
 });
 
@@ -499,8 +576,9 @@ test.describe("with variables in the terminal", () => {
     page,
     others: { hosts },
   }) => {
-    const { notice, button } = partsOf(page);
-    await button("Allow this host").click();
+    const { notice, show, button } = partsOf(page);
+    await show();
+    await button("Allow").click();
     await expect(notice.locator("pre")).toHaveText(
       `NOX_STUDIO_FRAME_NETWORK=listed NOX_STUDIO_FRAME_HOSTS=api.example.com,${hosts[0]}`,
     );
@@ -518,7 +596,8 @@ test.describe("after code by the assistant", () => {
     page,
     others: { hosts, asked },
   }) => {
-    const { notice, button } = partsOf(page);
+    const { bar, notice, show, button } = partsOf(page);
+    await show();
     await button("Keep blocked").click();
     await page.keyboard.press("Control+j");
     const input = page.getByRole("textbox", { name: "Request" });
@@ -530,22 +609,23 @@ test.describe("after code by the assistant", () => {
     await expect(card).toContainText("Network: only this app’s own server");
     // Not only for the host of the draft: this one was asked for before.
     const blocked = await issues(page);
-    await blocked.getByRole("button", { name: /^Allow this host/ }).click();
+    await blocked.getByRole("button", { name: /^Allow / }).click();
     await expect(notice).toContainText(
       "Code by the assistant waits for your answer.",
     );
     await button("Go back").click();
-    await expect(notice).toHaveCount(0);
+    await expect(bar).toHaveCount(0);
 
     await card.getByRole("checkbox").check();
     await card.getByRole("button", { name: "Run code" }).click();
     const load = studio.screen().getByRole("button", { name: "Load" });
     await expect(load).toBeVisible();
     await load.evaluate((b) => (b as HTMLElement).click());
-    await expect(notice).toContainText(`tried to reach ${hosts[1]}`);
+    await show();
+    await expect(notice).toContainText(`load data from ${hosts[1]}`);
     const warning = "This request comes after code by the assistant was run.";
     await expect(notice).toContainText(warning);
-    await button("Allow this host").click();
+    await button("Allow").click();
     await expect(notice).toContainText(warning);
     expect(readFileSync(configOf(studio), "utf8")).toBe(strict);
     expect(asked).toEqual([]);

@@ -30,6 +30,7 @@ import { JSX_SOURCE, WorkingFiles } from "./preview";
 import { PreviewStates } from "./preview-states";
 import { PAGE, Prebuilt } from "./prebuilt";
 import { isOwnPage, PREFIX, proxyRequest, proxyUpgrade } from "./proxy";
+import { trace } from "./trace";
 import { DENIED, expectReadable } from "./reading";
 import {
   filesOf,
@@ -130,6 +131,9 @@ function quietImports(
   };
 }
 
+/** An insert does not wait longer for the types of the app. */
+const SETTLE_MS = 5000;
+
 /** Runs the edit server next to Vite and previews its working documents. */
 export function noxStudio({
   workspace,
@@ -202,8 +206,10 @@ export function noxStudio({
     };
     try {
       await client.connect();
+      trace("dev", "start: the edit server answers");
       files = new WorkingFiles(vite, client, root, classes);
       screens = await Screens.open(client, files, root, path, patterns);
+      trace("dev", `start: the first screen is ${screens.latest ?? "missing"}`);
       // Starts nothing before somebody chats.
       runner = new AgentRunner({
         server,
@@ -327,6 +333,7 @@ export function noxStudio({
         ),
       ]);
       prebuilt = parts;
+      trace("dev", "start: ready");
       hearLastChange(vite);
       if (parts.sources.length) {
         vite.watcher.add(parts.sources);
@@ -427,6 +434,13 @@ export function noxStudio({
         "/__nox/preview-states",
         (req, res) => void states.handle(req, res),
       );
+      // Before the one below, which would answer it as well.
+      vite.middlewares.use("/__nox/app/settled", async (_, res) => {
+        const waited = await app?.settled(SETTLE_MS).catch(() => false);
+        res
+          .writeHead(200, { "content-type": "application/json" })
+          .end(JSON.stringify({ waited: !!waited }));
+      });
       vite.middlewares.use("/__nox/app", (_, res) =>
         res
           .writeHead(200, { "content-type": "application/json" })

@@ -86,9 +86,10 @@ impl Core {
         }
         let code = guarded(|| self.engine.preview(working.source, path))?;
         let diagnostics = guarded(|| self.engine.diagnose(working.source, path))?;
+        let at = (working.source, path.as_str());
         let beside = match working.task {
-            Some((task, _)) => self.beside(id, self.tasks.get(task)?.changed())?,
-            None => None,
+            Some((task, _)) => self.beside(at, self.tasks.get(task)?.changed())?,
+            None => self.beside(at, [])?,
         };
         Ok(json!({
             "document": id,

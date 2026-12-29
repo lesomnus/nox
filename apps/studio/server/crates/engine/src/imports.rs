@@ -39,22 +39,72 @@ impl<'a> Visit<'a> for Used {
 /// What stands above the code, where a new import goes.
 #[derive(Debug, Default)]
 pub struct Head {
-    /// The last import and the module it names.
-    import: Option<(Range, Range)>,
+    /// The imports and the modules they name.
+    imports: Vec<(Range, Range)>,
     directive: Option<Range>,
 }
 
 impl Head {
     pub fn read(program: &Program) -> Self {
-        let mut imports = program.body.iter().filter_map(|s| match s {
+        let imports = program.body.iter().filter_map(|s| match s {
             Statement::ImportDeclaration(it) => Some((it.span.into(), it.source.span().into())),
             _ => None,
         });
         Self {
-            import: imports.next_back(),
+            imports: imports.collect(),
             directive: program.directives.last().map(|d| d.span.into()),
         }
     }
+
+    fn last(&self) -> Option<(Range, Range)> {
+        self.imports.last().copied()
+    }
+}
+
+/// Where a new import goes among the others, by their places in the file.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum Spot {
+    Before(usize),
+    After(usize),
+}
+
+/// Finds the place of an import of `module` among those that a file has, or nothing without any.
+/// The files of the app go to the end. Packages stay together above them, in the order of their
+/// names if the others are in it. React goes to the top if the file shows no other order.
+pub fn place(module: &str, all: &[&str]) -> Option<Spot> {
+    let is_own =
+        |module: &str| module.starts_with(['.', '/', '~', '#']) || module.starts_with("@/");
+    let is_react = |module: &str| {
+        let rest = module.strip_prefix("react");
+        rest.is_some_and(|rest| rest.is_empty() || rest.starts_with(['-', '/']))
+    };
+    let end = all.len().checked_sub(1)?;
+    if is_own(module) {
+        return Some(Spot::After(end));
+    }
+    // React above everything is no part of the order.
+    let top = all.iter().take_while(|module| is_react(module)).count();
+    let packages: Vec<usize> = (0..all.len()).filter(|i| !is_own(all[*i])).collect();
+    if module == "react" && (top > 0 || packages.len() < 2) {
+        return Some(Spot::Before(0));
+    }
+    let Some(last) = packages.last() else {
+        return Some(Spot::Before(0));
+    };
+    let others = &packages[top..];
+    let next = others.iter().find(|i| all[**i] > module);
+    Some(match next {
+        Some(next) if others.is_sorted_by_key(|i| all[*i]) => Spot::Before(*next),
+        _ => Spot::After(*last),
+    })
+}
+
+/// Whether the line above is a comment for the next one, which stays with it.
+pub fn is_bound(source: &str, at: usize) -> bool {
+    let mut before = source[..at].lines().rev().map(str::trim);
+    before.next().is_some_and(|line| {
+        line.starts_with("//") && line.contains('@') || line.contains("-next-line")
+    })
 }
 
 /// The names in braces, one per line.
@@ -154,7 +204,7 @@ fn top_of(source: &str) -> usize {
 
 /// Whether the statements of a file end with a semicolon.
 pub fn has_semicolons(source: &str, head: &Head, style: &Style) -> bool {
-    match head.import {
+    match head.last() {
         Some((range, _)) => range.of(source).ends_with(';'),
         None => style.semi.unwrap_or_else(|| {
             source.split('\n').any(|line| {
@@ -176,7 +226,7 @@ pub enum Clause<'a> {
 /// An import of its own, for a file without one that could take the names.
 pub fn create(source: &str, head: &Head, module: &str, clause: Clause, style: &Style) -> Change {
     let newline = newline(source);
-    let last = head.import;
+    let last = head.last();
     let own = style.quoted("");
     let like = match (last, head.directive) {
         (Some((_, module)), _) => module.of(source),
@@ -201,7 +251,20 @@ pub fn create(source: &str, head: &Head, module: &str, clause: Clause, style: &S
             }
         }
     };
-    let Some(above) = last.map(|(range, _)| range).or(head.directive) else {
+    let name = |(_, module): &(Range, Range)| {
+        let quoted = module.of(source);
+        quoted.get(1..quoted.len() - 1).unwrap_or_default()
+    };
+    let modules: Vec<&str> = head.imports.iter().map(name).collect();
+    let above = match place(module, &modules) {
+        Some(Spot::Before(next)) if !is_bound(source, head.imports[next].0.start) => {
+            let start = head.imports[next].0.start;
+            return Change::insert(start, format!("{code}{newline}"));
+        }
+        Some(Spot::Before(above) | Spot::After(above)) => Some(head.imports[above].0),
+        None => None,
+    };
+    let Some(above) = above.or(head.directive) else {
         return Change::insert(top_of(source), format!("{code}{newline}{newline}"));
     };
     let gap = if last.is_some() { "" } else { newline };
@@ -219,7 +282,7 @@ pub fn create(source: &str, head: &Head, module: &str, clause: Clause, style: &S
 
 /// The import of types that a file next to this one has.
 pub fn types(source: &str, head: &Head, module: &str, names: &[&str], style: &Style) -> String {
-    let own = match head.import {
+    let own = match head.last() {
         Some((_, module)) => module.of(source).to_owned(),
         None => style.quoted(""),
     };

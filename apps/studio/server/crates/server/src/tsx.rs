@@ -49,9 +49,13 @@ impl Engine for TsxEngine {
         Ok(Arc::new(Self::new(Some(catalog))?))
     }
 
-    fn beside(&self, files: &[(&str, &str)]) -> Option<Arc<dyn Engine>> {
-        let engine = self.engine.with_drafts(files.iter().copied())?;
+    fn beside(&self, source: &str, file: &str, load: Load) -> Option<Arc<dyn Engine>> {
+        let engine = self.engine.beside(source, file, load)?;
         Some(Arc::new(Self { engine }))
+    }
+
+    fn shape(&self, source: &str, file: &str) -> String {
+        self.engine.shape(source, file)
     }
 
     fn edit(

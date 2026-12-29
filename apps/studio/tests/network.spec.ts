@@ -129,7 +129,7 @@ test("code in a worker is not read, and its hosts are named", async ({
   await expect(card).toContainText(`Talks to ${host}`);
   await expect(card).toContainText("Network: open to every address");
   await expect(card).toContainText(
-    "This list is a reading of the code, not a guarantee. To block the network, set frameNetwork",
+    "This list is a reading of the code, not a guarantee. To keep it at home, choose “Only this app”",
   );
   await expect(run).toBeDisabled();
   for (const one of await tick.all()) await one.check();
@@ -231,7 +231,7 @@ test.describe("with a policy", () => {
       await ask(page, `Load the note from http://${host}/note`);
       const { card, run, tick } = partsOf(page);
       await expect(card).toContainText(
-        `The network policy of the screen blocks ${host}`,
+        `Studio keeps the screen from reaching ${host}`,
       );
       await expect(card).toContainText("Network: only this app’s own server");
       await tick.check();
@@ -244,7 +244,7 @@ test.describe("with a policy", () => {
       const blocked = await issues(page);
       await expect(blocked).toHaveCount(1);
       await expect(blocked).toContainText(
-        `The screen tried to reach ${host}, which the frame policy blocks.`,
+        `This screen wants to load data from ${host}, which is blocked.`,
       );
       // The button counts it, and what the list says of it stands apart.
       await expect(

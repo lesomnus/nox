@@ -8,6 +8,8 @@ import {
   moveCommands,
   runOf,
   shiftCommands,
+  stepCommands,
+  textPlaces,
   wrapCommands,
 } from "./arrange";
 import { outermost } from "./tree";
@@ -102,4 +104,54 @@ export default () => (
     expect(areSiblings(layers, ["n6", "n5", "n1"])).toBe(true);
     expect(areSiblings(layers, ["n6", "n1"])).toBe(false);
   });
+});
+
+describe("elements among the words of a paragraph", () => {
+  /** Every row of up to three elements with a text or none around each, such as `xaybz`. */
+  const rows = [1, 2, 3].flatMap((count) =>
+    Array.from({ length: 2 ** (count + 1) - 1 }, (_, i) => {
+      const says = (at: number) => ((i + 1) >> at) & 1;
+      const texts = [..."wxyz"].map((c, at) => (says(at) ? c : ""));
+      return texts
+        .slice(0, count + 1)
+        .map((text, at) => (at ? "abc"[at - 1] : "") + text)
+        .join("");
+    }),
+  );
+  const isTag = (c: string) => "abc".includes(c);
+  const pieces = (row: string, space: string) => {
+    const parts = [...row].map((c) => (isTag(c) ? `<b>${c}</b>` : c));
+    return `export default () => <main><p>${parts.join(space)}</p></main>;\n`;
+  };
+  const read = (source: string) =>
+    source.replace(/^.*<p>|<\/p>.*$/gs, "").replace(/<\/?b>|\{" "\}|\s/g, "");
+  for (const [name, space] of [
+    ["side by side", ""],
+    ["with a space between them", " "],
+    ["with a space in braces between them", '{" "}'],
+  ])
+    it(`go past one at a time, ${name}`, () => {
+      expect(rows).toHaveLength(25);
+      for (const row of rows) {
+        const source = pieces(row, space);
+        const { layers } = inspect(source).model;
+        const own = layers.filter((l) => l.name === "b");
+        const parent = layers.find((l) => l.name === "p")!;
+        const texts = [...row].filter((c) => !isTag(c));
+        expect(textPlaces(layers, parent), row).toHaveLength(texts.length);
+        for (const layer of own)
+          for (const by of [-9, -1, 1, 9]) {
+            const from = [...row].filter(isTag).join("")[own.indexOf(layer)];
+            const at = row.indexOf(from);
+            const to = Math.min(row.length - 1, Math.max(0, at + by));
+            const next = [...row];
+            next.splice(to, 0, ...next.splice(at, 1));
+            const commands = stepCommands(layers, layer, by);
+            expect(
+              read(applyBatch(source, commands).source),
+              `${from} of ${source} by ${by}`,
+            ).toBe(next.join(""));
+          }
+      }
+    }, 60_000);
 });
