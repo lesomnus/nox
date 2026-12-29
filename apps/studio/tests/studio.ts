@@ -14,7 +14,10 @@ import {
 } from "node:fs";
 import { createServer as listenOn } from "node:net";
 import { dirname, resolve } from "node:path";
-import { createServer } from "vite";
+import { stripVTControlCharacters } from "node:util";
+import { createLogger, createServer } from "vite";
+import { forgetTrace, trace, traced } from "../vite/trace";
+import { attachStall, watch } from "./stall";
 
 export { expect };
 export const profile = `import {useState} from "react";
@@ -281,6 +284,7 @@ export const test = base.extend<{
   studio: async (
     { page, source, agent, logs, types, files, network, config },
     use,
+    info,
   ) => {
     const [mode = "", ...hosts] = network.split(" ");
     process.env.NOX_STUDIO_FRAME_NETWORK = mode;
@@ -301,11 +305,30 @@ export const test = base.extend<{
     process.env.NOX_STUDIO_STATE_DIR = resolve(dir, "state");
     process.env.NOX_STUDIO_AGENT = agent;
     process.env.NOX_STUDIO_TYPES = types ? "on" : "off";
+    forgetTrace();
+    // The terminal gets the warnings, and a test that fails gets everything.
+    const customLogger = createLogger("warn");
+    for (const level of ["info", "warn", "error"] as const) {
+      const say = customLogger[level];
+      customLogger[level] = (text, options) => {
+        trace("dev", stripVTControlCharacters(text));
+        say(text, options);
+      };
+    }
     const server = await createServer({
       configFile: resolve(root, "vite.config.ts"),
-      logLevel: "warn",
+      customLogger,
       server: { port: await freePort() },
     });
+    const explain = watch(page);
+    const tell = async () =>
+      attachStall(
+        info,
+        await explain({
+          "The dev server": traced("dev"),
+          "The edit server": traced("edit"),
+        }),
+      );
     const errors: string[] = [];
     page.on("pageerror", (e) => errors.push(e.message));
     page.on("console", (message) => {
@@ -324,13 +347,21 @@ export const test = base.extend<{
       });
       await page.goto(url);
       const studio = new Studio(page, url, file, () => server.close());
-      const empty = page.getByRole("region", { name: "Empty screen" });
-      await expect(studio.layers().or(empty).first()).toBeVisible({
-        timeout: 20000,
+      const started = async () => {
+        const empty = page.getByRole("region", { name: "Empty screen" });
+        await expect(studio.layers().or(empty).first()).toBeVisible({
+          timeout: 20000,
+        });
+        await studio.loaded();
+      };
+      await started().catch(async (e) => {
+        await tell();
+        throw e;
       });
-      await studio.loaded();
       page.setDefaultTimeout(10_000);
       await use(studio);
+      // Before the servers end, which the page would tell about instead.
+      if (info.errors.length) await tell();
       expect(errors).toEqual([]);
     } finally {
       await server.close();

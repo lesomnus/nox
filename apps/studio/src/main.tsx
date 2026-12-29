@@ -30,6 +30,7 @@ import "./studio.css";
 
 // The screen itself runs in frames of another origin. This page only knows its layers and text.
 loaded();
+boot?.step("modules");
 const root = createRoot(document.getElementById("root")!);
 try {
   await loadApp().catch(() => {
@@ -38,6 +39,7 @@ try {
   // The dev server may have sent the screen before that, which was read without the app's types.
   forgetModels();
   forgetVersions();
+  boot?.step("app");
   const { client, edit, problem } = await connectStudio({
     recent: recentFiles(),
     choose: (client, problem) => chooseScreen(root, client, problem),
@@ -45,6 +47,7 @@ try {
   connect(edit);
   followSheets(edit);
   showScreen((await fetchVersion()) ?? edit.getState());
+  boot?.step("version");
   await loadPreviewStates();
   await reopenComponent();
   if (problem) {
@@ -58,6 +61,7 @@ try {
     </ThemeProvider>,
   );
   boot?.started();
+  boot?.step("rendered");
   answerCaptures(client);
   publishConditions();
   watchAssistant();

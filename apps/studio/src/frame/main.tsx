@@ -84,6 +84,7 @@ import {
 } from "./protocol";
 
 loaded();
+boot?.step("modules");
 
 /** Nothing in these messages is secret. */
 const post = (message: FromFrame) =>
@@ -412,6 +413,7 @@ function report() {
   const next = snapshot();
   if (last && sameSnapshot(last, next)) return;
   post({ type: "snapshot", snapshot: pack(next) });
+  boot?.step("report");
   check();
   if (openedNow().length) setTimeout(holdMenus, 300);
 }
@@ -544,6 +546,7 @@ function receive(message: ToFrame) {
     case "state": {
       const before = state;
       ({ state } = message);
+      boot?.step("state");
       letGo();
       const { component } = state;
       const another = state.file !== file || component?.key !== alone?.key;
