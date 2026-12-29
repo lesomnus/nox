@@ -126,7 +126,7 @@ it("says what is different in a rule", () => {
     ruleChanges(css, now, "list.module.css").map(ruleWords);
   expect(words(css.replace("16px", "24px"))).toEqual([".list gap 16px → 24px"]);
   expect(words(css.replace("gap: 4px", "gap: 2px"))).toEqual([
-    ".list at @media (width < 600px) gap 4px → 2px",
+    ".list below 600px gap 4px → 2px",
   ]);
   expect(
     words(css.replace("padding: 4px;", "margin: 0; &:hover { color: red }")),

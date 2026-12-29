@@ -46,7 +46,7 @@ describe("taking back one rule", () => {
   });
   it("tells a rule in a condition from the one outside", () => {
     const now = css.replace("4px", "8px").replace("2px", "3px");
-    expect(back(now, ".item at @media (width < 600px) padding 2px → 3px")).toBe(
+    expect(back(now, ".item below 600px padding 2px → 3px")).toBe(
       css.replace("4px", "8px"),
     );
   });
@@ -64,9 +64,7 @@ describe("taking back one rule", () => {
       "2px;\n  }\n",
       `2px;\n  }\n  .new {\n    gap: 1px;\n  }\n`,
     );
-    expect(back(inside, ".new at @media (width < 600px) new gap 1px")).toBe(
-      css,
-    );
+    expect(back(inside, ".new below 600px new gap 1px")).toBe(css);
   });
   it("puts one that was removed back where it was", () => {
     const list = css.slice(0, css.indexOf(".item"));
@@ -78,9 +76,9 @@ describe("taking back one rule", () => {
     const wide = (text: string) => text.replace("16px", "24px");
     expect(back(wide(css.replace(item, "")), ".item is gone")).toBe(wide(css));
     const inside = "  .item {\n    padding: 2px;\n  }\n";
-    expect(
-      back(css.replace(inside, ""), ".item at @media (width < 600px) is gone"),
-    ).toBe(css);
+    expect(back(css.replace(inside, ""), ".item below 600px is gone")).toBe(
+      css,
+    );
     expect(back("", ".item is gone")).toBe(".item {\n  padding: 4px;\n}\n");
   });
   it("keeps what changed in the rules inside", () => {
@@ -95,8 +93,6 @@ describe("taking back one rule", () => {
   });
   it("refuses where the rule around it is gone as well", () => {
     const [outer] = css.split("@media");
-    expect(
-      back(outer, ".item at @media (width < 600px) is gone"),
-    ).toBeUndefined();
+    expect(back(outer, ".item below 600px is gone")).toBeUndefined();
   });
 });

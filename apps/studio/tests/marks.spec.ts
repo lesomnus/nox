@@ -384,10 +384,12 @@ test("a rule in a media query is taken back on its own", async ({
   ]);
   await finish(page, outside);
   await expect(item).toHaveCSS("margin-top", "9px");
-  const said = ".item at @media (min-width: 200px) margin 1px → 9px";
+  const said = ".item from 200px up margin 1px → 9px";
   await expect(draft).toContainText(said);
-  await page.getByRole("button", { name: /^Changed \.item at @media/ }).click();
-  await card("Changed .item at @media (min-width: 200px)")
+  await page
+    .getByRole("button", { name: /^Changed \.item from 200px up/ })
+    .click();
+  await card("Changed .item from 200px up")
     .getByRole("button", { name: "Take back" })
     .click();
   await expect(draft).not.toContainText(said);
