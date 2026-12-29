@@ -98,11 +98,23 @@ test("a draft outlives its layer, and its keys reach no other one", async ({
   expect(studio.read()).toBe(less);
 });
 
+/** However slow or fast the machine is, no time passes for Studio until somebody presses a key. */
+const stopTimeUntil = (page: Page, last: string) =>
+  page.evaluate((last) => {
+    const { now } = Date;
+    const stopped = now();
+    Date.now = () => stopped;
+    addEventListener("keyup", ({ key }) => {
+      if (key === last) Date.now = now;
+    });
+  }, last);
+
 test("Escape saves the text like in Figma, and undo takes it back", async ({
   studio,
   page,
 }) => {
   await type(studio, 3, "Done");
+  await stopTimeUntil(page, "Backspace");
   await page.keyboard.press("Escape");
   await expect(editor(page)).toHaveCount(0);
   // A Backspace that comes a moment too late.
@@ -118,15 +130,7 @@ test("Delete right after an edit is about the layer that was chosen since", asyn
   page,
 }) => {
   await type(studio, 3, "Done");
-  // However fast the machine is, no time passes for Studio until Delete.
-  await page.evaluate(() => {
-    const { now } = Date;
-    const stopped = now();
-    Date.now = () => stopped;
-    addEventListener("keyup", ({ key }) => {
-      if (key === "Delete") Date.now = now;
-    });
-  });
+  await stopTimeUntil(page, "Delete");
   await page.keyboard.press("Enter");
   await expect(editor(page)).toHaveCount(0);
   await studio.saved(board(alpha + line("Done") + line("Gamma")));
