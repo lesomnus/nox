@@ -70,7 +70,10 @@ fn is_value(command: &EditCommand) -> bool {
         EditCommand::Design(c) => leaves(&c.action).iter().all(|a| {
             matches!(
                 a,
-                Action::Set { .. } | Action::Unset { .. } | Action::Class { .. }
+                Action::Set { .. }
+                    | Action::Unset { .. }
+                    | Action::Class { .. }
+                    | Action::Rule { .. }
             )
         }),
     }
@@ -149,9 +152,6 @@ struct Permissions {
     operations: BTreeSet<Operation>,
     code: BTreeSet<CodeKind>,
     imports: BTreeSet<String>,
-    /// A person changes a file at once, and may give a style sheet another text.
-    #[serde(skip)]
-    sheets: bool,
 }
 
 impl Permissions {
@@ -191,7 +191,6 @@ impl Permissions {
             operations: operations.into_iter().collect(),
             code: code.into_iter().collect(),
             imports: imports.into_iter().collect(),
-            sheets: false,
         })
     }
 
@@ -279,8 +278,8 @@ impl Permissions {
                 )
                 .with(json!({ "module": module })));
             }
-            // Only a person writes all of one, to take a rule back or to add one.
-            CodeAction::ReplaceSheet { .. } => (self.sheets, "a whole style sheet"),
+            // Only a person writes all of one, to take a rule back.
+            CodeAction::ReplaceSheet { .. } => (false, "a whole style sheet"),
             CodeAction::ReplaceRange { .. } => (
                 !self.code.is_empty() || !self.imports.is_empty(),
                 "jsx, logic or imports",
@@ -1651,7 +1650,6 @@ impl Core {
         let task = begun["task"]["id"].as_str().unwrap_or_default().to_owned();
         if let Some(begun) = Tasks::number(&task).and_then(|n| self.tasks.all.get_mut(&n)) {
             begun.extend = params.extend;
-            begun.allowed.sheets = caller.kind == SessionKind::Human;
         }
         let batch = TaskBatch {
             task: task.clone(),

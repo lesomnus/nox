@@ -24,6 +24,7 @@ const parts: Readonly<Record<string, readonly string[]>> = {
   ),
   background: ["backgroundColor"],
   border: ["borderTopWidth", "borderTopStyle", "borderTopColor"],
+  borderTop: ["borderTopWidth", "borderTopStyle", "borderTopColor"],
   borderWidth: ["borderTopWidth"],
   borderStyle: ["borderTopStyle"],
   borderColor: ["borderTopColor"],

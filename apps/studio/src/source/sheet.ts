@@ -169,6 +169,8 @@ function specOf(name: string): PropField | undefined {
 const lineOf = (source: string, at: number) =>
   source.slice(0, at).split("\n").length;
 
+const isClass = (prelude: string) =>
+  /^\.-?[A-Za-z_][A-Za-z0-9_-]*$/.test(prelude);
 /** Whether a rule is a media query that stands in no other rule. */
 const isQuery = (rule: Rule) =>
   rule.parent === undefined && /^@media(?=\s|\(|$)/i.test(rule.prelude);
@@ -182,8 +184,15 @@ function lockOf(source: string, rules: Rule[], rule: Rule) {
     parent === undefined ? undefined : rules[parent];
   const query = aroundOf(rule);
   if (query && !isQuery(query)) return `Inside ${query.prelude}`;
-  if (!/^\.-?[A-Za-z_][A-Za-z0-9_-]*$/.test(rule.prelude))
-    return "Not a single class";
+  if (!isClass(rule.prelude)) {
+    const at = rule.prelude.indexOf(":");
+    const state = rule.prelude.slice(at);
+    return at > 0 &&
+      isClass(rule.prelude.slice(0, at)) &&
+      /^[A-Za-z:-]+$/.test(state)
+      ? `A rule for ${state}`
+      : "Not a single class";
+  }
   // The same query can be there more than once. Its last rule is the one that counts.
   const other = rules.find((r) => {
     const around = aroundOf(r);
@@ -256,6 +265,7 @@ type SheetCommand = {
   name?: string;
   value?: Value;
   path?: readonly unknown[];
+  query?: string;
 };
 
 const refuse = () =>
@@ -331,22 +341,133 @@ function removed(source: string, { start, stop }: Declaration): Change {
   return { start, end: stop, text: "" };
 }
 
+/** A query without what does not change it, to tell whether two are the same. */
+const bare = (query: string) =>
+  query.toLowerCase().replace(/[ \t\r\n\f]+/g, "");
+/** The one width that a query is about, if it is about nothing else. */
+function edgeOf(query: string) {
+  const [, side, digits, unit] =
+    /^\((min|max)-width:(\d+(?:\.\d+)?)(px|rem|em)\)$/.exec(bare(query)) ?? [];
+  if (side) return { side, width: Number(digits) * (unit === "px" ? 1 : 16) };
+  const [, than, edge, of] =
+    /^\(width([<>])=?(\d+(?:\.\d+)?)(px|rem|em)\)$/.exec(bare(query)) ?? [];
+  if (than)
+    return {
+      side: than === "<" ? "max" : "min",
+      width: Number(edge) * (of === "px" ? 1 : 16),
+    };
+}
+/** Whether a rule in `later` has to come after one in `query`, as it is for less of the widths. */
+function isNarrower(later: string, query: string) {
+  const [a, b] = [edgeOf(later), edgeOf(query)];
+  if (!a || !b || a.side !== b.side) return false;
+  return a.side === "max" ? a.width < b.width : a.width > b.width;
+}
+/** Whether a selector names a class, alone or with something else. */
+function names(prelude: string, name: string) {
+  for (let at = 0; (at = prelude.indexOf(name, at)) >= 0; at++)
+    if (!/^[A-Za-z0-9_-]/.test(prelude.slice(at + name.length))) return true;
+  return false;
+}
+/** In front of a rule and the comments right above it. */
+function above(source: string, at: number) {
+  for (;;) {
+    const end = trimEnd(source, 0, at);
+    const lines = source.slice(end, at).split("\n").length - 1;
+    const open = source.lastIndexOf("/*", end);
+    if (
+      lines !== 1 ||
+      !source.slice(0, end).endsWith("*/") ||
+      !startsLine(source, open)
+    )
+      return at;
+    at = open;
+  }
+}
 /**
- * A style sheet with an empty rule for a class after its last one, or undefined where that cannot
- * be written.
+ * Where a new rule for a class goes, in a media query or in none: after those that it wins over and
+ * before those that win over it. A query that is there already is used if it is in between.
  */
-export function withRule(source: string, name: string) {
-  if (!/^-?[A-Za-z_][A-Za-z0-9_-]*$/.test(name)) return;
-  // The page has this without `layout.ts`, which brings the compiler.
-  const newline = source.includes("\r\n") ? "\r\n" : "\n";
-  const before = source.replace(/[ \t\r\n\f]+$/, "");
-  const room = /^\ufeff?$/.test(before) ? "" : newline + newline;
-  const next = `${before}${room}.${name} {${newline}}${newline}`;
-  const rules = read(source);
-  return rules && read(next)?.length === rules.length + 1 ? next : undefined;
+function newRule(
+  source: string,
+  rules: Rule[],
+  name: string,
+  query: string | undefined,
+  text: string,
+): Change {
+  const newline = newlineOf(source);
+  const unit = unitOf(source);
+  const ruleIn = (indent: string) =>
+    `${indent}${name} {${newline}` +
+    `${text && `${indent}${unit}${text};${newline}`}${indent}}`;
+  const atEnd = (said: string): Change => {
+    const start = source.startsWith("\ufeff") ? 1 : 0;
+    const to = trimEnd(source, start, source.length);
+    const before = to > start ? newline + newline : "";
+    return { start: to, end: source.length, text: before + said + newline };
+  };
+  const before = (rule: Rule, said: string): Change => {
+    const start = above(source, rule.start);
+    return { start, end: start, text: said + newline + newline };
+  };
+  const top = (rule: Rule): Rule =>
+    rule.parent === undefined ? rule : top(rules[rule.parent]);
+  const own = [
+    ...new Set(rules.filter((r) => names(r.prelude, name)).map(top)),
+  ];
+  if (query === undefined)
+    return own.length ? before(own[0], ruleIn("")) : atEnd(ruleIn(""));
+  let next = own.length;
+  while (
+    next &&
+    isQuery(own[next - 1]) &&
+    isNarrower(own[next - 1].prelude.slice("@media".length), query)
+  )
+    next--;
+  const [last, first] = [own[next - 1], own[next]] as (Rule | undefined)[];
+  const block = rules
+    .filter(
+      (r) =>
+        isQuery(r) &&
+        bare(r.prelude.slice("@media".length)) === bare(query) &&
+        (!last || r.start > last.start) &&
+        (!first || r.start < first.start),
+    )
+    .at(-1);
+  if (block) {
+    const start = trimEnd(source, block.open, block.close);
+    const outer = indentOf(source, block.start);
+    const gap = start === block.open ? newline : newline + newline;
+    return {
+      ...{ start, end: block.close },
+      text: gap + ruleIn(outer + unit) + newline + outer,
+    };
+  }
+  const said = `@media ${query} {${newline}${ruleIn(unit)}${newline}}`;
+  if (!last) return first ? before(first, said) : atEnd(said);
+  let start = last.close + 1;
+  const [comment] =
+    /^[ \t]*\/\*(?:[^*\n]|\*(?!\/))*\*\/(?=[ \t]*\r?\n)/.exec(
+      source.slice(start),
+    ) ?? [];
+  if (comment) start += comment.length;
+  // Something can follow on the same line, or right on the next one.
+  const [blanks] = /^[ \t]*/.exec(source.slice(start))!;
+  const rest = source.slice(start + blanks.length);
+  const end = rest && !/^\r?\n/.test(rest) ? start + blanks.length : start;
+  const gap =
+    end > start || (end === start && rest && !/^\r?\n/.test(rest))
+      ? newline + newline
+      : /^\r?\n[ \t]*[^ \t\r\n]/.test(rest)
+        ? newline
+        : "";
+  return { start, end, text: newline + newline + said + gap };
 }
 
-/** Applies commands, or none of them. Rules never come or go, so their IDs stay. */
+/**
+ * Applies commands, or none of them. Rules never go, and only `rule` makes new ones, which is what
+ * the others are called differently after.
+ */
 export function editSheet(source: string, commands: readonly SheetCommand[]) {
   let rules = read(source);
   if (!rules)
@@ -354,14 +475,70 @@ export function editSheet(source: string, commands: readonly SheetCommand[]) {
       "syntax",
       "Fix the syntax errors in this file before editing.",
     );
-  const nodes = rules.map((_, i) => ({ from: `r${i}`, to: `r${i}` }));
-  for (const { type, id, name = "", value, path } of commands) {
-    if (type !== "set" && type !== "unset")
+  /** Where each rule is now. */
+  const places = rules.map((_, i) => i);
+  for (const { type, id = "", name = "", value, path, query } of commands) {
+    if (type !== "set" && type !== "unset" && type !== "rule")
       throw new EditError(
         "unsupported_command",
         "This command does not edit the source.",
       );
-    const at = nodes.findIndex((n) => n.from === id);
+    let at = places.find((_, i) => id === `r${i}`) ?? -1;
+    if (type === "rule") {
+      if (
+        !isClass(id) ||
+        (query !== undefined &&
+          (query.length > 200 || !/^[A-Za-z0-9 ().:<>=,%-]+$/.test(query)))
+      )
+        throw refuse();
+      const same = rules.flatMap((r, i) => {
+        const around = r.parent === undefined ? undefined : rules![r.parent];
+        const fits =
+          r.prelude === id &&
+          (query === undefined
+            ? !around
+            : around &&
+              isQuery(around) &&
+              bare(around.prelude.slice("@media".length)) === bare(query));
+        return fits ? [i] : [];
+      });
+      const spec = name ? specOf(name) : undefined;
+      if (name && !spec)
+        throw new EditError(
+          "unknown_property",
+          "This property cannot be changed.",
+        );
+      if (!same.length) {
+        const text = spec ? `${name}: ${textOf(spec, value)}` : "";
+        const change = newRule(source, rules, id, query, text);
+        const next = applyChanges(source, [change]).source;
+        const after = read(next);
+        const before = rules.filter((r) => r.start < change.start).length;
+        const more = (after?.length ?? 0) - rules.length;
+        const made = after?.[before + more - 1];
+        const around =
+          made?.parent === undefined ? undefined : after![made.parent];
+        const said = made?.declarations.map((d) => `${d.name}: ${d.value}`);
+        // Whatever the query contains, it must be nothing else than that.
+        if (
+          (more !== 1 && !(more === 2 && query !== undefined)) ||
+          made?.prelude !== id ||
+          said!.join() !== text ||
+          (query === undefined
+            ? !!around
+            : !around ||
+              !isQuery(around) ||
+              bare(around.prelude) !== bare(`@media ${query}`))
+        )
+          throw refuse();
+        places.forEach((p, i) => p >= before && (places[i] = p + more));
+        source = next;
+        rules = after!;
+        continue;
+      }
+      if (!name) continue;
+      at = same[0];
+    }
     if (at < 0)
       throw new EditError("unknown_node", "This component no longer exists.");
     const rule: Rule = rules[at];
@@ -386,7 +563,7 @@ export function editSheet(source: string, commands: readonly SheetCommand[]) {
         "This property cannot be changed.",
       );
     if (type === "unset" && !old) continue;
-    const text = type === "set" ? textOf(spec, value) : undefined;
+    const text = type === "unset" ? undefined : textOf(spec, value);
     const next = applyChanges(
       source,
       text === undefined
@@ -409,5 +586,6 @@ export function editSheet(source: string, commands: readonly SheetCommand[]) {
     source = next;
     rules = after;
   }
+  const nodes = places.map((to, i) => ({ from: `r${i}`, to: `r${to}` }));
   return { source, nodes };
 }

@@ -8,7 +8,7 @@ use crate::document::revision;
 use crate::edit::{Change, apply, before_on_line, indent_of, newline, starts_line, unit_of};
 use crate::error::EditError;
 use crate::literal::check;
-use crate::model::{Action, Command, Layer, Model, NodeRemap, Property, Value};
+use crate::model::{Action, Command, Layer, Model, NodeRemap, Property, Step, Value};
 use crate::parse::Range;
 use crate::print::{is_control, nested};
 
@@ -245,7 +245,14 @@ fn lock_of(source: &str, rules: &[Rule], index: usize) -> Option<String> {
         return Some(format!("Inside {}", around.prelude));
     }
     if !is_class(&rule.prelude) {
-        return Some("Not a single class".into());
+        let at = rule.prelude.find(':').unwrap_or(0);
+        let (class, state) = rule.prelude.split_at(at);
+        let is_state = |c: char| c.is_ascii_alphabetic() || matches!(c, ':' | '-');
+        return Some(if is_class(class) && state.chars().all(is_state) {
+            format!("A rule for {state}")
+        } else {
+            "Not a single class".into()
+        });
     }
     // The same query can be there more than once. Its last rule is the one that counts.
     let is_same = |other: &Rule| {
@@ -425,7 +432,171 @@ fn removed(source: &str, declaration: &Declaration) -> Change {
     }
 }
 
-/// Applies steps, or none of them. Rules never come or go, so their IDs stay.
+/// A query without what does not change it, to tell whether two are the same.
+fn bare(query: &str) -> String {
+    let kept = query.chars().filter(|c| !c.is_ascii_whitespace());
+    kept.collect::<String>().to_ascii_lowercase()
+}
+
+/// What follows `@media`.
+fn query_in(rule: &Rule) -> String {
+    bare(&rule.prelude["@media".len()..])
+}
+
+/// The one width that a query is about, if it is about nothing else, and whether the pages up to it
+/// are meant.
+fn edge_of(query: &str) -> Option<(bool, f64)> {
+    let query = bare(query);
+    let inner = query.strip_prefix('(')?.strip_suffix(')')?;
+    let after = |prefix: &str| inner.strip_prefix(prefix);
+    let range = |sign: &str| after(sign).map(|rest| rest.strip_prefix('=').unwrap_or(rest));
+    let (is_up_to, length) = if let Some(rest) = after("min-width:").or_else(|| range("width>")) {
+        (false, rest)
+    } else {
+        (true, after("max-width:").or_else(|| range("width<"))?)
+    };
+    let units = [("px", 1.0), ("rem", 16.0), ("em", 16.0)];
+    let mut parts = units.iter();
+    let (digits, size) =
+        parts.find_map(|(unit, size)| length.strip_suffix(unit).map(|d| (d, size)))?;
+    let (whole, part) = digits.split_once('.').unwrap_or((digits, "0"));
+    let is_number = |text: &str| !text.is_empty() && text.bytes().all(|b| b.is_ascii_digit());
+    (is_number(whole) && is_number(part)).then_some(())?;
+    Some((is_up_to, digits.parse::<f64>().ok()? * size))
+}
+
+/// Whether a rule in `later` has to come after one in `query`, as it is for less of the widths.
+fn is_narrower(later: &str, query: &str) -> bool {
+    match (edge_of(later), edge_of(query)) {
+        (Some((true, a)), Some((true, b))) => a < b,
+        (Some((false, a)), Some((false, b))) => a > b,
+        _ => false,
+    }
+}
+
+/// Whether a selector names a class, alone or with something else.
+fn names(prelude: &str, name: &str) -> bool {
+    prelude.match_indices(name).any(|(at, _)| {
+        let rest = &prelude[at + name.len()..];
+        !rest.starts_with(|c: char| c.is_ascii_alphanumeric() || matches!(c, '_' | '-'))
+    })
+}
+
+/// In front of a rule and the comments right above it.
+fn above(source: &str, mut at: usize) -> usize {
+    loop {
+        let end = trim_end(source, 0, at);
+        let lines = source[end..at].matches('\n').count();
+        let open = source[..end].rfind("/*");
+        match open {
+            Some(open)
+                if lines == 1 && source[..end].ends_with("*/") && starts_line(source, open) =>
+            {
+                at = open;
+            }
+            _ => return at,
+        }
+    }
+}
+
+/// Where a new rule for a class goes, in a media query or in none: after those that it wins over
+/// and before those that win over it. A query that is there already is used if it is in between.
+fn new_rule(source: &str, rules: &[Rule], name: &str, query: Option<&str>, text: &str) -> Change {
+    let line = newline(source);
+    let unit = unit_of(source);
+    let rule_in = |indent: &str| {
+        let said = match text {
+            "" => String::new(),
+            _ => format!("{indent}{unit}{text};{line}"),
+        };
+        format!("{indent}{name} {{{line}{said}{indent}}}")
+    };
+    let at_end = |said: String| {
+        let start = if source.starts_with('\u{feff}') { 3 } else { 0 };
+        let to = trim_end(source, start, source.len());
+        let gap = if to > start {
+            line.repeat(2)
+        } else {
+            String::new()
+        };
+        Change {
+            range: Range {
+                start: to,
+                end: source.len(),
+            },
+            text: gap + &said + line,
+        }
+    };
+    let before = |rule: &Rule, said: String| {
+        Change::insert(above(source, rule.start), said + &line.repeat(2))
+    };
+    let mut own: Vec<&Rule> = Vec::new();
+    for rule in rules.iter().filter(|r| names(&r.prelude, name)) {
+        let mut top = rule;
+        while let Some(parent) = top.parent {
+            top = &rules[parent];
+        }
+        if own.last().is_none_or(|last| last.start != top.start) {
+            own.push(top);
+        }
+    }
+    let Some(query) = query else {
+        return match own.first() {
+            Some(first) => before(first, rule_in("")),
+            None => at_end(rule_in("")),
+        };
+    };
+    let wins = |rule: &&&Rule| is_query(rule) && is_narrower(&query_in(rule), query);
+    let next = own.len() - own.iter().rev().take_while(wins).count();
+    let first = own.get(next);
+    let last = next.checked_sub(1).map(|i| own[i]);
+    let block = rules.iter().rev().find(|r| {
+        is_query(r)
+            && query_in(r) == bare(query)
+            && last.is_none_or(|last| r.start > last.start)
+            && first.is_none_or(|first| r.start < first.start)
+    });
+    if let Some(block) = block {
+        let start = trim_end(source, block.open, block.close);
+        let outer = indent_of(source, block.start);
+        let gap = line.repeat(if start == block.open { 1 } else { 2 });
+        let said = rule_in(&format!("{outer}{unit}"));
+        return Change {
+            range: Range {
+                start,
+                end: block.close,
+            },
+            text: format!("{gap}{said}{line}{outer}"),
+        };
+    }
+    let said = format!("@media {query} {{{line}{}{line}}}", rule_in(unit));
+    let Some(last) = last else {
+        return match first {
+            Some(first) => before(first, said),
+            None => at_end(said),
+        };
+    };
+    let mut start = last.close + 1;
+    start += trailing_comment(&source[start..]);
+    // Something can follow on the same line, or right on the next one.
+    let ends = |text: &str| text.is_empty() || text.starts_with('\n') || text.starts_with("\r\n");
+    let rest = source[start..].trim_start_matches([' ', '\t']);
+    let (end, gap) = if !ends(rest) {
+        (source.len() - rest.len(), 2)
+    } else {
+        let after = rest.trim_start_matches('\r').strip_prefix('\n');
+        let next = after.map_or("", |a| a.trim_start_matches([' ', '\t']));
+        (start, usize::from(!ends(next)))
+    };
+    let (blank, gap) = (line.repeat(2), line.repeat(gap));
+    Change {
+        range: Range { start, end },
+        text: format!("{blank}{said}{gap}"),
+    }
+}
+
+/// Applies steps, or none of them. Rules never go, and only `rule` makes new ones, which is what the
+/// others are called differently after.
 pub fn edit(
     source: &str,
     steps: &[(usize, &Action)],
@@ -433,41 +604,136 @@ pub fn edit(
 ) -> Result<(String, Vec<NodeRemap>), (usize, EditError)> {
     let first = steps.first().map_or(0, |(index, _)| *index);
     let count = read(source).ok_or((first, EditError::Syntax))?.len();
+    // Where each rule is now.
+    let mut places: Vec<usize> = (0..count).collect();
     let mut source = source.to_owned();
     for (index, action) in steps {
-        source = step(&source, action, catalog).map_err(|error| (*index, error))?;
+        source = step(&source, action, catalog, &mut places).map_err(|error| (*index, error))?;
     }
-    let ids = (0..count).map(|i| format!("r{i}"));
-    let nodes = ids.map(|id| NodeRemap {
-        from: id.clone(),
-        to: Some(id),
+    let nodes = places.iter().enumerate().map(|(from, to)| NodeRemap {
+        from: format!("r{from}"),
+        to: Some(format!("r{to}")),
     });
     Ok((source, nodes.collect()))
 }
 
-fn step(source: &str, action: &Action, catalog: &Catalog) -> Result<String, EditError> {
-    let (id, name, value, path) = match action {
+fn step(
+    source: &str,
+    action: &Action,
+    catalog: &Catalog,
+    places: &mut [usize],
+) -> Result<String, EditError> {
+    let rules = read(source).ok_or(EditError::Syntax)?;
+    let place = |id: &str| {
+        let found = (0..places.len()).find(|i| id == format!("r{i}"));
+        found.map(|i| places[i]).ok_or(EditError::UnknownNode)
+    };
+    match action {
         Action::Set {
             id,
             name,
             value,
             path,
             ..
-        } => (id, name, Some(value), path),
-        Action::Unset { id, name, path, .. } => (id, name, None, path),
-        _ => return Err(EditError::UnsupportedCommand),
-    };
-    let rules = read(source).ok_or(EditError::Syntax)?;
-    let at = (0..rules.len())
-        .find(|i| *id == format!("r{i}"))
-        .ok_or(EditError::UnknownNode)?;
+        } => declare(
+            source,
+            &rules,
+            place(id)?,
+            (name, Some(value)),
+            path,
+            catalog,
+        ),
+        Action::Unset { id, name, path, .. } => {
+            declare(source, &rules, place(id)?, (name, None), path, catalog)
+        }
+        Action::Rule {
+            id,
+            query,
+            name,
+            value,
+        } => {
+            let query = query.as_deref();
+            let is_plain = |c: char| c.is_ascii_alphanumeric() || " ().:<>=,%-".contains(c);
+            let is_sound = |q: &str| !q.is_empty() && q.len() <= 200 && q.chars().all(is_plain);
+            if !is_class(id) || !query.is_none_or(is_sound) {
+                return Err(EditError::InvalidValue);
+            }
+            let is_same = |rule: &Rule| {
+                let around = rule.parent.map(|parent| &rules[parent]);
+                rule.prelude == *id
+                    && match (query, around) {
+                        (None, None) => true,
+                        (Some(query), Some(around)) => {
+                            is_query(around) && query_in(around) == bare(query)
+                        }
+                        _ => false,
+                    }
+            };
+            let name = name.as_deref().filter(|n| !n.is_empty());
+            let spec = name.map(|n| spec_of(catalog, n).ok_or(EditError::UnknownProperty));
+            let spec = spec.transpose()?;
+            if let Some(at) = rules.iter().position(is_same) {
+                let Some(name) = name else {
+                    return Ok(source.into());
+                };
+                let value = value.as_ref().ok_or(EditError::InvalidValue)?;
+                return declare(source, &rules, at, (name, Some(value)), &[], catalog);
+            }
+            let text = match (name, spec) {
+                (Some(name), Some(spec)) => {
+                    let value = value.as_ref().ok_or(EditError::InvalidValue)?;
+                    format!("{name}: {}", text_of(spec, value, catalog)?)
+                }
+                _ => String::new(),
+            };
+            let change = new_rule(source, &rules, id, query, &text);
+            let before = (rules.iter())
+                .filter(|r| r.start < change.range.start)
+                .count();
+            let next = apply(source, &[change]);
+            // Whatever the query contains, it must be nothing else than that.
+            let more = read(&next).and_then(|after| {
+                let more = after.len().checked_sub(rules.len())?;
+                let made = after.get((before + more).checked_sub(1)?)?;
+                let said = made.declarations.iter();
+                let said: Vec<_> = said.map(|d| format!("{}: {}", d.name, d.value)).collect();
+                let is_there = match (query, made.parent.map(|parent| &after[parent])) {
+                    (None, None) => true,
+                    (Some(query), Some(around)) => {
+                        is_query(around) && query_in(around) == bare(query)
+                    }
+                    _ => false,
+                };
+                let is_right = made.prelude == *id && said.join(",") == text;
+                let is_one = more == 1 || (more == 2 && query.is_some());
+                (is_there && is_right && is_one).then_some(more)
+            });
+            let more = more.ok_or(EditError::InvalidValue)?;
+            for place in places.iter_mut().filter(|p| **p >= before) {
+                *place += more;
+            }
+            Ok(next)
+        }
+        _ => Err(EditError::UnsupportedCommand),
+    }
+}
+
+/// Changes one declaration of a rule, or takes it away without a value.
+fn declare(
+    source: &str,
+    rules: &[Rule],
+    at: usize,
+    (name, value): (&str, Option<&Value>),
+    path: &[Step],
+    catalog: &Catalog,
+) -> Result<String, EditError> {
     let rule = &rules[at];
     if !path.is_empty() {
         return Err(EditError::InvalidPath);
     }
     let old = rule.declarations.iter().find(|d| d.name == name);
     let is_locked = |d: &Declaration| declaration_lock(source, catalog, rule, d).is_some();
-    if lock_of(source, &rules, at).is_some() || old.is_some_and(is_locked) {
+    if lock_of(source, rules, at).is_some() || old.is_some_and(is_locked) {
         return Err(EditError::LockedProperty);
     }
     let spec = spec_of(catalog, name).ok_or(EditError::UnknownProperty)?;
@@ -522,9 +788,19 @@ pub fn summarize(before: &str, after: &str, file: &str, bytes: usize) -> ChangeS
             .map(|(_, b)| symbol(b, ChangeKind::Modified))
             .collect()
     } else {
+        // The same selector can be there in several queries.
+        let places = |rules: &[Rule]| -> Vec<(Option<String>, String)> {
+            let around = |r: &Rule| r.parent.map(|p| rules[p].prelude.clone());
+            rules
+                .iter()
+                .map(|r| (around(r), r.prelude.clone()))
+                .collect()
+        };
         let missing = |from: &[Rule], other: &[Rule], change| -> Vec<SymbolChange> {
-            from.iter()
-                .filter(|r| !other.iter().any(|o| o.prelude == r.prelude))
+            let others = places(other);
+            (from.iter().zip(places(from)))
+                .filter(|(_, place)| !others.contains(place))
+                .map(|(r, _)| r)
                 .map(|r| symbol(r, change))
                 .collect()
         };
@@ -544,7 +820,9 @@ pub fn summarize(before: &str, after: &str, file: &str, bytes: usize) -> ChangeS
 pub fn permit(scope: &Scope, source: &str, action: &Action) -> Result<(), CodeError> {
     if !scope.targets.contains(&Target::File) {
         let id = match action {
-            Action::Set { id, .. } | Action::Unset { id, .. } => id.as_str(),
+            Action::Set { id, .. } | Action::Unset { id, .. } | Action::Rule { id, .. } => {
+                id.as_str()
+            }
             _ => "",
         };
         let rules = read(source).unwrap_or_default();

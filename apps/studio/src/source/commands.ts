@@ -85,6 +85,11 @@ function perform({ operations }: Inspected, command: NodeCommand) {
       return operations.remove(id, scope);
     case "renumber":
       return operations.renumber(id);
+    case "rule":
+      throw new EditError(
+        "unsupported_command",
+        "This command does not edit the source.",
+      );
   }
 }
 
@@ -114,6 +119,7 @@ function flatten(commands: SourceCommand[], expected: string): NodeCommand[] {
       case "duplicate":
       case "remove":
       case "renumber":
+      case "rule":
         return [command];
     }
     throw new EditError(
@@ -215,6 +221,11 @@ export function applyBatch(
 ) {
   const steps = flatten(commands, revision(source));
   if (isSheet(options?.file)) return editSheet(source, steps);
+  if (steps.some((c) => c.type === "rule"))
+    throw new EditError(
+      "unsupported_command",
+      "This command does not edit the source.",
+    );
   const read = (source: string) => inspect(source, options?.file, options);
   let file = read(source);
   if (file.broken)

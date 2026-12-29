@@ -100,6 +100,10 @@ export function layoutOf(look: Look): Inherited {
       sides.flatMap((side, i) => [
         [`padding${side}`, pad[i]],
         [`margin${side}`, margin[i]],
+        [
+          `border${side}:width`,
+          number(`${look.border[side.toLowerCase() as "top"]}px`),
+        ],
         [side.toLowerCase(), said(side.toLowerCase())],
       ]),
     ),

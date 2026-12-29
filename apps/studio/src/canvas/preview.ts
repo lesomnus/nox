@@ -336,6 +336,13 @@ export function clearPreview() {
   local = { commands: [], revision: "" };
   draw();
 }
+/** Clears what is shown now after some time, but not what somebody has typed since. */
+export function clearPreviewAfter(ms: number) {
+  const shown = local;
+  setTimeout(() => {
+    if (local === shown) clearPreview();
+  }, ms);
+}
 /** Put down the elements of `carry`. */
 export function putDown() {
   if (!carried) return;

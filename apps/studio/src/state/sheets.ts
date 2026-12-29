@@ -10,8 +10,9 @@ import {
 import type { EditSession } from "../client/session";
 import { isActive, working } from "../client/state";
 import { hot } from "../client/hot";
+import { StudioError, type Edit } from "../client/protocol";
 import { dom, useMeasured } from "../canvas/dom";
-import { inspectSheet, withRule } from "../source/sheet";
+import { inspectSheet } from "../source/sheet";
 import {
   classesIn,
   isModule,
@@ -19,7 +20,7 @@ import {
   sheetImports,
 } from "../source/sheet-names";
 import { appProject } from "./app";
-import { queryOf, queryWords, ruleFor } from "./queries";
+import { keyOf, queryOf, queryWords, ruleFor } from "./queries";
 import {
   deniedOffline,
   getSession,
@@ -140,6 +141,8 @@ function fileOf(document: string): SheetFile | undefined {
   read.set(document, file);
   return file;
 }
+/** The latest content of a style sheet, for what happens after an edit. */
+export const sheetNow = (document: string) => fileOf(document);
 const listen = (notify: () => void) => getSession().client.listen(notify);
 /** The same for several of them, in the same order. */
 export function useSheetFiles(documents: readonly string[]) {
@@ -187,6 +190,22 @@ export function followSheets(session: EditSession) {
   );
 }
 
+/** Opens a style sheet and follows it, or tells why that did not work. */
+export async function openSheet(
+  path: string,
+): Promise<{ file?: SheetFile; reason?: string }> {
+  const session = getSession();
+  try {
+    const { document, seq } = await session.client.call("document.open", {
+      path,
+    });
+    await session.client.reached(seq);
+    session.follow([document.id]);
+    return { file: fileOf(document.id) };
+  } catch (e) {
+    return { reason: (e as Error).message };
+  }
+}
 /** Opens style sheets and follows them. A path without a file has a reason instead. */
 export function useSheets(paths: readonly string[]) {
   const key = paths.join("\n");
@@ -199,22 +218,14 @@ export function useSheets(paths: readonly string[]) {
   );
   useEffect(() => {
     let current = true;
-    const session = getSession();
     for (const path of key.split("\n").filter(Boolean))
-      session.client.call("document.open", { path }).then(
-        ({ document, seq }) =>
-          session.client.reached(seq).then(() => {
-            session.follow([document.id]);
-            if (current)
-              setOpened((all) => ({
-                ...all,
-                [path]: { document: document.id },
-              }));
-          }),
-        (e: Error) =>
-          current &&
-          setOpened((all) => ({ ...all, [path]: { reason: e.message } })),
-      );
+      void openSheet(path).then(({ file, reason }) => {
+        if (current)
+          setOpened((all) => ({
+            ...all,
+            [path]: file ? { document: file.document } : { reason },
+          }));
+      });
     return () => void (current = false);
     // A server that was restarted knows none of them.
   }, [key, epoch]);
@@ -359,14 +370,31 @@ export function rulesOf(file: SheetFile, name: string) {
   });
 }
 
+export type RuleInQuery = {
+  rule: WireLayer;
+  /** The media query around it, as the file has it. */
+  query?: string;
+  /** Which one it is of several with the same selector that count at the same widths. */
+  nth?: number;
+};
 /** The same by the media query around them, first those that are in none. */
 export function rulesByQuery(file: SheetFile, name: string) {
-  const found = new Map<string | undefined, WireLayer[]>([[undefined, []]]);
+  const found = new Map<string, RuleInQuery[]>([["", []]]);
   for (const rule of rulesOf(file, name)) {
     const query = queryOf(file.rules, rule);
-    found.set(query, [...(found.get(query) ?? []), rule]);
+    // The same query can be there twice, also in other words.
+    const key = query ? keyOf(query) : "";
+    found.set(key, [...(found.get(key) ?? []), { rule, query }]);
   }
-  return [...found].map(([query, rules]) => ({ query, rules }));
+  return [...found.values()].map((all) => ({
+    query: all[0]?.query,
+    rules: all.map((one, i): RuleInQuery => {
+      const isTwin = (r: RuleInQuery) => r.rule.name === one.rule.name;
+      return all.filter(isTwin).length > 1
+        ? { ...one, nth: all.slice(0, i + 1).filter(isTwin).length }
+        : one;
+    }),
+  }));
 }
 
 /**
@@ -394,7 +422,7 @@ export function declared(name: string) {
 }
 
 /** Waits until neither another window nor an agent changes the file. */
-async function whenSheetFree(document: string) {
+export async function whenSheetFree(document: string) {
   const { client } = getSession();
   const busy = () => {
     const { state } = client;
@@ -429,6 +457,115 @@ async function whenSheetFree(document: string) {
 
 /** How long the screen takes to load the style sheet that was saved. */
 export const RELOAD_MS = 400;
+
+type Values = Readonly<Record<string, Value | undefined>>;
+/** What sets the declarations of a rule. One that is not there yet is made with them. */
+const commandsFor = (
+  rule: WireLayer | undefined,
+  className: string,
+  values: Values,
+  query?: string,
+) =>
+  Object.entries(values).flatMap(([name, value]): NodeCommand[] => {
+    if (rule)
+      return value === undefined
+        ? [{ type: "unset", id: rule.id, name }]
+        : [{ type: "set", id: rule.id, name, value }];
+    if (value === undefined) return [];
+    const within = query && { query: query.replace(/^@media\s*/i, "") };
+    return [{ type: "rule", id: `.${className}`, ...within, name, value }];
+  });
+/** Whether a rule for a class in a query can be changed, or made because there is none. */
+export function canHold(file: SheetFile, className: string, query?: string) {
+  const isOne = (rule: WireLayer) => {
+    const around = queryOf(file.rules, rule);
+    return (
+      rule.name === `.${className}` &&
+      (query ? around === query : !rule.depth && !around)
+    );
+  };
+  return (
+    !!ruleFor(file.rules, className, query) ||
+    (!file.broken && !file.rules.some(isOne))
+  );
+}
+
+/**
+ * The edits that give a class some declarations, for a step that changes a screen as well. Makes the
+ * rule if there is none.
+ */
+export function besideFor(
+  document: string,
+  className: string,
+  values: Values,
+  query?: string,
+) {
+  return (): Edit[] => {
+    const file = fileOf(document);
+    if (!file || !canHold(file, className, query))
+      throw new StudioError(
+        "edit_rejected",
+        `The rule of .${className} is gone or changed.`,
+      );
+    const { revision } = file;
+    const rule = ruleFor(file.rules, className, query);
+    const commands = commandsFor(rule, className, values, query);
+    const made: NodeCommand[] = commands.length
+      ? commands
+      : [{ type: "rule", id: `.${className}` }];
+    return made.map((c) => ({ document, revision, ...c }));
+  };
+}
+
+/**
+ * Lets a declaration of a class count in another media query, or at every width without one. With
+ * `keep` it stays where it is as well, so that the other one can get another value.
+ */
+export function moveDeclaration(
+  document: string,
+  className: string,
+  name: string,
+  from: string | undefined,
+  to: string | undefined,
+  keep = false,
+): Promise<boolean> {
+  const done = edited.then(async () => {
+    if (deniedOffline()) return false;
+    await whenSheetFree(document);
+    const file = fileOf(document);
+    const rule = file && ruleFor(file.rules, className, from);
+    const value = rule?.fields.find((f) => f.name === name)?.value;
+    if (!rule || value === undefined || !canHold(file, className, to)) {
+      notify(`The rule of .${className} is gone or changed.`, "error");
+      return false;
+    }
+    const words = to ? queryWords(to) : "at every width";
+    return getSession()
+      .editSheet(
+        document,
+        file.revision,
+        [
+          ...(keep ? [] : commandsFor(rule, className, { [name]: undefined })),
+          ...commandsFor(
+            ruleFor(file.rules, className, to),
+            className,
+            { [name]: value as Value },
+            to,
+          ),
+        ],
+        keep
+          ? `Add ${name} of .${className} ${words}`
+          : `Let ${name} of .${className} count ${to ? "only " : ""}${words}`,
+        `${document} .${className} ${from ?? ""}`,
+      )
+      .then(
+        () => true,
+        () => false,
+      );
+  });
+  edited = done.catch(() => {});
+  return done;
+}
 
 /** Ends when the page knows of the edits so far. */
 let edited: Promise<unknown> = Promise.resolve();
@@ -467,18 +604,13 @@ async function changeRule(
     const now = rule.fields.find((f) => f.name === name)?.value;
     return now === undefined ? undefined : String(now);
   };
-  const commands = Object.entries(values).map(
-    ([name, value]): NodeCommand =>
-      value === undefined
-        ? { type: "unset", id: rule.id, name }
-        : { type: "set", id: rule.id, name, value },
-  );
+  const commands = commandsFor(rule, className, values, query);
   const [name] =
     Object.entries(values).find(([, value]) => value !== undefined) ??
     Object.entries(values)[0];
   const removes = values[name] === undefined;
   const summary = `${removes ? "Remove" : "Set"} ${name} ${removes ? "from" : "of"} ${called}`;
-  const sheet = `${document} ${called}`;
+  const sheet = `${document} .${className} ${query ?? ""}`;
   if (was && Object.keys(was).some((name) => was[name] !== saidOf(name))) {
     getSession().refuseSheet(sheet, commands, summary);
     return false;
@@ -492,7 +624,8 @@ async function changeRule(
 }
 
 /**
- * Writes an empty rule for a class after the last one of a style sheet, as one step in the history.
+ * Writes an empty rule for a class into a style sheet, after the last one unless others already name
+ * the class, as one step in the history.
  * Returns whether that worked. A rule that is there by then stays as it is.
  */
 export function createRule(document: string, className: string) {
@@ -501,8 +634,7 @@ export function createRule(document: string, className: string) {
     await whenSheetFree(document);
     const file = fileOf(document);
     if (file && rulesOf(file, className).length) return true;
-    const code = file && withRule(file.source, className);
-    if (!code) {
+    if (!file || file.broken) {
       const name = file?.path.split("/").at(-1) ?? "The style sheet";
       notify(`${name} cannot take a rule for .${className}.`, "error");
       return false;
@@ -511,7 +643,7 @@ export function createRule(document: string, className: string) {
       .editSheet(
         document,
         file.revision,
-        [{ type: "replace_sheet", code }],
+        [{ type: "rule", id: `.${className}` }],
         `Create .${className}`,
         `${document} .${className}`,
       )

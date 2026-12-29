@@ -628,6 +628,13 @@
   top: auto;
   bottom: 5px;
 }
+/* There is no box to be in the middle of, only the corner where the screen begins. */
+.size-badge[data-hidden] {
+  left: 4px;
+  top: 4px;
+  bottom: auto;
+  translate: none;
+}
 .pointer-badge {
   left: 0;
   top: 0;

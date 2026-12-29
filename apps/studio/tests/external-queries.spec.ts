@@ -105,7 +105,7 @@ test("a value in a media query of a CSS Module changes in place", async ({
   // What counts only sometimes for another reason stays closed.
   await expect(
     sheet(studio).getByRole("group", { name: ".notice:hover from 768px up" }),
-  ).toContainText("Not a single class");
+  ).toContainText("A rule for :hover. Edit it in the source.");
   await expect(sheet(studio)).toContainText(
     "Inside @container (min-width: 300px)",
   );

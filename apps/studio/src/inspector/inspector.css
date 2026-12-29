@@ -1129,6 +1129,22 @@
   font-size: 11px;
   line-height: 15px;
 }
+/* Only the sign. The heading above has the words, and values need the space. */
+.number > .sheet-where {
+  width: 28px;
+  padding-right: 0;
+}
+.number > .sheet-where > [role="combobox"] {
+  overflow: hidden;
+}
+.sheet-nth {
+  margin-inline-end: auto;
+  color: var(--ui-muted);
+}
+p.sheet-width {
+  display: block;
+  margin: -4px 0 2px 84px;
+}
 .sheet-rule > p {
   margin: 0;
 }

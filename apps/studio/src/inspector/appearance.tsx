@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from "react";
+import { Fragment, useState, type ReactNode } from "react";
 import { SegmentedControl, ValueMenu } from "@lesomnus/nox";
 import type { Layer, Property } from "../../../../tooling/catalog";
 import { Glyph } from "../icons";
@@ -6,8 +6,10 @@ import { appInfo } from "../state/app";
 import { isUtility } from "../state/html";
 import {
   borderOf,
+  borderSides,
   corners,
   cornersOf,
+  joinBorder,
   joinShadow,
   newShadow,
   partField,
@@ -32,6 +34,7 @@ const own = (name: string) => name.replace(/^style\//, "");
 const consumed: ReadonlySet<string> = new Set([
   ...fills,
   ...lines,
+  ...borderSides,
   ...corners.map(cornerName),
   ...["border", "radius", "borderRadius", "boxShadow", "opacity"],
 ]);
@@ -80,6 +83,7 @@ export function Appearance({ layer, inherited }: Props) {
       f.name.startsWith("style/") &&
       isAppearance(f) &&
       isSet(f) &&
+      !borderSides.some((side) => side === own(f.name)) &&
       find(twinOf(own(f.name))),
   );
   const shadow = field("boxShadow");
@@ -102,22 +106,25 @@ export function Appearance({ layer, inherited }: Props) {
 }
 
 /** One line around the element. Its width and its style show once there is one. */
-function BorderFields({ layer, field, show, inherited }: Part) {
+function BorderFields(part: Part) {
+  const { layer, field, show, inherited } = part;
   const whole = field("border");
   const longhands = lines.map(field);
   const [width, style, color] = longhands;
   const utility = isUtility(layer, "borderWidth");
   const parts = longhands.filter(isSet);
+  const bySide = borderSides.some((side) => isSet(field(side)));
   if (!utility && !parts.length)
     return (
       <>
-        {show(whole)}
+        {!bySide && show(whole)}
         {whole && !whole.locked && borderOf(whole.value) && isSet(whole) && (
           <>
             {show(partField(whole, "width"))}
             {show(partField(whole, "style"))}
           </>
         )}
+        <SideFields {...part} />
       </>
     );
   const visible = parts.length > 0 || (inherited.borderWidth ?? "0") !== "0";
@@ -127,6 +134,85 @@ function BorderFields({ layer, field, show, inherited }: Part) {
       {show(width)}
       {visible && show(style)}
       {visible && show(color)}
+    </>
+  );
+}
+
+const sideModes = [
+  { value: "all", label: "All sides", icon: <Glyph name="Box" size={14} /> },
+  {
+    value: "each",
+    label: "Each side",
+    icon: <Glyph name="paddingSides" size={14} />,
+  },
+];
+/** One line for all sides, or one for each, such as a line under a heading. */
+function SideFields({ layer, field, show, inherited }: Part) {
+  const [wanted, want] = useState(false);
+  const whole = field("border");
+  const sides = borderSides.map(field).filter((f) => f !== undefined);
+  if (sides.length < 4 || whole?.locked) return null;
+  const set = sides.filter(isSet);
+  const each = set.length > 0 || wanted;
+  const choose = (mode: string) => {
+    want(mode === "each");
+    if (mode === "each" ? !whole || !isSet(whole) : !set.length) return;
+    // React loses a side that is taken away next to a value for all of them.
+    const line = borderOf((mode === "each" ? whole! : set[0]).value);
+    if (!line || !whole) return;
+    void setProps(
+      layer.id,
+      mode === "each"
+        ? {
+            [whole.name]: undefined,
+            ...Object.fromEntries(
+              sides.map((f) => [f.name, joinBorder(line, false)]),
+            ),
+          }
+        : {
+            ...Object.fromEntries(set.map((f) => [f.name, undefined])),
+            [whole.name]: joinBorder(line, !!whole.tokens),
+          },
+    );
+  };
+  return (
+    <>
+      <Row label="Sides">
+        <SegmentedControl
+          label="Border sides"
+          size="compact"
+          iconOnly
+          value={each ? "each" : "all"}
+          options={sideModes}
+          onChange={choose}
+        />
+      </Row>
+      {each && (
+        <div className="field-pair">
+          {sides.map((side, i) =>
+            side.locked ? (
+              <Field key={side.name} layer={layer} field={side} />
+            ) : (
+              <NumberField
+                key={side.name}
+                layer={layer}
+                field={partField(side, "width")}
+                prefix={"TRBL"[i]}
+                inherited={inheritedFor(
+                  inherited,
+                  `${own(borderSides[i])}:width`,
+                )}
+              />
+            ),
+          )}
+        </div>
+      )}
+      {set.map((side) => (
+        <Fragment key={side.name}>
+          {!side.locked && show(side)}
+          {!side.locked && show(partField(side, "style"))}
+        </Fragment>
+      ))}
     </>
   );
 }

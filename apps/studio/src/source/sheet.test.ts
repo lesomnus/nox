@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { inspectSheet, withRule } from "./sheet";
+import { inspectSheet } from "./sheet";
 import { classesOfSheet } from "./sheet-names";
 
 it.each([
@@ -27,13 +27,4 @@ it("finds the classes that a style sheet has rules for", () => {
   expect(classesOfSheet(css)).toEqual([
     ...["card", "is-on", "wide", "deep", "broken"],
   ]);
-});
-it.each([
-  [".a {\n  gap: 1px;\n}\n\n\n", ".a {\n  gap: 1px;\n}\n\n.new {\n}\n"],
-  [".a {\r\n}\r\n/* end */", ".a {\r\n}\r\n/* end */\r\n\r\n.new {\r\n}\r\n"],
-  ["", ".new {\n}\n"],
-  [".a {", undefined],
-])("adds an empty rule to %j", (source, next) => {
-  expect(withRule(source, "new")).toBe(next);
-  expect(withRule(source, "md:p-8")).toBeUndefined();
 });

@@ -277,6 +277,16 @@ const autoNames = [
   "rowGap",
   "columnGap",
 ];
+const flexNames = "flexDirection flexWrap alignItems justifyContent gap".split(
+  " ",
+);
+const gridNames =
+  "gridTemplateColumns alignItems justifyItems justifyContent gap".split(" ");
+/** Whether a style matters because the element is a flex container or a grid. */
+const isLaidOutBy = (display: string | undefined, name: string) =>
+  /^(inline-)?flex$/.test(display ?? "")
+    ? flexNames.includes(name)
+    : /^(inline-)?grid$/.test(display ?? "") && gridNames.includes(name);
 function Properties({
   chosen,
   more,
@@ -388,7 +398,8 @@ function Properties({
               !(padding && isPadding(f.name)) &&
               !isMixed(f) &&
               // Shown with the rest of the auto layout controls.
-              !(auto && autoNames.includes(f.name) && !/Gap/.test(f.name)),
+              !(auto && autoNames.includes(f.name) && !/Gap/.test(f.name)) &&
+              !(layer.html && isLaidOutBy(laidOut.display, f.name)),
           );
           const shown = own.filter(
             (f) => !(auto && autoNames.includes(f.name) && !hidden.includes(f)),
@@ -437,7 +448,12 @@ function Properties({
                   inherited={laidOut.padding}
                 />
               )}
-              {looks && <Appearance layer={layer} inherited={inherited} />}
+              {looks && (
+                <Appearance
+                  layer={layer}
+                  inherited={{ ...laidOut, ...inherited }}
+                />
+              )}
               {visible
                 .filter((f) => !offsets.includes(f) && f.name !== "below")
                 .map((f) => (

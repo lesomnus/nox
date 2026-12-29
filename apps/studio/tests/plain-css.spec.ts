@@ -52,7 +52,7 @@ test("a rule of plain CSS is edited in its file", async ({ studio, page }) => {
   await expect(section).toContainText("page.css:4");
   await expect(
     section.getByRole("group", { name: ".promo-tile:hover" }),
-  ).toContainText("Not a single class");
+  ).toContainText("A rule for :hover");
 
   const tile = studio.screen().getByText("Tile");
   const padding = section.getByRole("textbox", { name: "padding of" });

@@ -90,6 +90,13 @@ export function joinCorners([a, b, c, d]: Four): string | number {
   return all.map((value) => toWord(value, "radius")).join(" ");
 }
 
+/** The styles for a border on one side only, clockwise from the top. */
+export const borderSides = [
+  "borderTop",
+  "borderRight",
+  "borderBottom",
+  "borderLeft",
+] as const;
 const lineStyles =
   /^(none|hidden|solid|dashed|dotted|double|groove|ridge|inset|outset)$/;
 export type Border = {
