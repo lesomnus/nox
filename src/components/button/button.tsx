@@ -6,6 +6,7 @@ import {
 export type { ButtonEffectOptions } from "./use-button-sparkle";
 import {
   forwardRef,
+  useEffect,
   useLayoutEffect,
   useRef,
   useState,
@@ -20,6 +21,10 @@ type ButtonAppearance = {
   /** @deprecated TableRow applies its button tones automatically. */
   rowAware?: boolean;
   variant?: "default" | "solid" | "outline" | "toolbar";
+  /** For an action that deletes or cannot be undone. Combines with every variant. */
+  danger?: boolean;
+  /** A square for one icon. The button needs an aria-label, or aria-labelledby. */
+  iconOnly?: boolean;
   /** Press feedback. Defaults to sparkle; none uses the native variant background. */
   effect?: "sparkle" | "none";
   effectOptions?: ButtonEffectOptions;
@@ -45,6 +50,8 @@ export function Button({
   loading = false,
   minLoadingDuration = 150,
   variant = "default",
+  danger = false,
+  iconOnly = false,
   effect = "sparkle",
   effectOptions,
   className = "",
@@ -84,6 +91,8 @@ export function Button({
       data-loading={busy || undefined}
       data-row-aware={rowAware}
       data-variant={variant}
+      data-tone={danger ? "danger" : undefined}
+      data-icon-only={iconOnly || undefined}
       data-effect={effect}
       className={`${styles.button} ${className}`}
       {...sparkle.events}
@@ -128,7 +137,9 @@ export function Button({
     >
       {sparkle.ink}
       {decoration}
-      <ButtonContent pressTarget={pressTarget}>{children}</ButtonContent>
+      <ButtonContent pressTarget={pressTarget} iconOnly={iconOnly}>
+        {children}
+      </ButtonContent>
     </button>
   );
 }
@@ -142,6 +153,8 @@ export const ButtonAnchor = forwardRef<HTMLAnchorElement, ButtonAnchorProps>(
       pressTarget,
       rowAware,
       variant = "default",
+      danger = false,
+      iconOnly = false,
       effect = "sparkle",
       effectOptions,
       className = "",
@@ -165,6 +178,8 @@ export const ButtonAnchor = forwardRef<HTMLAnchorElement, ButtonAnchorProps>(
         {...sparkle.events}
         ref={ref}
         data-variant={variant}
+        data-tone={danger ? "danger" : undefined}
+        data-icon-only={iconOnly || undefined}
         data-effect={effect}
         data-row-aware={rowAware}
         className={`${styles.button} ${styles.anchor} ${className}`}
@@ -178,7 +193,9 @@ export const ButtonAnchor = forwardRef<HTMLAnchorElement, ButtonAnchorProps>(
         }}
       >
         {sparkle.ink}
-        <ButtonContent pressTarget={pressTarget}>{children}</ButtonContent>
+        <ButtonContent pressTarget={pressTarget} iconOnly={iconOnly}>
+          {children}
+        </ButtonContent>
       </a>
     );
   },
@@ -187,11 +204,27 @@ export const ButtonAnchor = forwardRef<HTMLAnchorElement, ButtonAnchorProps>(
 export function ButtonContent({
   children,
   pressTarget,
+  iconOnly = false,
 }: {
   children: ReactNode;
   pressTarget?: string;
+  /** Warn in the console if nothing names the button around it. */
+  iconOnly?: boolean;
 }) {
   const content = useRef<HTMLSpanElement>(null);
+  useEffect(() => {
+    const control = content.current?.closest("button, a");
+    if (
+      iconOnly &&
+      control &&
+      !["aria-label", "aria-labelledby", "title"].some((name) =>
+        control.getAttribute(name)?.trim(),
+      ) &&
+      !control.textContent?.trim() &&
+      !control.querySelector("[aria-label], [aria-labelledby], img[alt]")
+    )
+      console.warn("A Button with iconOnly needs an aria-label.", control);
+  }, [iconOnly]);
   useLayoutEffect(() => {
     const el = pressTarget
       ? content.current?.querySelector<HTMLElement>(pressTarget)
