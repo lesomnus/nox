@@ -256,7 +256,8 @@ test.describe("words of several paragraphs", () => {
       const x = part === 1 ? line.width - 20 : line.width * part;
       await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2);
       await page.mouse.down();
-      await page.mouse.move(line.x + x, line.y + line.height / 2, { steps: 8 });
+      // Between boxes, their edges mean next to them. A sentence has no such edge.
+      await page.mouse.move(line.x + x, line.y + 3, { steps: 8 });
       await expect(page.locator(".drop-target .name-tag")).toHaveText("a → p");
       await page.mouse.up();
       await expect.poll(() => flat(studio.read())).toContain(flat(said));
