@@ -25,6 +25,15 @@ const parts = {
         transform: (_, id) =>
           id.includes("/apps/studio/src/") ? { moduleSideEffects: true } : null,
       },
+      {
+        name: "nox-studio-ink",
+        enforce: "pre",
+        // See `src/ink.tsx`.
+        resolveId: (id, from) =>
+          id.endsWith("/ink-sparkle/ink-sparkle") && from
+            ? at("../src/ink.tsx")
+            : null,
+      },
     ],
     resolve: { conditions: ["nox-source", ...defaultClientConditions] },
     build: {
