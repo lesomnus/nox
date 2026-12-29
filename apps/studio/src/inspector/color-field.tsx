@@ -74,7 +74,8 @@ const inScreen = (value: string) => {
   return dom.link?.mirror?.snapshot.tokens[css] || css;
 };
 
-const isBorder = (name: string) => /(^|\/)border$/.test(name);
+const isBorder = (name: string) =>
+  /(^|\/)border(Top|Right|Bottom|Left)?$/.test(name);
 /** `#1e90ff` for a computed color, and nothing for one that cannot be seen. */
 export function readableColor(css: string) {
   if (/gradient|url\(/.test(css)) return "Image";

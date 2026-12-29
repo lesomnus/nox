@@ -4031,6 +4031,10 @@
           },
           "backgroundColor": { "kind": "color", "css": true },
           "border": { "kind": "color", "css": true, "syntax": "border" },
+          "borderTop": { "kind": "color", "css": true, "syntax": "border" },
+          "borderRight": { "kind": "color", "css": true, "syntax": "border" },
+          "borderBottom": { "kind": "color", "css": true, "syntax": "border" },
+          "borderLeft": { "kind": "color", "css": true, "syntax": "border" },
           "borderWidth": {
             "kind": "number",
             "unit": "px",
