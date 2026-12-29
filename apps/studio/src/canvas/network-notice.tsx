@@ -1,11 +1,18 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { Button, Checkbox, CopyButton } from "@lesomnus/nox";
 import { NETWORK_NAMES } from "../agent/reach-words";
+import { lossOf, wordsOf, type Wanted } from "../client/blocked-kinds";
 import { readHost } from "../client/host-name";
-import { companionsOf, reaches, type NetworkRequest } from "../client/network";
+import {
+  companionsOf,
+  isThisComputer,
+  reaches,
+  type NetworkRequest,
+} from "../client/network";
 import { Glyph } from "../icons";
 import { useApp } from "../state/app";
 import { useBlocked } from "../state/blocked";
+import { showNotices } from "../state/notices";
 import {
   answeredNotice,
   askNetwork,
@@ -158,7 +165,7 @@ function News() {
   if (told || !usualNetwork) return null;
   return (
     <p>
-      Studio now keeps screens from reaching other hosts unless you allow them.{" "}
+      Studio now asks before a screen loads anything from elsewhere.{" "}
       <a href={DOCS} target="_blank" rel="noopener noreferrer">
         How this works
       </a>
@@ -166,19 +173,52 @@ function News() {
   );
 }
 
-function Hosts({ blocked }: { blocked: readonly string[] }) {
+type Place = Wanted & { host: string; neededBy?: string };
+/** What was held back and has no answer yet, with what the next notice would ask for. */
+function usePlaces(): Place[] {
+  const { network } = useApp();
+  const { kept } = useNetworkState();
+  const blocked = useBlocked().flatMap(({ host, kinds }) =>
+    host && !kept.includes(host) ? [{ host, kinds }] : [],
+  );
+  const neededBy = companionsOf(blocked.map(({ host }) => host));
+  const known = blocked.map((place) => ({
+    ...place,
+    neededBy: neededBy.get(place.host),
+  }));
+  const more = [...neededBy].flatMap(([host, neededBy]) =>
+    kept.includes(host) ||
+    blocked.some((b) => b.host === host) ||
+    (network && reaches(network, host))
+      ? []
+      : [{ host, neededBy, kinds: ["font" as const] }],
+  );
+  return [...known, ...more];
+}
+
+/** What the screen wanted, and from where. */
+function Title({ places }: { places: readonly Place[] }) {
+  const [first] = places;
+  return places.length > 1 ? (
+    `This screen wants to load things from ${places.length} other places`
+  ) : (
+    <>
+      This screen wants to load {wordsOf(first) ?? "something"} from{" "}
+      <HostName host={first.host} explained={false} />
+    </>
+  );
+}
+/** What is known about a place, besides its name. */
+export function aboutPlace(wanted: Wanted & { host: string }) {
+  const { about } = readHost(wanted.host);
+  const place = isThisComputer(wanted.host) ? "on this computer" : about;
+  return [wordsOf(wanted), place].filter(Boolean).join(", ");
+}
+
+function Places({ places }: { places: readonly Place[] }) {
   const [ticked, setTicked] = useState<ReadonlySet<string>>(new Set());
   const { network, listedHosts = [] } = useApp();
-  const { kept } = useNetworkState();
-  const neededBy = companionsOf(blocked);
-  // The next notice would ask for them. They are offered here, and nothing more.
-  const companions = [...neededBy.keys()].filter(
-    (host) =>
-      !blocked.includes(host) &&
-      !kept.includes(host) &&
-      !(network && reaches(network, host)),
-  );
-  const hosts = [...blocked, ...companions];
+  const hosts = places.map(({ host }) => host);
   const armed = useArmed(hosts.join(" "));
   const several = hosts.length > 1;
   const allowed = several ? hosts.filter((h) => ticked.has(h)) : hosts;
@@ -186,49 +226,53 @@ function Hosts({ blocked }: { blocked: readonly string[] }) {
     network?.mode === "same-origin"
       ? listedHosts.filter((h) => !hosts.includes(h))
       : [];
+  const [first] = places;
+  const about = aboutPlace({ host: first.host, kinds: [] });
   return (
     <>
       <strong>
-        The screen tried to reach{" "}
-        {blocked.length > 1 ? (
-          `${blocked.length} hosts`
-        ) : (
-          <HostName host={blocked[0]} />
-        )}
+        <Title places={places} />
       </strong>
       <News />
       <Assistant />
-      {several && (
-        <ul aria-label="Blocked hosts">
-          {hosts.map((host) => (
-            <li key={host}>
+      {several ? (
+        <ul aria-label="Places">
+          {places.map((place) => (
+            <li key={place.host}>
               <label>
                 <Checkbox
-                  checked={ticked.has(host)}
+                  checked={ticked.has(place.host)}
                   onChange={({ target }) => {
                     const next = new Set(ticked);
-                    if (target.checked) next.add(host);
-                    else next.delete(host);
+                    if (target.checked) next.add(place.host);
+                    else next.delete(place.host);
                     setTicked(next);
                   }}
                 />
                 <span>
-                  <HostName host={host} />
-                  {neededBy.has(host) && (
-                    <small>needed by {neededBy.get(host)}</small>
-                  )}
+                  <HostName host={place.host} explained={false} />
+                  <small>
+                    {[
+                      aboutPlace(place),
+                      place.neededBy && `needed by ${place.neededBy}`,
+                    ]
+                      .filter(Boolean)
+                      .join(", ")}
+                  </small>
                 </span>
               </label>
             </li>
           ))}
         </ul>
+      ) : (
+        about && <p>It is {about}.</p>
       )}
       <p>
-        The network policy blocks {several ? "them" : "it"}. What you allow is
-        written into the configuration of the project
-        {several && ", and hosts without a tick stay blocked"}.
+        If {several ? "they stay" : "it stays"} blocked, {lossOf(places)}. What
+        you allow is saved in the settings of the project, for everybody who
+        works on it.
         {also.length > 0 &&
-          ` That also opens ${also.join(", ")}, which it lists already.`}
+          ` That also allows ${also.join(", ")}, which they list already.`}
       </p>
       <div className="network-actions">
         <Button
@@ -241,7 +285,7 @@ function Hosts({ blocked }: { blocked: readonly string[] }) {
           }}
         >
           {!several
-            ? "Allow this host"
+            ? "Allow"
             : allowed.length
               ? `Allow ${allowed.length} of ${hosts.length}`
               : "Tick what to allow"}
@@ -253,6 +297,7 @@ function Hosts({ blocked }: { blocked: readonly string[] }) {
           onClick={() => {
             answeredNotice();
             keepBlocked(hosts);
+            showNotices(false);
           }}
         >
           {several ? "Keep all blocked" : "Keep blocked"}
@@ -262,23 +307,17 @@ function Hosts({ blocked }: { blocked: readonly string[] }) {
   );
 }
 
-/** Asks about the hosts that the policy kept the screen from, and finishes what was answered. */
+/** What the bar says of it while it is closed. Nothing if there is nothing to answer. */
+export function useNetworkNotice(): ReactNode {
+  const { change } = useNetworkState();
+  const places = usePlaces();
+  if (change) return "Your answer about the network is not finished";
+  return places.length ? <Title places={places} /> : undefined;
+}
+/** Asks about the places that the screen was kept from, and finishes what was answered. */
 export function NetworkNotice() {
-  const { kept, change } = useNetworkState();
-  const hosts = useBlocked().flatMap(({ host }) =>
-    host && !kept.includes(host) ? [host] : [],
-  );
-  if (!change && !hosts.length) return null;
-  return (
-    <div
-      className="away-notice network-notice"
-      role="status"
-      aria-label="Network of the screen"
-    >
-      <Glyph name="lock" />
-      <div>
-        {change ? <Change change={change} /> : <Hosts blocked={hosts} />}
-      </div>
-    </div>
-  );
+  const { change } = useNetworkState();
+  const places = usePlaces();
+  if (change) return <Change change={change} />;
+  return places.length ? <Places places={places} /> : null;
 }
