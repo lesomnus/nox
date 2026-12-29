@@ -10,7 +10,7 @@ use super::snippet::{self, Nature, Snippet, nature};
 use super::syntax::{Element, Function, Import, Item, Syntax, encloses, read};
 use super::verify::is_top;
 use crate::edit::{Change, Placement, is_block};
-use crate::imports;
+use crate::imports::{self, Spot};
 use crate::parse::{self, Range};
 use crate::print::{is_blank, is_space};
 use crate::style::Style;
@@ -625,48 +625,22 @@ impl<'a> File<'a> {
             None => self.semicolon(&self.syntax.items),
         };
         let code = format!("{keyword} {clause} from {quote}{module}{quote}{semicolon}");
-        if module == "react" {
-            // Where the file shows where: at the top if React is there, and in the order of the
-            // names of its packages. A single package shows no order, and React goes to the top. In
-            // any other order it goes to the end like everything else.
-            let is_own =
-                |module: &str| module.starts_with(['.', '/', '~', '#']) || module.starts_with("@/");
-            let packages: Vec<_> = imports().filter(|(_, i)| !is_own(&i.module)).collect();
-            let is_react = |module: &str| {
-                let rest = module.strip_prefix("react");
-                rest.is_some_and(|rest| rest.is_empty() || rest.starts_with(['-', '/']))
-            };
-            let is_top = imports().next().is_some_and(|(_, i)| is_react(&i.module));
-            let is_sorted = packages.is_sorted_by_key(|(_, i)| &i.module);
-            let next = if is_top || packages.len() < 2 {
-                imports().next()
-            } else if is_sorted {
-                let next = packages.iter().find(|(_, i)| i.module.as_str() > module);
-                if let (None, Some((above, _))) = (next, packages.last()) {
-                    return Ok(Some(self.new_import(Some(above.range), code)));
-                }
-                next.copied()
-            } else {
-                None
-            };
-            // A comment for the next line stays with it.
-            let is_bound = |at: usize| {
-                let mut before = self.source[..at].lines().rev().map(str::trim);
-                before.next().is_some_and(|line| {
-                    line.starts_with("//") && line.contains('@') || line.contains("-next-line")
-                })
-            };
-            if let Some((next, _)) = next.filter(|(next, _)| !is_bound(next.range.start)) {
+        let all: Vec<_> = imports().collect();
+        let modules: Vec<&str> = all.iter().map(|(_, i)| i.module.as_str()).collect();
+        let above = match imports::place(module, &modules) {
+            Some(Spot::Before(next))
+                if !imports::is_bound(self.source, all[next].0.range.start) =>
+            {
                 let newline = self.newline();
                 return Ok(Some(Change::insert(
-                    next.range.start,
+                    all[next].0.range.start,
                     format!("{code}{newline}"),
                 )));
             }
-        }
-        Ok(Some(
-            self.new_import(last.map(|(item, _)| item.range), code),
-        ))
+            Some(Spot::Before(above) | Spot::After(above)) => Some(all[above].0),
+            None => None,
+        };
+        Ok(Some(self.new_import(above.map(|item| item.range), code)))
     }
 
     /// A change inside of an import, which gets the layout of the file if it had that before.
