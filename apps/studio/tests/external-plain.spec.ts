@@ -167,7 +167,6 @@ test("the align keys work with plain CSS", async ({ app, studio }) => {
   await expect(status).toContainText(
     "main is a flex column now, with align items center.",
   );
-  await page.screenshot({ path: "/tmp/ad37-plain.png" });
   // All of it was one step.
   await undone();
 
