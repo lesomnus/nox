@@ -180,16 +180,26 @@ export function bringBack(width: number) {
 const EDGE = 24;
 /** The zoom that was given up for a wide frame. It comes back when there is room for it. */
 let givenUp: { zoom: number; now: number } | undefined;
-/** Moves the active frame into view after its width changed, smaller only if it has to be. */
-export function keepFrame() {
+/**
+ * Moves the active frame into view after its width changed, smaller only if it has to be. If all
+ * frames were in view with the widths of `before`, they are what is kept there.
+ */
+export function keepFrame(before: readonly number[]) {
   const width = dom.viewport?.clientWidth;
   if (!width) return;
   const { view, frames, frame } = getState();
-  const start = frameStarts(frames)[frame] ?? 0;
+  const reach = (all: readonly number[]) =>
+    (frameStarts(all).at(-1) ?? 0) + (all.at(-1) ?? 0);
+  const together =
+    frames.length > 1 &&
+    view.x >= 0 &&
+    view.x + reach(before) * view.zoom <= width;
+  const start = together ? 0 : (frameStarts(frames)[frame] ?? 0);
+  const size = together ? reach(frames) : frames[frame];
   const wanted = givenUp?.now === view.zoom ? givenUp.zoom : view.zoom;
-  const zoom = clamp((width - 2 * EDGE) / frames[frame], minZoom, wanted);
+  const zoom = clamp((width - 2 * EDGE) / size, minZoom, wanted);
   givenUp = zoom < wanted ? { zoom: wanted, now: zoom } : undefined;
-  const own = frames[frame] * zoom;
+  const own = size * zoom;
   const left = view.x + start * view.zoom;
   if (left >= 0 && left + own + EDGE <= width && zoom === view.zoom) return;
   const x = Math.round((width - own) / 2);

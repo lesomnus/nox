@@ -51,6 +51,35 @@ test("frames of several widths show and edit the same screen", async ({
   await expect(arts).toHaveCount(1);
 });
 
+test("the other frames stay in view when one gets another width", async ({
+  studio,
+  page,
+}) => {
+  const bar = page.getByRole("toolbar", { name: "Studio" });
+  await bar.getByRole("button", { name: "Compare widths" }).click();
+  const arts = page.locator(".art");
+  await expect(arts).toHaveCount(3);
+  await studio.loaded();
+  const inView = async () => {
+    const canvas = (await page.locator(".viewport").boundingBox())!;
+    for (const art of await arts.all()) {
+      const box = (await art.boundingBox())!;
+      if (box.x < canvas.x || box.x + box.width > canvas.x + canvas.width)
+        return false;
+    }
+    return true;
+  };
+  await expect.poll(inView).toBe(true);
+  const width = bar.getByRole("spinbutton", { name: "Custom frame width" });
+  await width.fill("1280");
+  await width.press("Enter");
+  await expect(page.locator(".art[data-active=true]")).toHaveCSS(
+    "width",
+    "1280px",
+  );
+  await expect.poll(inView).toBe(true);
+});
+
 test("rulers measure from the frame and mark the selection", async ({
   studio,
   page,
