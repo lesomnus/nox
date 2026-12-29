@@ -26,12 +26,16 @@ Existing components kept their exports and properties. The primitives changed no
 | ----------------------------------------------- | --------------------------------------------------------------------------------------------- |
 | `Switch`                                        | Attributes of a button, `ref` and `className`. The type `SwitchProps`                         |
 | `SegmentedControl`                              | Attributes of a `div`, `ref`, `className` and `style`                                         |
-| `ValueMenu`, `IconValueMenu`, `PrefixValueMenu` | Attributes of the `div` around the button, `ref` and `className`                              |
+| `ValueMenu`, `IconValueMenu`, `PrefixValueMenu` | Attributes of the `div` around the button, `ref`, `className`, and `name` for a form          |
 | `SplitLayout`                                   | Attributes of a `div`, `ref` and `className`. The pointer events that it handles are left out |
 | `ResourceTable`                                 | Attributes of a `section`, `ref` and `className`                                              |
-| `FormField`                                     | The sizing properties of the primitives, such as `width="fill"`                               |
+| `FormField`                                     | The sizing properties of the primitives, such as `width="fill"`, and `hint` and `error`       |
+| `Button`, `ButtonAnchor`                        | `danger` and `iconOnly`                                                                       |
+| `DateTime`                                      | `showTime`                                                                                    |
+| `DescriptionList`, `DescriptionListRoot`        | `collapseAt`                                                                                  |
+| `ScrollArea`                                    | `ref`                                                                                         |
 
-One thing works differently. `FormField` now labels an `input`, `textarea` or `select` that is its only child: it renders a `label` instead of a `span` and gives the control an `id` if it has none. Before, that took `htmlFor`. Fields with `htmlFor`, and controls with `aria-label` or `aria-labelledby`, are as before.
+Two things work differently. Form controls and avatars that are directly on the page have an outline, `--ui-form-control-outline` and `--ui-avatar-outline`. And `FormField` now labels an `input`, `textarea`, `select`, `Checkbox` or `ValueMenu` that is its only child: it renders a `label` instead of a `span` and gives the control an `id` if it has none. Before, that took `htmlFor`. Fields with `htmlFor`, and controls with `aria-label` or `aria-labelledby`, are as before.
 
 ### Provisional
 
@@ -39,7 +43,7 @@ These exports are new. Use them, but expect that a name, a property or a default
 
 <!-- provisional -->
 
-- **Containers** — `Box` `BoxProps` `SurfaceProps` `Stack` `StackProps` `StackLayout` `Grid` `GridProps` `GridLayout` `GridTracks` `GridItem` `GridItemProps` `Container` `ContainerProps`
+- **Containers** — `Box` `BoxElement` `BoxProps` `SurfaceProps` `Stack` `StackProps` `StackLayout` `Grid` `GridProps` `GridLayout` `GridTracks` `GridItem` `GridItemProps` `Container` `ContainerProps`
 - **Text and lines** — `Text` `TextProps` `Spacer` `Divider` `DividerProps`
 - **Layers and media** — `Layer` `LayerItem` `LayerItemProps` `LayerAnchor` `AspectRatio` `AspectRatioProps` `Image` `ImageProps` `Icon` `IconProps` `IconName`
 - **Sizing (Hug, Fill and Fixed)** — `Size` `LayoutItemProps` `SelfAlignment`
@@ -48,7 +52,7 @@ These exports are new. Use them, but expect that a name, a property or a default
 
 <!-- provisional -->
 
-Padding per side (`paddingTop` and the others) belongs to the same group, as part of `BoxProps`. So do the sizing properties of `FormField`.
+Padding per side (`paddingTop` and the others) belongs to the same group, as part of `BoxProps`. So do `as`, `sticky` and the borders per side, and the sizing properties of `FormField`.
 
 ## Rules for components
 

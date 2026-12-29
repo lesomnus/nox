@@ -200,9 +200,14 @@ type AppShellProps
 component AspectRatio(AspectRatioProps)
 type AspectRatioProps
   alignSelf?: SelfAlignment
+  as?: BoxElement
   background?: ColorValue
   basis?: Spacing
   border?: ColorValue
+  borderBottom?: ColorValue
+  borderLeft?: ColorValue
+  borderRight?: ColorValue
+  borderTop?: ColorValue
   color?: ColorValue
   grow?: number
   height?: Size
@@ -222,6 +227,8 @@ type AspectRatioProps
   radius?: RadiusValue
   ratio: NonNullable<CSSProperties["aspectRatio"]>
   shrink?: number
+  sticky?: "top" | "bottom"
+  stickyOffset?: Spacing
   width?: Size
   ...AriaAttributes
   ...Attributes
@@ -295,9 +302,11 @@ component BorderTrailButton(BorderTrailButtonProps)
 type BorderTrailButtonProps
   active?: boolean
   colors?: readonly string[]
+  danger?: boolean
   duration?: number
   effect?: "sparkle" | "none"
   effectOptions?: ButtonEffectOptions
+  iconOnly?: boolean
   loading?: boolean
   minLoadingDuration?: number
   pressTarget?: string
@@ -327,11 +336,17 @@ type BorderTrailSheen
   length?: number
   strength?: number
 component Box(BoxProps)
+type BoxElement = "div" | "main" | "section" | "article" | "aside" | "header" | "footer" | "nav" | "form" | "ul" | "ol" | "li"
 type BoxProps
   alignSelf?: SelfAlignment
+  as?: BoxElement
   background?: ColorValue
   basis?: Spacing
   border?: ColorValue
+  borderBottom?: ColorValue
+  borderLeft?: ColorValue
+  borderRight?: ColorValue
+  borderTop?: ColorValue
   color?: ColorValue
   grow?: number
   height?: Size
@@ -350,6 +365,8 @@ type BoxProps
   paddingY?: Spacing
   radius?: RadiusValue
   shrink?: number
+  sticky?: "top" | "bottom"
+  stickyOffset?: Spacing
   width?: Size
   ...AriaAttributes
   ...Attributes
@@ -357,13 +374,17 @@ type BoxProps
   ...HTMLAttributes
   ...RefAttributes
 component Button(ButtonProps)
+  default danger = false
   default effect = "sparkle"
+  default iconOnly = false
   default loading = false
   default minLoadingDuration = 150
   default variant = "default"
 component ButtonAnchor
+  danger?: boolean
   effect?: "sparkle" | "none"
   effectOptions?: ButtonEffectOptions
+  iconOnly?: boolean
   pressTarget?: string
   rowAware?: boolean
   variant?: "default" | "solid" | "outline" | "toolbar"
@@ -374,8 +395,10 @@ component ButtonAnchor
   ...HTMLAttributes
   ...RefAttributes
 type ButtonAnchorProps
+  danger?: boolean
   effect?: "sparkle" | "none"
   effectOptions?: ButtonEffectOptions
+  iconOnly?: boolean
   pressTarget?: string
   rowAware?: boolean
   variant?: "default" | "solid" | "outline" | "toolbar"
@@ -385,7 +408,9 @@ type ButtonAnchorProps
   ...HTMLAttributes
 component ButtonContent
   children: ReactNode
+  iconOnly?: boolean
   pressTarget?: string
+  default iconOnly = false
 type ButtonEffectOptions
   centerMotion?: InkSparkleCenterMotion
   color?: readonly [ number, number, number, number ]
@@ -393,9 +418,11 @@ type ButtonEffectOptions
   seed?: number
   sparkleColor?: readonly [ number, number, number, number ]
 type ButtonProps
+  danger?: boolean
   decoration?: ReactNode
   effect?: "sparkle" | "none"
   effectOptions?: ButtonEffectOptions
+  iconOnly?: boolean
   loading?: boolean
   minLoadingDuration?: number
   pressTarget?: string
@@ -408,9 +435,11 @@ type ButtonProps
   ...HTMLAttributes
 component Calendar(CalendarProps)
 type CalendarActionProps
+  danger?: boolean
   decoration?: ReactNode
   effect?: "sparkle" | "none"
   effectOptions?: ButtonEffectOptions
+  iconOnly?: boolean
   loading?: boolean
   minLoadingDuration?: number
   pressTarget?: string
@@ -481,9 +510,11 @@ type CalendarMonthProps
   ...HTMLAttributes
   ...RefAttributes
 type CalendarNavigationProps
+  danger?: boolean
   decoration?: ReactNode
   effect?: "sparkle" | "none"
   effectOptions?: ButtonEffectOptions
+  iconOnly?: boolean
   loading?: boolean
   minLoadingDuration?: number
   pressTarget?: string
@@ -822,9 +853,11 @@ type CompactNumberProps
   | { baseUnit?: string; digits?: never; mode?: "compact" }
 component ConfirmButton
   confirmationLabel: string
+  danger?: boolean
   decoration?: ReactNode
   effect?: "sparkle" | "none"
   effectOptions?: ButtonEffectOptions
+  iconOnly?: boolean
   loading?: boolean
   minLoadingDuration?: number
   onConfirm: NonNullable<ComponentProps<typeof Button>["onClick"]>
@@ -840,9 +873,14 @@ component Container(ContainerProps)
   default maxWidth = "var(--ui-section-layout-max-width)"
 type ContainerProps
   alignSelf?: SelfAlignment
+  as?: BoxElement
   background?: ColorValue
   basis?: Spacing
   border?: ColorValue
+  borderBottom?: ColorValue
+  borderLeft?: ColorValue
+  borderRight?: ColorValue
+  borderTop?: ColorValue
   color?: ColorValue
   grow?: number
   gutter?: Spacing
@@ -862,6 +900,8 @@ type ContainerProps
   paddingY?: Spacing
   radius?: RadiusValue
   shrink?: number
+  sticky?: "top" | "bottom"
+  stickyOffset?: Spacing
   width?: Size
   ...AriaAttributes
   ...Attributes
@@ -873,9 +913,11 @@ component CopyButton(CopyButtonProps)
   default variant = "toolbar"
 type CopyButtonProps
   containerClassName?: string
+  danger?: boolean
   decoration?: ReactNode
   effect?: "sparkle" | "none"
   effectOptions?: ButtonEffectOptions
+  iconOnly?: boolean
   label?: string
   loading?: boolean
   minLoadingDuration?: number
@@ -903,11 +945,13 @@ type DatePickerProps
   awaitAction?: boolean
   clearable?: boolean
   closeOnSelect?: boolean
+  danger?: boolean
   decoration?: ReactNode
   effect?: "sparkle" | "none"
   effectOptions?: ButtonEffectOptions
   formatDate?: (value: string) => string
   getDateInfo?: (date: string) => DatePickerDateInfo | null | undefined
+  iconOnly?: boolean
   isDateDisabled?: (value: string) => boolean
   label: string
   loading?: boolean
@@ -946,6 +990,7 @@ type DatePickerSelectionResolver = (date: string, context: DatePickerSelectionCo
 component DateTime(DateTimeProps)
   default motion = "none"
   default showOffset = true
+  default showTime = true
 type DateTimeProps
   animateInitial?: boolean
   characterDelay?: TextCharacterDelay
@@ -959,6 +1004,7 @@ type DateTimeProps
   motion?: TextMotion
   shouldAnimate?: (element: HTMLElement) => boolean
   showOffset?: boolean
+  showTime?: boolean
   value?: Date | number | string | null
   ...AriaAttributes
   ...DOMAttributes without children
@@ -987,6 +1033,7 @@ type DescriptionListDetailsProps
   ...HTMLAttributes
   ...RefAttributes
 type DescriptionListProps
+  collapseAt?: number
   columns?: 1 | 2 | 3 | readonly number[]
   density?: "default" | "compact"
   empty?: ReactNode
@@ -1000,6 +1047,7 @@ component DescriptionListRoot(DescriptionListRootProps)
   default density = "default"
   default variant = "default"
 type DescriptionListRootProps
+  collapseAt?: number
   columns?: 1 | 2 | 3 | readonly number[]
   density?: "default" | "compact"
   variant?: "default" | "controls"
@@ -1240,9 +1288,11 @@ type FileChipProps
 component FindBar(FindBarProps)
   default motion = false
 component FindBarAction
+  danger?: boolean
   decoration?: ReactNode
   effect?: "sparkle" | "none"
   effectOptions?: ButtonEffectOptions
+  iconOnly?: boolean
   loading?: boolean
   minLoadingDuration?: number
   pressTarget?: string
@@ -1289,9 +1339,11 @@ type FindBarProps
   ...HTMLAttributes
   ...RefAttributes
 component FindBarResult
+  danger?: boolean
   decoration?: ReactNode
   effect?: "sparkle" | "none"
   effectOptions?: ButtonEffectOptions
+  iconOnly?: boolean
   loading?: boolean
   minLoadingDuration?: number
   pressTarget?: string
@@ -1337,9 +1389,11 @@ type FormFieldProps
   alignSelf?: SelfAlignment
   basis?: Spacing
   dirty?: boolean
+  error?: ReactNode
   fullWidth?: boolean
   grow?: number
   height?: Size
+  hint?: ReactNode
   htmlFor?: string
   justifySelf?: Exclude<SelfAlignment, "baseline">
   label: string
@@ -1370,9 +1424,14 @@ component GridItem(GridItemProps)
   default span = 1
 type GridItemProps
   alignSelf?: SelfAlignment
+  as?: BoxElement
   background?: ColorValue
   basis?: Spacing
   border?: ColorValue
+  borderBottom?: ColorValue
+  borderLeft?: ColorValue
+  borderRight?: ColorValue
+  borderTop?: ColorValue
   color?: ColorValue
   column?: number
   grow?: number
@@ -1395,6 +1454,8 @@ type GridItemProps
   rowSpan?: number
   shrink?: number
   span?: number
+  sticky?: "top" | "bottom"
+  stickyOffset?: Spacing
   width?: Size
   ...AriaAttributes
   ...Attributes
@@ -1412,10 +1473,15 @@ type GridLayout
 type GridProps
   align?: "start" | "center" | "end" | "stretch" | "baseline"
   alignSelf?: SelfAlignment
+  as?: BoxElement
   background?: ColorValue
   basis?: Spacing
   below?: BelowRules<GridLayout>
   border?: ColorValue
+  borderBottom?: ColorValue
+  borderLeft?: ColorValue
+  borderRight?: ColorValue
+  borderTop?: ColorValue
   color?: ColorValue
   columnGap?: Spacing
   columns?: GridTracks
@@ -1440,6 +1506,8 @@ type GridProps
   rowGap?: Spacing
   rows?: GridTracks
   shrink?: number
+  sticky?: "top" | "bottom"
+  stickyOffset?: Spacing
   width?: Size
   ...AriaAttributes
   ...Attributes
@@ -1449,7 +1517,7 @@ type GridProps
 type GridTracks = number | string | readonly (number | string)[]
 component Icon(IconProps)
   default size = "md"
-type IconName = "add" | "arrow-left" | "back" | "ban" | "cancel" | "check" | "close" | "confirm" | "edit" | "ellipsis" | "enable" | "erase" | "filter" | "funnel" | "magnifying-glass" | "more" | "pause" | "pencil" | "play" | "plus" | "revoke" | "search" | "suspend" | "trash" | "x"
+type IconName = "add" | "arrow-left" | "back" | "ban" | "cancel" | "check" | "close" | "confirm" | "edit" | "ellipsis" | "enable" | "erase" | "filter" | "funnel" | "hamburger" | "magnifying-glass" | "menu" | "more" | "pause" | "pencil" | "play" | "plus" | "revoke" | "search" | "suspend" | "trash" | "x"
 type IconProps
   color?: ColorValue
   label?: string
@@ -1483,6 +1551,7 @@ type IconValueMenuProps
   menuClassName?: string
   minMenuWidth?: number
   muted?: boolean
+  name?: string
   onQueryChange?: (query: string) => void
   options?: ValueOption[]
   renderLabel?: (option: ValueOption) => ReactNode
@@ -1594,9 +1663,14 @@ component LayerItem(LayerItemProps)
 type LayerItemProps
   alignSelf?: SelfAlignment
   anchor?: LayerAnchor
+  as?: BoxElement
   background?: ColorValue
   basis?: Spacing
   border?: ColorValue
+  borderBottom?: ColorValue
+  borderLeft?: ColorValue
+  borderRight?: ColorValue
+  borderTop?: ColorValue
   color?: ColorValue
   grow?: number
   height?: Size
@@ -1708,9 +1782,11 @@ component MenuIcon
   icon?: ReactNode
 component MenuItem(MenuItemProps)
 component MenuItemAnchor
+  danger?: boolean
   effect?: "sparkle" | "none"
   effectOptions?: ButtonEffectOptions
   icon?: ReactNode
+  iconOnly?: boolean
   pressTarget?: string
   rowAware?: boolean
   trailing?: ReactNode
@@ -1722,9 +1798,11 @@ component MenuItemAnchor
   ...HTMLAttributes
   ...RefAttributes
 type MenuItemAnchorProps
+  danger?: boolean
   effect?: "sparkle" | "none"
   effectOptions?: ButtonEffectOptions
   icon?: ReactNode
+  iconOnly?: boolean
   pressTarget?: string
   rowAware?: boolean
   trailing?: ReactNode
@@ -1740,10 +1818,12 @@ component MenuItemLabel
   ...HTMLAttributes
   ...RefAttributes
 type MenuItemProps
+  danger?: boolean
   decoration?: ReactNode
   effect?: "sparkle" | "none"
   effectOptions?: ButtonEffectOptions
   icon?: ReactNode
+  iconOnly?: boolean
   loading?: boolean
   minLoadingDuration?: number
   pressTarget?: string
@@ -1849,6 +1929,7 @@ type NavigationPanelScrollBodyProps
   horizontalScrollbar?: boolean
   horizontalScrollbarLabel?: string
   onScroll?: UIEventHandler<HTMLDivElement>
+  ref?: Ref<HTMLDivElement>
   scrollbarLabel?: string
   scrollbarOffset?: number
   scrollbarSide?: "left" | "right"
@@ -1917,9 +1998,11 @@ type PageTransitionProps
   ...HTMLAttributes
   ...RefAttributes
 component PanelItem
+  danger?: boolean
   decoration?: ReactNode
   effect?: "sparkle" | "none"
   effectOptions?: ButtonEffectOptions
+  iconOnly?: boolean
   loading?: boolean
   minLoadingDuration?: number
   pressTarget?: string
@@ -1931,8 +2014,10 @@ component PanelItem
   ...DOMAttributes
   ...HTMLAttributes
 component PanelItemAnchor
+  danger?: boolean
   effect?: "sparkle" | "none"
   effectOptions?: ButtonEffectOptions
+  iconOnly?: boolean
   pressTarget?: string
   rowAware?: boolean
   variant?: "default" | "solid" | "outline" | "toolbar"
@@ -2014,6 +2099,7 @@ type PrefixValueMenuProps
   menuClassName?: string
   minMenuWidth?: number
   muted?: boolean
+  name?: string
   onQueryChange?: (query: string) => void
   options?: ValueOption[]
   prefix: ReactNode
@@ -2102,9 +2188,11 @@ component ReactionPicker(ReactionPickerProps)
   default myReactions = []
 type ReactionPickerProps
   choices: readonly string[]
+  danger?: boolean
   decoration?: ReactNode
   effect?: "sparkle" | "none"
   effectOptions?: ButtonEffectOptions
+  iconOnly?: boolean
   loading?: boolean
   minLoadingDuration?: number
   myReactions?: readonly string[]
@@ -2236,6 +2324,7 @@ type ScrollAreaProps
   horizontalScrollbar?: boolean
   horizontalScrollbarLabel?: string
   onScroll?: UIEventHandler<HTMLDivElement>
+  ref?: Ref<HTMLDivElement>
   scrollbarLabel?: string
   scrollbarOffset?: number
   scrollbarSide?: "left" | "right"
@@ -2308,9 +2397,11 @@ type SearchChoiceProps
 component Section(SectionProps)
 type SectionButtonProps
   as: "button"
+  danger?: boolean
   decoration?: ReactNode
   effect?: "sparkle" | "none"
   effectOptions?: ButtonEffectOptions
+  iconOnly?: boolean
   loading?: boolean
   minLoadingDuration?: number
   pressTarget?: string
@@ -2368,7 +2459,7 @@ type SectionProps
   ...AriaAttributes
   ...DOMAttributes
   ...HTMLAttributes
-  | { as: "button"; decoration?: ReactNode; effect?: "sparkle" | "none"; effectOptions?: ButtonEffectOptions; loading?: boolean; minLoadingDuration?: number; pressTarget?: string; ref?: Ref<HTMLButtonElement>; rowAware?: boolean; ...ButtonHTMLAttributes }
+  | { as: "button"; danger?: boolean; decoration?: ReactNode; effect?: "sparkle" | "none"; effectOptions?: ButtonEffectOptions; iconOnly?: boolean; loading?: boolean; minLoadingDuration?: number; pressTarget?: string; ref?: Ref<HTMLButtonElement>; rowAware?: boolean; ...ButtonHTMLAttributes }
   | { as?: "section"; ...Attributes; ...RefAttributes }
 component SectionScrollArea(ScrollAreaProps)
 type SectionSurfaceProps
@@ -2613,10 +2704,15 @@ type StackLayout
 type StackProps
   align?: "start" | "center" | "end" | "stretch" | "baseline"
   alignSelf?: SelfAlignment
+  as?: BoxElement
   background?: ColorValue
   basis?: Spacing
   below?: BelowRules<StackLayout>
   border?: ColorValue
+  borderBottom?: ColorValue
+  borderLeft?: ColorValue
+  borderRight?: ColorValue
+  borderTop?: ColorValue
   color?: ColorValue
   columnGap?: Spacing
   direction?: "row" | "column"
@@ -2640,6 +2736,8 @@ type StackProps
   radius?: RadiusValue
   rowGap?: Spacing
   shrink?: number
+  sticky?: "top" | "bottom"
+  stickyOffset?: Spacing
   width?: Size
   wrap?: boolean
   ...AriaAttributes
@@ -2733,6 +2831,10 @@ type SuggestionGridLayout
 type SurfaceProps
   background?: ColorValue
   border?: ColorValue
+  borderBottom?: ColorValue
+  borderLeft?: ColorValue
+  borderRight?: ColorValue
+  borderTop?: ColorValue
   color?: ColorValue
   overflow?: CSSProperties["overflow"]
   padding?: Spacing
@@ -2853,9 +2955,11 @@ component TableFilterButton(TableFilterButtonProps)
   default active = false
 type TableFilterButtonProps
   active?: boolean
+  danger?: boolean
   decoration?: ReactNode
   effect?: "sparkle" | "none"
   effectOptions?: ButtonEffectOptions
+  iconOnly?: boolean
   label: string
   loading?: boolean
   minLoadingDuration?: number
@@ -2948,6 +3052,7 @@ type TableScrollAreaProps
   horizontalScrollbar?: boolean
   horizontalScrollbarLabel?: string
   onScroll?: UIEventHandler<HTMLDivElement>
+  ref?: Ref<HTMLDivElement>
   scrollbarLabel?: string
   scrollbarOffset?: number
   scrollbarSide?: "left" | "right"
@@ -3077,10 +3182,12 @@ component ToggleButton(ToggleButtonProps)
   default variant = "default"
 type ToggleButtonProps
   children?: ReactNode | ((state: { pressed: boolean; }) => ReactNode)
+  danger?: boolean
   decoration?: ReactNode
   defaultPressed?: boolean
   effect?: "sparkle" | "none"
   effectOptions?: ButtonEffectOptions
+  iconOnly?: boolean
   loading?: boolean
   minLoadingDuration?: number
   onPressedChange?: (pressed: boolean) => void
@@ -3118,6 +3225,7 @@ component ValueMenu
   menuClassName?: string
   minMenuWidth?: number
   muted?: boolean
+  name?: string
   onQueryChange?: (query: string) => void
   options?: ValueOption[]
   renderLabel?: (option: ValueOption) => ReactNode
@@ -3166,6 +3274,7 @@ type ValueMenuProps
   menuClassName?: string
   minMenuWidth?: number
   muted?: boolean
+  name?: string
   onQueryChange?: (query: string) => void
   options?: ValueOption[]
   renderLabel?: (option: ValueOption) => ReactNode
@@ -3249,6 +3358,9 @@ const spacing.sm: 2
 const spacing.md: 3
 const spacing.lg: 4
 const spacing.xl: 6
+const spacing.2xl: 8
+const spacing.3xl: 12
+const spacing.4xl: 16
 function startPageTransition(direction: PageTransitionDirection, update: () => void): Promise<void>
 function supportsPageTransition(): boolean
 function tagInputValues(items: readonly TagInputItem[]): string[]
@@ -3257,6 +3369,9 @@ const themeTokens.space.sm: "calc(var(--ui-space, 4px) * 2)"
 const themeTokens.space.md: "calc(var(--ui-space, 4px) * 3)"
 const themeTokens.space.lg: "calc(var(--ui-space, 4px) * 4)"
 const themeTokens.space.xl: "calc(var(--ui-space, 4px) * 6)"
+const themeTokens.space.2xl: "calc(var(--ui-space, 4px) * 8)"
+const themeTokens.space.3xl: "calc(var(--ui-space, 4px) * 12)"
+const themeTokens.space.4xl: "calc(var(--ui-space, 4px) * 16)"
 const themeTokens.color.text: "var(--ui-shade-237)"
 const themeTokens.color.value: "var(--ui-text-value)"
 const themeTokens.color.muted: "var(--ui-muted)"
@@ -3429,6 +3544,7 @@ component BanIcon(IconProps)
 component CheckIcon(IconProps)
 component EllipsisIcon(IconProps)
 component FunnelIcon(IconProps)
+component HamburgerIcon(IconProps)
 type IconProps
   size?: number | string
   ...AriaAttributes
@@ -3462,6 +3578,7 @@ type IconProps
   ...DOMAttributes without children
   ...RefAttributes
   ...SVGAttributes
+component MenuIcon(IconProps)
 component MoreIcon(IconProps)
 component RevokeIcon(IconProps)
 component SearchIcon(IconProps)
@@ -3470,8 +3587,10 @@ component SuspendIcon(IconProps)
 ## Types that are used but not exported
 
 type ButtonAppearance
+  danger?: boolean
   effect?: "sparkle" | "none"
   effectOptions?: ButtonEffectOptions
+  iconOnly?: boolean
   pressTarget?: string
   rowAware?: boolean
   variant?: "default" | "solid" | "outline" | "toolbar"
@@ -3567,6 +3686,7 @@ type Timestamp = Date | string | number
 --ui-aurora-orbit-radius
 --ui-aurora-orbit-rise
 --ui-aurora-strength
+--ui-avatar-outline
 --ui-badged-icon-gap
 --ui-border-trail-breathe-duration
 --ui-border-trail-color-1
@@ -3671,6 +3791,7 @@ type Timestamp = Date | string | number
 --ui-form-actions-gap
 --ui-form-control-background
 --ui-form-control-border
+--ui-form-control-outline
 --ui-form-control-padding-block
 --ui-form-control-padding-inline
 --ui-form-control-radius
@@ -3751,6 +3872,7 @@ type Timestamp = Date | string | number
 --ui-shade-136
 --ui-shade-140
 --ui-shade-144
+--ui-shade-150
 --ui-shade-16
 --ui-shade-160
 --ui-shade-17

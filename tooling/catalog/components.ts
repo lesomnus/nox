@@ -49,6 +49,8 @@ const nativeOmitted = [
   "rowAware",
   "decoration",
 ] as const;
+/** What Button takes, for the components whose button has a fixed look. */
+const tone = ["danger", "iconOnly"] as const;
 const checkable = { checked: { type: "boolean" } } as const;
 /** The current value of a control. Static until the app connects it. */
 const current = required(text);
@@ -98,7 +100,14 @@ export const components = {
   Button: define<P<"Button">>()({
     id: "nox.button",
     category: "Controls",
-    props: { ...action, ...native, "aria-label": text, ...submitted },
+    props: {
+      ...action,
+      danger: flag,
+      iconOnly: flag,
+      ...native,
+      "aria-label": text,
+      ...submitted,
+    },
     slots: { children: { ...label, required: true } },
     events: { onClick: press },
     omitted: nativeOmitted,
@@ -223,6 +232,7 @@ export const components = {
       searchError: text,
       dirty: flag,
       searchLoading: flag,
+      name: text,
     },
     slots: { header: anything, footer: anything, valueIcon: label },
     bindings: {
@@ -275,7 +285,7 @@ export const components = {
     events: {
       onChange: { signature: "(value: selection for the mode) => unknown" },
     },
-    omitted: [...nativeOmitted, "variant", "loading", "effect"],
+    omitted: [...nativeOmitted, ...tone, "variant", "loading", "effect"],
     interactive: true,
     example: "components-datepicker--default",
   }),
@@ -306,10 +316,14 @@ export const components = {
       fullWidth: flag,
       required: flag,
       dirty: flag,
+      hint: slotText,
+      error: slotText,
       ...bounds,
       ...placement,
     },
     slots: {
+      hint: label,
+      error: label,
       children: {
         accepts: [
           "input",
@@ -576,7 +590,7 @@ export const components = {
     },
     slots: any,
     events: { onClick: press },
-    omitted: [...nativeOmitted, "effect", "loading", "name", "value"],
+    omitted: [...nativeOmitted, ...tone, "effect", "loading", "name", "value"],
     example: "layout-sectionlayout--standalone",
   }),
   SectionHeading: define<P<"SectionHeading">>()({
@@ -887,7 +901,7 @@ export const components = {
       myReactions: mine,
     },
     events: { onToggle: toggled },
-    omitted: [...nativeOmitted, "type", "name", "value"],
+    omitted: [...nativeOmitted, ...tone, "type", "name", "value"],
     interactive: true,
     example: "components-comment--discussion",
   }),

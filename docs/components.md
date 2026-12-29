@@ -183,19 +183,16 @@ Only when somebody asks for it. `AnimatedText` `AnimatedCompactNumber`
 
 Compose these inline from primitives, and say so in your answer.
 
-| Missing                                  | Nearest                                                                         |
-| ---------------------------------------- | ------------------------------------------------------------------------------- |
-| Statistic, metric card                   | [A Stack with three Texts](primitives.md#a-card-grid)                           |
-| Empty state of a page or a list of cards | [A centered Stack](primitives.md#a-list-page). `ResourceTable` has `empty`      |
-| Status, badge, tag                       | A `Text` with a color token, or a `Stack` with `radius="full"`                  |
-| Alert, banner, toast                     | A `Stack` with `border` and `role="status"`. `CardStack` queues notices         |
-| Page header with a title and description | [A row](primitives.md#a-page-with-a-header). `PageToolbar` has one line         |
-| Destructive button                       | `Button` with `<Text color="danger">`, `ConfirmButton`, or a `Dialog` before it |
-| Hint or error text of a field            | [A Text under the FormField](primitives.md#a-form-page)                         |
-| List of rows that is not a table         | [A Stack with `role="list"`](primitives.md#a-list-page)                         |
-| Breadcrumbs, pagination, stepper         | Links in a row, `ResourceTable onMore`, `SlidingPages`                          |
-| Accordion                                | `RevealPanel` with a Button                                                     |
-| File upload, number field, time field    | `FormField` with a native `input`                                               |
-| Charts                                   | None, except `ActivityHeatmap`                                                  |
-| A date without a time                    | A native `<time>` with a text that you format                                   |
-| Menu icon, icon-only round button        | `Button` with a word, or your own SVG and `aria-label`                          |
+| Missing                                  | Nearest                                                                    |
+| ---------------------------------------- | -------------------------------------------------------------------------- |
+| Statistic, metric card                   | [A Stack with three Texts](primitives.md#a-card-grid)                      |
+| Empty state of a page or a list of cards | [A centered Stack](primitives.md#a-list-page). `ResourceTable` has `empty` |
+| Status, badge, tag                       | A `Text` with a color token, or a `Stack` with `radius="full"`             |
+| Alert, banner, toast                     | A `Stack` with `border` and `role="status"`. `CardStack` queues notices    |
+| Page header with a title and description | [A row](primitives.md#a-page-with-a-header). `PageToolbar` has one line    |
+| List of rows that is not a table         | [A Stack with `role="list"`](primitives.md#a-list-page)                    |
+| Breadcrumbs, pagination, stepper         | Links in a row, `ResourceTable onMore`, `SlidingPages`                     |
+| Accordion                                | `RevealPanel` with a Button                                                |
+| File upload, number field, time field    | `FormField` with a native `input`                                          |
+| Charts                                   | None, except `ActivityHeatmap`                                             |
+| Round icon button                        | `Button` with `iconOnly`, which is a square with round corners             |

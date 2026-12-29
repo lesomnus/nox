@@ -4,6 +4,10 @@
 <Button>More options</Button>
 <Button variant="solid">Save changes</Button>
 <Button variant="outline">Cancel</Button>
+<Button danger>Delete project</Button>
+<Button iconOnly aria-label="Menu">
+  <MenuIcon />
+</Button>
 <Button effect="none">Without ink</Button>
 <Button effectOptions={{ color: [0.4, 0.65, 1, 0.12], duration: 1200 }}>
   Custom ink
@@ -17,6 +21,16 @@
 - `solid`: neutral filled surface, for actions that need more presence.
 - `outline`: transparent surface with a thin inset border.
 - `toolbar`: existing compact icon-button dimensions.
+
+`danger` is for an action that deletes or cannot be undone. It combines with every
+variant: `solid` has the colors of a confirmation (`--ui-confirm-button-background`
+and `--ui-confirm-button-color`), the others the text color
+`--ui-action-error-color`. Color is not enough for everybody, so the label says what
+happens.
+
+`iconOnly` makes a square for one icon: 32px, and 24px with `toolbar`. It needs an
+`aria-label` or `aria-labelledby`. Without a name the console shows a warning.
+ButtonAnchor takes both properties as well.
 
 Button sets no `type`, so inside a form it submits unless you write
 `type="button"`.

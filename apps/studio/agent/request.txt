@@ -222,14 +222,14 @@ A follow button is one list:
 
 ## Components of `@lesomnus/nox`
 
-Each with its properties; `studio_catalog` has their limits and details. SIZING stands for width, height, minWidth, maxWidth, minHeight, maxHeight, grow, shrink, basis, alignSelf, justifySelf. SURFACE stands for padding, radius, paddingX, paddingY, paddingTop, paddingRight, paddingBottom, paddingLeft, background, border, color, overflow, as in Box. What stands after "in code" are values and handlers, for `set_attribute` and `insert_jsx`. A handler gets exactly what its signature says: `(value: string) => void` takes the setter of a state as it is, `(event: ChangeEvent) => void` does not. Beyond these, components take the attributes and events of HTML.
+Each with its properties; `studio_catalog` has their limits and details. SIZING stands for width, height, minWidth, maxWidth, minHeight, maxHeight, grow, shrink, basis, alignSelf, justifySelf. SURFACE stands for padding, radius, paddingX, paddingY, paddingTop, paddingRight, paddingBottom, paddingLeft, background, border, borderTop, borderRight, borderBottom, borderLeft, color, overflow, as, sticky, stickyOffset, as in Box. What stands after "in code" are values and handlers, for `set_attribute` and `insert_jsx`. A handler gets exactly what its signature says: `(value: string) => void` takes the setter of a state as it is, `(event: ChangeEvent) => void` does not. Beyond these, components take the attributes and events of HTML.
 
 - Layer (container): SIZING, SURFACE
-- LayerItem (container): anchor, x, y, SIZING, SURFACE
+- LayerItem (container): anchor, x, y, padding, radius, paddingX, paddingY, paddingTop, paddingRight, paddingBottom, paddingLeft, background, border, borderTop, borderRight, borderBottom, borderLeft, color, overflow=visible|hidden|clip|auto|scroll, as, SIZING
 - AspectRatio (container): ratio="1 / 1"|"4 / 3"|"3 / 2"|"16 / 9"|"9 / 16", SIZING, SURFACE
 [and the other components]
 
-Design tokens, for the properties that take them, with their pixels unless the app has a theme of its own: space (xs=4, sm=8, md=12, lg=16, xl=24); color (text, value, muted, subtle, brand, success, danger, canvas, surface, raised, field, selected, line, line-strong); radius (xs=2, sm=4, md=6, lg=10, xl=12, full=9999); fontSize (xs=11, sm=12, md=14, lg=15, xl=20, 2xl=24); font (sans, mono); iconSize (sm, md, lg).
+Design tokens, for the properties that take them, with their pixels unless the app has a theme of its own: space (xs=4, sm=8, md=12, lg=16, xl=24, 2xl=32, 3xl=48, 4xl=64); color (text, value, muted, subtle, brand, success, danger, canvas, surface, raised, field, selected, line, line-strong); radius (xs=2, sm=4, md=6, lg=10, xl=12, full=9999); fontSize (xs=11, sm=12, md=14, lg=15, xl=20, 2xl=24); font (sans, mono); iconSize (sm, md, lg).
 
 `insert` also takes presets, with `nox.preset.` in front of the name. What each adds:
 
