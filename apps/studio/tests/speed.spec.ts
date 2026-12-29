@@ -56,14 +56,17 @@ export default function Card() {
   );
 }
 `;
-/** 681 layers: something in a Layer and 169 rows of four. */
-const large = `import { Box, Layer, LayerItem, Stack, Text } from "@lesomnus/nox";
+/** One layer, rows of four, and maybe something in a Layer. */
+const listOf = (
+  rows: number,
+  first = "",
+) => `import { Box, ${first && "Layer, LayerItem, "}Stack, Text } from "@lesomnus/nox";
 
 export default function Big() {
   return (
     <Stack width={440} gap={8} padding={16}>
-${badge}${Array.from(
-  { length: 169 },
+${first}${Array.from(
+  { length: rows },
   (_, i) => `      <Stack direction="row" gap={8}>
         <Text>Row ${i}</Text>
         <Box padding={4}>
@@ -75,6 +78,9 @@ ${badge}${Array.from(
   );
 }
 `;
+
+/** 681 layers. */
+const large = listOf(169, badge);
 
 const median = (values: number[]) =>
   [...values].sort((a, b) => a - b)[Math.floor(values.length / 2)];
@@ -268,6 +274,60 @@ async function edits(studio: Studio, page: Page) {
   return times.slice(2);
 }
 
+/**
+ * How long it takes from the click on a choice in the inspector until the canvas shows it, and until
+ * the file has it.
+ */
+async function choices(studio: Studio, page: Page) {
+  await studio.selectLayer(2);
+  const text = studio.screen().getByText("Row 0", { exact: true });
+  const canvas: number[] = [];
+  const file: number[] = [];
+  const weights = { bold: "700", regular: "400" };
+  for (let i = 0; i < 12; i++) {
+    const [name, weight] = Object.entries(weights)[i % 2];
+    await page.getByRole("combobox", { name: "Weight", exact: true }).click();
+    const option = page.getByRole("option", { name, exact: true });
+    await expect(option).toBeVisible();
+    // Both clocks are asked from inside, because the way there takes as long as what is measured.
+    const shown = text.evaluate(
+      (node, weight) =>
+        new Promise<number>((resolve) => {
+          const look = () => {
+            if (getComputedStyle(node).fontWeight === weight)
+              resolve(performance.timeOrigin + performance.now());
+            else requestAnimationFrame(look);
+          };
+          look();
+        }),
+      weight,
+    );
+    await page.evaluate(() => {
+      const note = () => {
+        const now = performance.timeOrigin + performance.now();
+        document.documentElement.dataset.clicked = String(now);
+      };
+      addEventListener("click", note, { capture: true, once: true });
+    });
+    const before = studio.read();
+    const written = (async () => {
+      while (studio.read() === before)
+        await new Promise((resolve) => setTimeout(resolve, 2));
+      return performance.timeOrigin + performance.now();
+    })();
+    await option.click();
+    const times = await Promise.all([shown, written]);
+    const html = page.locator("html");
+    const clicked = Number(await html.getAttribute("data-clicked"));
+    canvas.push(times[0] - clicked);
+    file.push(times[1] - clicked);
+    await expect(page.locator(".save-state")).toHaveText(/^Saved to/);
+    await page.waitForTimeout(500);
+  }
+  // The first ones also load code.
+  return { canvas: canvas.slice(2), file: file.slice(2) };
+}
+
 /** Moves the pointer where nothing is to do, which tells how busy the machine is. */
 async function idle(page: Page) {
   const box = (await page.locator(".viewport").boundingBox())!;
@@ -326,6 +386,21 @@ test.describe("681 layers", () => {
   test("an edit is done soon", async ({ studio, page }, info) => {
     const times = await edits(studio, page);
     expect.soft(record(info, "681 layers, edit", times)).toBeLessThan(1600);
+  });
+});
+
+test.describe("501 layers", () => {
+  test.use({ source: listOf(125) });
+  test.describe.configure({ timeout: 180_000, retries: 2 });
+  test("a choice shows at once", async ({ studio, page }, info) => {
+    const { canvas, file } = await choices(studio, page);
+    // 100 and 225 ms on a busy machine. It was 2000 and 1200 before the canvas went ahead.
+    expect
+      .soft(record(info, "501 layers, choice to canvas", canvas))
+      .toBeLessThan(300);
+    expect
+      .soft(record(info, "501 layers, choice to file", file))
+      .toBeLessThan(700);
   });
 });
 
