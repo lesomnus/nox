@@ -47,6 +47,11 @@ export type WireProperty = {
   source?: string;
   /** `parts` has one rule that is written without an array around it. */
   single?: boolean;
+  /**
+   * The place of a text among the children the way `Layer.index` counts them, if it is not the
+   * number in the name. That one counts the spaces between elements as well.
+   */
+  place?: number;
   /** Only for a component that the catalog does not know. */
   kind?: PropField["kind"];
   options?: readonly string[];

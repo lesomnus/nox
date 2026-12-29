@@ -1,5 +1,5 @@
 import { existsSync } from "node:fs";
-import { readFile } from "node:fs/promises";
+import { readFile, stat } from "node:fs/promises";
 import { dirname, join, relative, resolve } from "node:path";
 import { Worker } from "node:worker_threads";
 import type { ViteDevServer } from "vite";
@@ -15,6 +15,7 @@ import {
 import { formatFiles, isFormatFile, readFormats } from "./format";
 import { aboutTailwind, tailwindOf } from "./tailwind-setting";
 import { importsNox, usesNox } from "./uses-nox";
+import { trace } from "./trace";
 import type { Log } from "./edit-server";
 import type { Checked, TypeProblem } from "./type-check";
 
@@ -66,6 +67,10 @@ export class LiveApp {
   >();
   private count = 0;
   private files: string[] = [];
+  private read: Record<string, string> = {};
+  /** When the types were read last, by the clock of the files. */
+  private since = 0;
+  private waiting = new Set<() => void>();
   private watched = new Set<string>();
   /** Screens that somebody opened without the menu. */
   private opened = new Set<string>();
@@ -93,6 +98,7 @@ export class LiveApp {
   static async open(options: AppOptions) {
     const { request, directory, nox, screen } = options;
     const { root, viteAlias } = request;
+    const started = Date.now();
     const [kept, version, { format, notices }, has] = await Promise.all([
       readFound(directory, request),
       tailwindOf(root),
@@ -123,9 +129,11 @@ export class LiveApp {
     const app = new LiveApp(options, info, writes);
     app.ownNotices = own;
     app.files = kept?.files ?? [];
+    app.read = kept?.read ?? {};
+    if (kept?.fresh) app.since = started;
     app.formatNotices = notices;
     app.wanted = !kept?.fresh;
-    await writeCatalog(app.info, directory);
+    await writeCatalog(app.info, directory, app.read);
     return app;
   }
 
@@ -155,6 +163,10 @@ export class LiveApp {
       if (this.options.asksForNox) void this.lookForNox(event, given);
       if (added ? !/\.[cm]?[jt]sx?$/.test(file) : !this.watched.has(file))
         return;
+      trace(
+        "dev",
+        `types: ${event} ${relative(this.options.request.root, given)}`,
+      );
       this.moved ||= added || SETTINGS.test(file);
       this.ask();
     };
@@ -197,6 +209,7 @@ export class LiveApp {
     this.closed = true;
     clearTimeout(this.timer);
     this.stop();
+    for (const done of [...this.waiting]) done();
     await this.worker?.terminate();
   }
 
@@ -204,7 +217,7 @@ export class LiveApp {
     this.wanted = true;
     clearTimeout(this.timer);
     // Reading may take a while on a large app, so it does not follow every save on its heels.
-    this.timer = setTimeout(() => void this.read(), after);
+    this.timer = setTimeout(() => void this.look(), after);
   }
 
   /** Reads the settings of the formatter again, which takes no thread. */
@@ -244,9 +257,10 @@ export class LiveApp {
     );
   }
 
-  private async read() {
+  private async look() {
     if (this.running || this.closed || !this.wanted) return;
     this.running = true;
+    trace("dev", "types: reads them");
     this.wanted = false;
     const { moved } = this;
     this.moved = false;
@@ -276,6 +290,8 @@ export class LiveApp {
         notices: [...this.ownNotices, ...notices, ...this.formatNotices],
       };
       this.files = scanned.files;
+      this.read = scanned.read;
+      this.since = started;
       this.watch();
       // A file may have changed meanwhile, and then the next answer is the one to keep.
       if (!this.wanted) await keepFound(directory, now, scanned);
@@ -292,12 +308,51 @@ export class LiveApp {
       this.running = false;
     }
     await this.replace(next).catch((e: Error) => this.log.error(e.message));
-    if (this.wanted) this.ask();
+    if (this.wanted) return this.ask(this.waiting.size ? 0 : undefined);
+    for (const done of [...this.waiting]) done();
+  }
+
+  /**
+   * Waits until the types are those of the files as they are now, but not for longer than `limit`.
+   * Tells whether there was anything to wait for. The watcher can hear of a change a moment late,
+   * so the files themselves say when they changed.
+   */
+  async settled(limit: number) {
+    const own = this.files.filter((f) => !/\/node_modules\//.test(slashes(f)));
+    const changes = await Promise.all(
+      own.map((f) =>
+        stat(f).then(
+          (s) => Math.max(s.mtimeMs, s.ctimeMs),
+          () => 0,
+        ),
+      ),
+    );
+    if (this.closed) return false;
+    const isNews = changes.some((at) => at >= this.since);
+    if (!isNews && !this.wanted && !this.running) return false;
+    await new Promise<void>((resolve) => {
+      const done = () => {
+        clearTimeout(timer);
+        this.waiting.delete(done);
+        resolve();
+      };
+      const timer = setTimeout(done, limit);
+      this.waiting.add(done);
+      // What is being read already may have missed it.
+      this.moved ||= isNews;
+      if (isNews || this.wanted) this.ask(0);
+    });
+    return true;
   }
 
   private async replace(next: AppInfo) {
     const before = this.info;
-    if (JSON.stringify(next) === JSON.stringify(before)) return;
+    const same = JSON.stringify(next) === JSON.stringify(before);
+    trace(
+      "dev",
+      `types: ${same ? "the same as before" : "news"}, ${this.lastTook} ms`,
+    );
+    if (same) return;
     this.info = next;
     for (const notice of next.notices)
       if (!before.notices.includes(notice)) this.log.info(notice);
@@ -306,8 +361,9 @@ export class LiveApp {
       this.log.info(
         `Read the types of ${components.length} ${components.length === 1 ? "component" : "components"} in ${(this.lastTook / 1000).toFixed(1)} s.`,
       );
-    await writeCatalog(next, this.options.directory);
+    await writeCatalog(next, this.options.directory, this.read);
     await this.tell(next);
+    trace("dev", "types: told the pages");
   }
 
   private scan(request: Request, moved: boolean) {

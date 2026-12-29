@@ -1,6 +1,8 @@
 //! The components of the app that is edited. The TypeScript engine has the same rules in
 //! `tooling/catalog/project.ts`.
 
+use std::collections::HashMap;
+
 use serde::Deserialize;
 
 use crate::catalog::{Component, Spec};
@@ -21,12 +23,15 @@ pub struct Project {
     /// How most files of the app import others, for one that has no such import yet.
     #[serde(default)]
     pub imports: Imports,
-    /// What other files of a draft export, which the types of the app do not know yet.
+    /// The revision of every file of the app when its types were read, by path.
+    #[serde(default)]
+    pub read: HashMap<String, String>,
+    /// What other files export that changed since then.
     #[serde(skip)]
     pub drafts: Vec<Drafted>,
 }
 
-/// A component in a file that is not written yet, or not the way it is on disk.
+/// A component as the source of its file has it now, which the types of the app do not know yet.
 #[derive(Debug, Clone)]
 pub struct Drafted {
     /// The module that its file is.
@@ -34,6 +39,8 @@ pub struct Drafted {
     pub export: String,
     pub props: Vec<DraftedProp>,
     pub inside: Option<Inside>,
+    /// The names of all its props, if the source tells them.
+    pub every: Option<Vec<String>>,
 }
 
 #[derive(Debug, Clone)]
@@ -77,6 +84,9 @@ pub struct ProjectComponent {
     /// The names of the layers it can be put into. Any container without them.
     #[serde(default)]
     pub parents: Option<Vec<String>>,
+    /// Whether the configuration says what goes inside, whatever the source does.
+    #[serde(default)]
+    pub decided: bool,
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -113,6 +123,11 @@ impl ProjectComponent {
 }
 
 impl Project {
+    /// Whether a file has another content than when the types were read.
+    pub fn is_news(&self, file: &str, revision: &str) -> bool {
+        self.read.get(file).is_none_or(|known| known != revision)
+    }
+
     /// The module that an import in a file of the app means. `file` is relative to the root.
     pub(crate) fn module_of(&self, file: &str, specifier: &str) -> String {
         let is_relative = matches!(specifier, "." | "..")

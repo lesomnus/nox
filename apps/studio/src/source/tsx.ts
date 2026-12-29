@@ -1425,7 +1425,9 @@ export function inspect(
       const moving = movable(id, scope);
       const { layer, slot, range } = moving;
       const opened = into === undefined ? undefined : opening(to, into, scope);
-      const parent = opened?.info ?? container(to, scope);
+      const tag = known(layer);
+      const parent =
+        opened?.info ?? container(to, scope, tag ? [tag] : undefined);
       const at = parent.layer.start;
       if (at >= range.start && at < range.end)
         throw new EditError(

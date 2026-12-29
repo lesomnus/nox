@@ -2097,7 +2097,7 @@
       }
     },
     {
-      "name": "import: adds react last without an order of the packages",
+      "name": "import: adds react below the packages without an order of them",
       "source": "import { z } from \"zod\";\nimport { Stack } from \"@lesomnus/nox\";\nimport { a } from \"./a\";\n\nexport default () => <p />;\n",
       "scope": "card",
       "commands": [
@@ -2108,7 +2108,7 @@
         }
       ],
       "expect": {
-        "output": "import { z } from \"zod\";\nimport { Stack } from \"@lesomnus/nox\";\nimport { a } from \"./a\";\nimport { useState } from \"react\";\n\nexport default () => <p />;\n",
+        "output": "import { z } from \"zod\";\nimport { Stack } from \"@lesomnus/nox\";\nimport { useState } from \"react\";\nimport { a } from \"./a\";\n\nexport default () => <p />;\n",
         "summary": {
           "importsAdded": [
             {
@@ -2283,7 +2283,7 @@
         }
       ],
       "expect": {
-        "output": "// @ts-expect-error it has no types\nimport { a } from \"a\";\nimport { z } from \"./z\";\nimport { useState } from \"react\";\n\nexport default () => <p />;\n",
+        "output": "// @ts-expect-error it has no types\nimport { a } from \"a\";\nimport { useState } from \"react\";\nimport { z } from \"./z\";\n\nexport default () => <p />;\n",
         "summary": {
           "importsAdded": [
             {

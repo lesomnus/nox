@@ -62,6 +62,21 @@ export function isLine(layer: Layer) {
   return !!info?.text && !info.container;
 }
 
+/**
+ * Whether a line of text without anything else in it takes a layer that goes on a line, such as a
+ * link. It is no container, so only a drag among its words leads into it.
+ */
+export function takesWord(
+  layers: readonly Layer[],
+  line: Layer,
+  moved: Layer,
+): boolean {
+  if (!isLine(line) || line.container || line.locked) return false;
+  if (!moved.html || !htmlInfo(moved.name)?.is.includes("phrasing"))
+    return false;
+  return !refusal(layers, { ...line, container: true }, moved);
+}
+
 /** What a layer brings along that HTML does not allow in another place, although it does here. */
 function comesAlong(
   layers: readonly Layer[],

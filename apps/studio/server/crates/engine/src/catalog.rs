@@ -679,6 +679,18 @@ impl Catalog {
         by_id.or_else(|| self.presets.iter().find(|preset| preset.name == name))
     }
 
+    /// Whether an arrangement begins with this `style`, given as its source. A copy of it can be
+    /// pasted then, although a component takes no other one.
+    pub(crate) fn begins_with_style(&self, value: &str) -> bool {
+        let compact = |code: &str| -> String {
+            let code = code.chars().filter(|c| !c.is_whitespace());
+            code.map(|c| if c == '\'' { '"' } else { c }).collect()
+        };
+        let style = format!("style={{{}}}", compact(value));
+        let mut starters = self.presets.iter().filter_map(|p| p.starter.as_deref());
+        starters.any(|starter| compact(starter).contains(&style))
+    }
+
     pub(crate) fn html(&self, name: Option<&str>) -> Option<&Component> {
         self.tag(name?).map(|index| &self.html.tags[index])
     }

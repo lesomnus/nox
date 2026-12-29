@@ -12,7 +12,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
 use crate::checks::{Checked, Types};
-use crate::documents::{Change, SOURCE_LIMIT, check_size, document_id, in_json};
+use crate::documents::{Change, check_size, in_json};
 use crate::engine_api::{
     Action, Allow, ChangeSummary, CodeAction, EditCommand, Edited, Scope, ScopeTarget, guarded,
     is_sheet, leaves,
@@ -46,6 +46,19 @@ const CLOSED_LIMIT: usize = 100;
 const BATCH_LIMIT: usize = 200;
 /// The bytes of a request to an AI session.
 const REQUEST_LIMIT: usize = 64_000;
+
+/// Whether an edit only changes values, which puts nothing into anything.
+fn is_value(command: &EditCommand) -> bool {
+    match command {
+        EditCommand::Code(_) => false,
+        EditCommand::Design(c) => leaves(&c.action).iter().all(|a| {
+            matches!(
+                a,
+                Action::Set { .. } | Action::Unset { .. } | Action::Class { .. }
+            )
+        }),
+    }
+}
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -511,11 +524,6 @@ impl Tasks {
         })
     }
 
-    /// Whether a finished draft of this document waits for its approver.
-    pub fn submitted_on(&self, document: &str) -> bool {
-        self.on(document).any(|t| t.state == State::Submitted)
-    }
-
     /// Takes over the new token of a lease that its holder kept.
     pub fn renew_token(&mut self, document: &str, token: u64) {
         for task in self.all.values_mut().filter(|t| t.state.active()) {
@@ -971,24 +979,10 @@ impl Core {
     ) -> Outcome<()> {
         let path = &self.document(document)?.relative;
         let load = |module: &str| {
-            let module = module.trim_start_matches('/');
-            let names = ["", "/index"].into_iter().flat_map(|index| {
-                let ends = ["tsx", "ts", "jsx", "js"].into_iter();
-                ends.map(move |end| format!("{module}{index}.{end}"))
-            });
-            for path in names {
-                let id = document_id(&path);
-                let known = own(&id).or_else(|| Some(self.working(&id).ok()?.source));
-                if let Some(source) = known {
-                    return Some((path, source.to_owned()));
-                }
-                let file = self.workspace.root().join(&path);
-                let is_small = |m: std::fs::Metadata| m.is_file() && m.len() <= SOURCE_LIMIT as u64;
-                if file.metadata().is_ok_and(is_small) {
-                    return Some((path, std::fs::read_to_string(file).ok()?));
-                }
-            }
-            None
+            self.file_of(module, &|id| {
+                let known = own(id).or_else(|| Some(self.working(id).ok()?.source));
+                known.map(str::to_owned)
+            })
         };
         let reason = guarded(|| self.engine.circle(path, versions, code, &load))?;
         let details = json!({ "document": document, "reason": "circle" });
@@ -1051,14 +1045,16 @@ impl Core {
             let (_, start) = draft.start(params.from_base);
             let path = &self.document(document)?.relative;
             let scope = task.allowed.scope(document, !code);
-            let made = results
-                .iter()
-                .map(|(d, _, edited, ..): &(String, _, Edited, _, _, _)| {
-                    (d.as_str(), edited.source.as_str())
-                });
+            let made = || {
+                results
+                    .iter()
+                    .map(|(d, _, edited, ..): &(String, _, Edited, _, _, _)| {
+                        (d.as_str(), edited.source.as_str())
+                    })
+            };
             let known = |id: &str| results.iter().any(|(d, ..)| d == id);
-            let others = task.changed().filter(|(id, _)| !known(id));
-            let beside = self.beside(document, others.chain(made))?;
+            let others = || task.changed().filter(|(id, _)| !known(id)).chain(made());
+            let beside = self.beside((start, path), others())?;
             let engine = beside.as_ref().unwrap_or(&self.engine);
             let mut edited =
                 guarded(|| engine.edit(start, path, &scope, commands))?.map_err(|failed| {
@@ -1077,14 +1073,20 @@ impl Core {
                     )
                 })?;
             check_size(edited.source.len())?;
-            let model = match (edited.shown.take(), &beside) {
-                (Some(shown), Some(_)) => in_json(&shown.model)?,
-                (shown, _) => {
-                    if let Some(shown) = shown {
-                        self.know(&edited.source, path, shown);
-                    }
-                    self.model_beside(beside.as_ref(), &edited.source, path)?
+            // It can use another component now, unless only values changed.
+            let later = if commands.iter().all(is_value) {
+                None
+            } else {
+                Some(self.beside((&edited.source, path), others())?)
+            };
+            let now = later.as_ref().unwrap_or(&beside);
+            let model = match (edited.shown.take(), now) {
+                (Some(shown), Some(_)) if later.is_none() => in_json(&shown.model)?,
+                (Some(shown), None) if beside.is_none() => {
+                    self.know(&edited.source, path, shown);
+                    self.model_beside(None, &edited.source, path)?
                 }
+                _ => self.model_beside(now.as_ref(), &edited.source, path)?,
             };
             let total = if start == draft.base {
                 Some(edited.summary.clone())
@@ -1110,19 +1112,9 @@ impl Core {
                 made.or_else(|| Some(task.drafts.get(id)?.source.as_str()))
             };
             let first = grouped.get(document.as_str()).map_or(0, |(i, _)| i[0]);
-            // A value puts nothing into anything.
-            let adds = |c: &EditCommand| match c {
-                EditCommand::Code(_) => true,
-                EditCommand::Design(c) => !leaves(&c.action).iter().all(|a| {
-                    matches!(
-                        a,
-                        Action::Set { .. } | Action::Unset { .. } | Action::Class { .. }
-                    )
-                }),
-            };
             if grouped
                 .get(document.as_str())
-                .is_some_and(|(_, c)| c.iter().any(adds))
+                .is_some_and(|(_, c)| !c.iter().all(is_value))
             {
                 self.expect_no_circle(document, (before, &edited.source), *code, &own)
                     .map_err(|f| at(f, first))?;
@@ -1240,7 +1232,7 @@ impl Core {
             let mut file = draft.view(document);
             file["path"] = json!(path);
             file["baseSource"] = json!(draft.base);
-            let beside = self.beside(document, task.changed())?;
+            let beside = self.beside((&draft.source, path), task.changed())?;
             file["model"] = self.model_beside(beside.as_ref(), &draft.source, path)?;
             file["summary"] = json!(draft.changes);
             files.push(file);

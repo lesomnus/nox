@@ -14312,7 +14312,7 @@
     },
     "command": { "type": "insert", "id": "n0", "name": "@acme/ui#Badge" },
     "expect": {
-      "output": "import { Stack } from \"@lesomnus/nox\";\nimport { Card } from \"../ui\";\nimport { Badge } from \"@acme/ui\";\nexport default () => (\n  <Stack>\n    <Card title=\"One\" tone=\"calm\" data-x=\"1\"></Card>\n    <Card title={name}>Text</Card>\n    <Badge count={1} />\n  </Stack>\n);\n"
+      "output": "import { Badge } from \"@acme/ui\";\nimport { Stack } from \"@lesomnus/nox\";\nimport { Card } from \"../ui\";\nexport default () => (\n  <Stack>\n    <Card title=\"One\" tone=\"calm\" data-x=\"1\"></Card>\n    <Card title={name}>Text</Card>\n    <Badge count={1} />\n  </Stack>\n);\n"
     }
   },
   {
@@ -15004,7 +15004,7 @@
     "source": "import a from './a'\nexport default function Page() {\n  return (\n    <main>\n      <p>Hi</p>\n    </main>\n  );\n}\n",
     "command": { "type": "insert", "id": "h0", "name": "Text" },
     "expect": {
-      "output": "import a from './a'\nimport { Text } from '@lesomnus/nox'\nexport default function Page() {\n  return (\n    <main>\n      <p>Hi</p>\n      <Text>Text</Text>\n    </main>\n  );\n}\n"
+      "output": "import { Text } from '@lesomnus/nox'\nimport a from './a'\nexport default function Page() {\n  return (\n    <main>\n      <p>Hi</p>\n      <Text>Text</Text>\n    </main>\n  );\n}\n"
     }
   },
   {
@@ -15263,7 +15263,7 @@
     "source": "import a from \"a\"; const b = a;\nexport default function Empty() {\n  return null;\n}\n",
     "command": { "type": "insert", "id": "root", "name": "Stack" },
     "expect": {
-      "output": "import a from \"a\";\nimport { Stack } from \"@lesomnus/nox\";\n const b = a;\nexport default function Empty() {\n  return <Stack gap=\"sm\" />;\n}\n"
+      "output": "import { Stack } from \"@lesomnus/nox\";\nimport a from \"a\"; const b = a;\nexport default function Empty() {\n  return <Stack gap=\"sm\" />;\n}\n"
     }
   },
   {
@@ -15376,7 +15376,7 @@
     "source": "import * as Nox from \"@lesomnus/nox/icons\";\n\nexport default function Empty() {\n  return null;\n}\n",
     "command": { "type": "insert", "id": "root", "name": "Text" },
     "expect": {
-      "output": "import * as Nox from \"@lesomnus/nox/icons\";\nimport { Text } from \"@lesomnus/nox\";\n\nexport default function Empty() {\n  return <Text>Text</Text>;\n}\n"
+      "output": "import { Text } from \"@lesomnus/nox\";\nimport * as Nox from \"@lesomnus/nox/icons\";\n\nexport default function Empty() {\n  return <Text>Text</Text>;\n}\n"
     }
   },
   {
@@ -50741,10 +50741,12 @@
     }
   },
   {
-    "name": "text places: a paragraph with only text is no container",
+    "name": "text places: a link moves into a sentence of only words",
     "source": "export default () => <main><p>One</p><a href=\"#x\">link</a></main>;\n",
     "command": { "type": "reparent", "id": "h2", "parent": "h1" },
-    "expect": { "error": true, "code": "not_container" }
+    "expect": {
+      "output": "export default () => <main><p>One<a href=\"#x\">link</a></p></main>;\n"
+    }
   },
   {
     "name": "text places: a link moves into a sentence that has one",
@@ -51066,6 +51068,681 @@
     "source": "export default () => (\n  <main>\n    <h1>Hi</h1>\n    <p>There</p>\n    <ul>\n      <li>One</li>\n    </ul>\n  </main>\n);\n",
     "command": { "type": "wrap", "id": "h1", "name": "marquee" },
     "expect": { "error": true, "code": "unavailable_component" }
+  },
+  {
+    "name": "text places: the first of xa moves to the end",
+    "source": "export default () => <main><p>x <b>a</b></p></main>;\n",
+    "command": { "type": "reparent", "id": "h2", "parent": "h1", "index": 2 },
+    "expect": {
+      "output": "export default () => <main><p>x <b>a</b></p></main>;\n"
+    }
+  },
+  {
+    "name": "text places: the last of xa moves to the start",
+    "source": "export default () => <main><p>x <b>a</b></p></main>;\n",
+    "command": { "type": "reparent", "id": "h2", "parent": "h1", "index": 0 },
+    "expect": {
+      "output": "export default () => <main><p><b>a</b> x</p></main>;\n"
+    }
+  },
+  {
+    "name": "text places: the first of ay moves to the end",
+    "source": "export default () => <main><p><b>a</b> y</p></main>;\n",
+    "command": { "type": "reparent", "id": "h2", "parent": "h1", "index": 2 },
+    "expect": {
+      "output": "export default () => <main><p>y <b>a</b></p></main>;\n"
+    }
+  },
+  {
+    "name": "text places: the last of ay moves to the start",
+    "source": "export default () => <main><p><b>a</b> y</p></main>;\n",
+    "command": { "type": "reparent", "id": "h2", "parent": "h1", "index": 0 },
+    "expect": {
+      "output": "export default () => <main><p><b>a</b> y</p></main>;\n"
+    }
+  },
+  {
+    "name": "text places: the first of xay moves to the end",
+    "source": "export default () => <main><p>x <b>a</b> y</p></main>;\n",
+    "command": { "type": "reparent", "id": "h2", "parent": "h1", "index": 3 },
+    "expect": {
+      "output": "export default () => <main><p>x y <b>a</b></p></main>;\n"
+    }
+  },
+  {
+    "name": "text places: the last of xay moves to the start",
+    "source": "export default () => <main><p>x <b>a</b> y</p></main>;\n",
+    "command": { "type": "reparent", "id": "h2", "parent": "h1", "index": 0 },
+    "expect": {
+      "output": "export default () => <main><p><b>a</b> x y</p></main>;\n"
+    }
+  },
+  {
+    "name": "text places: the first of xab moves to the end",
+    "source": "export default () => <main><p>x <b>a</b> <b>b</b></p></main>;\n",
+    "command": { "type": "reparent", "id": "h2", "parent": "h1", "index": 3 },
+    "expect": {
+      "output": "export default () => <main><p>x <b>b</b> <b>a</b></p></main>;\n"
+    }
+  },
+  {
+    "name": "text places: the last of xab moves to the start",
+    "source": "export default () => <main><p>x <b>a</b> <b>b</b></p></main>;\n",
+    "command": { "type": "reparent", "id": "h3", "parent": "h1", "index": 0 },
+    "expect": {
+      "output": "export default () => <main><p><b>b</b> x <b>a</b></p></main>;\n"
+    }
+  },
+  {
+    "name": "text places: the first of ayb moves to the end",
+    "source": "export default () => <main><p><b>a</b> y <b>b</b></p></main>;\n",
+    "command": { "type": "reparent", "id": "h2", "parent": "h1", "index": 3 },
+    "expect": {
+      "output": "export default () => <main><p>y <b>b</b> <b>a</b></p></main>;\n"
+    }
+  },
+  {
+    "name": "text places: the last of ayb moves to the start",
+    "source": "export default () => <main><p><b>a</b> y <b>b</b></p></main>;\n",
+    "command": { "type": "reparent", "id": "h3", "parent": "h1", "index": 0 },
+    "expect": {
+      "output": "export default () => <main><p><b>b</b> <b>a</b> y</p></main>;\n"
+    }
+  },
+  {
+    "name": "text places: the first of xayb moves to the end",
+    "source": "export default () => <main><p>x <b>a</b> y <b>b</b></p></main>;\n",
+    "command": { "type": "reparent", "id": "h2", "parent": "h1", "index": 4 },
+    "expect": {
+      "output": "export default () => <main><p>x y <b>b</b> <b>a</b></p></main>;\n"
+    }
+  },
+  {
+    "name": "text places: the last of xayb moves to the start",
+    "source": "export default () => <main><p>x <b>a</b> y <b>b</b></p></main>;\n",
+    "command": { "type": "reparent", "id": "h3", "parent": "h1", "index": 0 },
+    "expect": {
+      "output": "export default () => <main><p><b>b</b> x <b>a</b> y</p></main>;\n"
+    }
+  },
+  {
+    "name": "text places: the first of abz moves to the end",
+    "source": "export default () => <main><p><b>a</b> <b>b</b> z</p></main>;\n",
+    "command": { "type": "reparent", "id": "h2", "parent": "h1", "index": 3 },
+    "expect": {
+      "output": "export default () => <main><p><b>b</b> z <b>a</b></p></main>;\n"
+    }
+  },
+  {
+    "name": "text places: the last of abz moves to the start",
+    "source": "export default () => <main><p><b>a</b> <b>b</b> z</p></main>;\n",
+    "command": { "type": "reparent", "id": "h3", "parent": "h1", "index": 0 },
+    "expect": {
+      "output": "export default () => <main><p><b>b</b> <b>a</b> z</p></main>;\n"
+    }
+  },
+  {
+    "name": "text places: the first of xabz moves to the end",
+    "source": "export default () => <main><p>x <b>a</b> <b>b</b> z</p></main>;\n",
+    "command": { "type": "reparent", "id": "h2", "parent": "h1", "index": 4 },
+    "expect": {
+      "output": "export default () => <main><p>x <b>b</b> z <b>a</b></p></main>;\n"
+    }
+  },
+  {
+    "name": "text places: the last of xabz moves to the start",
+    "source": "export default () => <main><p>x <b>a</b> <b>b</b> z</p></main>;\n",
+    "command": { "type": "reparent", "id": "h3", "parent": "h1", "index": 0 },
+    "expect": {
+      "output": "export default () => <main><p><b>b</b> x <b>a</b> z</p></main>;\n"
+    }
+  },
+  {
+    "name": "text places: the first of aybz moves to the end",
+    "source": "export default () => <main><p><b>a</b> y <b>b</b> z</p></main>;\n",
+    "command": { "type": "reparent", "id": "h2", "parent": "h1", "index": 4 },
+    "expect": {
+      "output": "export default () => <main><p>y <b>b</b> z <b>a</b></p></main>;\n"
+    }
+  },
+  {
+    "name": "text places: the last of aybz moves to the start",
+    "source": "export default () => <main><p><b>a</b> y <b>b</b> z</p></main>;\n",
+    "command": { "type": "reparent", "id": "h3", "parent": "h1", "index": 0 },
+    "expect": {
+      "output": "export default () => <main><p><b>b</b> <b>a</b> y z</p></main>;\n"
+    }
+  },
+  {
+    "name": "text places: the first of xaybz moves to the end",
+    "source": "export default () => <main><p>x <b>a</b> y <b>b</b> z</p></main>;\n",
+    "command": { "type": "reparent", "id": "h2", "parent": "h1", "index": 5 },
+    "expect": {
+      "output": "export default () => <main><p>x y <b>b</b> z <b>a</b></p></main>;\n"
+    }
+  },
+  {
+    "name": "text places: the last of xaybz moves to the start",
+    "source": "export default () => <main><p>x <b>a</b> y <b>b</b> z</p></main>;\n",
+    "command": { "type": "reparent", "id": "h3", "parent": "h1", "index": 0 },
+    "expect": {
+      "output": "export default () => <main><p><b>b</b> x <b>a</b> y z</p></main>;\n"
+    }
+  },
+  {
+    "name": "text places: the first of xabc moves to the end",
+    "source": "export default () => <main><p>x <b>a</b> <b>b</b> <b>c</b></p></main>;\n",
+    "command": { "type": "reparent", "id": "h2", "parent": "h1", "index": 4 },
+    "expect": {
+      "output": "export default () => <main><p>x <b>b</b> <b>c</b> <b>a</b></p></main>;\n"
+    }
+  },
+  {
+    "name": "text places: the last of xabc moves to the start",
+    "source": "export default () => <main><p>x <b>a</b> <b>b</b> <b>c</b></p></main>;\n",
+    "command": { "type": "reparent", "id": "h4", "parent": "h1", "index": 0 },
+    "expect": {
+      "output": "export default () => <main><p><b>c</b> x <b>a</b> <b>b</b></p></main>;\n"
+    }
+  },
+  {
+    "name": "text places: the first of aybc moves to the end",
+    "source": "export default () => <main><p><b>a</b> y <b>b</b> <b>c</b></p></main>;\n",
+    "command": { "type": "reparent", "id": "h2", "parent": "h1", "index": 4 },
+    "expect": {
+      "output": "export default () => <main><p>y <b>b</b> <b>c</b> <b>a</b></p></main>;\n"
+    }
+  },
+  {
+    "name": "text places: the last of aybc moves to the start",
+    "source": "export default () => <main><p><b>a</b> y <b>b</b> <b>c</b></p></main>;\n",
+    "command": { "type": "reparent", "id": "h4", "parent": "h1", "index": 0 },
+    "expect": {
+      "output": "export default () => <main><p><b>c</b> <b>a</b> y <b>b</b></p></main>;\n"
+    }
+  },
+  {
+    "name": "text places: the first of xaybc moves to the end",
+    "source": "export default () => <main><p>x <b>a</b> y <b>b</b> <b>c</b></p></main>;\n",
+    "command": { "type": "reparent", "id": "h2", "parent": "h1", "index": 5 },
+    "expect": {
+      "output": "export default () => <main><p>x y <b>b</b> <b>c</b> <b>a</b></p></main>;\n"
+    }
+  },
+  {
+    "name": "text places: the last of xaybc moves to the start",
+    "source": "export default () => <main><p>x <b>a</b> y <b>b</b> <b>c</b></p></main>;\n",
+    "command": { "type": "reparent", "id": "h4", "parent": "h1", "index": 0 },
+    "expect": {
+      "output": "export default () => <main><p><b>c</b> x <b>a</b> y <b>b</b></p></main>;\n"
+    }
+  },
+  {
+    "name": "text places: the first of abzc moves to the end",
+    "source": "export default () => <main><p><b>a</b> <b>b</b> z <b>c</b></p></main>;\n",
+    "command": { "type": "reparent", "id": "h2", "parent": "h1", "index": 4 },
+    "expect": {
+      "output": "export default () => <main><p><b>b</b> z <b>c</b> <b>a</b></p></main>;\n"
+    }
+  },
+  {
+    "name": "text places: the last of abzc moves to the start",
+    "source": "export default () => <main><p><b>a</b> <b>b</b> z <b>c</b></p></main>;\n",
+    "command": { "type": "reparent", "id": "h4", "parent": "h1", "index": 0 },
+    "expect": {
+      "output": "export default () => <main><p><b>c</b> <b>a</b> <b>b</b> z</p></main>;\n"
+    }
+  },
+  {
+    "name": "text places: the first of xabzc moves to the end",
+    "source": "export default () => <main><p>x <b>a</b> <b>b</b> z <b>c</b></p></main>;\n",
+    "command": { "type": "reparent", "id": "h2", "parent": "h1", "index": 5 },
+    "expect": {
+      "output": "export default () => <main><p>x <b>b</b> z <b>c</b> <b>a</b></p></main>;\n"
+    }
+  },
+  {
+    "name": "text places: the last of xabzc moves to the start",
+    "source": "export default () => <main><p>x <b>a</b> <b>b</b> z <b>c</b></p></main>;\n",
+    "command": { "type": "reparent", "id": "h4", "parent": "h1", "index": 0 },
+    "expect": {
+      "output": "export default () => <main><p><b>c</b> x <b>a</b> <b>b</b> z</p></main>;\n"
+    }
+  },
+  {
+    "name": "text places: the first of aybzc moves to the end",
+    "source": "export default () => <main><p><b>a</b> y <b>b</b> z <b>c</b></p></main>;\n",
+    "command": { "type": "reparent", "id": "h2", "parent": "h1", "index": 5 },
+    "expect": {
+      "output": "export default () => <main><p>y <b>b</b> z <b>c</b> <b>a</b></p></main>;\n"
+    }
+  },
+  {
+    "name": "text places: the last of aybzc moves to the start",
+    "source": "export default () => <main><p><b>a</b> y <b>b</b> z <b>c</b></p></main>;\n",
+    "command": { "type": "reparent", "id": "h4", "parent": "h1", "index": 0 },
+    "expect": {
+      "output": "export default () => <main><p><b>c</b> <b>a</b> y <b>b</b> z</p></main>;\n"
+    }
+  },
+  {
+    "name": "text places: the first of xaybzc moves to the end",
+    "source": "export default () => <main><p>x <b>a</b> y <b>b</b> z <b>c</b></p></main>;\n",
+    "command": { "type": "reparent", "id": "h2", "parent": "h1", "index": 6 },
+    "expect": {
+      "output": "export default () => <main><p>x y <b>b</b> z <b>c</b> <b>a</b></p></main>;\n"
+    }
+  },
+  {
+    "name": "text places: the last of xaybzc moves to the start",
+    "source": "export default () => <main><p>x <b>a</b> y <b>b</b> z <b>c</b></p></main>;\n",
+    "command": { "type": "reparent", "id": "h4", "parent": "h1", "index": 0 },
+    "expect": {
+      "output": "export default () => <main><p><b>c</b> x <b>a</b> y <b>b</b> z</p></main>;\n"
+    }
+  },
+  {
+    "name": "text places: the first of abcw moves to the end",
+    "source": "export default () => <main><p><b>a</b> <b>b</b> <b>c</b> w</p></main>;\n",
+    "command": { "type": "reparent", "id": "h2", "parent": "h1", "index": 4 },
+    "expect": {
+      "output": "export default () => <main><p><b>b</b> <b>c</b> w <b>a</b></p></main>;\n"
+    }
+  },
+  {
+    "name": "text places: the last of abcw moves to the start",
+    "source": "export default () => <main><p><b>a</b> <b>b</b> <b>c</b> w</p></main>;\n",
+    "command": { "type": "reparent", "id": "h4", "parent": "h1", "index": 0 },
+    "expect": {
+      "output": "export default () => <main><p><b>c</b> <b>a</b> <b>b</b> w</p></main>;\n"
+    }
+  },
+  {
+    "name": "text places: the first of xabcw moves to the end",
+    "source": "export default () => <main><p>x <b>a</b> <b>b</b> <b>c</b> w</p></main>;\n",
+    "command": { "type": "reparent", "id": "h2", "parent": "h1", "index": 5 },
+    "expect": {
+      "output": "export default () => <main><p>x <b>b</b> <b>c</b> w <b>a</b></p></main>;\n"
+    }
+  },
+  {
+    "name": "text places: the last of xabcw moves to the start",
+    "source": "export default () => <main><p>x <b>a</b> <b>b</b> <b>c</b> w</p></main>;\n",
+    "command": { "type": "reparent", "id": "h4", "parent": "h1", "index": 0 },
+    "expect": {
+      "output": "export default () => <main><p><b>c</b> x <b>a</b> <b>b</b> w</p></main>;\n"
+    }
+  },
+  {
+    "name": "text places: the first of aybcw moves to the end",
+    "source": "export default () => <main><p><b>a</b> y <b>b</b> <b>c</b> w</p></main>;\n",
+    "command": { "type": "reparent", "id": "h2", "parent": "h1", "index": 5 },
+    "expect": {
+      "output": "export default () => <main><p>y <b>b</b> <b>c</b> w <b>a</b></p></main>;\n"
+    }
+  },
+  {
+    "name": "text places: the last of aybcw moves to the start",
+    "source": "export default () => <main><p><b>a</b> y <b>b</b> <b>c</b> w</p></main>;\n",
+    "command": { "type": "reparent", "id": "h4", "parent": "h1", "index": 0 },
+    "expect": {
+      "output": "export default () => <main><p><b>c</b> <b>a</b> y <b>b</b> w</p></main>;\n"
+    }
+  },
+  {
+    "name": "text places: the first of xaybcw moves to the end",
+    "source": "export default () => <main><p>x <b>a</b> y <b>b</b> <b>c</b> w</p></main>;\n",
+    "command": { "type": "reparent", "id": "h2", "parent": "h1", "index": 6 },
+    "expect": {
+      "output": "export default () => <main><p>x y <b>b</b> <b>c</b> w <b>a</b></p></main>;\n"
+    }
+  },
+  {
+    "name": "text places: the last of xaybcw moves to the start",
+    "source": "export default () => <main><p>x <b>a</b> y <b>b</b> <b>c</b> w</p></main>;\n",
+    "command": { "type": "reparent", "id": "h4", "parent": "h1", "index": 0 },
+    "expect": {
+      "output": "export default () => <main><p><b>c</b> x <b>a</b> y <b>b</b> w</p></main>;\n"
+    }
+  },
+  {
+    "name": "text places: the first of abzcw moves to the end",
+    "source": "export default () => <main><p><b>a</b> <b>b</b> z <b>c</b> w</p></main>;\n",
+    "command": { "type": "reparent", "id": "h2", "parent": "h1", "index": 5 },
+    "expect": {
+      "output": "export default () => <main><p><b>b</b> z <b>c</b> w <b>a</b></p></main>;\n"
+    }
+  },
+  {
+    "name": "text places: the last of abzcw moves to the start",
+    "source": "export default () => <main><p><b>a</b> <b>b</b> z <b>c</b> w</p></main>;\n",
+    "command": { "type": "reparent", "id": "h4", "parent": "h1", "index": 0 },
+    "expect": {
+      "output": "export default () => <main><p><b>c</b> <b>a</b> <b>b</b> z w</p></main>;\n"
+    }
+  },
+  {
+    "name": "text places: the first of xabzcw moves to the end",
+    "source": "export default () => <main><p>x <b>a</b> <b>b</b> z <b>c</b> w</p></main>;\n",
+    "command": { "type": "reparent", "id": "h2", "parent": "h1", "index": 6 },
+    "expect": {
+      "output": "export default () => <main><p>x <b>b</b> z <b>c</b> w <b>a</b></p></main>;\n"
+    }
+  },
+  {
+    "name": "text places: the last of xabzcw moves to the start",
+    "source": "export default () => <main><p>x <b>a</b> <b>b</b> z <b>c</b> w</p></main>;\n",
+    "command": { "type": "reparent", "id": "h4", "parent": "h1", "index": 0 },
+    "expect": {
+      "output": "export default () => <main><p><b>c</b> x <b>a</b> <b>b</b> z w</p></main>;\n"
+    }
+  },
+  {
+    "name": "text places: the first of aybzcw moves to the end",
+    "source": "export default () => <main><p><b>a</b> y <b>b</b> z <b>c</b> w</p></main>;\n",
+    "command": { "type": "reparent", "id": "h2", "parent": "h1", "index": 6 },
+    "expect": {
+      "output": "export default () => <main><p>y <b>b</b> z <b>c</b> w <b>a</b></p></main>;\n"
+    }
+  },
+  {
+    "name": "text places: the last of aybzcw moves to the start",
+    "source": "export default () => <main><p><b>a</b> y <b>b</b> z <b>c</b> w</p></main>;\n",
+    "command": { "type": "reparent", "id": "h4", "parent": "h1", "index": 0 },
+    "expect": {
+      "output": "export default () => <main><p><b>c</b> <b>a</b> y <b>b</b> z w</p></main>;\n"
+    }
+  },
+  {
+    "name": "text places: the first of xaybzcw moves to the end",
+    "source": "export default () => <main><p>x <b>a</b> y <b>b</b> z <b>c</b> w</p></main>;\n",
+    "command": { "type": "reparent", "id": "h2", "parent": "h1", "index": 7 },
+    "expect": {
+      "output": "export default () => <main><p>x y <b>b</b> z <b>c</b> w <b>a</b></p></main>;\n"
+    }
+  },
+  {
+    "name": "text places: the last of xaybzcw moves to the start",
+    "source": "export default () => <main><p>x <b>a</b> y <b>b</b> z <b>c</b> w</p></main>;\n",
+    "command": { "type": "reparent", "id": "h4", "parent": "h1", "index": 0 },
+    "expect": {
+      "output": "export default () => <main><p><b>c</b> x <b>a</b> y <b>b</b> z w</p></main>;\n"
+    }
+  },
+  {
+    "name": "text places: texts after a space between elements say their place",
+    "source": "export default () => <main><p>Alpha <i>it</i> <b>bold</b> gamma</p></main>;\n",
+    "expectModel": {
+      "layers": [
+        {
+          "id": "h0",
+          "name": "main",
+          "html": true,
+          "line": 1,
+          "start": 21,
+          "end": 74,
+          "openingEnd": 27,
+          "depth": 0,
+          "placement": {
+            "by": "root",
+            "reason": "The outermost layer of its component (line 1)",
+            "line": 1
+          },
+          "container": true,
+          "fields": []
+        },
+        {
+          "id": "h1",
+          "name": "p",
+          "html": true,
+          "line": 1,
+          "start": 27,
+          "end": 67,
+          "openingEnd": 30,
+          "depth": 1,
+          "index": 0,
+          "container": true,
+          "label": "Alpha",
+          "fields": [
+            {
+              "kind": "text",
+              "name": "content",
+              "locked": "Alpha <i>it</i> <b>bold</b> gamma",
+              "line": 1
+            },
+            { "kind": "text", "name": "content.0", "value": "Alpha " },
+            {
+              "kind": "text",
+              "name": "content.1",
+              "locked": "<i>it</i>",
+              "line": 1
+            },
+            {
+              "kind": "text",
+              "name": "content.3",
+              "locked": "<b>bold</b>",
+              "line": 1
+            },
+            {
+              "kind": "text",
+              "name": "content.4",
+              "value": " gamma",
+              "place": 3
+            }
+          ]
+        },
+        {
+          "id": "h2",
+          "name": "i",
+          "html": true,
+          "line": 1,
+          "start": 36,
+          "end": 45,
+          "openingEnd": 39,
+          "depth": 2,
+          "index": 1,
+          "container": false,
+          "label": "it",
+          "fields": [{ "kind": "text", "name": "content", "value": "it" }],
+          "reorderGroup": "h1"
+        },
+        {
+          "id": "h3",
+          "name": "b",
+          "html": true,
+          "line": 1,
+          "start": 46,
+          "end": 57,
+          "openingEnd": 49,
+          "depth": 2,
+          "index": 2,
+          "container": false,
+          "label": "bold",
+          "fields": [{ "kind": "text", "name": "content", "value": "bold" }],
+          "reorderGroup": "h1"
+        }
+      ]
+    }
+  },
+  {
+    "name": "text places: a space in braces is a place",
+    "source": "export default () => <main><p>Alpha <i>it</i>{\" \"}<b>bold</b> gamma</p></main>;\n",
+    "expectModel": {
+      "layers": [
+        {
+          "id": "h0",
+          "name": "main",
+          "html": true,
+          "line": 1,
+          "start": 21,
+          "end": 78,
+          "openingEnd": 27,
+          "depth": 0,
+          "placement": {
+            "by": "root",
+            "reason": "The outermost layer of its component (line 1)",
+            "line": 1
+          },
+          "container": true,
+          "fields": []
+        },
+        {
+          "id": "h1",
+          "name": "p",
+          "html": true,
+          "line": 1,
+          "start": 27,
+          "end": 71,
+          "openingEnd": 30,
+          "depth": 1,
+          "index": 0,
+          "container": true,
+          "label": "Alpha",
+          "fields": [
+            {
+              "kind": "text",
+              "name": "content",
+              "locked": "Alpha <i>it</i>{\" \"}<b>bold</b> gamma",
+              "line": 1
+            },
+            { "kind": "text", "name": "content.0", "value": "Alpha " },
+            {
+              "kind": "text",
+              "name": "content.1",
+              "locked": "<i>it</i>",
+              "line": 1
+            },
+            {
+              "kind": "text",
+              "name": "content.3",
+              "locked": "<b>bold</b>",
+              "line": 1
+            },
+            { "kind": "text", "name": "content.4", "value": " gamma" }
+          ]
+        },
+        {
+          "id": "h2",
+          "name": "i",
+          "html": true,
+          "line": 1,
+          "start": 36,
+          "end": 45,
+          "openingEnd": 39,
+          "depth": 2,
+          "index": 1,
+          "container": false,
+          "label": "it",
+          "fields": [{ "kind": "text", "name": "content", "value": "it" }],
+          "reorderGroup": "h1"
+        },
+        {
+          "id": "h3",
+          "name": "b",
+          "html": true,
+          "line": 1,
+          "start": 50,
+          "end": 61,
+          "openingEnd": 53,
+          "depth": 2,
+          "index": 3,
+          "container": false,
+          "label": "bold",
+          "fields": [{ "kind": "text", "name": "content", "value": "bold" }],
+          "reorderGroup": "h1"
+        }
+      ]
+    }
+  },
+  {
+    "name": "text places: there is no place after the last",
+    "source": "export default () => <main><p>x <b>a</b> <b>b</b> y</p></main>;\n",
+    "command": { "type": "reparent", "id": "h3", "parent": "h1", "index": 5 },
+    "expect": { "error": true, "code": "invalid_index" }
+  },
+  {
+    "name": "text places: a link moves in front of the only text",
+    "source": "export default () => <main><p>One</p><a href=\"#x\">link</a><hr /></main>;\n",
+    "command": { "type": "reparent", "id": "h2", "parent": "h1", "index": 0 },
+    "expect": {
+      "output": "export default () => <main><p><a href=\"#x\">link</a>One</p><hr /></main>;\n"
+    }
+  },
+  {
+    "name": "text places: a rule does not go among the words",
+    "source": "export default () => <main><p>One</p><a href=\"#x\">link</a><hr /></main>;\n",
+    "command": { "type": "reparent", "id": "h3", "parent": "h1" },
+    "expect": { "error": true, "code": "not_container" }
+  },
+  {
+    "name": "import: a package goes above own files",
+    "source": "import { a } from \"./a\";\nimport \"./page.css\";\n\nexport default () => <main></main>;\n",
+    "command": { "type": "insert", "id": "h0", "name": "Text" },
+    "expect": {
+      "output": "import { Text } from \"@lesomnus/nox\";\nimport { a } from \"./a\";\nimport \"./page.css\";\n\nexport default () => (\n  <main>\n    <Text>Text</Text>\n  </main>\n);\n"
+    }
+  },
+  {
+    "name": "import: a package goes below React and above own files",
+    "source": "import { useState } from \"react\";\nimport { a } from \"@/a\";\n\nexport default () => <main></main>;\n",
+    "command": { "type": "insert", "id": "h0", "name": "Text" },
+    "expect": {
+      "output": "import { useState } from \"react\";\nimport { Text } from \"@lesomnus/nox\";\nimport { a } from \"@/a\";\n\nexport default () => (\n  <main>\n    <Text>Text</Text>\n  </main>\n);\n"
+    }
+  },
+  {
+    "name": "import: a package keeps the order of the names",
+    "source": "import { useState } from \"react\";\nimport { a } from \"@a/a\";\nimport { z } from \"zod\";\nimport { b } from \"./b\";\n\nexport default () => <main></main>;\n",
+    "command": { "type": "insert", "id": "h0", "name": "Text" },
+    "expect": {
+      "output": "import { useState } from \"react\";\nimport { a } from \"@a/a\";\nimport { Text } from \"@lesomnus/nox\";\nimport { z } from \"zod\";\nimport { b } from \"./b\";\n\nexport default () => (\n  <main>\n    <Text>Text</Text>\n  </main>\n);\n"
+    }
+  },
+  {
+    "name": "import: a package goes in front of a single one after it",
+    "source": "import { z } from \"zod\";\nimport { b } from \"./b\";\n\nexport default () => <main></main>;\n",
+    "command": { "type": "insert", "id": "h0", "name": "Text" },
+    "expect": {
+      "output": "import { Text } from \"@lesomnus/nox\";\nimport { z } from \"zod\";\nimport { b } from \"./b\";\n\nexport default () => (\n  <main>\n    <Text>Text</Text>\n  </main>\n);\n"
+    }
+  },
+  {
+    "name": "import: a package goes after the others without an order",
+    "source": "import { z } from \"zod\";\nimport { m } from \"mitt\";\nimport { b } from \"./b\";\n\nexport default () => <main></main>;\n",
+    "command": { "type": "insert", "id": "h0", "name": "Text" },
+    "expect": {
+      "output": "import { z } from \"zod\";\nimport { m } from \"mitt\";\nimport { Text } from \"@lesomnus/nox\";\nimport { b } from \"./b\";\n\nexport default () => (\n  <main>\n    <Text>Text</Text>\n  </main>\n);\n"
+    }
+  },
+  {
+    "name": "import: a package leaves a comment with its import",
+    "source": "// @ts-expect-error No types.\nimport { z } from \"zod\";\nimport { b } from \"./b\";\n\nexport default () => <main></main>;\n",
+    "command": { "type": "insert", "id": "h0", "name": "Text" },
+    "expect": {
+      "output": "// @ts-expect-error No types.\nimport { z } from \"zod\";\nimport { Text } from \"@lesomnus/nox\";\nimport { b } from \"./b\";\n\nexport default () => (\n  <main>\n    <Text>Text</Text>\n  </main>\n);\n"
+    }
+  },
+  {
+    "name": "paste: a style that an arrangement begins with",
+    "source": "import { Section, Stack } from \"@lesomnus/nox\";\n\nexport default () => <Stack />;\n",
+    "command": {
+      "type": "paste",
+      "id": "n0",
+      "source": "<Section aria-label=\"A\" style={{ alignContent: \"start\" }} />"
+    },
+    "expect": {
+      "output": "import { Section, Stack } from \"@lesomnus/nox\";\n\nexport default () => (\n  <Stack>\n    <Section aria-label=\"A\" style={{ alignContent: \"start\" }} />\n  </Stack>\n);\n"
+    }
+  },
+  {
+    "name": "paste: no other style",
+    "source": "import { Section, Stack } from \"@lesomnus/nox\";\n\nexport default () => <Stack />;\n",
+    "command": {
+      "type": "paste",
+      "id": "n0",
+      "source": "<Section aria-label=\"A\" style={{ alignContent: \"end\" }} />"
+    },
+    "expect": { "error": true, "code": "invalid_snippet" }
   },
   {
     "name": "paste: puts a drawn div of HTML",

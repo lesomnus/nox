@@ -310,6 +310,8 @@ export type StudioState = Focus & {
   heldLong: boolean;
   /** Everything that waits for the file, in the order that it was done. */
   waits: readonly Wait[];
+  /** What an insert waits for. See `known.ts`. */
+  settling?: string;
   /** Where the app wanted to go. The canvas stays. */
   away?: { url: string; newTab: boolean };
   /** What the network policy kept the screen from. See `blocked.ts`. */

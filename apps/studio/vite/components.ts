@@ -91,7 +91,12 @@ const contentHash = async (file: string) =>
 const own = [import.meta.filename, join(import.meta.dirname ?? "", "scan.ts")];
 
 /** What was found, with the files that it depends on. */
-export type Scanned = { found: Found; files: string[] };
+export type Scanned = {
+  found: Found;
+  files: string[];
+  /** The revision of each file of the app when its types were read, by path from the root. */
+  read: Record<string, string>;
+};
 type Kept = Scanned & {
   request: string;
   screens: readonly string[];
@@ -119,12 +124,12 @@ export async function readFound(
 ): Promise<(Scanned & { fresh: boolean }) | undefined> {
   try {
     const kept: Kept = JSON.parse(await readFile(cachePath(directory), "utf8"));
-    const { found, files } = kept;
+    const { found, files, read } = kept;
     if (kept.request !== requestHash(request)) return;
     // Another screen that was open once does no harm.
     const known = request.screens.every((s) => kept.screens.includes(s));
     const now = await hashesOf(request.root, files);
-    return { found, files, fresh: known && now === kept.hashes };
+    return { found, files, read, fresh: known && now === kept.hashes };
   } catch {
     // There is none yet, or it is from another version.
   }
@@ -132,7 +137,7 @@ export async function readFound(
 export async function keepFound(
   directory: string,
   request: Request,
-  { found, files }: Scanned,
+  { found, files, read }: Scanned,
 ) {
   const kept: Kept = {
     request: requestHash(request),
@@ -140,6 +145,7 @@ export async function keepFound(
     hashes: await hashesOf(request.root, files),
     files,
     found,
+    read,
   };
   await mkdir(directory, { recursive: true });
   const path = cachePath(directory);

@@ -97,10 +97,15 @@ pub trait Engine: Send + Sync {
         Err("This engine has no catalog.".into())
     }
 
-    /// The same engine for a file next to `files`, each with its path and its source, that are
-    /// different from what the types of the app were read from. Nothing if that makes no difference.
-    fn beside(&self, _files: &[(&str, &str)]) -> Option<Arc<dyn Engine>> {
+    /// The same engine for a file that uses components whose files are different from what the types
+    /// of the app were read from. Nothing if there are none. `load` is the one of `circle`.
+    fn beside(&self, _source: &str, _file: &str, _load: Load) -> Option<Arc<dyn Engine>> {
         None
+    }
+
+    /// What the components that a file exports take, as a text to compare.
+    fn shape(&self, _source: &str, _file: &str) -> String {
+        String::new()
     }
 
     /// Applies all commands or none. Node IDs and range handles refer to `source`, the text

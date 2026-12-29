@@ -71,6 +71,42 @@ export function hasSemicolons(ast: ts.SourceFile, { semi }: Style) {
   return semi ?? /;[ \t]*\r?(\n|$)/.test(ast.text);
 }
 
+const isOwn = (module: string) => /^(?:[./~#]|@\/)/.test(module);
+const isReact = (module: string) => /^react(?:[-/]|$)/.test(module);
+/** Whether the line above is a comment for the next one, which stays with it. */
+const isBound = (source: string, at: number) => {
+  const lines = source.slice(0, at).split("\n");
+  if (lines.at(-1) === "") lines.pop();
+  const line = lines.at(-1)?.trim() ?? "";
+  return (
+    (line.startsWith("//") && line.includes("@")) || line.includes("-next-line")
+  );
+};
+/**
+ * The import that a new one goes after, or in front of. The files of the app
+ * go to the end. Packages stay together above them, in the order of their names if the others are
+ * in it. `imports.rs` has the same rules.
+ */
+function placeOf(
+  module: string,
+  all: readonly string[],
+): { at: number; before?: true } {
+  if (isOwn(module)) return { at: all.length - 1 };
+  // React above everything is no part of the order.
+  const other = all.findIndex((m) => !isReact(m));
+  const top = other < 0 ? all.length : other;
+  const packages = all.flatMap((m, i) => (isOwn(m) ? [] : [i]));
+  if (!packages.length) return { at: 0, before: true };
+  if (module === "react" && (top || packages.length < 2))
+    return { at: 0, before: true };
+  const others = packages.slice(top);
+  const isSorted = others.every((at, i) => !i || all[others[i - 1]] <= all[at]);
+  const next = others.find((at) => all[at] > module);
+  return isSorted && next !== undefined
+    ? { at: next, before: true }
+    : { at: packages.at(-1)! };
+}
+
 /** An import of its own, for a file without one that could take the names. A text is the default. */
 export function createImport(
   ast: ts.SourceFile,
@@ -80,15 +116,14 @@ export function createImport(
 ): Change {
   const source = ast.text;
   const newline = newlineOf(source);
-  let last: ts.ImportDeclaration | undefined;
+  const imports = ast.statements.filter(ts.isImportDeclaration);
+  const last = imports.at(-1);
   let directive: ts.Statement | undefined;
   let first = true;
   for (const s of ast.statements) {
-    if (ts.isImportDeclaration(s)) last = s;
     first &&= ts.isExpressionStatement(s) && ts.isStringLiteral(s.expression);
     if (first) directive = s;
   }
-  const above = last ?? directive;
   const like = last
     ? last.moduleSpecifier.getText(ast)
     : (directive?.getText(ast) ?? style.quoted(""));
@@ -103,6 +138,14 @@ export function createImport(
     names.length > 1
       ? line(spread(source, names, style))
       : short;
+  const modules = imports.map(({ moduleSpecifier: m }) =>
+    ts.isStringLiteral(m) ? m.text : "",
+  );
+  const { at: near, before } = placeOf(module, modules);
+  const next = imports[near]?.getStart(ast);
+  if (before && next !== undefined && !isBound(source, next))
+    return { start: next, end: next, text: code + newline };
+  const above = imports[near] ?? directive;
   if (!above) {
     const at = topOf(source);
     return { start: at, end: at, text: code + newline + newline };

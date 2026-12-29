@@ -164,6 +164,13 @@ const stampOf = (path: string) => {
 };
 const hashOf = (text: string) =>
   createHash("sha256").update(text).digest("hex");
+const revisions = new WeakMap<TS.SourceFile, string>();
+/** The revision of a file as the types were read from it, as the edit server counts them. */
+function revisionOf(file: TS.SourceFile) {
+  const known = revisions.get(file) ?? hashOf(file.text);
+  revisions.set(file, known);
+  return known;
+}
 /** What is declared and not used yet is no reason to stop. */
 const UNUSED = new Set([6133, 6138, 6192, 6196, 6198, 6199, 6205]);
 const isInstalled = (path: string) => /\/node_modules\//.test(path);
@@ -196,6 +203,7 @@ export class Scanner {
           ],
         },
         files: [],
+        read: {},
       };
     const paths = request.screens.map((path) => slashes(join(root, path)));
     const wanted = wantedOf(root, request);
@@ -1083,6 +1091,7 @@ function describe(
           ? label.replace(/[<>{}&]/g, "")
           : undefined,
       ),
+      ...(setup?.children && { decided: true }),
       ...(setup?.parents && { parents: [...setup.parents] }),
       ...(setup?.presets?.length && {
         presets: setup.presets.map((p, i) => ({
@@ -1260,6 +1269,15 @@ function describe(
       notices,
     },
     files: [...configs, ...files],
+    read: Object.fromEntries(
+      files.flatMap((path) => {
+        const file = program.getSourceFile(path);
+        const from = slashes(relative(root, path));
+        return file && !file.isDeclarationFile && !from.startsWith("..")
+          ? [[from, revisionOf(file)]]
+          : [];
+      }),
+    ),
   };
 }
 

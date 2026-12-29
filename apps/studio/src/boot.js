@@ -132,11 +132,21 @@
     }
   };
 
+  /** How far the start is, for whoever has to find out why it does not go on. */
+  const steps = [];
+  const step = (/** @type {string} */ name) => {
+    if (steps.some((s) => s.step === name)) return;
+    steps.push({ step: name, at: Math.round(performance.now()) });
+  };
+  step("html");
+
   let leaving = false;
   addEventListener("beforeunload", () => (leaving = true));
   globalThis.__noxBoot = {
     /** The server that this document came from. */
     server,
+    steps,
+    step,
     /** Something that the document starts with did not arrive, or it threw. */
     failed(needsEditServer = false) {
       if (returning) return;
@@ -147,6 +157,7 @@
     started: () => void tries(0),
     /** Takes the connection over from Vite, whose client loads the page as soon as a socket opens. */
     follow(hot) {
+      step("client");
       let connected = false;
       hot.on("vite:ws:connect", () => (connected = true));
       void connects(() => connected);

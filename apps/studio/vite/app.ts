@@ -131,7 +131,12 @@ export async function checkNox(root: string, uiNames: ReadonlySet<string>) {
 }
 
 /** Writes what the edit server reads, and returns the path. */
-export async function writeCatalog(app: AppInfo, directory: string) {
+export async function writeCatalog(
+  app: AppInfo,
+  directory: string,
+  /** See `Scanned`. */
+  read: Record<string, string> = {},
+) {
   const { components, locals, aliases, imports } = app.project;
   const catalog = app.catalog ?? (await json(catalogFile));
   const path = join(directory, "catalog.json");
@@ -141,7 +146,7 @@ export async function writeCatalog(app: AppInfo, directory: string) {
     path + ".new",
     JSON.stringify({
       ...catalog,
-      project: { components, locals, aliases, imports },
+      project: { components, locals, aliases, imports, read },
       format: app.format,
     }),
   );
