@@ -6,6 +6,7 @@ import {
   holdsText,
   infoOf,
   nestingProblem,
+  palette,
   type ComponentName,
 } from "../../../../tooling/catalog";
 import { literalOf } from "./attribute";
@@ -57,6 +58,16 @@ const isData = (value: ts.Expression): boolean =>
     : ts.isArrayLiteralExpression(value)
       ? value.elements.every(isData)
       : scalar(value) !== undefined;
+
+const compact = (code: string) => code.replace(/\s/g, "").replaceAll("'", '"');
+/**
+ * Whether an arrangement begins with this `style`. A copy of it can be pasted then, although a
+ * component takes no other one.
+ */
+const isStarterStyle = (value: ts.Expression) =>
+  palette.some(({ starter = "" }) =>
+    compact(starter).includes(`style={${compact(value.getText())}}`),
+  );
 
 const invalid = () =>
   new EditError(
@@ -179,6 +190,7 @@ export function readSnippet(
         return (
           !ts.isJsxFragment(value) && !nestingProblem(check(value), [name], key)
         );
+      if (key === "style" && value && isStarterStyle(value)) return true;
       if (idle && value && (key === "style" || (!spec && key in bindings)))
         return isData(value);
       if (!spec)

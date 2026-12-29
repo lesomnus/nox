@@ -71,12 +71,8 @@ export function isSelfContained(code: string) {
   }
   return true;
 }
-/**
- * Whether it is nothing but values, as an edit server takes them from any clipboard. The catalog
- * does not say what a `style` can have, so that is not one of them.
- */
-export const isPlain = (tsx: string) =>
-  !hasCode(tsx, true) && !/<[^<>]*\sstyle=\{/.test(tsx);
+/** Whether it is nothing but values, as an edit server takes them from any clipboard. */
+export const isPlain = (tsx: string) => !hasCode(tsx, true);
 
 /**
  * Whether some of it is decided by code, which a copy in another place cannot have. A handler that

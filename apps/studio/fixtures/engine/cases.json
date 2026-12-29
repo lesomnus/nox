@@ -51719,5 +51719,27 @@
     "expect": {
       "output": "// @ts-expect-error No types.\nimport { z } from \"zod\";\nimport { Text } from \"@lesomnus/nox\";\nimport { b } from \"./b\";\n\nexport default () => (\n  <main>\n    <Text>Text</Text>\n  </main>\n);\n"
     }
+  },
+  {
+    "name": "paste: a style that an arrangement begins with",
+    "source": "import { Section, Stack } from \"@lesomnus/nox\";\n\nexport default () => <Stack />;\n",
+    "command": {
+      "type": "paste",
+      "id": "n0",
+      "source": "<Section aria-label=\"A\" style={{ alignContent: \"start\" }} />"
+    },
+    "expect": {
+      "output": "import { Section, Stack } from \"@lesomnus/nox\";\n\nexport default () => (\n  <Stack>\n    <Section aria-label=\"A\" style={{ alignContent: \"start\" }} />\n  </Stack>\n);\n"
+    }
+  },
+  {
+    "name": "paste: no other style",
+    "source": "import { Section, Stack } from \"@lesomnus/nox\";\n\nexport default () => <Stack />;\n",
+    "command": {
+      "type": "paste",
+      "id": "n0",
+      "source": "<Section aria-label=\"A\" style={{ alignContent: \"end\" }} />"
+    },
+    "expect": { "error": true, "code": "invalid_snippet" }
   }
 ]
