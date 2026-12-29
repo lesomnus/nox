@@ -1,4 +1,7 @@
 .section.section {
+  /* Fields and avatars have an outline on the page only. See theme/tokens.css. */
+  --nox-field-line: ;
+  --nox-avatar-line: none;
   --nox-section-inline-padding: 0px;
   --nox-table-section-scroll-flex: initial;
   --nox-table-section-scroll-height: initial;
