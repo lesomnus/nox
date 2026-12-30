@@ -13,6 +13,7 @@ Changes to `@lesomnus/nox`, the component library. The format follows [Keep a Ch
 - **Tokens** — `themeTokens`, `spacing` and `space()`, with types such as `Spacing` and `ColorValue`.
 - **Parts that apps made by hand** — [`Stat`](docs/stat.md), [`Badge`](docs/badge.md), [`EmptyState`](docs/empty-state.md), [`PageHeader`](docs/page-header.md), [`SwitchField` and `CheckboxField`](docs/control-field.md), [`DangerZone`](docs/danger-zone.md) with `DangerZoneRow`, [`MediaCard`](docs/media-card.md), [`List`](docs/list.md) with `ListItem`, and [`Alert`](docs/alert.md). They are provisional until the first tagged release.
 - The tokens `--ui-info-color` and `--ui-warning-color`, which are `info` and `warning` in `themeTokens.color`, and the type `Tone`.
+- [`SettingSection`](docs/setting-section.md): the title and text of a group of settings beside a card with its fields, or above it when it is narrow.
 - `Switch`, `SegmentedControl`, `ValueMenu`, `IconValueMenu`, `PrefixValueMenu`, `SplitLayout` and `ResourceTable` pass `ref`, `className` and native attributes on to their element.
 - `FormField` takes the sizing properties of the primitives. `width="fill"` lets fields share a row.
 - The type `SwitchProps`.
@@ -25,7 +26,7 @@ Changes to `@lesomnus/nox`, the component library. The format follows [Keep a Ch
 - `ScrollArea`: `ref`.
 - `HamburgerIcon`, its semantic name `MenuIcon`, and the names `menu` and `hamburger` for `Icon`.
 - The tokens `--ui-form-control-outline`, `--ui-avatar-outline` and `--ui-shade-150`.
-- `@lesomnus/nox/catalog.json` describes the components for editors such as Nox Studio. Version 1.8.0 of it adds the properties above, the icons and the spaces. Version 1.7.0 adds Badge, Stat, EmptyState, PageHeader, SwitchField, CheckboxField, DangerZone, MediaCard, List and Alert, an arrangement of figures, and calls the arrangement “Badge” “Pill” now. Version 1.6.0 adds `SectionColumn`, `Avatar`, `PageTransition`, the properties `columns`, `collapseAt` and `reverseOnCollapse` of `SectionGroup`, and an arrangement of sections in two columns. Version 1.5.0 adds the handlers of every component with their signatures, the values that an app supplies, and the attributes that code can write. Version 1.4.0 adds `Comment`, `CommentActions`, `CommentReactions`, `ReactionPicker`, `CommentThread`, `CommentDateDivider`, `Mention`, `CommentComposer` and `CommentFormatToolbar`, the category Discussion and an arrangement with that name.
+- `@lesomnus/nox/catalog.json` describes the components for editors such as Nox Studio. Version 1.9.0 of it adds SettingSection. Version 1.8.0 adds the properties above, the icons and the spaces. Version 1.7.0 adds Badge, Stat, EmptyState, PageHeader, SwitchField, CheckboxField, DangerZone, MediaCard, List and Alert, an arrangement of figures, and calls the arrangement “Badge” “Pill” now. Version 1.6.0 adds `SectionColumn`, `Avatar`, `PageTransition`, the properties `columns`, `collapseAt` and `reverseOnCollapse` of `SectionGroup`, and an arrangement of sections in two columns. Version 1.5.0 adds the handlers of every component with their signatures, the values that an app supplies, and the attributes that code can write. Version 1.4.0 adds `Comment`, `CommentActions`, `CommentReactions`, `ReactionPicker`, `CommentThread`, `CommentDateDivider`, `Mention`, `CommentComposer` and `CommentFormatToolbar`, the category Discussion and an arrangement with that name.
 - **Guides for apps and coding agents** — [Layout primitives](docs/primitives.md) has page layouts, every property and token value, and sizing rules. The [component index](docs/components.md) lists every component by what you need, and what Nox does not have. `llms.txt` in the package points to them. A test compiles the samples and compares both guides with the exports.
 - A list of the public API, `tooling/api/surface.txt`, which a test compares with the code.
 
@@ -43,6 +44,9 @@ Changes to `@lesomnus/nox`, the component library. The format follows [Keep a Ch
 
 ### Fixed
 
+- `Badge` directly in a `Stack` or a `Grid` is as wide as its word. It was as wide as the container.
+- `ActionMenu` shows the handle of a long list. It was cut off at every width. In a window that is narrower than 850px, the handle of `ValueMenu` is inside the menu as well, where it was beyond the edge of the window.
+- The field for a custom value in `SettingSlider` shows that it has the focus.
 - `FormField`: `minWidth` works, and `width`, `height` and the other sizes include the padding. `width={200}` is 200px and not 220px.
 - `ValueMenu` in a `FormField` outside `Form` is as high as an input. It was 3px higher.
 - `ScrollArea` keeps a fixed `height` in `style` when it is in a column, such as a Stack.

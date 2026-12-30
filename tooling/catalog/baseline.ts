@@ -717,6 +717,16 @@ export const baseline: {
       "checked",
       "controlRef",
     ],
+    SettingSection: [
+      "title",
+      "titleAs",
+      "description",
+      "collapseAt",
+      "aria-label",
+      "aria-labelledby",
+      "data-nox-name",
+      "children",
+    ],
     DangerZone: [
       "title",
       "titleAs",

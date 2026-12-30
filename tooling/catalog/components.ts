@@ -1243,6 +1243,23 @@ export const components = {
     controls: true,
     example: "components-controlfield--checkboxes",
   }),
+  SettingSection: define<P<"SettingSection">>()({
+    id: "nox.setting-section",
+    category: "Sections",
+    props: {
+      title: required(slotText),
+      titleAs: headingLevel,
+      description: slotText,
+      collapseAt: { ...pixels, default: 640 },
+      ...labelled,
+    },
+    slots: {
+      children: { ...anything, suits: ["FormField", "SwitchField"] },
+      title: { ...label, required: true },
+      description: anything,
+    },
+    example: "components-settingsection--default",
+  }),
   DangerZone: define<P<"DangerZone">>()({
     id: "nox.danger-zone",
     category: "Sections",

@@ -115,34 +115,35 @@ The model of the layout:
 The usual ones. The [component index](components.md) has all of them, and
 [what Nox does not have](components.md#what-nox-does-not-have).
 
-| Part of a page                                      | Use                                                                                 |
-| --------------------------------------------------- | ----------------------------------------------------------------------------------- |
-| A button                                            | `Button` with `variant` `default`, `solid`, `outline` or `toolbar`                  |
-| Commands behind a "more" button                     | `ActionMenu`                                                                        |
-| A labelled input, textarea or select                | [`FormField`](form.md) around the native element                                    |
-| A menu to choose a value                            | `ValueMenu`, with `name` if a form sends the value                                  |
-| On and off                                          | [`SwitchField`](control-field.md), also in a form. `Switch` without a visible label |
-| Consent, or several of a few                        | [`CheckboxField`](control-field.md)                                                 |
-| A question before a deletion                        | [`Dialog`](dialog.md), or `ConfirmButton` for something small                       |
-| Actions that destroy something, on a page           | [`DangerZone`](danger-zone.md)                                                      |
-| A panel from the side                               | [`Drawer`](drawer.md) with a `Card fill`                                            |
-| A card with a title bar, a close button or a footer | [`Card`](card.md). Not for pictures or plain surfaces                               |
-| Titled sections, one below the other                | [`SectionLayout`, `SectionGroup`, `Section`, `SectionHeading`](section-layout.md)   |
-| The title of a page with its actions                | [`PageHeader`](page-header.md)                                                      |
-| Records in rows                                     | [`List`, `ListItem`](list.md)                                                       |
-| Records in columns                                  | `ResourceTable` in [an app layout](app-layout.md), or [`Table`](table.md)           |
-| Label and value pairs                               | `DescriptionList`                                                                   |
-| A person                                            | `Avatar`                                                                            |
-| A status                                            | [`Badge`](badge.md)                                                                 |
-| A number with its name                              | [`Stat`](stat.md)                                                                   |
-| A picture with a title                              | [`MediaCard`](media-card.md)                                                        |
-| Nothing to show                                     | [`EmptyState`](empty-state.md)                                                      |
-| A message in the page                               | [`Alert`](alert.md)                                                                 |
-| Dates                                               | `DateTime`, `RelativeTime`                                                          |
-| Tabs, or one of a few                               | [`Tabs`](tabs.md), `SegmentedControl`                                               |
-| A part that scrolls                                 | [`ScrollArea`](scroll-area.md)                                                      |
-| Loading                                             | [`Skeleton`](skeleton.md), [`Progress`](progress.md)                                |
-| A failed action                                     | [`ActionError`](handler-failures.md)                                                |
+| Part of a page                                       | Use                                                                                 |
+| ---------------------------------------------------- | ----------------------------------------------------------------------------------- |
+| A button                                             | `Button` with `variant` `default`, `solid`, `outline` or `toolbar`                  |
+| Commands behind a "more" button                      | `ActionMenu`                                                                        |
+| A labelled input, textarea or select                 | [`FormField`](form.md) around the native element                                    |
+| A menu to choose a value                             | `ValueMenu`, with `name` if a form sends the value                                  |
+| On and off                                           | [`SwitchField`](control-field.md), also in a form. `Switch` without a visible label |
+| Consent, or several of a few                         | [`CheckboxField`](control-field.md)                                                 |
+| A question before a deletion                         | [`Dialog`](dialog.md), or `ConfirmButton` for something small                       |
+| Actions that destroy something, on a page            | [`DangerZone`](danger-zone.md)                                                      |
+| A panel from the side                                | [`Drawer`](drawer.md) with a `Card fill`                                            |
+| A card with a title bar, a close button or a footer  | [`Card`](card.md). Not for pictures or plain surfaces                               |
+| Settings about one subject, with a title beside them | [`SettingSection`](setting-section.md)                                              |
+| Titled sections, one below the other                 | [`SectionLayout`, `SectionGroup`, `Section`, `SectionHeading`](section-layout.md)   |
+| The title of a page with its actions                 | [`PageHeader`](page-header.md)                                                      |
+| Records in rows                                      | [`List`, `ListItem`](list.md)                                                       |
+| Records in columns                                   | `ResourceTable` in [an app layout](app-layout.md), or [`Table`](table.md)           |
+| Label and value pairs                                | `DescriptionList`                                                                   |
+| A person                                             | `Avatar`                                                                            |
+| A status                                             | [`Badge`](badge.md)                                                                 |
+| A number with its name                               | [`Stat`](stat.md)                                                                   |
+| A picture with a title                               | [`MediaCard`](media-card.md)                                                        |
+| Nothing to show                                      | [`EmptyState`](empty-state.md)                                                      |
+| A message in the page                                | [`Alert`](alert.md)                                                                 |
+| Dates                                                | `DateTime`, `RelativeTime`                                                          |
+| Tabs, or one of a few                                | [`Tabs`](tabs.md), `SegmentedControl`                                               |
+| A part that scrolls                                  | [`ScrollArea`](scroll-area.md)                                                      |
+| Loading                                              | [`Skeleton`](skeleton.md), [`Progress`](progress.md)                                |
+| A failed action                                      | [`ActionError`](handler-failures.md)                                                |
 
 How those without an example in their guide are used:
 
@@ -412,7 +413,8 @@ export default function PeoplePage() {
 
 ### A form page
 
-Two columns that stack, a hint and an error, and actions that stay in sight.
+A [SettingSection](setting-section.md) for each subject, whose card goes below the
+title when it is narrow, a hint and an error, and actions that stay in sight.
 `hint` and `error` of FormField are read with the control, and `error` marks it as
 invalid. The label of a field starts 10px from the edge of the control, which is
 `--ui-form-control-radius`. [SwitchField](control-field.md) starts there as well.
@@ -423,14 +425,11 @@ import {
   Container,
   Divider,
   FormField,
-  Grid,
+  SettingSection,
   Stack,
   SwitchField,
-  Text,
 } from "@lesomnus/nox";
 import { useState } from "react";
-
-const inset = "var(--ui-form-control-radius)";
 
 export default function ContactPage() {
   const [email, setEmail] = useState("");
@@ -439,24 +438,8 @@ export default function ContactPage() {
   return (
     <form onSubmit={(event) => event.preventDefault()}>
       <Container maxWidth={960} paddingY="xl">
-        <Grid
-          role="group"
-          aria-labelledby="contact"
-          columns={["1fr", "2fr"]}
-          below={{ width: 640, columns: 1 }}
-          columnGap="xl"
-          rowGap="md"
-          align="start"
-        >
-          <Stack gap="xs">
-            <Text as="h2" variant="heading" id="contact">
-              Contact
-            </Text>
-            <Text as="p" variant="muted">
-              How we reach you.
-            </Text>
-          </Stack>
-          <Stack gap="md" padding="md" radius="lg" background="surface">
+        <Stack gap="2xl">
+          <SettingSection title="Contact" description="How we reach you.">
             <FormField
               label="Email"
               required
@@ -470,14 +453,16 @@ export default function ContactPage() {
                 onChange={(event) => setEmail(event.target.value)}
               />
             </FormField>
+          </SettingSection>
+          <SettingSection title="News" description="What we may write about.">
             <SwitchField
               label="Product news"
               description="About once a month."
               checked={news}
               onChange={setNews}
             />
-          </Stack>
-        </Grid>
+          </SettingSection>
+        </Stack>
       </Container>
       <Stack background="canvas" sticky="bottom">
         <Divider decorative />
