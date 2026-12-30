@@ -36046,7 +36046,7 @@
       "file": "src/card.module.css"
     },
     "command": {
-      "type": "remove",
+      "type": "duplicate",
       "id": "r0"
     },
     "expect": {
@@ -85973,6 +85973,314 @@
     "expect": {
       "error": true,
       "code": "unsupported_command"
+    }
+  },
+
+  {
+    "name": "sheet, a rule goes: with its query",
+    "source": ".card {\n  gap: 24px;\n}\n\n@media (max-width: 640px) {\n  .card {\n    gap: 8px;\n  }\n}\n\n.row {\n  gap: 1px;\n}\n",
+    "options": {
+      "file": "src/card.module.css"
+    },
+    "commands": [
+      {
+        "type": "remove",
+        "id": "r2"
+      },
+      {
+        "type": "set",
+        "id": "r3",
+        "name": "gap",
+        "value": 2
+      }
+    ],
+    "expect": {
+      "output": ".card {\n  gap: 24px;\n}\n\n.row {\n  gap: 2px;\n}\n",
+      "nodes": [
+        {
+          "from": "r0",
+          "to": "r0"
+        },
+        {
+          "from": "r1",
+          "to": null
+        },
+        {
+          "from": "r2",
+          "to": null
+        },
+        {
+          "from": "r3",
+          "to": "r1"
+        }
+      ]
+    }
+  },
+  {
+    "name": "sheet, a rule goes: the last of the file",
+    "source": ".card {\n  gap: 24px;\n}\n\n@media (max-width: 640px) {\n  .card {\n    gap: 8px;\n  }\n}\n",
+    "options": {
+      "file": "src/card.module.css"
+    },
+    "command": {
+      "type": "remove",
+      "id": "r2"
+    },
+    "expect": {
+      "output": ".card {\n  gap: 24px;\n}\n"
+    }
+  },
+  {
+    "name": "sheet, a rule goes: the first of the file",
+    "source": "@media (max-width: 640px) {\n  .card {\n    gap: 8px;\n  }\n}\n\n.row {\n  gap: 1px;\n}\n",
+    "options": {
+      "file": "src/card.module.css"
+    },
+    "command": {
+      "type": "remove",
+      "id": "r1"
+    },
+    "expect": {
+      "output": ".row {\n  gap: 1px;\n}\n"
+    }
+  },
+  {
+    "name": "sheet, a rule goes: all that the file has",
+    "source": "@media (max-width: 640px) {\n  .card {\n    gap: 8px;\n  }\n}\n",
+    "options": {
+      "file": "src/card.module.css"
+    },
+    "command": {
+      "type": "remove",
+      "id": "r1"
+    },
+    "expect": {
+      "output": ""
+    }
+  },
+  {
+    "name": "sheet, a rule goes: the first in its query",
+    "source": "@media (max-width: 640px) {\n  .card {\n    gap: 8px;\n  }\n\n  .row {\n    gap: 2px;\n  }\n}\n",
+    "options": {
+      "file": "src/card.module.css"
+    },
+    "command": {
+      "type": "remove",
+      "id": "r1"
+    },
+    "expect": {
+      "output": "@media (max-width: 640px) {\n  .row {\n    gap: 2px;\n  }\n}\n"
+    }
+  },
+  {
+    "name": "sheet, a rule goes: the last in its query",
+    "source": "@media (max-width: 640px) {\n  .card {\n    gap: 8px;\n  }\n\n  .row {\n    gap: 2px;\n  }\n}\n",
+    "options": {
+      "file": "src/card.module.css"
+    },
+    "command": {
+      "type": "remove",
+      "id": "r2"
+    },
+    "expect": {
+      "output": "@media (max-width: 640px) {\n  .card {\n    gap: 8px;\n  }\n}\n"
+    }
+  },
+  {
+    "name": "sheet, a rule goes: both in one batch",
+    "source": "@media (max-width: 640px) {\n  .card {\n    gap: 8px;\n  }\n\n  .row {\n    gap: 2px;\n  }\n}\n",
+    "options": {
+      "file": "src/card.module.css"
+    },
+    "commands": [
+      {
+        "type": "remove",
+        "id": "r1"
+      },
+      {
+        "type": "remove",
+        "id": "r2"
+      }
+    ],
+    "expect": {
+      "output": "",
+      "nodes": [
+        {
+          "from": "r0",
+          "to": null
+        },
+        {
+          "from": "r1",
+          "to": null
+        },
+        {
+          "from": "r2",
+          "to": null
+        }
+      ]
+    }
+  },
+  {
+    "name": "sheet, a rule goes: a query with a comment stays",
+    "source": "@media (max-width: 640px) {\n  /* phones */\n  .card {\n    gap: 8px;\n  }\n}\n",
+    "options": {
+      "file": "src/card.module.css"
+    },
+    "command": {
+      "type": "remove",
+      "id": "r1"
+    },
+    "expect": {
+      "output": "@media (max-width: 640px) {\n  /* phones */\n}\n"
+    }
+  },
+  {
+    "name": "sheet, a rule goes: after its declaration",
+    "source": ".card {\n  gap: 24px;\n}\n\n@media (max-width: 640px) {\n  .card {\n    gap: 8px;\n  }\n}\n",
+    "options": {
+      "file": "src/card.module.css"
+    },
+    "commands": [
+      {
+        "type": "unset",
+        "id": "r2",
+        "name": "gap"
+      },
+      {
+        "type": "remove",
+        "id": "r2"
+      },
+      {
+        "type": "set",
+        "id": "r0",
+        "name": "gap",
+        "value": 8
+      }
+    ],
+    "expect": {
+      "output": ".card {\n  gap: 8px;\n}\n",
+      "nodes": [
+        {
+          "from": "r0",
+          "to": "r0"
+        },
+        {
+          "from": "r1",
+          "to": null
+        },
+        {
+          "from": "r2",
+          "to": null
+        }
+      ]
+    }
+  },
+  {
+    "name": "sheet, a rule goes: in none",
+    "source": ".card {\n  gap: 24px;\n}\n\n.row {\n  gap: 1px;\n}\n",
+    "options": {
+      "file": "src/card.module.css"
+    },
+    "command": {
+      "type": "remove",
+      "id": "r0"
+    },
+    "expect": {
+      "output": ".row {\n  gap: 1px;\n}\n"
+    }
+  },
+  {
+    "name": "sheet, a rule goes: with other lines",
+    "source": ".card {\r\n  gap: 24px;\r\n}\r\n\r\n@media (max-width: 640px) {\r\n  .card {\r\n    gap: 8px;\r\n  }\r\n}\r\n\r\n.row {\r\n  gap: 1px;\r\n}\r\n",
+    "options": {
+      "file": "src/card.module.css"
+    },
+    "command": {
+      "type": "remove",
+      "id": "r2"
+    },
+    "expect": {
+      "output": ".card {\r\n  gap: 24px;\r\n}\r\n\r\n.row {\r\n  gap: 1px;\r\n}\r\n"
+    }
+  },
+  {
+    "name": "sheet, a rule goes: on one line",
+    "source": ".a { gap: 1px } @media print { .card { gap: 8px } } .b { gap: 2px }\n",
+    "options": {
+      "file": "src/card.module.css"
+    },
+    "command": {
+      "type": "remove",
+      "id": "r2"
+    },
+    "expect": {
+      "output": ".a { gap: 1px } .b { gap: 2px }\n"
+    }
+  },
+  {
+    "name": "sheet, a rule goes: one that is not for a class",
+    "source": ".card:hover {\n  gap: 1px;\n}\n",
+    "options": {
+      "file": "src/card.module.css"
+    },
+    "command": {
+      "type": "remove",
+      "id": "r0"
+    },
+    "expect": {
+      "error": true,
+      "code": "locked_property"
+    }
+  },
+  {
+    "name": "sheet, a rule goes: one with others inside",
+    "source": ".card {\n  gap: 1px;\n\n  &:hover {\n    gap: 2px;\n  }\n}\n",
+    "options": {
+      "file": "src/card.module.css"
+    },
+    "command": {
+      "type": "remove",
+      "id": "r0"
+    },
+    "expect": {
+      "error": true,
+      "code": "locked_property"
+    }
+  },
+  {
+    "name": "sheet, a rule goes: a query",
+    "source": "@media (max-width: 640px) {\n  .card {\n    gap: 8px;\n  }\n}\n",
+    "options": {
+      "file": "src/card.module.css"
+    },
+    "command": {
+      "type": "remove",
+      "id": "r0"
+    },
+    "expect": {
+      "error": true,
+      "code": "locked_property"
+    }
+  },
+  {
+    "name": "sheet, a rule goes: one that is gone",
+    "source": ".card {\n  gap: 24px;\n}\n",
+    "options": {
+      "file": "src/card.module.css"
+    },
+    "commands": [
+      {
+        "type": "remove",
+        "id": "r0"
+      },
+      {
+        "type": "remove",
+        "id": "r0"
+      }
+    ],
+    "expect": {
+      "error": true,
+      "code": "unknown_node"
     }
   }
 ]

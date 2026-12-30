@@ -464,8 +464,18 @@ function newRule(
   return { start, end, text: newline + newline + said + gap };
 }
 
+/** Without a rule and the space in front of it, or behind the first one. */
+function withoutRule(source: string, { start, close }: Rule): Change {
+  const before = trimEnd(source, 0, start);
+  let end = close + 1;
+  if (before && source[before - 1] !== "{" && source[before - 1] !== "\ufeff")
+    return { start: before, end, text: "" };
+  while (end < source.length && isSpace(source[end])) end++;
+  return { start: source[end] === "}" ? before : start, end, text: "" };
+}
+
 /**
- * Applies commands, or none of them. Rules never go, and only `rule` makes new ones, which is what
+ * Applies commands, or none of them. `rule` makes rules and `remove` takes them away, which is what
  * the others are called differently after.
  */
 export function editSheet(source: string, commands: readonly SheetCommand[]) {
@@ -475,10 +485,10 @@ export function editSheet(source: string, commands: readonly SheetCommand[]) {
       "syntax",
       "Fix the syntax errors in this file before editing.",
     );
-  /** Where each rule is now. */
+  /** Where each rule is now, or -1 for one that is gone. */
   const places = rules.map((_, i) => i);
   for (const { type, id = "", name = "", value, path, query } of commands) {
-    if (type !== "set" && type !== "unset" && type !== "rule")
+    if (!["set", "unset", "rule", "remove"].includes(type))
       throw new EditError(
         "unsupported_command",
         "This command does not edit the source.",
@@ -542,6 +552,35 @@ export function editSheet(source: string, commands: readonly SheetCommand[]) {
     if (at < 0)
       throw new EditError("unknown_node", "This component no longer exists.");
     const rule: Rule = rules[at];
+    if (type === "remove") {
+      if (lockOf(source, rules, rule) || rule.inner !== undefined)
+        throw new EditError(
+          "locked_property",
+          "This property cannot be changed.",
+        );
+      let gone = [at];
+      let next = applyChanges(source, [withoutRule(source, rule)]).source;
+      let after = read(next);
+      // A query without a rule says nothing. One with a comment stays.
+      const around = rule.parent === undefined ? undefined : after?.[at - 1];
+      if (
+        around &&
+        rule.parent === at - 1 &&
+        trimEnd(next, around.open, around.close) === around.open
+      ) {
+        next = applyChanges(next, [withoutRule(next, around)]).source;
+        after = read(next);
+        gone = [at - 1, at];
+      }
+      if (after?.length !== rules.length - gone.length) throw refuse();
+      places.forEach((p, i) => {
+        if (gone.includes(p)) places[i] = -1;
+        else if (p > at) places[i] = p - gone.length;
+      });
+      source = next;
+      rules = after;
+      continue;
+    }
     if (path?.length)
       throw new EditError(
         "invalid_path",
@@ -586,6 +625,9 @@ export function editSheet(source: string, commands: readonly SheetCommand[]) {
     source = next;
     rules = after;
   }
-  const nodes = places.map((to, i) => ({ from: `r${i}`, to: `r${to}` }));
+  const nodes = places.map((to, i) => ({
+    from: `r${i}`,
+    to: to < 0 ? null : `r${to}`,
+  }));
   return { source, nodes };
 }

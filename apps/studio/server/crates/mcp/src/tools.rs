@@ -285,7 +285,7 @@ fn command() -> Value {
         "type": "object",
         "properties": {
             "type": { "enum": types },
-            "id": text("Node ID, such as n2, h3 or x1, or r0 for a rule of a style sheet. rule: the class with its dot, such as .card. All design commands, set_attribute and insert_jsx."),
+            "id": text("Node ID, such as n2, h3 or x1, or r0 for a rule of a style sheet, which set, unset and remove take. rule: the class with its dot, such as .card. All design commands, set_attribute and insert_jsx."),
             "name": text("Property (set, unset, list, rule), which is a CSS property such as border-radius in a CSS Module, component or preset (insert, wrap), component or HTML tag (retag), the new component (extract), the property with the value, or children (expose), attribute (set_attribute), state variable (add_state), or exported name (add_import, remove_import)."),
             "value": { "type": ["string", "number", "boolean", "array", "object"], "description": "set, rule: the new value. An array or object for a property that takes one: `below` ([{ \"width\": 480, \"direction\": \"column\" }]), `columns` and `rows` ([\"1fr\", 200]) or `style` of an HTML element. list with op insert: the new item." },
             "path": { "type": "array", "items": { "type": ["string", "integer"] }, "description": "set, unset, list: the way to a part of the property. [0, \"direction\"] of `below` is the direction in its first rule, [1] of `columns` the second track, [\"padding\"] of `style` one style." },

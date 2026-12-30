@@ -280,7 +280,7 @@ fn of_layer(
             if let Some(why) = layer["locked"].as_str() {
                 return Some(if is_rule {
                     format!(
-                        "`{kind}` cannot be changed: {why}. Studio edits only rules with one class as their selector, such as `.card`, outside of @media. Tell the person what to change there, or do it with a property of the component."
+                        "`{kind}` cannot be changed: {why}. Studio edits only rules with one class as their selector, such as `.card`, which stand in no other rule than one `@media`. Tell the person what to change there, or do it with a property of the component."
                     )
                 } else {
                     format!(

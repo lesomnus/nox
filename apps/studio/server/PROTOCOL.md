@@ -365,6 +365,8 @@ The engine looks at the `className` that the draft has when the edit applies. Th
 
 It goes after the rules of the class that it wins over, and before those for less of the widths. A query that is there already is used if it is in between. If the class has a rule in this query, that one gets the value, or `locked_property` refuses it. Without `query` the rule is for every width. The rules after it have other IDs then, which the answer has in `nodes`.
 
+`remove` takes a rule for a single class away, by its `id`, and the media query around it if nothing else is in that. One with other rules inside is refused with `locked_property`.
+
 A number gets the unit `px` where the property takes a length. A field with `locked` is refused with `locked_property`; it is in a nested rule or in an at-rule other than one `@media` at the top of the file, has no plain selector of one class, or another declaration or another rule in the same query can replace it. Other commands fail with `unsupported_command`. A sheet has no components. A task of an AI session can change one if its target is the whole file and `operations` has `set` or `unset`. `task.run`, undo and history are the same as for TSX.
 
 The other types are listed in `tooling/catalog/index.ts`. A `batch` holds `commands` of any type and needs permission for each of them. They count towards the 200 edits of a request. Commands inside a batch have no `revision`. `undo` and `redo` are not edits.

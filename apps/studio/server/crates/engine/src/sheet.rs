@@ -595,8 +595,29 @@ fn new_rule(source: &str, rules: &[Rule], name: &str, query: Option<&str>, text:
     }
 }
 
-/// Applies steps, or none of them. Rules never go, and only `rule` makes new ones, which is what the
-/// others are called differently after.
+/// Without a rule and the space in front of it, or behind the first one.
+fn without_rule(source: &str, rule: &Rule) -> Change {
+    let before = trim_end(source, 0, rule.start);
+    let end = rule.close + 1;
+    let is_first = before == 0 || source[..before].ends_with(['{', '\u{feff}']);
+    let (start, end) = if is_first {
+        let blanks = source.as_bytes()[end..]
+            .iter()
+            .take_while(|&&b| is_space(b));
+        let end = end + blanks.count();
+        let is_only = source[end..].starts_with('}');
+        (if is_only { before } else { rule.start }, end)
+    } else {
+        (before, end)
+    };
+    Change {
+        range: Range { start, end },
+        text: String::new(),
+    }
+}
+
+/// Applies steps, or none of them. `rule` makes rules and `remove` takes them away, which is what
+/// the others are called differently after.
 pub fn edit(
     source: &str,
     steps: &[(usize, &Action)],
@@ -604,15 +625,15 @@ pub fn edit(
 ) -> Result<(String, Vec<NodeRemap>), (usize, EditError)> {
     let first = steps.first().map_or(0, |(index, _)| *index);
     let count = read(source).ok_or((first, EditError::Syntax))?.len();
-    // Where each rule is now.
-    let mut places: Vec<usize> = (0..count).collect();
+    // Where each rule is now, or nothing for one that is gone.
+    let mut places: Vec<Option<usize>> = (0..count).map(Some).collect();
     let mut source = source.to_owned();
     for (index, action) in steps {
         source = step(&source, action, catalog, &mut places).map_err(|error| (*index, error))?;
     }
     let nodes = places.iter().enumerate().map(|(from, to)| NodeRemap {
         from: format!("r{from}"),
-        to: Some(format!("r{to}")),
+        to: to.map(|to| format!("r{to}")),
     });
     Ok((source, nodes.collect()))
 }
@@ -621,12 +642,12 @@ fn step(
     source: &str,
     action: &Action,
     catalog: &Catalog,
-    places: &mut [usize],
+    places: &mut [Option<usize>],
 ) -> Result<String, EditError> {
     let rules = read(source).ok_or(EditError::Syntax)?;
     let place = |id: &str| {
         let found = (0..places.len()).find(|i| id == format!("r{i}"));
-        found.map(|i| places[i]).ok_or(EditError::UnknownNode)
+        found.and_then(|i| places[i]).ok_or(EditError::UnknownNode)
     };
     match action {
         Action::Set {
@@ -645,6 +666,35 @@ fn step(
         ),
         Action::Unset { id, name, path, .. } => {
             declare(source, &rules, place(id)?, (name, None), path, catalog)
+        }
+        Action::Remove { id, .. } => {
+            let at = place(id)?;
+            let rule = &rules[at];
+            if lock_of(source, &rules, at).is_some() || rule.inner.is_some() {
+                return Err(EditError::LockedProperty);
+            }
+            let mut first = at;
+            let mut next = apply(source, &[without_rule(source, rule)]);
+            let left = read(&next).ok_or(EditError::InvalidValue)?;
+            // A query without a rule says nothing. One with a comment stays.
+            let around = rule.parent.filter(|p| p + 1 == at).map(|p| &left[p]);
+            if let Some(around) = around
+                && trim_end(&next, around.open, around.close) == around.open
+            {
+                let change = without_rule(&next, around);
+                next = apply(&next, &[change]);
+                first = at - 1;
+            }
+            let gone = at + 1 - first;
+            if read(&next).map(|r| r.len()) != Some(rules.len() - gone) {
+                return Err(EditError::InvalidValue);
+            }
+            for place in places.iter_mut() {
+                *place = place
+                    .filter(|p| !(first..=at).contains(p))
+                    .map(|p| if p > at { p - gone } else { p });
+            }
+            Ok(next)
         }
         Action::Rule {
             id,
@@ -709,7 +759,7 @@ fn step(
                 (is_there && is_right && is_one).then_some(more)
             });
             let more = more.ok_or(EditError::InvalidValue)?;
-            for place in places.iter_mut().filter(|p| **p >= before) {
+            for place in places.iter_mut().flatten().filter(|p| **p >= before) {
                 *place += more;
             }
             Ok(next)
@@ -820,9 +870,10 @@ pub fn summarize(before: &str, after: &str, file: &str, bytes: usize) -> ChangeS
 pub fn permit(scope: &Scope, source: &str, action: &Action) -> Result<(), CodeError> {
     if !scope.targets.contains(&Target::File) {
         let id = match action {
-            Action::Set { id, .. } | Action::Unset { id, .. } | Action::Rule { id, .. } => {
-                id.as_str()
-            }
+            Action::Set { id, .. }
+            | Action::Unset { id, .. }
+            | Action::Rule { id, .. }
+            | Action::Remove { id, .. } => id.as_str(),
             _ => "",
         };
         let rules = read(source).unwrap_or_default();
