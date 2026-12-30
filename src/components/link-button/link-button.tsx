@@ -25,8 +25,10 @@ export type LinkButtonProps =
   | (LinkProps & { variant?: "inline" })
   | TableLinkButtonProps;
 
-const arrow = (
+const upRight = (
   <svg
+    className={styles.trailing}
+    aria-hidden="true"
     viewBox="0 0 24 24"
     fill="none"
     stroke="currentColor"
@@ -38,11 +40,17 @@ const arrow = (
   </svg>
 );
 
+/** The arrow of a table link is a shape in the style sheet, see there. */
+type Arrow = { arrow?: "right" | "up-right" };
+
 export function LinkButton(props: LinkButtonProps) {
-  const trailing = props.trailing === undefined ? arrow : props.trailing;
-  const decoration = trailing != null && (
+  return <LinkButtonBase {...props} />;
+}
+
+export function LinkButtonBase(props: LinkButtonProps & Arrow) {
+  const decoration = props.trailing != null && (
     <span className={styles.trailing} aria-hidden="true">
-      {trailing}
+      {props.trailing}
     </span>
   );
   if (props.variant === "table") {
@@ -53,6 +61,7 @@ export function LinkButton(props: LinkButtonProps) {
       leading,
       detail,
       inactive,
+      arrow = "up-right",
       pressTarget,
       children,
       className = "",
@@ -67,20 +76,29 @@ export function LinkButton(props: LinkButtonProps) {
         className={`${styles.tableLink} ${className}`}
         data-table-link=""
         data-inactive={inactive || undefined}
+        data-arrow={trailing === undefined ? arrow : undefined}
         data-link-label-press={pressLabel || undefined}
       >
         {leading}
         {hasIcon && <span className={styles.icon}>{icon}</span>}
-        <span className={styles.identity}>
-          <span className={styles.title}>{children}</span>
-          {detail != null && <span className={styles.detail}>{detail}</span>}
-        </span>
+        {detail == null ? (
+          // One element less for each row of a long table.
+          <span className={`${styles.identity} ${styles.title}`}>
+            {children}
+          </span>
+        ) : (
+          <span className={styles.identity}>
+            <span className={styles.title}>{children}</span>
+            <span className={styles.detail}>{detail}</span>
+          </span>
+        )}
         {decoration}
       </ButtonAnchor>
     );
   }
   const {
     variant,
+    arrow: _arrow,
     trailing: _trailing,
     children,
     className = "",
@@ -93,7 +111,7 @@ export function LinkButton(props: LinkButtonProps) {
       className={`${styles.link} ${className}`}
     >
       <span className={styles.label}>{children}</span>
-      {decoration}
+      {props.trailing === undefined ? upRight : decoration}
     </a>
   );
 }

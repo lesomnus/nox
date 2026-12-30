@@ -5,7 +5,7 @@ import {
   type ReactNode,
 } from "react";
 import {
-  LinkButton,
+  LinkButtonBase,
   type TableLinkButtonProps,
 } from "../link-button/link-button";
 import { Button } from "../button/button";
@@ -32,40 +32,23 @@ export type ResourceLinkProps = Omit<
 
 export function ResourceLink({
   direction = "right",
-  trailing,
   detail,
   children,
   ...props
 }: ResourceLinkProps) {
-  const arrow =
-    direction === "right" ? (
-      <svg
-        width="16"
-        height="16"
-        viewBox="0 0 24 24"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="1.6"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-        aria-hidden="true"
-      >
-        <path d="M5 12h14m-6-6 6 6-6 6" />
-      </svg>
-    ) : undefined;
   return (
-    <LinkButton
+    <LinkButtonBase
       {...props}
       variant="table"
-      trailing={trailing === undefined ? arrow : trailing}
+      arrow={direction}
       detail={
         detail == null ? undefined : (
           <span className={styles.subtitle}>{detail}</span>
         )
       }
     >
-      <span className={styles.name}>{children}</span>
-    </LinkButton>
+      {children}
+    </LinkButtonBase>
   );
 }
 

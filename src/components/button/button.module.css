@@ -150,7 +150,6 @@
   justify-content: center;
   gap: var(--ui-space);
   min-width: 0;
-  transform: scale(1);
   transition: transform 120ms ease-out;
 }
 .button_ink {

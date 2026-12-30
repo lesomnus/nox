@@ -139,9 +139,9 @@ export function Button({
     >
       {sparkle.ink}
       {decoration}
-      <ButtonContent pressTarget={pressTarget} iconOnly={iconOnly}>
+      <PressContent pressTarget={pressTarget} iconOnly={iconOnly} busy={busy}>
         {children}
-      </ButtonContent>
+      </PressContent>
     </button>
   );
 }
@@ -195,29 +195,45 @@ export const ButtonAnchor = forwardRef<HTMLAnchorElement, ButtonAnchorProps>(
         }}
       >
         {sparkle.ink}
-        <ButtonContent pressTarget={pressTarget} iconOnly={iconOnly}>
+        <PressContent pressTarget={pressTarget} iconOnly={iconOnly}>
           {children}
-        </ButtonContent>
+        </PressContent>
       </a>
     );
   },
 );
 
-export function ButtonContent({
-  children,
-  pressTarget,
-  iconOnly = false,
-}: {
+type ButtonContentProps = {
   children: ReactNode;
   pressTarget?: string;
   /** Warn in the console if nothing names the button around it. */
   iconOnly?: boolean;
-}) {
+};
+
+export function ButtonContent(props: ButtonContentProps) {
+  return <PressContent {...props} />;
+}
+
+// A long label shrinks by 4px at most, and not by a share of its length.
+function fitPress(element: HTMLElement) {
+  const longest = Math.max(element.clientWidth, element.clientHeight);
+  element.style.setProperty(
+    "--press-scale",
+    String(Math.max(0.95, 1 - 4 / (longest || 1))),
+  );
+}
+
+function PressContent({
+  children,
+  pressTarget,
+  iconOnly = false,
+  busy = false,
+}: ButtonContentProps & { busy?: boolean }) {
   const content = useRef<HTMLSpanElement>(null);
   useEffect(() => {
+    if (!iconOnly) return;
     const control = content.current?.closest("button, a");
     if (
-      iconOnly &&
       control &&
       !["aria-label", "aria-labelledby", "title"].some((name) =>
         control.getAttribute(name)?.trim(),
@@ -227,24 +243,35 @@ export function ButtonContent({
     )
       console.warn("A Button with iconOnly needs an aria-label.", control);
   }, [iconOnly]);
+  // Measure when a press starts. An observer for every button measures all of
+  // them after each change of a long list, and lays the list out twice.
+  useEffect(() => {
+    const element = content.current;
+    const control = element?.closest<HTMLElement>("button, a") ?? element;
+    if (!element || !control) return;
+    const fit = () => {
+      const target = pressTarget
+        ? element.querySelector<HTMLElement>(pressTarget)
+        : element;
+      if (target) fitPress(target);
+    };
+    control.addEventListener("pointerdown", fit);
+    control.addEventListener("keydown", fit);
+    return () => {
+      control.removeEventListener("pointerdown", fit);
+      control.removeEventListener("keydown", fit);
+    };
+  }, [pressTarget]);
+  // A busy button stays pressed, also without a press and while it resizes.
   useLayoutEffect(() => {
-    const el = pressTarget
+    const element = pressTarget
       ? content.current?.querySelector<HTMLElement>(pressTarget)
       : content.current;
-    if (!el) return;
-    const resize = new ResizeObserver(([entry]) => {
-      const longest = Math.max(
-        entry.contentRect.width,
-        entry.contentRect.height,
-      );
-      el.style.setProperty(
-        "--press-scale",
-        String(Math.max(0.95, 1 - 4 / (longest || 1))),
-      );
-    });
-    resize.observe(el);
+    if (!busy || !element) return;
+    const resize = new ResizeObserver(() => fitPress(element));
+    resize.observe(element);
     return () => resize.disconnect();
-  }, [pressTarget]);
+  }, [busy, pressTarget]);
   return (
     <span ref={content} className={`${styles.button_content} button-content`}>
       {children}

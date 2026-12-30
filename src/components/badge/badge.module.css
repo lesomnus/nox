@@ -19,6 +19,10 @@
   line-height: 16px;
   text-align: start;
 }
+/* Only a word: one element cuts it and is the badge, for long tables. */
+.badge.plain {
+  display: inline-block;
+}
 .badge[data-size="xs"] {
   padding-inline: calc(1.5 * var(--ui-space));
   font-size: var(--ui-table-font-size);
