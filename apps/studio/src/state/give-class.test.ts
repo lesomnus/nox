@@ -1,27 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { inspect } from "../source/tsx";
-import { classNameFor, homeFor, movableStyles } from "./give-class";
+import { classNameFor, movableStyles } from "./give-class";
 import { readModel } from "./html";
 
 describe("a class for an element without one", () => {
-  it("goes into the style sheet that the screen uses", () => {
-    const plain = [
-      { path: "src/app.css", classes: [] },
-      { path: "src/screens/home.css", classes: [] },
-      { path: "src/late.css", classes: [] },
-    ];
-    const screen = "src/screens/home.tsx";
-    expect(
-      homeFor(`import css from "./home.module.css";`, screen, plain),
-    ).toEqual({ path: "src/screens/home.module.css", module: "css" });
-    expect(homeFor("", screen, plain)).toEqual({
-      path: "src/screens/home.css",
-    });
-    expect(homeFor("", "src/other/a.tsx", plain)).toEqual({
-      path: "src/late.css",
-    });
-    expect(homeFor("", screen, [])).toBeUndefined();
-  });
   it("has the name of the layer, and one that nothing has", () => {
     expect(classNameFor("p", [], true)).toBe("text");
     expect(classNameFor("Card title", [], true)).toBe("cardTitle");

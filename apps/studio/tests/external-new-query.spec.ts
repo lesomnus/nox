@@ -174,7 +174,9 @@ test("an element without a class gets one, in a CSS Module", async ({
   await open(studio, "welcome");
   await layer(studio, "p").click();
   await expect(sheet(studio)).toContainText("This element has no class.");
-  await sheet(studio).getByRole("button", { name: "Give it a class" }).click();
+  await sheet(studio)
+    .getByRole("button", { name: "Give it a class in welcome.module.css" })
+    .click();
   await expect
     .poll(() => app.read(files.welcome))
     .toBe(
@@ -207,7 +209,9 @@ test("an element without a class gets one, in plain CSS", async ({
 }) => {
   await open(studio, "account");
   await layer(studio, "h1").click();
-  await sheet(studio).getByRole("button", { name: "Give it a class" }).click();
+  await sheet(studio)
+    .getByRole("button", { name: "Give it a class in account.css" })
+    .click();
   await expect
     .poll(() => app.read(files.account))
     .toBe(account.replace("<h1>", '<h1 className="title">'));

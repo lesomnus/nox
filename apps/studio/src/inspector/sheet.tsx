@@ -29,11 +29,12 @@ import { Glyph } from "../icons";
 import { problem } from "../source/value";
 import { usesNox } from "../state/app";
 import { partsOf } from "../state/conditional";
-import { giveClass, homeFor, needsClass } from "../state/give-class";
+import { giveClass, needsClass } from "../state/give-class";
 import {
   createRule,
   canHold,
   declared,
+  homeFor,
   moveDeclaration,
   reachOf,
   RELOAD_MS,
@@ -110,12 +111,13 @@ export function StyleSheets({ layer }: { layer: Layer }) {
 function GiveClass({ layer }: { layer: Layer }) {
   const source = useStudio((s) => s.source);
   const screen = useStudio((s) => s.model.file);
+  const layers = useStudio((s) => s.model.layers);
   const isWanted = needsClass(layer);
   const plain = usePlainSheets(isWanted);
   const [busy, setBusy] = useState(false);
   const [reason, setReason] = useState("");
   if (!isWanted || !plain) return null;
-  const home = homeFor(source, screen, plain);
+  const home = homeFor({ source, file: screen, layers }, layer.id, plain);
   // Nox has values for some widths without a style sheet.
   if (!home && usesNox()) return null;
   const give = async () => {
@@ -139,7 +141,7 @@ function GiveClass({ layer }: { layer: Layer }) {
           title={`Writes a rule in ${home.path}, with what this element says for itself`}
           onClick={give}
         >
-          Give it a class
+          Give it a class in {home.path.split("/").at(-1)}
         </Button>
       ) : (
         <Button
@@ -270,6 +272,24 @@ function NoRule({
         >
           Create .{name} in {file}
         </Button>
+      )}
+      {!path && (
+        <>
+          <p className="inspector-hint">
+            The screen has no plain style sheet to write one in.
+          </p>
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() =>
+              askAbout(
+                `Write a rule for the class ${name} of this element in a style sheet of this screen.`,
+              )
+            }
+          >
+            Ask the assistant
+          </Button>
+        </>
       )}
     </div>
   );

@@ -16,12 +16,13 @@ What comes after the last tag. Move it into the notes of the next version.
 - The line at a field, such as "Also 32px from 768px up, by .card", leads to that rule.
 - **Both sides of a width** — The menu at a value that wins over a rule for some widths now has both: "Only above 640px" and "Only up to 640px". The second writes the value into the rule, or into a class such as `md:p-8` if the project has the setting for Tailwind.
 - **A value for some widths, where no rule is yet** — The button in each field of **Style sheet** chooses where the value counts. "Another value up to 640px" writes a second one that only counts there, and "Only up to 640px" moves the value. Studio writes the `@media` if the style sheet does not have it, behind the rule that it changes. It offers the widths that the style sheet uses already, or else that of the frame.
-- **Give it a class** — In an app without Nox and Tailwind, an element without a class gets one with a click, in the style sheet that the screen uses. The rule takes over what the `style` of the element said. It is one step for undo.
+- **Give it a class** — In an app without Nox and Tailwind, an element without a class gets one with a click, in the style sheet that the screen uses, which the button names. The rule takes over what the `style` of the element said. It is one step for undo.
 - **Another rule wins here** — A field of **Style sheet** says when another rule or the element itself decides about its value at this width, and leads to that rule. Typing shows nothing on the canvas then. It showed the value and jumped back.
 - **A border on one side** — **Sides** under **Border** chooses one line for all sides or one for each. The styles `borderTop`, `borderRight`, `borderBottom` and `borderLeft` can be edited in a style sheet as well.
 - Agents can make a rule in a style sheet with `rule`.
 - Agents can `set` and `unset` declarations inside `@media` too. `studio_read` lists such a rule with its query as `condition`.
 - **A class without a rule.** Under **Classes**, Studio says "No rule for .card yet" if nothing on the page has one, and **Create .card in page.css** writes an empty rule at the end of the style sheet of the screen. Undo takes it back.
+- **One style sheet for a new class** — **Give it a class** and **Create .card in page.css** choose the file by the same rule: what the screen and the elements next to this one take their classes from, or else the nearest file. A reset or the styles of the whole app come last. Without any, both say so and offer **Ask the assistant**.
 
 ## Changed
 
@@ -47,6 +48,8 @@ What comes after the last tag. Move it into the notes of the next version.
 
 ## Fixed
 
+- **On a slow connection**, the selection stays after **Discard**, a second element from `/` goes in where the first one did, and a file that was saved outside during an edit is free again at once instead of after a minute.
+- A value that a component throws with counts as a problem once it is in the file. Before, undoing it could leave "This version could not render" there although the canvas showed the version that works.
 - **Redo over several files** — Redo repeats the steps of a screen and its style sheets in the order in which they were taken back, also after a restart. A new edit in one of them ends what could be redone in all of them.
 - A `url()` in a property of a Nox component is refused when it is pasted, as in plain HTML.
 - If Studio restarts while an action waits for the connection, it says afterwards that this was not done.

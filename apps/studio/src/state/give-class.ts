@@ -1,8 +1,8 @@
-import { moduleOf, type Layer } from "../../../../tooling/catalog";
+import type { Layer } from "../../../../tooling/catalog";
 import type { AnyCommand } from "../client/protocol";
-import { classesOfSheet, isModule, sheetImports } from "../source/sheet-names";
+import { classesOfSheet } from "../source/sheet-names";
 import { problem } from "../source/value";
-import { appInfo, appProject } from "./app";
+import { appInfo } from "./app";
 import { cssFor, kebab } from "./give-way";
 import { sourceName } from "./html";
 import { partsOf } from "./conditional";
@@ -12,6 +12,7 @@ import {
   besideFor,
   declared,
   openSheet,
+  type ClassHome,
   whenSheetFree,
   type PlainSheet,
 } from "./sheets";
@@ -28,28 +29,6 @@ import {
  * Gives an element a class of its own. A `style` counts at every width and on hover, so without a
  * class there is no place for a value that should not.
  */
-
-/** Where a class can go: the style sheet that a screen uses already. */
-export type ClassHome = {
-  path: string;
-  /** The name that the screen has for a CSS Module. */
-  module?: string;
-};
-export function homeFor(
-  source: string,
-  screen: string,
-  plain: readonly PlainSheet[],
-): ClassHome | undefined {
-  for (const [module, specifier] of sheetImports(source)) {
-    const path = moduleOf(appProject(), screen, specifier);
-    if (path.startsWith("/") && isModule(path))
-      return { path: path.slice(1), module };
-  }
-  const folder = (path: string) => path.slice(0, path.lastIndexOf("/") + 1);
-  const beside = plain.filter((s) => folder(s.path) === folder(screen));
-  const path = (beside.at(-1) ?? plain.at(-1))?.path;
-  return path === undefined ? undefined : { path };
-}
 
 /** Whether an element has nothing that a rule could be for. Tailwind has a way of its own. */
 export function needsClass(layer: Layer) {
