@@ -77,7 +77,10 @@ test("blooms, freezes, contracts while drifting and safely reactivates", async (
   await expect
     .poll(() =>
       page.evaluate(() =>
-        window.auroraAnimations.every((a) => a.playState === "idle"),
+        // The bloom can have ended before the glow was taken away.
+        window.auroraAnimations.every((a) =>
+          ["idle", "finished"].includes(a.playState),
+        ),
       ),
     )
     .toBe(true);
