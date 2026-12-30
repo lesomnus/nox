@@ -27,8 +27,9 @@ const LOOKS: [&str; 9] = [
     "href",
 ];
 /// What the browser calls a problem, and what an agent reads. Screenshots have the same.
-const PROBLEMS: [(&str, &str); 3] = [
+const PROBLEMS: [(&str, &str); 4] = [
     ("past", "cut_off_right"),
+    ("bottom", "cut_off_bottom"),
     ("broken", "broken_words"),
     ("over", "past_their_parent"),
 ];
@@ -123,7 +124,8 @@ mod tests {
     #[test]
     fn tells_only_what_an_edit_has_caused() {
         let before = json!({ "past": ["n3"], "broken": ["n1"] });
-        let after = json!({ "past": ["n4"], "broken": ["n1", "n2"], "over": [], "frame": 480 });
+        let after =
+            json!({ "past": ["n4"], "broken": ["n1", "n2"], "bottom": ["n2"], "frame": 480 });
         let nodes = [
             json!({ "from": "n1", "to": "n1" }),
             json!({ "from": "n2", "to": "n2" }),
@@ -131,7 +133,7 @@ mod tests {
         ];
         assert_eq!(
             problems(Some(&before), &after, &nodes),
-            Some(json!({ "broken_words": ["n2"], "frame": 480 }))
+            Some(json!({ "cut_off_bottom": ["n2"], "broken_words": ["n2"], "frame": 480 }))
         );
         assert_eq!(
             problems(Some(&after), &after, &nodes[..2]),

@@ -164,6 +164,8 @@ Studio reads two kinds of files:
 
 It does not read Sass and Less.
 
+A class that nothing on the page has a rule for says **No rule for .card yet** under **Classes**. **Create .card in page.css** adds an empty one at the end of the style sheet that the screen imports, and its values can be set under **Style sheet** then.
+
 - **Used by 3 elements** means that a change applies to all of them. Studio counts them first, which can take a second or two. Until then nothing can be edited. To change one alone, set the value under **Appearance**.
 - **May be used through code** means that nobody can count them, because code puts the class together or passes it on, such as `styles[size]`. A developer can tell you more. Studio names the files.
 - The round handles in the corners and the areas of padding and gaps change the rule as well, if the value comes from it and not from the element. The badge at the pointer then names the class. If other elements have it too, Studio asks once before it saves.
@@ -365,7 +367,7 @@ While **Compare widths** is on, a group **Does not fit at a width** lists words 
 
 A color that is equal to one of the theme looks the same now. As a token it also follows light and dark, so look at the other theme once.
 
-![The list of what is untidy on a screen, with the two ways to tidy up](images/tidy.png)
+![The list of what is untidy on a screen, with a button for each row and the ways to tidy up all of them](images/tidy.png)
 
 ## Take something back
 

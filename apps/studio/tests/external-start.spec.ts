@@ -90,3 +90,38 @@ test("the first file with a component is the first screen", async ({
     await stop();
   }
 });
+
+test("a setup file that is missing keeps nobody from starting", async ({
+  scratch,
+  page,
+}) => {
+  test.setTimeout(180_000);
+  writeFileSync(join(scratch.root, "src/orders.tsx"), orders);
+  writeFileSync(
+    join(scratch.root, "nox-studio.config.ts"),
+    `export default {\n  screen: "src/orders.tsx",\n  setup: "studio/gone.tsx",\n};\n`,
+  );
+  const { url, stop } = await start(scratch);
+  try {
+    await page.goto(url);
+    await expect(page.locator(".save-state")).toHaveText(
+      "Saved to orders.tsx",
+      { timeout: 60_000 },
+    );
+    const what =
+      "nox-studio.config.ts, line 3: The setup file studio/gone.tsx does not exist.";
+    const bar = page.getByRole("region", { name: "Notices" });
+    await bar.getByRole("button", { name: /Show$/ }).click();
+    await expect(bar).toContainText(what);
+    await page.getByRole("button", { name: /Issues?$/ }).click();
+    await expect(page.locator(".issues")).toContainText(what);
+    mkdirSync(join(scratch.root, "studio"), { recursive: true });
+    writeFileSync(
+      join(scratch.root, "studio/gone.tsx"),
+      "export default {};\n",
+    );
+    await expect(page.getByText(what)).toHaveCount(0, { timeout: 20_000 });
+  } finally {
+    await stop();
+  }
+});

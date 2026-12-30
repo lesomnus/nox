@@ -21,6 +21,7 @@ What comes after the last tag. Move it into the notes of the next version.
 - **A border on one side** — **Sides** under **Border** chooses one line for all sides or one for each. The styles `borderTop`, `borderRight`, `borderBottom` and `borderLeft` can be edited in a style sheet as well.
 - Agents can make a rule in a style sheet with `rule`.
 - Agents can `set` and `unset` declarations inside `@media` too. `studio_read` lists such a rule with its query as `condition`.
+- **A class without a rule.** Under **Classes**, Studio says "No rule for .card yet" if nothing on the page has one, and **Create .card in page.css** writes an empty rule at the end of the style sheet of the screen. Undo takes it back.
 
 ## Changed
 
@@ -81,6 +82,11 @@ What comes after the last tag. Move it into the notes of the next version.
 - **Grid template columns** shows in grey how many columns a class gives, where it said None.
 - A mistake in `nox-studio.config.ts` that you save while Studio runs is told in the page, with the line, and in **Issues**. Before, only the terminal had it. Studio goes on with the last settings that worked.
 - If the file of a window is gone, Studio opens the `screen` of the configuration, or else one that could be drawn. It could open one that does not run.
+- A text that is higher than its box, or that a page without scrolling cuts off at the bottom, is an issue as well. The assistant hears of the second as `cut_off_bottom`.
+- The buttons of the marks for layout problems stand beside the frame. They covered the text above or beside a layer.
+- A long word does not make the list of **Tidy** wider than the panel any more, which cut off its buttons.
+- The line above the canvas says "1 more notice" instead of "+1 more", which read like another place to load from. It stays open after an answer while another notice waits for one.
+- A setting that Studio does not know in `nox-studio.config.ts`, such as `frameNetwrok`, is told in the page and in **Issues**, with the one that is meant. So is a `setup` file that does not exist. It no longer keeps Studio from starting, and is used as soon as it is there.
 - Typing the text or a value of a layer stays smooth on a screen with thousands of layers and with several widths next to each other. Each key measured the whole screen before.
 - More than 200 layers get a value, go away or are tidied up in one step, which one undo takes back. Studio said that a batch must have 1 to 200 edits.
 - **Tidy** keeps the keyboard while an edit is saved, also on a large screen, and its count goes down once for each edit. The next Enter could change the layers of the canvas.

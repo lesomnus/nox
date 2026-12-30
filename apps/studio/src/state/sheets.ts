@@ -13,7 +13,12 @@ import { hot } from "../client/hot";
 import { StudioError, type Edit } from "../client/protocol";
 import { dom, useMeasured } from "../canvas/dom";
 import { inspectSheet } from "../source/sheet";
-import { classesIn, isModule, sheetImports } from "../source/sheet-names";
+import {
+  classesIn,
+  isModule,
+  plainImports,
+  sheetImports,
+} from "../source/sheet-names";
 import { appProject } from "./app";
 import { keyOf, queryOf, queryWords, ruleFor } from "./queries";
 import {
@@ -616,6 +621,90 @@ async function changeRule(
       () => true,
       () => false,
     );
+}
+
+/**
+ * Writes an empty rule for a class into a style sheet, after the last one unless others already name
+ * the class, as one step in the history.
+ * Returns whether that worked. A rule that is there by then stays as it is.
+ */
+export function createRule(document: string, className: string) {
+  const done = edited.then(async () => {
+    if (deniedOffline()) return false;
+    await whenSheetFree(document);
+    const file = fileOf(document);
+    if (file && rulesOf(file, className).length) return true;
+    if (!file || file.broken) {
+      const name = file?.path.split("/").at(-1) ?? "The style sheet";
+      notify(`${name} cannot take a rule for .${className}.`, "error");
+      return false;
+    }
+    return getSession()
+      .editSheet(
+        document,
+        file.revision,
+        [{ type: "rule", id: `.${className}` }],
+        `Create .${className}`,
+        `${document} .${className}`,
+      )
+      .then(
+        () => true,
+        () => false,
+      );
+  });
+  edited = done.catch(() => {});
+  return done;
+}
+
+/** The classes that the frame has no rule for, in the CSS of whatever it has loaded. */
+let bare: { of: string; names: readonly string[] } | undefined;
+let wondered = "";
+/**
+ * The classes of a layer that nothing on the page has a rule for, and the style sheet of the screen
+ * that could have one: the last that the screen itself imports. Classes with another way to be
+ * written, such as `md:p-8`, are not meant.
+ */
+export function useBareClasses(layer: Layer) {
+  const screen = useStudio((s) => s.model.file);
+  const source = useStudio((s) => s.source);
+  const width = useStudio((s) => s.frameWidth);
+  const sheets = usePlainSheets();
+  const shown = useMeasured(() =>
+    dom.link?.settled ? dom.link.mirror?.revision : undefined,
+  );
+  const count = useSyncExternalStore(watch, () => changes);
+  const now = useSyncExternalStore(watch, () => bare);
+  const names = literalClasses(layer)
+    .filter((name) => /^-?[A-Za-z_][\w-]*$/.test(name))
+    .filter((name) => !sheets?.some(({ classes }) => classes.includes(name)))
+    .join(" ");
+  const of = names && sheets && shown ? [screen, shown, names].join(" ") : "";
+  useEffect(() => {
+    const question = `${of} ${count}`;
+    if (!of || question === wondered) return;
+    wondered = question;
+    dom.link
+      ?.capture({ width, rules: true, classes: names.split(" ") })
+      .then((answer) => {
+        // The code of the screen can say anything.
+        if (question !== wondered || !Array.isArray(answer?.unstyled)) return;
+        const said = answer.unstyled;
+        bare = { of, names: names.split(" ").filter((n) => said.includes(n)) };
+        tell();
+      })
+      // The next change is another try.
+      .catch(() => {});
+  }, [of, count]);
+  return useMemo(() => {
+    const own = plainImports(source).map((module) =>
+      moduleOf(appProject(), screen, module).replace(/^\//, ""),
+    );
+    const paths = (sheets ?? []).map(({ path }) => path);
+    return {
+      names: of && now?.of === of ? now.names : [],
+      sheet: paths.filter((path) => own.includes(path)).at(-1) ?? paths.at(-1),
+    };
+  }, [of, now, sheets, source, screen]);
 }
 
 /** The classes of a layer from its style sheets. Undefined until it is known where they are. */

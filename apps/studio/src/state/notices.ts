@@ -25,6 +25,7 @@ const useNotices = () =>
     () => state,
   );
 export const useNoticesOpen = () => useNotices().open;
+export const noticesOpen = () => state.open;
 export const showNotices = (open = true) => {
   if (open !== state.open) set({ open });
 };

@@ -314,6 +314,8 @@ pub struct Layout {
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub past: Vec<String>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub bottom: Vec<String>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub broken: Vec<String>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub over: Vec<String>,
@@ -335,6 +337,9 @@ pub struct Picture {
     /// Layers that go on past the right edge of the frame, where they are cut off.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub past: Vec<String>,
+    /// Layers that go on past the bottom of a page that does not scroll.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub bottom: Vec<String>,
     /// Layers with a word that goes on in the next line.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub broken: Vec<String>,

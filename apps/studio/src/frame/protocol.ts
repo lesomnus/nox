@@ -280,12 +280,16 @@ export type ToFrame =
       open?: string[];
       /** Only what the page finds wrong with its layout, and no picture. */
       layout?: boolean;
+      /** Only which of the `classes` no style sheet has a rule for. */
+      rules?: boolean;
     };
 
 /** Layers with a problem that the page can find by itself. */
 export type LayoutProblems = {
   /** They go on past the right edge of the frame, where they are cut off. */
   past?: string[];
+  /** They go on past the bottom of a page that does not scroll. */
+  bottom?: string[];
   /** A word goes on in the next line. */
   broken?: string[];
   /** They are larger than the room in the layer around them. */
@@ -370,6 +374,8 @@ export type FromFrame =
       picture?: Captured;
       /** In place of a picture, if only that was asked for. */
       layout?: LayoutProblems;
+      /** The same for `rules`. */
+      unstyled?: string[];
       problem?: string;
     }
   /** The revision is empty if no version could be loaded. */

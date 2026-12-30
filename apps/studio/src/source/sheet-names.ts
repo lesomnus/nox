@@ -6,6 +6,11 @@ export const sheetImports = (source: string) =>
   [...source.matchAll(imports)].map(
     ([, name, , module]) => [name, module] as const,
   );
+/** The style sheets that a file imports without a name, which are plain CSS. */
+export const plainImports = (source: string) =>
+  [...source.matchAll(/\bimport\s*(["'])([^"'\n]+\.css)\1/g)].map(
+    ([, , module]) => module,
+  );
 const quoted = (name: string) => name.replace(/\$/g, "\\$&");
 /** What a code says after the name of a style sheet: `.card` or `["card"]`. */
 export const classesIn = (code: string, name: string) =>

@@ -6,6 +6,9 @@ import type {
   WireModel,
 } from "../../../../tooling/catalog";
 
+/** Gives a style sheet another text. Only a person may send it. */
+export type ReplaceSheet = { type: "replace_sheet"; code: string };
+
 /** A catalog command that edits the source. Undo and redo are operations of the server. */
 export type { EditCommand, NodeCommand };
 /** A command of `apps/studio/server/crates/engine/CODE_API.md` that writes code. */
@@ -72,8 +75,7 @@ export type CodeCommand =
       code: string;
     }
   | { type: "replace_range"; range: string; code: string }
-  /** The whole text of a style sheet. Only a person may send it. */
-  | { type: "replace_sheet"; code: string };
+  | ReplaceSheet;
 /** A single command of either kind. */
 export type AnyCommand = NodeCommand | CodeCommand;
 export type Edit = { document: string; revision: string } & (
@@ -399,6 +401,8 @@ export type CaptureRequested = {
 type Problems = {
   /** They go on past the right edge of the frame, where they are cut off. */
   past?: string[];
+  /** They go on past the bottom of a page that does not scroll. */
+  bottom?: string[];
   /** A word goes on in the next line. */
   broken?: string[];
   /** They are larger than the room in the layer around them. */
