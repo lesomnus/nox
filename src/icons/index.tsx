@@ -72,6 +72,13 @@ export function ArrowLeftIcon(props: IconProps) {
     </Icon>
   );
 }
+export function HamburgerIcon(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <path d="M2.5 4h11m-11 4h11m-11 4h11" />
+    </Icon>
+  );
+}
 export function EllipsisIcon(props: IconProps) {
   return (
     <Icon viewBox="0 0 18 18" fill="currentColor" stroke="none" {...props}>

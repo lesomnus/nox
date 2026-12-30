@@ -3,11 +3,13 @@ import {
   useLayoutEffect,
   useRef,
   useState,
+  type ComponentPropsWithRef,
   type CSSProperties,
   type KeyboardEvent,
   type PointerEvent,
   type ReactNode,
 } from "react";
+import { useMergedRef } from "../../primitives/use-below";
 import {
   boundRatio,
   detachCrossing,
@@ -55,15 +57,25 @@ type Drag = {
   released?: boolean;
 };
 type Resize = (id: string, ratio: number) => void;
-export type SplitLayoutProps = {
+export type SplitLayoutProps = Omit<
+  ComponentPropsWithRef<"div">,
+  | "children"
+  | "onChange"
+  | "onResize"
+  | "onPointerMove"
+  | "onPointerUp"
+  | "onPointerCancel"
+  | "onLostPointerCapture"
+  | "onDoubleClick"
+> & {
   node: SplitNode;
   renderPane: (id: string) => ReactNode;
   separatorLabel?: string;
   junctionLabel?: string;
 } & (
-  | { onChange: (node: SplitNode) => void; onResize?: Resize }
-  | { onChange?: undefined; onResize: Resize }
-);
+    | { onChange: (node: SplitNode) => void; onResize?: Resize }
+    | { onChange?: undefined; onResize: Resize }
+  );
 type Controls = {
   register: (node: Split, handle: HTMLDivElement | null) => void;
   start: (event: PointerEvent<HTMLDivElement>, ids: string[]) => void;
@@ -89,8 +101,11 @@ export function SplitLayout({
   onChange,
   separatorLabel = "Resize panes",
   junctionLabel = "Resize both axes",
+  ref,
+  className = "",
+  ...props
 }: SplitLayoutProps) {
-  const root = useRef<HTMLDivElement>(null);
+  const [root, attach] = useMergedRef<HTMLDivElement>(ref);
   const elements = useRef(new Map<string, Elements>());
   const observer = useRef<ResizeObserver | undefined>(undefined);
   const drag = useRef<Drag | undefined>(undefined);
@@ -486,8 +501,9 @@ export function SplitLayout({
 
   return (
     <div
-      ref={root}
-      className={styles.layout}
+      {...props}
+      ref={attach}
+      className={`${styles.layout} ${className}`}
       data-split-layout
       onPointerMove={controls.move}
       onPointerUp={controls.end}

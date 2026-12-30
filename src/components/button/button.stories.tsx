@@ -1,5 +1,11 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { Button, ButtonAnchor, PanelItemAnchor } from "@lesomnus/nox";
+import {
+  Button,
+  ButtonAnchor,
+  Icon,
+  PanelItemAnchor,
+  Stack,
+} from "@lesomnus/nox";
 import { useRef, useState } from "react";
 
 const meta = {
@@ -283,6 +289,66 @@ export const LinkInteraction: Story = {
         </ButtonAnchor>
         <PanelItemAnchor href="#panel-destination">Panel link</PanelItemAnchor>
       </nav>
+    );
+  },
+};
+/** For an action that deletes. */
+export const Danger: Story = {
+  render: () => (
+    <Stack direction="row" gap="sm">
+      {(["default", "outline", "solid"] as const).map((variant) => (
+        <Button key={variant} type="button" variant={variant} danger>
+          Delete
+        </Button>
+      ))}
+      <ButtonAnchor href="#delete" danger>
+        Delete page
+      </ButtonAnchor>
+    </Stack>
+  ),
+};
+/** A square with one icon, which needs an aria-label. */
+export const IconOnly: Story = {
+  render: () => (
+    <Stack direction="row" gap="sm" align="center">
+      {(["default", "outline", "solid", "toolbar"] as const).map((variant) => (
+        <Button
+          key={variant}
+          type="button"
+          variant={variant}
+          iconOnly
+          aria-label={`Menu ${variant}`}
+        >
+          <Icon name="menu" />
+        </Button>
+      ))}
+      <ButtonAnchor href="#menu" iconOnly aria-label="Menu link">
+        <Icon name="menu" />
+      </ButtonAnchor>
+    </Stack>
+  ),
+};
+/** Only a button with type="submit" sends the form. */
+export const InForm: Story = {
+  render: function InForm() {
+    const [sent, setSent] = useState(0);
+    return (
+      <form
+        onSubmit={(event) => {
+          event.preventDefault();
+          setSent(sent + 1);
+        }}
+      >
+        <Stack direction="row" gap="sm" align="center">
+          <input name="first" aria-label="First name" />
+          <input name="last" aria-label="Last name" />
+          <Button>Add another</Button>
+          <Button type="submit" variant="solid">
+            Send
+          </Button>
+          <output>Sent: {sent}</output>
+        </Stack>
+      </form>
     );
   },
 };

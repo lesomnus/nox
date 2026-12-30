@@ -1,0 +1,165 @@
+.tidy {
+  gap: 10px;
+  padding-block: 8px;
+}
+.tidy-toggle {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: none;
+  color: inherit;
+  font: 600 11px/16px var(--ui-font-sans);
+  cursor: pointer;
+}
+.tidy-toggle .glyph:first-child {
+  color: var(--studio-accent-text);
+}
+.tidy-toggle .glyph:last-child {
+  margin-left: auto;
+  color: var(--ui-muted);
+}
+.tidy-toggle[aria-expanded="true"] .glyph:last-child {
+  rotate: 90deg;
+}
+.tidy-list {
+  display: grid;
+  /* A long word goes on in the next line, instead of making all rows wider than the panel. */
+  grid-template-columns: minmax(0, 1fr);
+  overflow-wrap: anywhere;
+  gap: 8px;
+  max-height: min(52vh, 460px);
+  margin: 0 -6px;
+  overflow-y: auto;
+}
+.tidy h4 {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 22px;
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  margin: 0;
+  padding: 2px 6px;
+  background: var(--ui-shade-24);
+  color: var(--ui-muted);
+  font: 11px/16px var(--ui-font-sans);
+}
+.tidy ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.tidy li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: start;
+  justify-content: flex-end;
+  border-radius: 4px;
+}
+.tidy .tidy-row {
+  flex: 1 1 140px;
+  min-width: 0;
+  /* The title of the group stays above the list. */
+  scroll-margin-top: 28px;
+  display: grid;
+  width: 100%;
+  padding: 4px 6px;
+  border: 0;
+  border-radius: 4px;
+  background: none;
+  color: inherit;
+  font: 11px/16px var(--ui-font-sans);
+  text-align: start;
+  cursor: pointer;
+}
+.tidy li:hover {
+  background: var(--ui-selected);
+}
+.tidy-acts {
+  min-width: 0;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 4px;
+  padding: 4px 6px 4px 0;
+}
+.tidy-acts:empty {
+  display: none;
+}
+.tidy .tidy-act {
+  max-width: 100%;
+  min-height: 22px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  padding: 1px 7px;
+  border: 1px solid var(--ui-shade-72);
+  border-radius: 4px;
+  background: var(--ui-shade-24);
+  color: inherit;
+  font: 11px/16px var(--ui-font-sans);
+  white-space: nowrap;
+  cursor: pointer;
+}
+.tidy .tidy-act:hover {
+  background: var(--ui-selected);
+}
+.tidy h4 .tidy-act {
+  flex-shrink: 0;
+  margin-left: auto;
+}
+.tidy h4 .tidy-act + .tidy-act {
+  margin-left: 0;
+}
+.tidy-layer {
+  display: flex;
+  gap: 6px;
+  min-width: 0;
+}
+.tidy-layer b {
+  flex-shrink: 0;
+  font-weight: 600;
+}
+.tidy-layer span {
+  overflow: hidden;
+  color: var(--ui-muted);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.tidy-layer em {
+  flex-shrink: 0;
+  color: var(--ui-muted);
+  font-style: normal;
+}
+.tidy-change {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 5px;
+}
+.tidy-change span,
+.tidy li small {
+  color: var(--ui-muted);
+}
+.tidy li small {
+  font-size: 11px;
+}
+.tidy-change i {
+  width: 10px;
+  height: 10px;
+  border: 1px solid var(--ui-shade-72);
+  border-radius: 3px;
+}
+.tidy-change code {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font: 11px/16px var(--ui-font-mono);
+}
+.tidy-actions {
+  display: grid;
+  gap: 6px;
+}

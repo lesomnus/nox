@@ -9,6 +9,8 @@
   --progress-bar-radius: var(--ui-progress-bar-radius, var(--ui-control-inset));
   display: block;
   width: 100%;
+  /* Not auto, which a grid cell or a row would stretch. */
+  height: fit-content;
   min-width: 0;
   padding: var(--progress-inset);
   border: var(--progress-border-width) solid

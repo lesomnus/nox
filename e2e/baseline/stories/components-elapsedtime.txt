@@ -1,0 +1,121 @@
+s0 box-sizing: border-box; margin-top: 334.2px; margin-right: 202px; margin-bottom: 334.2px; margin-left: 202px; padding-top: 16px; padding-right: 16px; padding-bottom: 16px; padding-left: 16px; font-family: "Geist Variable", system-ui, sans-serif
+s1 color: rgb(237, 237, 237); font-family: "Geist Variable", system-ui, sans-serif; font-size: 14px; line-height: 19.6px
+s2 box-sizing: border-box; color: rgb(204, 204, 204); font-family: "Geist Mono Variable", ui-monospace, SFMono-Regular, Consolas, monospace; font-size: 11px; font-variant-numeric: tabular-nums; line-height: 15.4px; text-wrap: nowrap
+s3 display: inline-block; box-sizing: border-box; color: rgb(204, 204, 204); font-family: "Geist Mono Variable", ui-monospace, SFMono-Regular, Consolas, monospace; font-size: 11px; font-variant-numeric: tabular-nums; line-height: 15.4px; text-wrap: nowrap; white-space-collapse: preserve
+s4 box-sizing: border-box; color: rgb(204, 204, 204); font-family: "Geist Mono Variable", ui-monospace, SFMono-Regular, Consolas, monospace; font-size: 11px; font-variant-numeric: tabular-nums; line-height: 15.4px; text-wrap: nowrap; white-space-collapse: preserve
+s5 box-sizing: border-box; color: rgb(65, 65, 65); font-family: "Geist Mono Variable", ui-monospace, SFMono-Regular, Consolas, monospace; font-size: 11px; font-variant-numeric: tabular-nums; line-height: 15.4px; text-wrap: nowrap; white-space-collapse: preserve
+s6 font-family: "Geist Variable", system-ui, sans-serif
+s7 box-sizing: border-box; color: rgb(136, 136, 136); font-family: "Geist Mono Variable", ui-monospace, SFMono-Regular, Consolas, monospace; font-size: 11px; font-variant-numeric: tabular-nums; line-height: 15.4px; text-wrap: nowrap; white-space-collapse: preserve
+s8 display: inline-block; position: relative; box-sizing: border-box; color: rgb(65, 65, 65); font-family: "Geist Mono Variable", ui-monospace, SFMono-Regular, Consolas, monospace; font-size: 11px; font-variant-numeric: tabular-nums; line-height: 15.4px; text-wrap: nowrap; white-space-collapse: preserve; overflow-x: clip; overflow-y: clip
+s9 position: relative; box-sizing: border-box; z-index: 1; color: rgb(65, 65, 65); font-family: "Geist Mono Variable", ui-monospace, SFMono-Regular, Consolas, monospace; font-size: 11px; font-variant-numeric: tabular-nums; line-height: 15.4px; text-wrap: nowrap; white-space-collapse: preserve
+s10 display: inline-block; position: relative; box-sizing: border-box; color: rgb(204, 204, 204); font-family: "Geist Mono Variable", ui-monospace, SFMono-Regular, Consolas, monospace; font-size: 11px; font-variant-numeric: tabular-nums; line-height: 15.4px; text-wrap: nowrap; white-space-collapse: preserve; overflow-x: clip; overflow-y: clip
+s11 position: relative; box-sizing: border-box; z-index: 1; color: rgb(204, 204, 204); font-family: "Geist Mono Variable", ui-monospace, SFMono-Regular, Consolas, monospace; font-size: 11px; font-variant-numeric: tabular-nums; line-height: 15.4px; text-wrap: nowrap; white-space-collapse: preserve
+s12 display: inline-block; position: relative; box-sizing: border-box; border-top-left-radius: 1.32px; border-top-right-radius: 1.32px; border-bottom-right-radius: 1.32px; border-bottom-left-radius: 1.32px; background-color: rgb(28, 28, 28); color: rgb(65, 65, 65); font-family: "Geist Mono Variable", ui-monospace, SFMono-Regular, Consolas, monospace; font-size: 11px; font-variant-numeric: tabular-nums; line-height: 15.4px; text-align: center; text-wrap: nowrap; white-space-collapse: preserve
+s13 position: relative; box-sizing: border-box; z-index: 1; color: rgb(65, 65, 65); font-family: "Geist Mono Variable", ui-monospace, SFMono-Regular, Consolas, monospace; font-size: 11px; font-variant-numeric: tabular-nums; line-height: 15.4px; text-align: center; text-wrap: nowrap; white-space-collapse: preserve
+s14 display: inline-block; position: relative; box-sizing: border-box; color: rgb(65, 65, 65); font-family: "Geist Mono Variable", ui-monospace, SFMono-Regular, Consolas, monospace; font-size: 11px; font-variant-numeric: tabular-nums; line-height: 15.4px; text-wrap: nowrap; white-space-collapse: preserve
+s15 display: inline-block; position: relative; box-sizing: border-box; border-top-left-radius: 1.32px; border-top-right-radius: 1.32px; border-bottom-right-radius: 1.32px; border-bottom-left-radius: 1.32px; background-color: rgb(28, 28, 28); color: rgb(204, 204, 204); font-family: "Geist Mono Variable", ui-monospace, SFMono-Regular, Consolas, monospace; font-size: 11px; font-variant-numeric: tabular-nums; line-height: 15.4px; text-align: center; text-wrap: nowrap; white-space-collapse: preserve
+s16 position: relative; box-sizing: border-box; z-index: 1; color: rgb(204, 204, 204); font-family: "Geist Mono Variable", ui-monospace, SFMono-Regular, Consolas, monospace; font-size: 11px; font-variant-numeric: tabular-nums; line-height: 15.4px; text-align: center; text-wrap: nowrap; white-space-collapse: preserve
+
+# components-elapsedtime--idle
+div 202 334.2 572 51.6 s0
+  div 218 350.2 540 19.6 s1
+    span 218 353.2 56 14 s2
+      span 218 353.2 56 15.4 s3
+        span 218 353.2 56 14 s4
+          span 218 353.2 49 14 s5
+          span 267 353.2 7 14 s4
+div 976 360 0 0 s6
+
+# components-elapsedtime--completed
+div 202 334.2 572 51.6 s0
+  div 218 350.2 540 19.6 s1
+    span 218 353.2 56 14 s2
+      span 218 353.2 56 15.4 s3
+        span 218 353.2 56 14 s4
+          span 218 353.2 42 14 s5
+          span 260 353.2 14 14 s4
+div 976 360 0 0 s6
+
+# components-elapsedtime--with-minutes
+div 202 334.2 572 51.6 s0
+  div 218 350.2 540 19.6 s1
+    span 218 353.2 56 14 s2
+      span 218 353.2 56 15.4 s3
+        span 218 353.2 56 14 s4
+          span 218 353.2 28 14 s5
+          span 246 353.2 7 14 s4
+          span 253 353.2 7 14 s7
+          span 260 353.2 14 14 s4
+div 976 360 0 0 s6
+
+# components-elapsedtime--running
+div 202 334.2 572 51.6 s0
+  div 218 350.2 540 19.6 s1
+    span 218 353.2 56 14 s2
+      span 218 353.2 56 15.4 s3
+        span 218 353.2 56 14 s4
+          span 218 353.2 42 14 s5
+          span 260 353.2 14 14 s4
+div 976 360 0 0 s6
+
+# components-elapsedtime--long-running
+div 202 334.2 572 51.6 s0
+  div 218 350.2 540 19.6 s1
+    span 218 353.2 56 14 s2
+      span 218 353.2 56 15.4 s3
+        span 218 353.2 56 14 s4
+          span 218 353.2 7 14 s5
+          span 225 353.2 7 14 s4
+          span 232 353.2 7 14 s7
+          span 239 353.2 14 14 s4
+          span 253 353.2 7 14 s7
+          span 260 353.2 14 14 s4
+div 976 360 0 0 s6
+
+# components-elapsedtime--sliding
+div 202 334.2 572 51.6 s0
+  div 218 350.2 540 19.6 s1
+    span 218 353.2 56 14 s2
+      span 218 353.2 56 15.4 s3
+        span 218 353.2 56 14 s4
+          span 218 353.2 7 15.4 s8
+            span 218 353.2 7 14 s9
+          span 225 353.2 7 15.4 s8
+            span 225 353.2 7 14 s9
+          span 232 353.2 7 15.4 s8
+            span 232 353.2 7 14 s9
+          span 239 353.2 7 15.4 s8
+            span 239 353.2 7 14 s9
+          span 246 353.2 7 15.4 s8
+            span 246 353.2 7 14 s9
+          span 253 353.2 7 15.4 s8
+            span 253 353.2 7 14 s9
+          span 260 353.2 7 15.4 s10
+            span 260 353.2 7 14 s11
+          span 267 353.2 7 15.4 s10
+            span 267 353.2 7 14 s11
+div 976 360 0 0 s6
+
+# components-elapsedtime--flipping
+div 202 334.2 572 51.6 s0
+  div 218 350.2 540 19.6 s1
+    span 218 353.2 56 14 s2
+      span 218 353.2 56 15.4 s3
+        span 218 353.2 56 14 s4
+          span 218 353.2 7 15.4 s12
+            span 218 353.2 7 14 s13
+          span 225 353.2 7 15.4 s12
+            span 225 353.2 7 14 s13
+          span 232 353.2 7 15.4 s14
+            span 232 353.2 7 14 s9
+          span 239 353.2 7 15.4 s12
+            span 239 353.2 7 14 s13
+          span 246 353.2 7 15.4 s12
+            span 246 353.2 7 14 s13
+          span 253 353.2 7 15.4 s14
+            span 253 353.2 7 14 s9
+          span 260 353.2 7 15.4 s15
+            span 260 353.2 7 14 s16
+          span 267 353.2 7 15.4 s15
+            span 267 353.2 7 14 s16
+div 976 360 0 0 s6

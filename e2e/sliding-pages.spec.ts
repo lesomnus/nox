@@ -83,15 +83,30 @@ test("auto height interpolates between measured sizes and follows changes inside
   const before = await bounds(root);
   await slow(root);
   await page.getByRole("button", { name: "Next", exact: true }).click();
-  await expect
-    .poll(async () => (await bounds(root)).height)
-    .toBeGreaterThan(before.height + 1);
+  // Stopped halfway, so that a slow machine sees it as well.
+  const resizing = () =>
+    root.evaluate((element) => {
+      const animation = element
+        .getAnimations()
+        .find(
+          (item) => (item as CSSTransition).transitionProperty === "height",
+        );
+      if (!animation) return false;
+      animation.pause();
+      animation.currentTime = 500;
+      return true;
+    });
+  await expect.poll(resizing).toBe(true);
   const middle = await bounds(root);
+  expect(middle.height).toBeGreaterThan(before.height + 1);
   const target = (await bounds(panel(page, "workspace"))).height + 2;
   expect(middle.height).toBeLessThan(target - 1);
   expect(middle.width).toBe(before.width);
   expect(middle.x).toBe(before.x);
   expect(middle.y).toBe(before.y);
+  await root.evaluate((element) => {
+    for (const animation of element.getAnimations()) animation.play();
+  });
   await settled(root);
   const compact = (await bounds(root)).height;
   await page.getByRole("button", { name: "Toggle extra details" }).click();
@@ -101,8 +116,10 @@ test("auto height interpolates between measured sizes and follows changes inside
   await settled(root);
   await root.screenshot({ path: "/tmp/nox-sliding-pages-height.png" });
   await page.getByRole("button", { name: "Toggle extra details" }).click();
-  await settled(root);
-  expect(Math.abs((await bounds(root)).height - compact)).toBeLessThan(1);
+  // The old height counts as settled until the page has been measured again.
+  await expect
+    .poll(async () => Math.abs((await bounds(root)).height - compact))
+    .toBeLessThan(1);
 });
 
 test("the first page opens at full height inside a dialog", async ({

@@ -1,9 +1,25 @@
 import {
+  cloneElement,
   createElement,
+  isValidElement,
+  useId,
   type ComponentPropsWithRef,
   type CSSProperties,
+  type MouseEvent,
+  type ReactElement,
+  type ReactNode,
 } from "react";
+import {
+  LayoutStyle,
+  splitItem,
+  type LayoutItemProps,
+} from "../../primitives/layout-props";
+import { Checkbox } from "../checkbox/checkbox";
 import layout from "../field-layout/field-layout.module.css";
+import { IconValueMenu } from "../icon-value-menu/icon-value-menu";
+import { PrefixValueMenu } from "../prefix-value-menu/prefix-value-menu";
+import { ValueMenu } from "../value-menu/value-menu";
+import { FormControlContext } from "./form-control-context";
 import styles from "./form.module.css";
 
 export type FormProps = {
@@ -35,16 +51,57 @@ export function Form({
   });
 }
 
-export type FormFieldProps = ComponentPropsWithRef<"div"> & {
-  label: string;
-  /** Associate the label with a native input's id. Custom controls own their label. */
-  htmlFor?: string;
-  fullWidth?: boolean;
-  /** Display the required-field marker next to the label. */
-  required?: boolean;
-  /** The caller compares the draft with its last saved value. */
-  dirty?: boolean;
-};
+/** `width="fill"` lets fields in a row share its space. */
+export type FormFieldProps = ComponentPropsWithRef<"div"> &
+  LayoutItemProps & {
+    label: string;
+    /**
+     * Associate the label with a native input's id. A native control, a Checkbox or a ValueMenu
+     * that is the only child needs none, unless it has a name of its own.
+     */
+    htmlFor?: string;
+    fullWidth?: boolean;
+    /** Display the required-field marker next to the label. */
+    required?: boolean;
+    /** The caller compares the draft with its last saved value. */
+    dirty?: boolean;
+    /** Help below the control. It describes the control to assistive technology. */
+    hint?: ReactNode;
+    /** What is wrong with the value. It takes the place of the hint and marks the control invalid. */
+    error?: ReactNode;
+  };
+
+type Control = ReactElement<Record<string, unknown>>;
+
+/** The control that a field is about, if it is alone and takes the attributes of an input. */
+function onlyInput(children: ReactNode): Control | undefined {
+  if (!isValidElement<Record<string, unknown>>(children)) return undefined;
+  const { type, props } = children;
+  return (type === "input" && props.type !== "hidden") ||
+    type === "textarea" ||
+    type === "select" ||
+    type === Checkbox
+    ? children
+    : undefined;
+}
+/** Menus put attributes on the element around their button, so they read a context instead. */
+const isMenu = (children: ReactNode) =>
+  isValidElement(children) &&
+  (children.type === ValueMenu ||
+    children.type === PrefixValueMenu ||
+    children.type === IconValueMenu);
+
+const present = (content: ReactNode) =>
+  content !== undefined &&
+  content !== null &&
+  content !== "" &&
+  typeof content !== "boolean";
+
+/** Like the label of a native select, which moves the focus and does not open the menu. */
+function focusMenu(event: MouseEvent<HTMLLabelElement>) {
+  event.preventDefault();
+  event.currentTarget.control?.focus();
+}
 
 export function FormField({
   label,
@@ -52,11 +109,54 @@ export function FormField({
   fullWidth = false,
   required = false,
   dirty = false,
+  hint,
+  error,
   className = "",
+  style,
   children,
   ...props
 }: FormFieldProps) {
-  const content = required ? (
+  const ownId = useId();
+  const [item, rest] = splitItem(props);
+  const sized = Object.values(item).some((value) => value !== undefined);
+  const placed = new LayoutStyle().item(item);
+  const failed = present(error);
+  const message = failed ? error : present(hint) ? hint : undefined;
+  const messageId = message === undefined ? undefined : `${ownId}message`;
+
+  const input = onlyInput(children);
+  const menu = !htmlFor && isMenu(children);
+  const named =
+    !!input && !!(input.props["aria-label"] || input.props["aria-labelledby"]);
+  const id =
+    htmlFor ??
+    (input && !named
+      ? ((input.props.id as string) ?? ownId)
+      : menu
+        ? ownId
+        : undefined);
+  let content = children;
+  if (input) {
+    const added: Record<string, unknown> = {};
+    if (id && !htmlFor) added.id = id;
+    if (messageId)
+      added["aria-describedby"] = [input.props["aria-describedby"], messageId]
+        .filter(Boolean)
+        .join(" ");
+    if (failed) added["aria-invalid"] = input.props["aria-invalid"] ?? true;
+    content = cloneElement(input, added);
+  } else if (menu)
+    content = (
+      <FormControlContext.Provider
+        value={{ id: ownId, describedBy: messageId, invalid: failed }}
+      >
+        {children}
+      </FormControlContext.Provider>
+    );
+  // The message is about all of several controls, or about one that Nox does not know.
+  const group = !input && !menu && messageId !== undefined;
+  const labelId = `${ownId}label`;
+  const text = required ? (
     <span>
       {label}
       <svg
@@ -74,24 +174,48 @@ export function FormField({
   );
   return (
     <div
-      {...props}
-      className={`${layout.row} ${styles.field} ${className}`}
+      {...rest}
+      className={placed.className(
+        `${layout.row} ${styles.field} ${sized ? styles.sized : ""} ${className}`,
+      )}
+      style={placed.style(style)}
       data-full-width={fullWidth || undefined}
       data-dirty={dirty || undefined}
     >
-      {htmlFor ? (
-        <label className={layout.term} htmlFor={htmlFor}>
-          {content}
+      {id ? (
+        <label
+          id={group ? labelId : undefined}
+          className={layout.term}
+          htmlFor={id}
+          onClick={menu ? focusMenu : undefined}
+        >
+          {text}
         </label>
       ) : (
-        <span className={layout.term}>{content}</span>
+        <span id={group ? labelId : undefined} className={layout.term}>
+          {text}
+        </span>
       )}
       <div
         data-nox-form-control=""
         className={`${layout.details} ${styles.control}`}
+        {...(group && {
+          role: "group",
+          "aria-labelledby": labelId,
+          "aria-describedby": messageId,
+        })}
       >
-        {children}
+        {content}
       </div>
+      {messageId && (
+        <div
+          id={messageId}
+          className={styles.message}
+          data-error={failed || undefined}
+        >
+          {message}
+        </div>
+      )}
     </div>
   );
 }

@@ -488,7 +488,8 @@ export function ActionMenu({
               scrollbarLabel={t("Scroll {label}", { label })}
             >
               {actionGroups.map((group, index) => (
-                <Fragment key={group.label}>
+                // Groups without a label are told apart by their place.
+                <Fragment key={group.label || index}>
                   {index > 0 && <MenuDivider />}
                   <div
                     className="action-menu-group"

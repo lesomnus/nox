@@ -1,0 +1,19 @@
+s0 box-sizing: border-box; margin-top: 290.61px; margin-right: 202px; margin-bottom: 290.61px; margin-left: 202px; padding-top: 16px; padding-right: 16px; padding-bottom: 16px; padding-left: 16px; font-family: "Geist Variable", system-ui, sans-serif
+s1 color: rgb(237, 237, 237); font-family: "Geist Variable", system-ui, sans-serif; font-size: 14px; line-height: 19.6px
+s2 display: block; position: relative; cursor: pointer; padding-top: 8px; padding-right: 8px; padding-bottom: 8px; padding-left: 8px; border-top-left-radius: 10px; border-top-right-radius: 10px; border-bottom-right-radius: 10px; border-bottom-left-radius: 10px; background-color: rgb(48, 48, 48); box-shadow: rgb(237, 237, 237) 0px 0px 0px 0px, color(srgb 0.93 0.93 0.93 / 0.28) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px; color: rgb(255, 255, 255); font-family: "Geist Variable", system-ui, sans-serif; font-size: 14px; line-height: 19.6px; text-align: left
+s3 display: flex; position: relative; box-sizing: border-box; z-index: 1; cursor: pointer; color: rgb(255, 255, 255); font-family: "Geist Variable", system-ui, sans-serif; font-size: 14px; line-height: 19.6px; text-align: left; overflow-wrap: anywhere; align-items: center; justify-content: flex-start; row-gap: 4px; column-gap: 4px
+s4 display: block; position: relative; cursor: pointer; padding-top: 8px; padding-right: 8px; padding-bottom: 8px; padding-left: 8px; border-top-left-radius: 10px; border-top-right-radius: 10px; border-bottom-right-radius: 10px; border-bottom-left-radius: 10px; background-color: rgba(0, 0, 0, 0); box-shadow: rgb(237, 237, 237) 0px 0px 0px 0px, color(srgb 0.93 0.93 0.93 / 0.28) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px; color: rgb(237, 237, 237); font-family: "Geist Variable", system-ui, sans-serif; font-size: 14px; line-height: 19.6px; text-align: left
+s5 display: flex; position: relative; box-sizing: border-box; z-index: 1; cursor: pointer; color: rgb(237, 237, 237); font-family: "Geist Variable", system-ui, sans-serif; font-size: 14px; line-height: 19.6px; text-align: left; overflow-wrap: anywhere; align-items: center; justify-content: flex-start; row-gap: 4px; column-gap: 4px
+s6 font-family: "Geist Variable", system-ui, sans-serif
+
+# components-panelitem--selection
+div 202 290.6 572 138.8 s0
+  div 218 306.6 540 106.8 s1
+    nav 218 306.6 192 106.8 s1
+      button 218 306.6 192 35.6 s2
+        span 226 314.6 176 19.6 s3
+      button 218 342.2 192 35.6 s4
+        span 226 350.2 176 19.6 s5
+      button 218 377.8 192 35.6 s4
+        span 226 385.8 176 19.6 s5
+div 976 360 0 0 s6

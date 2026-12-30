@@ -13,6 +13,7 @@ test("semantic names reuse their shape components", () => {
     ConfirmIcon: shapes.CheckIcon,
     BackIcon: shapes.ArrowLeftIcon,
     MoreIcon: shapes.EllipsisIcon,
+    MenuIcon: shapes.HamburgerIcon,
     FilterIcon: shapes.FunnelIcon,
     SearchIcon: shapes.MagnifyingGlassIcon,
     RevokeIcon: shapes.BanIcon,

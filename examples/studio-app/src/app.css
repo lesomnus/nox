@@ -1,0 +1,14 @@
+.screen {
+	padding: 16px;
+}
+.card {
+	padding: 16px;
+	border: 1px solid #8886;
+	border-radius: 8px;
+}
+.card-loud {
+	border-color: tomato;
+}
+.badge {
+	font-size: 12px;
+}

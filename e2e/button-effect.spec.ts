@@ -167,3 +167,46 @@ test("prevented handlers, disabled and loading buttons never allocate ink", asyn
     await expect(page.locator("canvas")).toHaveCount(0);
   }
 });
+
+test("danger colors a button and iconOnly makes it square", async ({
+  page,
+}) => {
+  await page.goto("/iframe.html?id=components-button--danger&viewMode=story");
+  const buttons = page.getByRole("button", { name: "Delete" });
+  await expect(buttons.first()).toHaveCSS("color", "rgb(219, 112, 112)");
+  await expect(buttons.last()).toHaveCSS("background-color", "rgb(59, 27, 27)");
+  const warnings: string[] = [];
+  page.on("console", (message) => {
+    if (message.text().includes("iconOnly")) warnings.push(message.text());
+  });
+  await page.goto(
+    "/iframe.html?id=components-button--icon-only&viewMode=story",
+  );
+  for (const [name, size] of [
+    ["Menu default", 32],
+    ["Menu outline", 32],
+    ["Menu solid", 32],
+    ["Menu toolbar", 24],
+  ] as const) {
+    const bounds = await page.getByRole("button", { name }).boundingBox();
+    expect([bounds!.width, bounds!.height]).toEqual([size, size]);
+  }
+  const link = await page
+    .getByRole("link", { name: "Menu link" })
+    .boundingBox();
+  expect([link!.width, link!.height]).toEqual([32, 32]);
+  expect(warnings).toEqual([]);
+});
+
+test("only a submit button and Enter in a field send a form", async ({
+  page,
+}) => {
+  await page.goto("/iframe.html?id=components-button--in-form&viewMode=story");
+  const sent = page.getByRole("status");
+  await page.getByRole("button", { name: "Add another" }).click();
+  await expect(sent).toHaveText("Sent: 0");
+  await page.getByRole("button", { name: "Send" }).click();
+  await expect(sent).toHaveText("Sent: 1");
+  await page.getByRole("textbox", { name: "First name" }).press("Enter");
+  await expect(sent).toHaveText("Sent: 2");
+});

@@ -1,0 +1,55 @@
+.alert {
+  display: flex;
+  align-items: flex-start;
+  gap: calc(2 * var(--ui-space));
+  box-sizing: border-box;
+  min-inline-size: 0;
+  padding: calc(3 * var(--ui-space));
+  border: 1px solid color-mix(in srgb, var(--nox-tone) 40%, transparent);
+  border-radius: var(--ui-section-radius);
+  background: color-mix(in srgb, var(--nox-tone) 8%, transparent);
+  color: var(--ui-shade-237);
+  overflow-wrap: anywhere;
+}
+/* Both are beside the first line. */
+.icon {
+  display: flex;
+  flex: none;
+  align-items: center;
+  block-size: 1lh;
+  color: var(--nox-tone);
+}
+.dismiss.dismiss {
+  flex: none;
+  inline-size: 24px;
+  min-block-size: 24px;
+  block-size: 24px;
+  margin-block: calc((1lh - 24px) / 2);
+  margin-inline: 0 calc(-1 * var(--ui-space));
+  padding: 0;
+}
+.content {
+  display: flex;
+  flex: 1 1 0;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: calc(2 * var(--ui-space)) calc(3 * var(--ui-space));
+  min-inline-size: 0;
+}
+.text {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  flex: 1 1 min(100%, 16em);
+  min-inline-size: 0;
+}
+.title {
+  display: block;
+  font-weight: 600;
+}
+.actions {
+  display: flex;
+  flex: 0 1 auto;
+  flex-wrap: wrap;
+  gap: calc(2 * var(--ui-space));
+  max-inline-size: 100%;
+}

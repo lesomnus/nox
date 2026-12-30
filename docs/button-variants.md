@@ -4,6 +4,10 @@
 <Button>More options</Button>
 <Button variant="solid">Save changes</Button>
 <Button variant="outline">Cancel</Button>
+<Button danger>Delete project</Button>
+<Button iconOnly aria-label="Menu">
+  <MenuIcon />
+</Button>
 <Button effect="none">Without ink</Button>
 <Button effectOptions={{ color: [0.4, 0.65, 1, 0.12], duration: 1200 }}>
   Custom ink
@@ -17,6 +21,20 @@
 - `solid`: neutral filled surface, for actions that need more presence.
 - `outline`: transparent surface with a thin inset border.
 - `toolbar`: existing compact icon-button dimensions.
+
+`danger` is for an action that deletes or cannot be undone. It combines with every
+variant: `solid` has the colors of a confirmation (`--ui-confirm-button-background`
+and `--ui-confirm-button-color`), the others the text color
+`--ui-action-error-color`. Color is not enough for everybody, so the label says what
+happens.
+
+`iconOnly` makes a square for one icon: 32px, and 24px with `toolbar`. It needs an
+`aria-label` or `aria-labelledby`. Without a name the console shows a warning.
+ButtonAnchor takes both properties as well.
+
+Button has `type="button"` by default, so it does not submit the form around it. Write
+`type="submit"` on the one that does. A form with several fields also needs that one
+for Enter in a field to submit.
 
 `default`, `solid` and `outline` share dimensions and label alignment. The inset
 border adds no width or padding. All variants share keyboard focus, native
@@ -67,3 +85,28 @@ normal, loading and disabled states; **Solid** and **Outline** allow interactive
 prop controls.
 **No Effect**, **Custom Ink** and **Effect Interaction** demonstrate opting out,
 customizing playback and preserving event/form/ref behavior.
+
+## Destructive actions and toggles
+
+Use `danger`, and ask before something that cannot be undone, with a [Dialog](dialog.md) or a `ConfirmButton`.
+
+```tsx
+<Button danger variant="outline" onClick={() => setOpen(true)}>
+  Delete account
+</Button>
+<ConfirmButton
+  type="button"
+  confirmationLabel="Press again to remove Lin Wu"
+  onConfirm={remove}
+>
+  Remove
+</ConfirmButton>
+```
+
+The first press of `ConfirmButton` changes its color, and `confirmationLabel`
+becomes its name and its hint. The second press calls `onConfirm`. Leaving the
+button or Escape cancels. The visible text stays the same, so use a Dialog when the
+consequences need words.
+
+`ToggleButton` stays pressed. It takes `pressed` and `onPressedChange`, or
+`defaultPressed`.

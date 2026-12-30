@@ -1,4 +1,9 @@
-import { useEffect, useRef, type ReactNode } from "react";
+import {
+  useEffect,
+  useRef,
+  type ComponentPropsWithRef,
+  type ReactNode,
+} from "react";
 import {
   LinkButton,
   type TableLinkButtonProps,
@@ -72,32 +77,43 @@ export type ResourceColumn = {
   grow?: boolean;
 };
 
-export type ResourceTableProps = {
-  label: string;
-  columns: readonly ResourceColumn[];
-  /** Native TableRow elements. Keep control of selection and row actions. */
-  children?: ReactNode;
+type TableStatus = {
   pending?: boolean;
   empty?: ReactNode;
   error?: ReactNode;
   onRetry?: () => void;
   onMore?: () => void;
 };
+export type ResourceTableProps = Omit<
+  ComponentPropsWithRef<"section">,
+  keyof TableStatus | "children"
+> &
+  TableStatus & {
+    label: string;
+    columns: readonly ResourceColumn[];
+    /** Native TableRow elements. Keep control of selection and row actions. */
+    children?: ReactNode;
+  };
 
 export function ResourceTable({
   label,
   columns,
   children,
-  ...state
+  pending,
+  empty,
+  error,
+  onRetry,
+  onMore,
+  ...props
 }: ResourceTableProps) {
   const minimum = columns.reduce((sum, column) => sum + column.width, 0);
   const flexible = columns.filter((c) => c.grow).length;
   return (
-    <TableSection fillHeight aria-label={label}>
+    <TableSection {...props} fillHeight aria-label={label}>
       <TableScrollArea scrollbarLabel={label} className={styles.scroll}>
         <Table
           aria-label={label}
-          aria-busy={state.pending}
+          aria-busy={pending}
           style={{
             tableLayout: "fixed",
             minWidth: minimum,
@@ -125,7 +141,14 @@ export function ResourceTable({
           </TableHeader>
           <TableBody>
             {children}
-            <ResourceTableStatus colSpan={columns.length} {...state} />
+            <ResourceTableStatus
+              colSpan={columns.length}
+              pending={pending}
+              empty={empty}
+              error={error}
+              onRetry={onRetry}
+              onMore={onMore}
+            />
           </TableBody>
         </Table>
       </TableScrollArea>
@@ -141,7 +164,7 @@ export function ResourceTableStatus({
   error,
   onRetry,
   onMore,
-}: Omit<ResourceTableProps, "label" | "columns" | "children"> & {
+}: TableStatus & {
   colSpan: number;
 }) {
   if (pending)

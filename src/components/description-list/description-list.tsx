@@ -4,6 +4,7 @@ import type {
   ReactNode,
   ComponentPropsWithRef,
 } from "react";
+import { useBelow, useMergedRef } from "../../primitives/use-below";
 import { FieldLabel } from "../field-label/field-label";
 import styles from "../field-layout/field-layout.module.css";
 import surface from "./description-list.module.css";
@@ -24,11 +25,15 @@ export type DescriptionListProps = Omit<
   columns?: 1 | 2 | 3 | readonly number[];
   variant?: "default" | "controls";
   density?: "default" | "compact";
+  /** One column at or below this width of the list in CSS pixels. */
+  collapseAt?: number;
   empty?: ReactNode;
 };
 
 export type DescriptionListRootProps = ComponentPropsWithRef<"dl"> & {
   columns?: 1 | 2 | 3 | readonly number[];
+  /** One column at or below this width of the list in CSS pixels. */
+  collapseAt?: number;
   variant?: "default" | "controls";
   density?: "default" | "compact";
 };
@@ -39,16 +44,27 @@ export type DescriptionListTermProps = ComponentPropsWithRef<"dt">;
 export type DescriptionListDetailsProps = ComponentPropsWithRef<"dd">;
 
 export function DescriptionListRoot({
-  columns = 2,
+  columns: wide = 2,
+  collapseAt,
   variant = "default",
   density = "default",
   className = "",
   style,
+  ref,
   ...props
 }: DescriptionListRootProps) {
+  const [root, attach] = useMergedRef(ref);
+  // A rule applies below its width, so go on to the next width that a browser can have.
+  const { columns = wide } = useBelow<{ columns: typeof wide }>(
+    collapseAt === undefined
+      ? undefined
+      : { width: collapseAt + 0.01, columns: 1 },
+    root,
+  );
   return (
     <dl
       {...props}
+      ref={attach}
       className={`${styles.fields} ${surface.fields} ${variant === "controls" ? surface.controls : ""} ${density === "compact" ? surface.compact : ""} ${className}`}
       style={
         {

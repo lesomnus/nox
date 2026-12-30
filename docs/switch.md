@@ -1,4 +1,16 @@
-# Switch transitions
+# Switch
+
+`label` is the accessible name and is not visible. For a switch with its text in a row
+use [`SwitchField`](control-field.md). The app owns the value. Switch is a button and
+adds nothing to `FormData`.
+
+```tsx
+<Switch label="Security alerts" checked={alerts} onChange={setAlerts} />
+```
+
+[A form page](primitives.md#a-form-page) shows it with other fields.
+
+## Transitions
 
 The default switch is 40×22px. Set `variant="compact"` for a 28×16px rail that
 fits alongside 14px body text. Its 12px handle has 2px clearance from the rail;

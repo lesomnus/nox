@@ -1,0 +1,46 @@
+# @lesomnus/nox
+
+> React 19 components with CSS Modules and theme tokens. Layout primitives (Stack, Grid, Box, Layer, Text and others) arrange a screen with props, without an application stylesheet. The app owns state, routing and data.
+
+Install the package, import `@lesomnus/nox/styles.css` once, and set `margin: 0` on `body`. Wrap the page in `<Box background="canvas" color="text" minHeight="100dvh">`, because Nox does not style `body` and the default theme is dark. All components come from `@lesomnus/nox`. Types with comments are in `dist/index.d.ts`.
+
+Rules for coding agents:
+
+1. Primitives arrange a page. For everything that is a thing (button, field, menu, dialog, table, avatar), use the component that Nox has. Find it in docs/components.md before building something.
+2. Do not create components on your own. Write the page inline, even if something repeats. Make a component only when a person asks for one, and then only that one.
+3. If Nox has nothing for a part, use the nearest component or plain primitives, and tell the person what was missing.
+
+## Start here
+
+- [Component index](docs/components.md): every component by what you need, and what Nox does not have
+- [Layout primitives](docs/primitives.md): page setup, complete page layouts, properties and values, sizing, responsive rules, common mistakes
+- [Component contract](docs/contract.md): what is stable, how to restyle
+
+## Controls
+
+- [Form](docs/form.md): FormField and Form
+- [Button variants](docs/button-variants.md) and [loading](docs/button-loading.md)
+- [Menus](docs/menu-surface.md): ActionMenu and ValueMenu, with [CheckboxMenu and RadioMenu](docs/choice-menus.md)
+- [SwitchField and CheckboxField](docs/control-field.md): a control with its label and description
+- [Switch](docs/switch.md), [DatePicker](docs/date-picker.md), [SearchChoice](docs/search-choice.md), [PinInput](docs/pin-input.md)
+
+## Surfaces and overlays
+
+- [Dialog](docs/dialog.md), [Drawer and page sheet](docs/drawer.md), [Popover](docs/popover.md)
+- [Card](docs/card.md), [Section layout](docs/section-layout.md), [ScrollArea](docs/scroll-area.md)
+
+## Parts of a page
+
+- [PageHeader](docs/page-header.md), [List](docs/list.md), [MediaCard](docs/media-card.md), [DangerZone](docs/danger-zone.md)
+- [Stat](docs/stat.md), [Badge](docs/badge.md), [Alert](docs/alert.md), [EmptyState](docs/empty-state.md)
+
+## Data and whole apps
+
+- [App layout](docs/app-layout.md): a console with navigation, list pages and detail pages
+- [Table](docs/table.md), [record details](docs/resource-components.md), [Comments](docs/comment.md), [Tabs](docs/tabs.md)
+- [Skeleton](docs/skeleton.md), [Progress](docs/progress.md), [handler failures](docs/handler-failures.md)
+
+## Appearance
+
+- [Themes](docs/theme.md): light, dark and system, fonts, focus rings
+- [Design guidelines](docs/design-guidelines.md)

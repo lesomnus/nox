@@ -34,11 +34,19 @@
   grid-auto-rows: var(--ui-section-group-row-size, auto);
 }
 .section {
+  /* Fields and avatars have an outline on the page only. See theme/tokens.css. */
+  --nox-field-line: ;
+  --nox-avatar-line: none;
   --nox-section-inline-padding: var(--ui-section-padding);
   padding: var(--ui-section-padding) var(--nox-section-inline-padding);
   gap: var(--ui-section-content-gap);
   background: var(--ui-section-background);
   border-radius: var(--ui-section-radius);
+}
+/* A section that is taller than its content keeps the parts together at the top.
+   One part alone may fill the section. */
+:where(.section:has(> :nth-child(2))) {
+  align-content: start;
 }
 .section:has(> .scroll) {
   display: flex;

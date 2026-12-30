@@ -1,0 +1,214 @@
+s0 box-sizing: border-box; margin-top: 154px; margin-right: 202px; margin-bottom: 154px; margin-left: 202px; padding-top: 16px; padding-right: 16px; padding-bottom: 16px; padding-left: 16px; font-family: "Geist Variable", system-ui, sans-serif
+s1 color: rgb(237, 237, 237); font-family: "Geist Variable", system-ui, sans-serif; font-size: 14px; line-height: 19.6px
+s2 position: relative; border-top-left-radius: 12px; border-top-right-radius: 12px; border-bottom-right-radius: 12px; border-bottom-left-radius: 12px; background-color: rgb(10, 20, 56); color: rgb(237, 237, 237); font-family: "Geist Variable", system-ui, sans-serif; font-size: 14px; line-height: 19.6px; overflow-x: hidden; overflow-y: hidden
+s3 display: block; position: absolute; pointer-events: none; color: rgb(237, 237, 237); font-family: "Geist Variable", system-ui, sans-serif; font-size: 14px; line-height: 19.6px
+s4 font-family: "Geist Variable", system-ui, sans-serif
+s5 position: relative; z-index: 1; color: rgb(237, 237, 237); font-family: "Geist Variable", system-ui, sans-serif; font-size: 14px; line-height: 19.6px
+s6 display: grid; box-sizing: border-box; padding-top: 24px; padding-right: 24px; padding-bottom: 24px; padding-left: 24px; color: rgb(255, 255, 255); font-family: "Geist Variable", system-ui, sans-serif; font-size: 14px; line-height: 19.6px; justify-items: start; row-gap: 8px; column-gap: 8px
+s7 margin-top: 0px; margin-bottom: 0px; color: rgb(255, 255, 255); font-family: "Geist Variable", system-ui, sans-serif; font-size: 21px; line-height: 29.4px
+s8 margin-top: 0px; margin-bottom: 0px; color: rgb(255, 255, 255); font-family: "Geist Variable", system-ui, sans-serif; font-size: 14px; line-height: 19.6px
+s9 display: flex; padding-top: 4px; padding-right: 4px; padding-bottom: 4px; padding-left: 4px; border-top-left-radius: 12px; border-top-right-radius: 12px; border-bottom-right-radius: 12px; border-bottom-left-radius: 12px; background-color: color(srgb 0 0 0 / 0.14); color: rgb(255, 255, 255); backdrop-filter: blur(24px); font-family: "Geist Variable", system-ui, sans-serif; font-size: 14px; line-height: 19.6px; row-gap: 4px; column-gap: 4px
+s10 display: block; position: relative; cursor: pointer; padding-top: 6px; padding-right: 10px; padding-bottom: 6px; padding-left: 10px; border-top-left-radius: 6px; border-top-right-radius: 6px; border-bottom-right-radius: 6px; border-bottom-left-radius: 6px; background-color: rgba(0, 0, 0, 0); box-shadow: rgb(237, 237, 237) 0px 0px 0px 0px, color(srgb 0.93 0.93 0.93 / 0.28) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px; color: rgb(255, 255, 255); font-family: "Geist Variable", system-ui, sans-serif; font-size: 14px; line-height: 19.6px
+s11 display: flex; position: relative; box-sizing: border-box; z-index: 1; cursor: pointer; color: rgb(255, 255, 255); font-family: "Geist Variable", system-ui, sans-serif; font-size: 14px; line-height: 19.6px; text-align: center; align-items: center; justify-content: center; row-gap: 4px; column-gap: 4px
+s12 display: flex; padding-right: 4px; padding-left: 4px; color: rgb(255, 255, 255); font-family: "Geist Variable", system-ui, sans-serif; font-size: 14px; line-height: 19.6px; align-items: center; row-gap: 4px; column-gap: 4px
+s13 display: block; cursor: default; color: rgb(255, 255, 255); font-family: "Geist Variable", system-ui, sans-serif; font-size: 14px; line-height: 19.6px
+s14 display: flex; position: relative; cursor: pointer; padding-top: 0px; padding-right: 0px; padding-bottom: 0px; padding-left: 0px; border-top-left-radius: 11px; border-top-right-radius: 11px; border-bottom-right-radius: 11px; border-bottom-left-radius: 11px; background-color: rgb(204, 204, 204); box-shadow: rgb(237, 237, 237) 0px 0px 0px 0px, color(srgb 0.93 0.93 0.93 / 0.28) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px; overflow-x: hidden; overflow-y: hidden; align-items: center
+s15 display: block; position: absolute; z-index: 1; cursor: pointer; pointer-events: none; font-family: Arial; font-size: 13.33px; text-align: center
+s16 position: relative; border-top-left-radius: 12px; border-top-right-radius: 12px; border-bottom-right-radius: 12px; border-bottom-left-radius: 12px; background-color: rgb(0, 0, 0); color: rgb(237, 237, 237); font-family: "Geist Variable", system-ui, sans-serif; font-size: 14px; line-height: 19.6px; overflow-x: hidden; overflow-y: hidden
+s17 position: relative; border-top-left-radius: 12px; border-top-right-radius: 12px; border-bottom-right-radius: 12px; border-bottom-left-radius: 12px; background-color: rgb(14, 17, 22); color: rgb(237, 237, 237); font-family: "Geist Variable", system-ui, sans-serif; font-size: 14px; line-height: 19.6px; overflow-x: hidden; overflow-y: hidden
+s18 display: block; position: absolute; visibility: hidden; pointer-events: none; color: rgb(237, 237, 237); font-family: "Geist Variable", system-ui, sans-serif; font-size: 14px; line-height: 19.6px
+s19 position: fixed; background-color: rgb(10, 20, 56); color: rgb(237, 237, 237); font-family: "Geist Variable", system-ui, sans-serif; font-size: 14px; line-height: 19.6px; overflow-x: hidden; overflow-y: hidden
+s20 position: relative; border-top-left-radius: 12px; border-top-right-radius: 12px; border-bottom-right-radius: 12px; border-bottom-left-radius: 12px; background-color: rgb(20, 20, 20); color: rgb(237, 237, 237); font-family: "Geist Variable", system-ui, sans-serif; font-size: 14px; line-height: 19.6px; overflow-x: hidden; overflow-y: hidden
+s21 box-sizing: border-box; margin-top: 138px; margin-right: 202px; margin-bottom: 138px; margin-left: 202px; padding-top: 16px; padding-right: 16px; padding-bottom: 16px; padding-left: 16px; font-family: "Geist Variable", system-ui, sans-serif
+s22 position: relative; cursor: pointer; padding-top: 6px; padding-right: 10px; padding-bottom: 6px; padding-left: 10px; border-top-left-radius: 6px; border-top-right-radius: 6px; border-bottom-right-radius: 6px; border-bottom-left-radius: 6px; background-color: rgba(0, 0, 0, 0); box-shadow: rgb(237, 237, 237) 0px 0px 0px 0px, color(srgb 0.93 0.93 0.93 / 0.28) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px; color: rgb(237, 237, 237); font-family: "Geist Variable", system-ui, sans-serif; font-size: 14px; line-height: 19.6px
+s23 display: flex; position: relative; box-sizing: border-box; z-index: 1; cursor: pointer; color: rgb(237, 237, 237); font-family: "Geist Variable", system-ui, sans-serif; font-size: 14px; line-height: 19.6px; text-align: center; align-items: center; justify-content: center; row-gap: 4px; column-gap: 4px
+
+# effects-stipplebackground--diamond
+div 202 154 572 412 s0
+  div 218 170 540 380 s1
+    div 218 170 540 380 s2
+      canvas 218 170 540 380 s3
+div 976 360 0 0 s4
+
+# effects-stipplebackground--bayer
+div 202 154 572 412 s0
+  div 218 170 540 380 s1
+    div 218 170 540 380 s2
+      canvas 218 170 540 380 s3
+div 976 360 0 0 s4
+
+# effects-stipplebackground--checker
+div 202 154 572 412 s0
+  div 218 170 540 380 s1
+    div 218 170 540 380 s2
+      canvas 218 170 540 380 s3
+div 976 360 0 0 s4
+
+# effects-stipplebackground--hex
+div 202 154 572 412 s0
+  div 218 170 540 380 s1
+    div 218 170 540 380 s2
+      canvas 218 170 540 380 s3
+div 976 360 0 0 s4
+
+# effects-stipplebackground--fractal
+div 202 154 572 412 s0
+  div 218 170 540 380 s1
+    div 218 170 540 380 s2
+      canvas 218 170 540 380 s3
+div 976 360 0 0 s4
+
+# effects-stipplebackground--still
+div 202 154 572 412 s0
+  div 218 170 540 380 s1
+    div 218 170 540 380 s2
+      canvas 218 170 540 380 s3
+div 976 360 0 0 s4
+
+# effects-stipplebackground--seeded
+div 202 154 572 412 s0
+  div 218 170 540 380 s1
+    div 218 170 540 380 s2
+      canvas 218 170 540 380 s3
+div 976 360 0 0 s4
+
+# effects-stipplebackground--cluster-motion
+div 202 154 572 412 s0
+  div 218 170 540 380 s1
+    div 218 170 540 380 s2
+      canvas 218 170 540 380 s3
+div 976 360 0 0 s4
+
+# effects-stipplebackground--modified-cluster-motion
+div 202 154 572 412 s0
+  div 218 170 540 380 s1
+    div 218 170 540 380 s2
+      canvas 218 170 540 380 s3
+div 976 360 0 0 s4
+
+# effects-stipplebackground--work-motion
+div 202 154 572 412 s0
+  div 218 170 540 380 s1
+    div 218 170 540 380 s2
+      canvas 218 170 540 380 s3
+      div 218 170 540 380 s5
+        div 218 170 540 380 s6
+          h2 242 307.5 156 29.4 s7
+          p 242 344.9 282 19.6 s8
+          div 242 372.5 239 40 s9
+            button 246 376.5 87 32 s10
+              span 256 382.7 67 19.6 s11
+            label 337 376.5 140 32 s12
+              span 341 382.7 88 19.6 s13
+              button 433 381.5 40 22 s14
+                svg 433 381.5 40 22 s15
+div 976 360 0 0 s4
+
+# effects-stipplebackground--liquid-metaball
+div 202 154 572 412 s0
+  div 218 170 540 380 s1
+    div 218 170 540 380 s16
+      canvas 218 170 540 380 s3
+      div 218 170 540 380 s5
+        div 218 170 540 380 s6
+          button 242 344 91 32 s10
+            span 252 350.2 71 19.6 s11
+div 976 360 0 0 s4
+
+# effects-stipplebackground--palette
+div 202 154 572 412 s0
+  div 218 170 540 380 s1
+    div 218 170 540 380 s2
+      canvas 218 170 540 380 s3
+div 976 360 0 0 s4
+
+# effects-stipplebackground--gradient-blend
+div 202 154 572 412 s0
+  div 218 170 540 380 s1
+    div 218 170 540 380 s17
+      canvas 218 170 540 380 s3
+div 976 360 0 0 s4
+
+# effects-stipplebackground--dither-blend
+div 202 154 572 412 s0
+  div 218 170 540 380 s1
+    div 218 170 540 380 s17
+      canvas 218 170 540 380 s3
+div 976 360 0 0 s4
+
+# effects-stipplebackground--edge-fade
+div 202 154 572 412 s0
+  div 218 170 540 380 s1
+    div 218 170 540 380 s16
+      canvas 218 170 540 380 s3
+div 976 360 0 0 s4
+
+# effects-stipplebackground--custom-motion
+div 202 154 572 412 s0
+  div 218 170 540 380 s1
+    div 218 170 540 380 s2
+      canvas 218 170 540 380 s3
+      div 218 170 540 380 s5
+        div 218 170 540 380 s6
+          h2 242 307.5 172 29.4 s7
+          p 242 344.9 398 19.6 s8
+          div 242 372.5 204 40 s9
+            button 246 376.5 137 32 s10
+              span 256 382.7 117 19.6 s11
+            button 387 376.5 55 32 s10
+              span 397 382.7 35 19.6 s11
+div 976 360 0 0 s4
+
+# effects-stipplebackground--motion-recovery
+div 202 154 572 412 s0
+  div 218 170 540 380 s1
+    div 218 170 540 380 s2
+      canvas 218 170 540 380 s18
+      div 218 170 540 380 s5
+        div 218 170 540 380 s6
+          h2 242 311.5 303 29.4 s7
+          p 242 348.9 384 19.6 s8
+          button 242 376.5 128 32 s10
+            span 252 382.7 108 19.6 s11
+div 976 360 0 0 s4
+
+# effects-stipplebackground--wallpaper
+div 0 0 1280 0 s4
+  div 0 0 540 0 s1
+    div 0 0 1280 720 s19
+      canvas 0 0 1280 720 s3
+div 0 0 1280 0 s4
+
+# effects-stipplebackground--monochrome
+div 202 154 572 412 s0
+  div 218 170 540 380 s1
+    div 218 170 540 380 s20
+      canvas 218 170 540 380 s3
+div 976 360 0 0 s4
+
+# effects-stipplebackground--with-content
+div 202 154 572 412 s0
+  div 218 170 540 380 s1
+    div 218 170 540 380 s2
+      canvas 218 170 540 380 s3
+      div 218 170 540 380 s5
+        div 218 170 540 380 s6
+          h2 242 307.5 198 29.4 s7
+          p 242 344.9 184 19.6 s8
+          div 242 372.5 315 40 s9
+            button 246 376.5 60 32 s10
+              span 256 382.7 40 19.6 s11
+            button 310 376.5 119 32 s10
+              span 320 382.7 99 19.6 s11
+            button 433 376.5 120 32 s10
+              span 443 382.7 100 19.6 s11
+div 976 360 0 0 s4
+
+# effects-stipplebackground--strict-lifecycle
+div 202 138 572 444 s21
+  div 218 154 540 412 s1
+    button 218 154 78 32 s22
+      span 228 160.2 58 19.6 s23
+    div 218 186 540 380 s2
+      canvas 218 186 540 380 s3
+div 976 360 0 0 s4

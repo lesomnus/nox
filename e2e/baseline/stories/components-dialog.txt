@@ -1,0 +1,78 @@
+s0 box-sizing: border-box; margin-top: 328px; margin-right: 202px; margin-bottom: 328px; margin-left: 202px; padding-top: 16px; padding-right: 16px; padding-bottom: 16px; padding-left: 16px; font-family: "Geist Variable", system-ui, sans-serif
+s1 color: rgb(237, 237, 237); font-family: "Geist Variable", system-ui, sans-serif; font-size: 14px; line-height: 19.6px
+s2 position: relative; cursor: pointer; padding-top: 6px; padding-right: 10px; padding-bottom: 6px; padding-left: 10px; border-top-left-radius: 6px; border-top-right-radius: 6px; border-bottom-right-radius: 6px; border-bottom-left-radius: 6px; background-color: rgba(0, 0, 0, 0); box-shadow: rgb(237, 237, 237) 0px 0px 0px 0px, color(srgb 0.93 0.93 0.93 / 0.28) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px; color: rgb(237, 237, 237); font-family: "Geist Variable", system-ui, sans-serif; font-size: 14px; line-height: 19.6px
+s3 display: flex; position: relative; box-sizing: border-box; z-index: 1; cursor: pointer; color: rgb(237, 237, 237); font-family: "Geist Variable", system-ui, sans-serif; font-size: 14px; line-height: 19.6px; text-align: center; align-items: center; justify-content: center; row-gap: 4px; column-gap: 4px
+s4 font-family: "Geist Variable", system-ui, sans-serif
+s5 box-sizing: border-box; margin-top: 304.2px; margin-right: 202px; margin-bottom: 304.2px; margin-left: 202px; padding-top: 16px; padding-right: 16px; padding-bottom: 16px; padding-left: 16px; font-family: "Geist Variable", system-ui, sans-serif
+s6 margin-top: 14px; margin-bottom: 14px; color: rgb(237, 237, 237); font-family: "Geist Variable", system-ui, sans-serif; font-size: 14px; line-height: 19.6px
+
+# components-dialog--default
+div 202 328 572 64 s0
+  div 218 344 540 32 s1
+    button 218 344 97 32 s2
+      span 228 350.2 77 19.6 s3
+div 976 360 0 0 s4
+
+# components-dialog--custom-card
+div 202 328 572 64 s0
+  div 218 344 540 32 s1
+    button 218 344 97 32 s2
+      span 228 350.2 77 19.6 s3
+div 976 360 0 0 s4
+
+# components-dialog--closing-motion
+div 202 304.2 572 111.6 s5
+  div 218 320.2 540 65.6 s1
+    button 218 320.2 97 32 s2
+      span 228 326.4 77 19.6 s3
+    p 218 366.2 540 19.6 s6
+div 976 360 0 0 s4
+
+# components-dialog--custom-footer
+div 202 328 572 64 s0
+  div 218 344 540 32 s1
+    button 218 344 97 32 s2
+      span 228 350.2 77 19.6 s3
+div 976 360 0 0 s4
+
+# components-dialog--form
+div 202 328 572 64 s0
+  div 218 344 540 32 s1
+    button 218 344 97 32 s2
+      span 228 350.2 77 19.6 s3
+div 976 360 0 0 s4
+
+# components-dialog--async-action
+div 202 328 572 64 s0
+  div 218 344 540 32 s1
+    button 218 344 117 32 s2
+      span 228 350.2 97 19.6 s3
+div 976 360 0 0 s4
+
+# components-dialog--long-content
+div 202 328 572 64 s0
+  div 218 344 540 32 s1
+    button 218 344 97 32 s2
+      span 228 350.2 77 19.6 s3
+div 976 360 0 0 s4
+
+# components-dialog--outside-scrollbar
+div 202 328 572 64 s0
+  div 218 344 540 32 s1
+    button 218 344 97 32 s2
+      span 228 350.2 77 19.6 s3
+div 976 360 0 0 s4
+
+# components-dialog--without-footer
+div 202 328 572 64 s0
+  div 218 344 540 32 s1
+    button 218 344 97 32 s2
+      span 228 350.2 77 19.6 s3
+div 976 360 0 0 s4
+
+# components-dialog--nested
+div 202 328 572 64 s0
+  div 218 344 540 32 s1
+    button 218 344 97 32 s2
+      span 228 350.2 77 19.6 s3
+div 976 360 0 0 s4

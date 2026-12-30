@@ -1,14 +1,11 @@
+import type { ComponentPropsWithRef } from "react";
 import { InkSparkle } from "../ink-sparkle/ink-sparkle";
 import styles from "./switch.module.css";
 
-export function Switch({
-  label,
-  checked,
-  variant = "default",
-  disabled = false,
-  pending = false,
-  onChange,
-}: {
+export type SwitchProps = Omit<
+  ComponentPropsWithRef<"button">,
+  "type" | "role" | "onChange" | "onClick" | "children"
+> & {
   label: string;
   checked: boolean;
   /** Compact fits beside body text; default preserves the standard control size. */
@@ -17,12 +14,24 @@ export function Switch({
   /** Keep checked at the current value while its opposite is being applied. */
   pending?: boolean;
   onChange: (checked: boolean) => void;
-}) {
+};
+
+export function Switch({
+  label,
+  checked,
+  variant = "default",
+  disabled = false,
+  pending = false,
+  onChange,
+  className = "",
+  ...props
+}: SwitchProps) {
   const compact = variant === "compact";
   const width = compact ? 28 : 40;
   const height = compact ? 16 : 22;
   return (
     <button
+      {...props}
       type="button"
       role="switch"
       aria-label={label}
@@ -33,7 +42,7 @@ export function Switch({
       data-nox-focus-ring=""
       data-variant={variant}
       disabled={disabled}
-      className={styles.switch_control}
+      className={`${styles.switch_control} ${className}`}
       onClick={() => {
         if (!pending) onChange(!checked);
       }}

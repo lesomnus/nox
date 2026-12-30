@@ -1,0 +1,26 @@
+s0 box-sizing: border-box; margin-top: 299px; margin-right: 202px; margin-bottom: 299px; margin-left: 202px; padding-top: 16px; padding-right: 16px; padding-bottom: 16px; padding-left: 16px; font-family: "Geist Variable", system-ui, sans-serif
+s1 color: rgb(237, 237, 237); font-family: "Geist Variable", system-ui, sans-serif; font-size: 14px; line-height: 19.6px
+s2 display: grid; color: rgb(237, 237, 237); font-family: "Geist Variable", system-ui, sans-serif; font-size: 14px; line-height: 19.6px; row-gap: 12px; column-gap: 12px
+s3 display: flex; color: rgb(237, 237, 237); font-family: "Geist Variable", system-ui, sans-serif; font-size: 14px; line-height: 19.6px; flex-wrap: wrap; row-gap: 4px; column-gap: 4px
+s4 display: grid; border-top: 1px solid rgb(60, 60, 60); border-right: 1px solid rgb(60, 60, 60); border-bottom: 1px solid rgb(60, 60, 60); border-left: 1px solid rgb(60, 60, 60); border-top-left-radius: 4px; border-top-right-radius: 4px; border-bottom-right-radius: 4px; border-bottom-left-radius: 4px; background-color: rgb(24, 24, 24); color: rgb(237, 237, 237); font-family: "Geist Mono Variable", ui-monospace, SFMono-Regular, Consolas, monospace; font-size: 14px; line-height: 19.6px; align-items: center; justify-items: center
+s5 display: block; position: relative; cursor: pointer; padding-top: 6px; padding-right: 10px; padding-bottom: 6px; padding-left: 10px; border-top-left-radius: 6px; border-top-right-radius: 6px; border-bottom-right-radius: 6px; border-bottom-left-radius: 6px; background-color: rgba(0, 0, 0, 0); box-shadow: rgb(237, 237, 237) 0px 0px 0px 0px, color(srgb 0.93 0.93 0.93 / 0.28) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px; color: rgb(237, 237, 237); font-family: "Geist Variable", system-ui, sans-serif; font-size: 14px; line-height: 19.6px
+s6 display: flex; position: relative; box-sizing: border-box; z-index: 1; cursor: pointer; color: rgb(237, 237, 237); font-family: "Geist Variable", system-ui, sans-serif; font-size: 14px; line-height: 19.6px; text-align: center; align-items: center; justify-content: center; row-gap: 4px; column-gap: 4px
+s7 font-family: "Geist Variable", system-ui, sans-serif
+
+# effects-shake--default
+div 202 299 572 122 s0
+  div 218 315 540 90 s1
+    section 218 315 540 90 s2
+      div 218 315 540 46 s3
+        div 218 315 42 46 s4
+        div 264 315 42 46 s4
+        div 310 315 42 46 s4
+        div 356 315 42 46 s4
+        div 402 315 42 46 s4
+        div 448 315 42 46 s4
+      div 218 373 540 32 s3
+        button 218 373 109 32 s5
+          span 228 379.2 89 19.6 s6
+        button 331 373 114 32 s5
+          span 341 379.2 94 19.6 s6
+div 976 360 0 0 s7

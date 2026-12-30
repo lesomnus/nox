@@ -2,7 +2,12 @@ import { useId, useState } from "react";
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import {
   Button,
+  Avatar,
   Card,
+  Checkbox,
+  Dialog,
+  Section,
+  Stack,
   CardActions,
   Form,
   FormField,
@@ -26,7 +31,7 @@ const meta = {
     docs: {
       description: {
         component:
-          "Always-editable fields sharing DescriptionList's typography and column layout. Controls use the cxz creation forms' 12px padding, 10px radius, shade-17 background and borderless resting surface. Labels remain inset by the corner radius, independently of input text padding. ValueMenu keeps the same height and text inset as native inputs. Native validation, submission, refs and as=fieldset grouping stay intact. FormField htmlFor associates native labels, and fullWidth spans the grid. Form owns no data schema or request lifecycle.",
+          "Always-editable fields sharing DescriptionList's typography and column layout. Controls use the cxz creation forms' 12px padding, 10px radius, shade-17 background and borderless resting surface. Labels remain inset by the corner radius, independently of input text padding. ValueMenu keeps the same height and text inset as native inputs. Native validation, submission, refs and as=fieldset grouping stay intact. FormField labels a native control that is its only child by itself, htmlFor associates any other, fullWidth spans the grid and width=fill shares a row. Form owns no data schema or request lifecycle.",
       },
     },
   },
@@ -218,4 +223,119 @@ export const InCard: Story = {
       </>
     );
   },
+};
+
+const roles = ["Admin", "Member"].map((name) => ({ value: name, label: name }));
+/** Every kind of control, with the texts below it. */
+export const Messages: Story = {
+  render: function Messages() {
+    const [role, setRole] = useState("Admin");
+    const [sent, setSent] = useState("");
+    return (
+      <form
+        onSubmit={(event) => {
+          event.preventDefault();
+          setSent(
+            new URLSearchParams(
+              [...new FormData(event.currentTarget)].map(([key, value]) => [
+                key,
+                String(value),
+              ]),
+            ).toString(),
+          );
+        }}
+      >
+        <Stack gap="sm">
+          <FormField label="Name" hint="Shown to the team.">
+            <input name="name" defaultValue="Lin" />
+          </FormField>
+          <FormField label="Email" hint="Hidden" error="Enter a full address.">
+            <input name="email" defaultValue="lin" />
+          </FormField>
+          <FormField label="Role" hint="Decides what Lin can do.">
+            <ValueMenu
+              label="Role"
+              name="role"
+              value={role}
+              options={roles}
+              choose={setRole}
+            />
+          </FormField>
+          <FormField label="Team" error="Choose a team.">
+            <ValueMenu
+              label="Team"
+              name="team"
+              disabled
+              value="Member"
+              options={roles}
+              choose={() => {}}
+            />
+          </FormField>
+          <FormField label="Terms" error="Accept the terms.">
+            <Checkbox name="terms" />
+          </FormField>
+          <Button type="submit">Send</Button>
+          <output>{sent}</output>
+        </Stack>
+      </form>
+    );
+  },
+};
+export const Sizes: Story = {
+  render: () => (
+    <Stack gap="lg">
+      <Stack direction="row" wrap gap="sm" width={300} data-case="wrap">
+        <FormField label="Search" width="fill" minWidth={220}>
+          <input />
+        </FormField>
+        <FormField label="Role" width="fill" minWidth={220}>
+          <input />
+        </FormField>
+      </Stack>
+      <Stack width={300} data-case="column">
+        <FormField label="Fixed" width={200}>
+          <input />
+        </FormField>
+        <FormField label="Fill" width="fill">
+          <input />
+        </FormField>
+      </Stack>
+    </Stack>
+  ),
+};
+const field = (
+  <Stack gap="sm">
+    <FormField label="Name">
+      <input defaultValue="Lin" />
+    </FormField>
+    <FormField label="Role">
+      <ValueMenu label="Role" value="Admin" options={roles} choose={() => {}} />
+    </FormField>
+    <Avatar name="Lin" />
+  </Stack>
+);
+/** Controls have an outline on the page and none on a surface. */
+export const OnSurfaces: Story = {
+  render: () => (
+    <Stack gap="lg">
+      <div data-case="page">{field}</div>
+      <Section data-case="section">{field}</Section>
+      <Card title="Card" data-case="card">
+        {field}
+      </Card>
+      <Stack background="surface" padding="md" data-case="surface">
+        {field}
+        <Stack background="canvas" padding="md" data-case="canvas">
+          {field}
+        </Stack>
+      </Stack>
+    </Stack>
+  ),
+};
+export const OnDialog: Story = {
+  render: () => (
+    <Dialog open onClose={() => {}} aria-label="Dialog">
+      <Card title="Dialog">{field}</Card>
+    </Dialog>
+  ),
 };

@@ -11,5 +11,13 @@ export default defineConfig(({ mode }) => ({
     dedupe: ["react", "react-dom", "monaco-editor"],
   },
   optimizeDeps: { exclude: ["@lesomnus/nox"] },
-  build: { outDir: `../../dist/example-${mode}`, emptyOutDir: true },
+  build: {
+    outDir: `../../dist/example-${mode}`,
+    emptyOutDir: true,
+    rollupOptions: {
+      input: ["index.html", "screens.html"].map((page) =>
+        fileURLToPath(new URL(page, import.meta.url)),
+      ),
+    },
+  },
 }));

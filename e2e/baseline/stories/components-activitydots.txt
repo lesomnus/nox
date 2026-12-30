@@ -1,0 +1,31 @@
+s0 box-sizing: border-box; margin-top: 333.2px; margin-right: 202px; margin-bottom: 333.2px; margin-left: 202px; padding-top: 16px; padding-right: 16px; padding-bottom: 16px; padding-left: 16px; font-family: "Geist Variable", system-ui, sans-serif
+s1 color: rgb(237, 237, 237); font-family: "Geist Variable", system-ui, sans-serif; font-size: 14px; line-height: 19.6px
+s2 color: rgb(237, 237, 237); font-family: "Geist Variable", system-ui, sans-serif; font-size: 14px; line-height: 19.6px; flex-shrink: 0
+s3 font-family: "Geist Variable", system-ui, sans-serif
+s4 box-sizing: border-box; margin-top: 336px; margin-right: 202px; margin-bottom: 336px; margin-left: 202px; padding-top: 16px; padding-right: 16px; padding-bottom: 16px; padding-left: 16px; font-family: "Geist Variable", system-ui, sans-serif
+s5 display: flex; color: rgb(237, 237, 237); font-family: "Geist Variable", system-ui, sans-serif; font-size: 14px; line-height: 19.6px; row-gap: 24px; column-gap: 24px
+s6 display: block; color: rgb(237, 237, 237); font-family: "Geist Variable", system-ui, sans-serif; font-size: 14px; line-height: 19.6px; flex-shrink: 0
+
+# components-activitydots--default
+div 202 333.2 572 53.6 s0
+  div 218 349.2 540 21.6 s1
+    svg 218 349.2 12 16 s2
+div 976 360 0 0 s3
+
+# components-activitydots--independent-phases
+div 202 336 572 48 s4
+  div 218 352 540 16 s1
+    div 218 352 540 16 s5
+      svg 218 352 12 16 s6
+      svg 254 352 12 16 s6
+      svg 290 352 12 16 s6
+      svg 326 352 12 16 s6
+      svg 362 352 12 16 s6
+      svg 398 352 12 16 s6
+div 976 360 0 0 s3
+
+# components-activitydots--custom-palette
+div 202 333.2 572 53.6 s0
+  div 218 349.2 540 21.6 s1
+    svg 218 349.2 12 16 s2
+div 976 360 0 0 s3

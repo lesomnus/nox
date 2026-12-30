@@ -263,3 +263,23 @@ test("new surfaces adapt to the shared light palette", async ({ page }) => {
     "rgb(244, 244, 244)",
   );
 });
+
+test("DescriptionList has one column at or below collapseAt", async ({
+  page,
+}) => {
+  await page.goto(
+    "/iframe.html?id=components-descriptionlist--collapsed&viewMode=story",
+  );
+  const lefts = () =>
+    page
+      .locator("dt")
+      .evaluateAll(
+        (nodes) =>
+          new Set(nodes.map((node) => node.getBoundingClientRect().left)).size,
+      );
+  await expect.poll(lefts).toBe(1);
+  await page.locator("[data-frame]").evaluate((node) => {
+    (node as HTMLElement).style.width = "321px";
+  });
+  await expect.poll(lefts).toBe(2);
+});

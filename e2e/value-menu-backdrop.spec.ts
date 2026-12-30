@@ -14,6 +14,8 @@ test.use({
 test("ValueMenu visibly blurs the StippleBackground behind its portaled surface", async ({
   page,
 }) => {
+  // The pictures wait for a blur over WebGL, both drawn without a GPU.
+  test.slow();
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
   await page.emulateMedia({ reducedMotion: "reduce" });

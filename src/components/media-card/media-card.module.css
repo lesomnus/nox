@@ -1,0 +1,135 @@
+.card {
+  /* Fields and avatars have an outline on the page only. See theme/tokens.css. */
+  --nox-field-line: ;
+  --nox-avatar-line: none;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  min-inline-size: 0;
+  border-radius: var(--ui-section-radius);
+  background: var(--ui-section-background);
+  --ui-focus-ring-radius: var(--ui-section-radius);
+  --nox-focus-background-duration: var(--ui-button-background-duration);
+  transition: background-color var(--nox-focus-background-duration) ease-out;
+}
+.card[data-press]:not([data-disabled]):hover {
+  background: var(--ui-hover);
+}
+.card[data-disabled] {
+  opacity: 0.4;
+}
+.media {
+  flex: none;
+  overflow: hidden;
+  border-start-start-radius: inherit;
+  border-start-end-radius: inherit;
+}
+.frame {
+  overflow: hidden;
+}
+.frame > :is(img, video, iframe, svg, canvas) {
+  display: block;
+  inline-size: 100%;
+  block-size: 100%;
+  border: 0;
+  object-fit: cover;
+}
+.missing {
+  display: grid;
+  place-items: center;
+  background: var(--ui-shade-40);
+  color: var(--ui-shade-136);
+}
+.missing > svg {
+  inline-size: 32px;
+  block-size: 32px;
+}
+/* The link of the card is over the media. What is on the media is over the link, but only its
+   controls take a press. */
+.card[data-press] > .media {
+  z-index: 1;
+  pointer-events: none;
+}
+.card[data-press]
+  > .media
+  :is(a[href], button, input, select, summary, [tabindex], video[controls]) {
+  pointer-events: auto;
+}
+.over {
+  position: absolute;
+  z-index: 1;
+  display: flex;
+  max-inline-size: calc(100% - 4 * var(--ui-space));
+}
+.topStart {
+  inset-block-start: calc(2 * var(--ui-space));
+  inset-inline-start: calc(2 * var(--ui-space));
+}
+.topEnd {
+  inset-block-start: calc(2 * var(--ui-space));
+  inset-inline-end: calc(2 * var(--ui-space));
+}
+/* Both corners share the width. */
+.topStart:has(+ .topEnd),
+.topStart + .topEnd {
+  max-inline-size: calc(50% - 3 * var(--ui-space));
+}
+.center {
+  inset: 50% auto auto 50%;
+  translate: -50% -50%;
+}
+.body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--ui-space);
+  min-inline-size: 0;
+  padding: var(--ui-section-padding);
+}
+.title {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  margin: 0;
+  font-size: 1em;
+  font-weight: 600;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+.description {
+  color: var(--ui-muted);
+  overflow-wrap: anywhere;
+}
+.metadata {
+  /* A date in it is as quiet as the text around it. */
+  --ui-text-value: currentColor;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 calc(2 * var(--ui-space));
+  color: var(--ui-muted);
+  font-size: 0.85em;
+  overflow-wrap: anywhere;
+}
+/* At the bottom, so that the buttons of cards in a row are in one line. */
+.actions {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-wrap: wrap;
+  gap: calc(2 * var(--ui-space));
+  margin-block-start: auto;
+  padding-block-start: var(--ui-space);
+}
+.card[data-press] .actions {
+  pointer-events: none;
+}
+.card[data-press] .actions > * {
+  pointer-events: auto;
+}
+@media (prefers-reduced-motion: reduce) {
+  .card {
+    --nox-focus-background-duration: 0ms;
+  }
+}

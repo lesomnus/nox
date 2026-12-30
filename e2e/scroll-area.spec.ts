@@ -896,3 +896,11 @@ test("reduced motion disables instant-wheel easing", async ({ page }) => {
   });
   expect(immediate).toEqual({ top: 80, consumed: true });
 });
+
+test("a fixed height wins in a column", async ({ page }) => {
+  await page.goto(
+    "/iframe.html?id=layout-scrollarea--height-in-column&viewMode=story",
+  );
+  const area = page.locator('[data-scroll-area="root"]');
+  expect((await area.boundingBox())!.height).toBe(120);
+});

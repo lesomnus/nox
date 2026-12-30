@@ -29,6 +29,9 @@
   visibility: visible;
 }
 .surface {
+  /* Fields and avatars have an outline on the page only. See theme/tokens.css. */
+  --nox-field-line: ;
+  --nox-avatar-line: none;
   border: var(--ui-card-stack-border-width) solid
     var(--ui-card-stack-border-color);
   border-radius: var(--ui-card-stack-radius);

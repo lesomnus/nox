@@ -11,10 +11,10 @@ Header, body and footer are independent parts; no footer or action is required.
   </DialogHeader>
   <DialogBody>{/* Information, inputs, lists, or any content */}</DialogBody>
   <DialogFooter>
+    <Button onClick={() => setOpen(false)}>Cancel</Button>
     <Button onClick={save} loading={saving}>
       Save
     </Button>
-    <Button onClick={() => setOpen(false)}>Cancel</Button>
   </DialogFooter>
 </Dialog>
 ```
@@ -30,6 +30,48 @@ returns focus to the opener when it still exists. Set `initialFocus` to a ref to
 choose the initial element. Without it, the browser selects the initial focus.
 Use `dismissible={false}` when the caller wants to block Escape/backdrop dismissal.
 An empty dialog or one with no controls can retain focus on its own boundary.
+
+## Confirm a deletion
+
+Close first and delete in `onClosed`, if the deletion removes the page that holds
+the dialog. Otherwise the dialog disappears without its exit.
+
+```tsx
+const [asking, setAsking] = useState(false);
+const confirmed = useRef(false);
+const cancel = useRef<HTMLButtonElement>(null);
+
+<Dialog
+  open={asking}
+  onClose={() => setAsking(false)}
+  onClosed={() => {
+    if (confirmed.current) remove();
+  }}
+  initialFocus={cancel}
+>
+  <DialogHeader>
+    <DialogTitle>Delete this customer?</DialogTitle>
+  </DialogHeader>
+  <DialogBody>
+    <DialogDescription>This cannot be undone.</DialogDescription>
+  </DialogBody>
+  <DialogFooter>
+    <Button ref={cancel} onClick={() => setAsking(false)}>
+      Cancel
+    </Button>
+    <Button
+      variant="solid"
+      danger
+      onClick={() => {
+        confirmed.current = true;
+        setAsking(false);
+      }}
+    >
+      Delete
+    </Button>
+  </DialogFooter>
+</Dialog>;
+```
 
 ## Opening and closing motion
 

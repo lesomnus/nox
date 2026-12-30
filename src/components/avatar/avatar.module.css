@@ -9,6 +9,7 @@
   border-radius: 50%;
   overflow: hidden;
   background: var(--ui-form-control-background);
+  box-shadow: var(--nox-avatar-line, inset 0 0 0 1px var(--ui-avatar-outline));
   font: 600 calc(var(--avatar-size) / 2) / 1 var(--ui-font-sans);
   letter-spacing: normal;
   text-align: center;

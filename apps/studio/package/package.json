@@ -1,0 +1,33 @@
+{
+  "name": "@lesomnus/nox-studio",
+  "description": "Edits the TSX screens of an app that uses @lesomnus/nox, on a canvas that runs them.",
+  "type": "module",
+  "bin": {
+    "nox-studio": "apps/studio/package/cli.mjs"
+  },
+  "exports": {
+    ".": {
+      "types": "./apps/studio/package/index.d.mts",
+      "default": "./apps/studio/package/index.mjs"
+    }
+  },
+  "peerDependencies": {
+    "@vitejs/plugin-react": ">=5",
+    "vite": ">=7"
+  },
+  "peerDependenciesMeta": {
+    "@vitejs/plugin-react": {
+      "optional": true
+    },
+    "@anthropic-ai/claude-agent-sdk": {
+      "optional": true
+    },
+    "@modelcontextprotocol/client": {
+      "optional": true
+    }
+  },
+  "license": "UNLICENSED",
+  "engines": {
+    "node": ">=22.12.0"
+  }
+}
