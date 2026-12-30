@@ -92,18 +92,8 @@ test("a name field looks the same in every dialog, and Enter confirms it", async
   expect(await ringOf(folder)).toEqual(ring);
   await page.keyboard.press("Escape");
 
-  await studio.selectLayer(2);
-  await studio.button("Layer actions").click();
-  await page.getByRole("menuitem", { name: "Create component…" }).click();
-  await expect(dialog).toHaveAccessibleName("Create component");
-  await expect(name).toBeFocused();
-  expect(await ringOf(name)).toEqual(ring);
-  await page.keyboard.press("Escape");
   await expect(dialog).toHaveCount(0);
 
-  await page.locator(".viewport").focus();
-  await page.keyboard.press("Escape");
-  await page.keyboard.press("Escape");
   await studio.button("Add a preview state…").click();
   const state = dialog.getByRole("textbox", { name: "Name of the state" });
   await state.fill("Busy");
@@ -112,4 +102,11 @@ test("a name field looks the same in every dialog, and Enter confirms it", async
   await expect(dialog).toHaveCount(0);
   await expect(studio.button("Edit preview states…")).toBeVisible();
   await expect(page.getByText("The canvas shows “Busy”")).toBeVisible();
+
+  await studio.selectLayer(2);
+  await studio.button("Layer actions").click();
+  await page.getByRole("menuitem", { name: "Create component…" }).click();
+  await expect(dialog).toHaveAccessibleName("Create component");
+  await expect(name).toBeFocused();
+  expect(await ringOf(name)).toEqual(ring);
 });

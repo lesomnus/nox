@@ -173,13 +173,13 @@ export default function Tones() {
   test("is a look, in sight and to copy", async ({ studio, page }) => {
     await studio.selectLayer(1);
     const looks = page.getByRole("region", { name: "Appearance" });
-    await expect(looks.getByLabel("Tone")).toBeVisible();
+    await expect(looks.getByLabel("Tone", { exact: true })).toBeVisible();
     await page.locator(".viewport").focus();
     await page.keyboard.press("Control+Alt+c");
     await expect(status(page)).toHaveText("Copied 1 property of Alert.");
     await studio.selectLayer(2);
-    await expect(looks.getByLabel("Tone")).toBeVisible();
-    await expect(looks.getByLabel("Dot")).toBeVisible();
+    await expect(looks.getByLabel("Tone", { exact: true })).toBeVisible();
+    await expect(looks.getByLabel("Dot", { exact: true })).toBeVisible();
     await page.locator(".viewport").focus();
     await page.keyboard.press("Control+Alt+v");
     await studio.saved(toned(' tone="danger"'));

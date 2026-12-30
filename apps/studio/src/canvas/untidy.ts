@@ -56,17 +56,41 @@ function contextFor(
     around: (layer) => aroundOf(layer, revision),
     declared: (layer) =>
       hasStyle(layer) ? declaredBy(layer, source, file) : [],
-    beaten: (layer, name) =>
-      conditionalNotes(layer, name, revision, source, file).filter(
-        (note) => note.beaten,
-      ),
+    beaten(layer, name) {
+      const at = inFrame(layer.id, revision);
+      return at
+        ? conditionalNotes(
+            { ...layer, id: at.id },
+            ...([name, at.revision, source, file] as const),
+          ).filter((note) => note.beaten)
+        : [];
+    },
   };
 }
-/** The look of the layer that an element is directly in, if the frame shows this version. */
+let way: { from: string; to: string; follow?(id: string): string | null } = {
+  from: "",
+  to: "",
+};
+/** Finds the way between two versions once for all layers. */
+function follow(id: string, from: string, to: string) {
+  if (way.from !== from || way.to !== to || !way.follow)
+    way = { from, to, follow: getSession().resolver(from, to) };
+  return way.follow?.(id);
+}
+/**
+ * What a layer is called in the version that the frame has. A slow one is behind for a while, and
+ * what is around a layer hardly ever changes with an edit.
+ */
+function inFrame(id: string, revision: string) {
+  const shown = dom.link?.mirror?.revision;
+  if (!shown) return;
+  const there = shown === revision ? id : follow(id, revision, shown);
+  return there ? { id: there, revision: shown } : undefined;
+}
+/** The look of the layer that an element is directly in. */
 function aroundOf({ id }: Layer, revision: string): Around | undefined {
-  const mirror = dom.link?.mirror;
-  if (!mirror || mirror.revision !== revision) return;
-  const parent = mirror.copies(id)[0]?.parent;
+  const at = inFrame(id, revision);
+  const parent = at && dom.link?.mirror?.copies(at.id)[0]?.parent;
   const paint = parent?.id && !parent.instance ? parent.look.paint : undefined;
   if (!paint) return;
   const fontSize = parseFloat(paint.fontSize) || undefined;
@@ -85,7 +109,10 @@ function surroundings({ layers, revision }: Model) {
 const overridden = ({ layers, revision }: Model) =>
   layers
     .flatMap((l) => {
-      const rules = conditionalOf(l.id, revision).filter((r) => r.beaten);
+      const at = inFrame(l.id, revision);
+      const rules = at
+        ? conditionalOf(at.id, at.revision).filter((r) => r.beaten)
+        : [];
       return rules.length ? [l.id, JSON.stringify(rules)] : [];
     })
     .join();
@@ -197,14 +224,11 @@ export async function whileApplied(
 }
 /** Which of them a version still has although they are applied. */
 function stillIn({ model, found }: Known, { at, keys }: Applied) {
-  const session = getSession();
   const all = new Set(keys);
   return found.filter((f) => {
     if (at === model.revision) return all.has(keyOf(f));
     // An edit can give the layers other names.
-    const ids = f.layers.map(
-      (id) => session.resolve(id, model.revision, at) ?? id,
-    );
+    const ids = f.layers.map((id) => follow(id, model.revision, at) ?? id);
     return all.has(keyOf(f, ids));
   });
 }
