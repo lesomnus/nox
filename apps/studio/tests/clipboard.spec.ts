@@ -103,7 +103,8 @@ test("a snippet from another screen brings its imports", async ({
     ],
     ['<img src="https://x.example/a.png">', "img src points to another site"],
     ['<p><b onclick="x()">A</b></p>', "b onclick is not a property"],
-    ["<Text>{name}</Text>", "uses its code"],
+    ["<Text>{name}</Text>", "This is from outside Studio and uses its code"],
+    ['<input id="q">', "input has no label around it"],
     ["<GridItem />", "GridItem"],
   ]) {
     await paste(text);

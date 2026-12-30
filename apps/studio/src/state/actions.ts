@@ -18,7 +18,13 @@ import {
 import { align } from "../canvas/align";
 import { alignments, nameOfAlign } from "./align";
 import { makeLink, whyNoLink } from "./link";
-import { canBecome, componentOf, kindsFor, refusal } from "./nesting";
+import {
+  canBecome,
+  componentOf,
+  kindsFor,
+  refusal,
+  refusalOfComponent,
+} from "./nesting";
 import { usesNox } from "./app";
 import {
   isAllHidden,
@@ -222,6 +228,10 @@ export function selectionActions(): { label: string; items: Action[] }[] {
   const removable = !locked && targets.length > 0 && targets.every(isRemovable);
   const [layer] = targets;
   const single = targets.length === 1;
+  /** Why they cannot become a component. */
+  const noComponent = runOf(layers, ids)
+    ? layer && refusalOfComponent(layers, layer)
+    : apart;
   const holds = targets.some((l) => childrenOf(layers, l.id).length > 0);
   const table = single ? tableActions(layers, layer.id) : [];
   const movable = (by: 1 | -1) =>
@@ -343,7 +353,7 @@ export function selectionActions(): { label: string; items: Action[] }[] {
           {
             label: "",
             items: [
-              runOf(layers, ids)
+              noComponent === undefined
                 ? {
                     label: "Create component…",
                     // After the menu gave the focus back.
@@ -351,8 +361,8 @@ export function selectionActions(): { label: string; items: Action[] }[] {
                   }
                 : {
                     label: "Create component…",
-                    problem: apart,
-                    run: () => notify(apart),
+                    problem: noComponent,
+                    run: () => notify(noComponent),
                   },
               ...(single && !whyNoLink(layer)
                 ? [{ label: "Make it a link", run: () => makeLink(layer.id) }]

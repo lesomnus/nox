@@ -217,10 +217,7 @@ function pasteNow(text: string) {
   // So does an address of another site.
   if (same && !hasCode(source) && (!isPlain(source) || hasAddress(source)))
     return pasteForeign();
-  if (hasCode(source))
-    return notify(
-      "This was copied from another screen and uses its code. Only fixed properties can be pasted.",
-    );
+  if (hasCode(source)) return notify(usesCode(!!same));
   const added = run(
     { type: "paste", id: place.parent, index: place.index, source },
     { follow: "new", summary: `Paste ${counted(names.length)}` },
@@ -233,6 +230,9 @@ function pasteNow(text: string) {
   return added;
 }
 
+/** Why code does not come along. Only what Studio copied itself is known to be from a screen. */
+const usesCode = (own: boolean) =>
+  `This ${own ? "was copied from another screen" : "is from outside Studio"} and uses its code. Only fixed properties can be pasted.`;
 /** Whether a copy can have what `paste` refuses, as it can load something from elsewhere. */
 const hasAddress = (tsx: string) =>
   /\b(?:src|srcSet|poster|action|formAction)=|\b(?:url|image|image-set|src|expression)\(|@import|-moz-binding/i.test(
@@ -271,10 +271,7 @@ function pasteForeign() {
   if (needs.problem !== undefined && clip!.file !== file)
     return notify(needs.problem);
   const texts = clip!.texts;
-  if (texts.some((text) => hasCode(text)))
-    return notify(
-      "This was copied from another screen and uses its code. Only fixed properties can be pasted.",
-    );
+  if (texts.some((text) => hasCode(text))) return notify(usesCode(true));
   const roots = ids.map((id) => from[indexOf(from, id)]);
   const place = placeFor(roots, []);
   if (!place) {

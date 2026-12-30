@@ -969,5 +969,13 @@ fn a_text_gets_an_element_around_it() {
     for (start, end) in [(3, 4), (4, 4), (0, 99)] {
         assert_eq!(part("See docs", start, end), "invalid_value");
     }
-    assert_eq!(all("{name}"), "locked_property");
+    // Code goes in as a whole, with the words around it.
+    assert_eq!(all("{name}"), r##"<a href="#">{name}</a>"##);
+    assert_eq!(
+        all("\n      Hi {name}!\n    "),
+        "\n      <a href=\"#\">Hi {name}!</a>\n    "
+    );
+    assert_eq!(part("{name}", 0, 2), "locked_property");
+    assert_eq!(all("Hi <b>{name}</b>"), "locked_property");
+    assert_eq!(all("{is && <b>A</b>}"), "locked_property");
 }

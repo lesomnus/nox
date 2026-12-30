@@ -105,6 +105,8 @@ export function hasCode(tsx: string, strict = false): boolean {
 export function rootsOf(tsx: string, html = false): string[] | undefined {
   const roots: string[] = [];
   const controls = ["input", "textarea"];
+  // One with a label beside it is worth something by itself.
+  const labelled = html && /<label\b[^>]*\shtmlFor=/.test(tsx);
   let depth = 0;
   for (let i = 0; i < tsx.length; ) {
     if (tsx[i] === "{") {
@@ -122,7 +124,7 @@ export function rootsOf(tsx: string, html = false): string[] | undefined {
     if (
       !Object.hasOwn(components, tag[2]) &&
       !(html && htmlInfo(tag[2])) &&
-      !(depth && controls.includes(tag[2]))
+      !((depth || labelled) && controls.includes(tag[2]))
     )
       return;
     if (!tag[1] && !depth) roots.push(tag[2]);

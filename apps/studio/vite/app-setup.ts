@@ -71,6 +71,11 @@ export class AppSetup {
         if (this.watched === file && existsSync(file)) again();
       }, 2 * LOOK_MS).unref();
   }
+  /** Whether a file is around the screens instead of being one. The path is relative to the root. */
+  is(path: string) {
+    const { root, directory } = this.places;
+    return [this.now, resolve(directory, PLACE)].includes(resolve(root, path));
+  }
   close() {
     this.watch(undefined);
   }

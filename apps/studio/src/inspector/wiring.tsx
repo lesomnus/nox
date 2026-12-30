@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Button, ValueMenu } from "@lesomnus/nox";
-import type { Layer } from "../../../../tooling/catalog";
+import type { Layer, Property } from "../../../../tooling/catalog";
 import type { OutlineSymbol } from "../client";
 import { CodeReview } from "../code/code-review";
 import { showCode } from "../code/reveal";
@@ -25,6 +25,7 @@ import {
   flagsAround,
   hrefProblem,
   interactionOf,
+  isAddress,
   isLink,
   navigate,
   needsState,
@@ -48,8 +49,38 @@ export function Wiring({ layer }: { layer: Layer }) {
   if (needsState(layer)) return <State layer={layer} />;
   if (wiredTo(layer, source)) return <SharedState layer={layer} />;
   const events = handledHere(layer, source);
-  if (events.length) return <Interactions layer={layer} events={events} />;
-  return null;
+  const addresses = layer.fields.filter((f) => isAddress(layer, f));
+  if (!events.length && !addresses.length) return null;
+  return (
+    <section className="inspector-section" aria-label="Interaction">
+      <h3>Interaction</h3>
+      {events.length > 0 && <Interactions layer={layer} events={events} />}
+      {addresses.map((field) => (
+        <Goes key={field.name} layer={layer} field={field} />
+      ))}
+    </section>
+  );
+}
+
+/** Where a click goes by a property of the element, with the screens to choose from. */
+function Goes({ layer, field }: { layer: Layer; field: Property }) {
+  const { name, value, locked } = field;
+  return (
+    <>
+      {(value !== undefined || locked) && (
+        <p className="inspector-hint">
+          A click {clicksOf(layer).length > 0 && "also "}goes to the address in{" "}
+          <code>{name}</code>.
+        </p>
+      )}
+      {!locked && (
+        <ScreenMenu
+          path={String(value ?? "")}
+          choose={(path) => void setProps(layer.id, { [name]: path })}
+        />
+      )}
+    </>
+  );
 }
 
 /** An edit for the version whose layers it names. */
@@ -186,28 +217,9 @@ function useOutline() {
 
 function Interactions({ layer, events }: { layer: Layer; events: string[] }) {
   const symbols = useOutline();
-  const href = layer.fields.find((f) => f.name === "href");
-  return (
-    <section className="inspector-section" aria-label="Interaction">
-      <h3>Interaction</h3>
-      {events.map((event) => (
-        <Interaction key={event} {...{ layer, event, symbols }} />
-      ))}
-      {isLink(layer) && (
-        <>
-          <p className="inspector-hint">
-            A click also goes to the address in <code>href</code>.
-          </p>
-          {typeof href?.value === "string" && !href.locked && (
-            <ScreenMenu
-              path={href.value}
-              choose={(path) => void setProps(layer.id, { href: path })}
-            />
-          )}
-        </>
-      )}
-    </section>
-  );
+  return events.map((event) => (
+    <Interaction key={event} {...{ layer, event, symbols }} />
+  ));
 }
 
 function Interaction({

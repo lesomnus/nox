@@ -364,3 +364,25 @@ test("HTML as a page has it can be pasted", async ({ studio, page }) => {
     '<p>One <b>two</b><br />{"{"}three{"}"} <a href="/x">four</a></p>',
   );
 });
+
+test.describe("a label beside its field", () => {
+  test.use({
+    source:
+      "export default function Page() {\n  return (\n    <main>\n      <p>One</p>\n    </main>\n  );\n}\n",
+  });
+  test("is pasted with it", async ({ studio, page }) => {
+    await page
+      .context()
+      .grantPermissions(["clipboard-read", "clipboard-write"]);
+    await studio.selectLayer(0);
+    await page.evaluate(() =>
+      navigator.clipboard.writeText('<label for="q">Q</label><input id="q">'),
+    );
+    await page.locator(".viewport").focus();
+    await page.keyboard.press("Control+v");
+    await expect
+      .poll(() => studio.read().replace(/\s+/g, " "))
+      .toContain('<label htmlFor="q">Q</label> <input id="q" />');
+    await expect(studio.screen().getByLabel("Q")).toBeVisible();
+  });
+});

@@ -6,6 +6,7 @@ import { templatesFor, type Template } from "../palette/templates";
 import { useApp } from "../state/app";
 import { useProblems } from "../state/issues";
 import { isEmpty, ROOT } from "../state/nesting";
+import { isContent } from "../state/runs";
 import { openInsert, run, useStudio } from "../state/store";
 
 const start = ({ jsx, label }: Template) =>
@@ -81,7 +82,12 @@ export function EmptyScreen() {
       !others.length &&
       (!root.html || withoutNox) &&
       !root.fragment;
-    const text = root?.fields.some((f) => f.name === "content" && f.value);
+    // Code can say it as well, and so can a property such as a title.
+    const text = root?.fields.some(
+      (f) =>
+        (isContent(f.name) || (!root.html && f.kind === "text" && f.slot)) &&
+        (f.value || f.locked),
+    );
     return holds && !text && s.mode === "design" && !s.tool && !s.drag
       ? root.name
       : undefined;

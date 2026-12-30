@@ -1,4 +1,4 @@
-import type { Layer } from "../../../../tooling/catalog";
+import type { Layer, Property } from "../../../../tooling/catalog";
 import { importsOf } from "./foreign";
 import { refusalOfNew } from "./nesting";
 import { isContent, isRun, keepEdges } from "./runs";
@@ -11,16 +11,8 @@ import {
   runCode,
 } from "./store";
 import { withScope } from "./shared";
+import { routers } from "./wiring";
 
-/** What routers call the address of their `Link`. */
-const routers: Readonly<Record<string, string>> = {
-  "react-router": "to",
-  "react-router-dom": "to",
-  "@remix-run/react": "to",
-  "@tanstack/react-router": "to",
-  "next/link": "href",
-  wouter: "href",
-};
 /**
  * The tags of a new link. Only a file that has the `Link` of its router gets another one, because
  * that fails outside of the router.
@@ -35,9 +27,18 @@ export function linkFor(source: string) {
   return `<a href="#"></a>`;
 }
 
+/** Whether a text comes from code that has no elements, such as `{person.name}`. */
+const isCode = (layer: Layer, { locked, unlock }: Property) =>
+  !layer.locked &&
+  !unlock &&
+  !!locked?.includes("{") &&
+  // What `children` is depends on every use.
+  !/<[A-Za-z>/]|\bchildren\b/.test(locked);
 /** Why a text of a layer cannot be in a link, or undefined if it can. */
 export function whyNoLink(layer: Layer, name = "content") {
   const field = layer.fields.find((f) => f.name === name);
+  if (field && isContent(name) && isCode(layer, field))
+    return refusalOfNew(potentialLayers(), layer, "a");
   if (!isContent(name) || typeof field?.value !== "string" || field.locked)
     return "This text comes from code or is a property. Only text in an element can be a link.";
   if (!field.value.trim()) return "There is no text to make a link of.";
@@ -58,7 +59,8 @@ export function makeLink(id: string, name = "content", part?: Part) {
   const problem = whyNoLink(layer, name);
   if (problem) return void notify(problem);
   const { revision } = getState().model;
-  const old = String(layer.fields.find((f) => f.name === name)!.value);
+  const field = layer.fields.find((f) => f.name === name)!;
+  const old = String(field.value);
   const text = !part
     ? old
     : isRun(name)

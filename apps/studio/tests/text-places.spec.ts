@@ -321,6 +321,26 @@ test.describe("a text becomes a link", () => {
     await studio.saved(source);
   });
 
+  test.describe("that code gives", () => {
+    const source = said(
+      "<p>{who.name}</p>\n      <p>Hi {who.name}!</p>",
+    ).replace("  return", '  const who = { name: "Lin" };\n  return');
+    test.use({ source });
+    test("with the code in it", async ({ studio, page }) => {
+      for (const [index, words] of ["{who.name}", "Hi {who.name}!"].entries()) {
+        await studio.layers().filter({ hasText: /^p/ }).nth(index).click({
+          button: "right",
+        });
+        await page.getByRole("menuitem", { name: "Make it a link" }).click();
+        await expect
+          .poll(() => flat(studio.read()))
+          .toContain(`<p><a href="#">${words}</a></p>`);
+        await studio.button("Undo").click();
+        await studio.saved(source);
+      }
+    });
+  });
+
   test("in the part that is selected, with what was typed before", async ({
     studio,
     page,

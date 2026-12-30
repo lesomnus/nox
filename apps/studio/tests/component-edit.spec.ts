@@ -59,13 +59,10 @@ test("an instance is one unit on a screen", async ({ studio, page }) => {
     await expect(chosen).toContainText(name);
     await studio.click(inside, { clickCount: 2 });
     await expect(chosen).toContainText(name);
-    // The text of a property can be typed right there, and no other one.
-    const editor = page.locator(".text-editor");
-    if (name === "Card") {
-      await expect(editor).toHaveValue("First");
-      await editor.press("Escape");
-    }
-    await expect(editor).toHaveCount(0);
+    // Only the text of a property can be typed there. For another one, Studio leads to its field.
+    const title = page.getByRole("textbox", { name: "Title", exact: true });
+    if (name === "Card") await expect(title).toBeFocused();
+    await expect(page.locator(".text-editor")).toHaveCount(0);
     await studio.click(inside, { modifiers: ["ControlOrMeta"] });
     await expect(chosen).toContainText(name);
     await expect(chosen).toHaveCount(1);
