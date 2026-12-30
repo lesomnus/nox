@@ -140,8 +140,13 @@ test("HTML and text from the clipboard become plain HTML", async ({
     .toMatch(/<section className="card">\s*<h2>Orders<\/h2>\s*<\/section>/);
   await paste("See you");
   await expect.poll(read).toContain("<p>See you</p>");
+  // A picture of the app is ordinary HTML. One of another site would load something.
+  await paste('<img src="/logo.png" alt="Logo">');
+  await expect.poll(read).toContain('<img src="/logo.png" alt="Logo" />');
   await paste('<img src="https://example.com/a.png" />');
-  await expect(page.getByRole("alert")).toContainText("fixed properties");
+  await expect(page.getByRole("alert")).toContainText(
+    "img src points to another site",
+  );
   expect(read()).not.toContain("example.com");
   expect(read()).not.toContain("@lesomnus");
 });
