@@ -38,6 +38,7 @@ import {
   getSession,
   nameOfLayer,
   notify,
+  onSelection,
   pendingValues,
   withPending,
   run,
@@ -1264,6 +1265,8 @@ function insertAt(name: string, selected: string) {
 /** Add a Text next to the selection and type into it. Keys pressed meanwhile are not lost. */
 export async function insertText() {
   textExpected();
+  // The last edit may select something else in a moment.
+  await new Promise<void>((resolve) => onSelection(resolve));
   const before = getState().pick;
   const added = await insertAtSelection(usesNox() ? "Text" : "p");
   // What is typed now and the layer are one step.

@@ -1337,7 +1337,15 @@ function follow(before: readonly Layer[], after: readonly Layer[], id: string) {
 /** Correct a selection that was guessed because the canvas was faster than the edit server. */
 function settled({ busy }: EditState) {
   const { revision } = state.model;
-  if (anchor.revision === revision) return;
+  if (anchor.revision === revision) {
+    // The canvas went back to it before anybody told that it is the current one again.
+    const had = state.selection.length
+      ? undefined
+      : selectedBefore(state.model);
+    if (!had) return;
+    anchor = { ids: had, revision };
+    return selecting(had);
+  }
   if (session.connects(anchor.revision, revision)) {
     let next = selectionIn(state.model);
     // The canvas went back before the answer to an undo was here.
