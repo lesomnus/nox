@@ -1,6 +1,6 @@
 import { loadavg } from "node:os";
 import type { Page, TestInfo } from "@playwright/test";
-import { expect, test, type Studio } from "./studio";
+import { eventDelay, expect, test, type Studio } from "./studio";
 
 const card = (i: number) => `        <Box padding={8} background="surface">
           <Text>Card ${i}</Text>
@@ -444,7 +444,9 @@ test.describe("681 layers", () => {
   });
   test("an edit is done soon", async ({ studio, page }, info) => {
     const times = await edits(studio, page);
-    expect.soft(record(info, "681 layers, edit", times)).toBeLessThan(1600);
+    expect
+      .soft(record(info, "681 layers, edit", times))
+      .toBeLessThan(1600 + eventDelay);
   });
 });
 
@@ -526,6 +528,8 @@ test.describe("14 layers", () => {
   test.use({ source: profile });
   test("an edit is done soon", async ({ studio, page }, info) => {
     const times = await edits(studio, page);
-    expect.soft(record(info, "14 layers, edit", times)).toBeLessThan(600);
+    expect
+      .soft(record(info, "14 layers, edit", times))
+      .toBeLessThan(600 + eventDelay);
   });
 });

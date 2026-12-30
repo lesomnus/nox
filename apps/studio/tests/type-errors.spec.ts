@@ -1,4 +1,5 @@
 import { resolve } from "node:path";
+import type { Page } from "@playwright/test";
 import { outsideAgent, type OutsideAgent } from "./pictures";
 import { expect, test as base } from "./studio";
 
@@ -36,6 +37,13 @@ async function finish(outside: OutsideAgent) {
   }
 }
 
+/** Until the canvas has the code, an error leads to the list of changes. */
+async function runCode(page: Page) {
+  const run = page.getByRole("button", { name: "Run code" });
+  await run.click();
+  await expect(run).toHaveCount(0);
+}
+
 test("a draft with errors says so, and is not saved by one click", async ({
   studio,
   page,
@@ -63,7 +71,7 @@ test("a draft with errors says so, and is not saved by one click", async ({
     review.getByRole("button", { name: "Save", exact: true }),
   ).toHaveCount(0);
 
-  await page.getByRole("button", { name: "Run code" }).click();
+  await runCode(page);
   await errors.getByRole("button").first().click();
   await expect(
     page
@@ -123,7 +131,7 @@ test.describe("in a long screen", () => {
     await expect(target).toBeInViewport();
     await changes.getByRole("button", { name: "Close changes" }).click();
 
-    await page.getByRole("button", { name: "Run code" }).click();
+    await runCode(page);
     await error.click();
     const shown = page
       .getByRole("region", { name: "Source code" })
