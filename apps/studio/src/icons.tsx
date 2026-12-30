@@ -149,6 +149,9 @@ const paths = {
     <path d="M3 2.5h10v11H3zM3 8.5h10M5 8.5 7.5 6l2 2 1.2-1.2L13 8.5M5 11h4" />
   ),
   PageHeader: <path d="M2.5 4.5h6M2.5 7h4M10.5 4h3v3h-3zM2.5 11h11" />,
+  SettingSection: (
+    <path d="M2 4h3.5M2 6.5h2.5M7.5 3H14v10H7.5zM9.5 6h2.5M9.5 9h2.5" />
+  ),
   DangerZone: (
     <>
       <path d="M2.5 3h11v10h-11zM2.5 6.5h11" />
