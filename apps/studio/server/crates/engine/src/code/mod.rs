@@ -645,6 +645,7 @@ impl<'a> Batch<'a> {
             }
             CodeAction::SetAttribute { id, .. }
             | CodeAction::RemoveAttribute { id, .. }
+            | CodeAction::WrapText { id, .. }
             | CodeAction::InsertJsx { id, .. } => {
                 vec![self.node(id)?]
             }
@@ -876,6 +877,20 @@ impl<'a> Batch<'a> {
             }
             CodeAction::InsertJsx { id, index, code } => {
                 file.insert_jsx(self.node(id)?, *index, code)
+            }
+            CodeAction::WrapText {
+                id,
+                name,
+                start,
+                end,
+                code,
+            } => {
+                let around = snippet::around(code)?;
+                let characters = (start.unwrap_or(0), *end);
+                (self.document)
+                    .wrap_text(self.node(id)?, name, characters, around)
+                    .map(Some)
+                    .map_err(CodeError::Edit)
             }
             CodeAction::ReplaceRange { range, code } => self.replace_range(range, code),
             CodeAction::ReplaceSheet { .. } => Err(EditError::UnsupportedCommand.into()),

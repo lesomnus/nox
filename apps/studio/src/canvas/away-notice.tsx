@@ -1,13 +1,18 @@
 import { Button } from "@lesomnus/nox";
 import { CloseIcon } from "@lesomnus/nox/icons/semantic";
 import { Glyph } from "../icons";
-import { setState, useStudio } from "../state/store";
+import { routeFor, useRoutes } from "../state/routes";
+import { goToScreen } from "../state/screens";
+import { nameOf, setState, useStudio } from "../state/store";
 
 /** Tells where the app wanted to go, since following it would end the preview. */
 export function AwayNotice() {
   const away = useStudio((s) => s.away);
+  const file = useStudio((s) => s.model.file);
+  const routes = useRoutes(!!away);
   if (!away) return null;
   const { url, newTab } = away;
+  const route = routeFor(routes ?? [], url);
   const outside = /^https?:\/\//.test(url);
   return (
     <div className="away-notice" role="status">
@@ -19,6 +24,16 @@ export function AwayNotice() {
         <p>
           <code>{url}</code>
         </p>
+        {route && route.file !== file && (
+          <Button
+            type="button"
+            variant="outline"
+            title={route.file}
+            onClick={() => void goToScreen(route.file)}
+          >
+            Open {nameOf(route.file).replace(/\.tsx$/, "")}
+          </Button>
+        )}
         {outside && (
           <a href={url} target="_blank" rel="noopener noreferrer">
             Open in a new tab

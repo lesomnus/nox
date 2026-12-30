@@ -84,6 +84,14 @@ export class Screens {
     );
   }
 
+  /** The files that show something by themselves, without components of other files. */
+  async offered() {
+    const { files } = await this.client.call("workspace.list", {});
+    const screens = files.filter((f) => f.screen && !f.problem);
+    const known = new Set(screens.map((f) => f.path));
+    return this.list().filter((path) => known.has(path));
+  }
+
   private list() {
     const files = findScreens(this.root, this.patterns);
     const own = [this.initial, ...files, this.latest];

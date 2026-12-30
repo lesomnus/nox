@@ -12,7 +12,6 @@ import {
 import { Glyph } from "../icons";
 import { useApp } from "../state/app";
 import { useBlocked } from "../state/blocked";
-import { showNotices } from "../state/notices";
 import {
   answeredNotice,
   askNetwork,
@@ -296,8 +295,8 @@ function Places({ places }: { places: readonly Place[] }) {
           disabled={!armed}
           onClick={() => {
             answeredNotice();
+            // The bar closes by itself once nothing in it needs an answer.
             keepBlocked(hosts);
-            showNotices(false);
           }}
         >
           {several ? "Keep all blocked" : "Keep blocked"}

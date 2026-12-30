@@ -9,7 +9,7 @@ import {
 } from "../client/network";
 import { screenOrigin } from "../frame/protocol";
 import { appInfo } from "./app";
-import { showNotices } from "./notices";
+import { noticesOpen, showNotices } from "./notices";
 import { getSession, notify } from "./store";
 
 // Where the screens may go, as far as a person decides it here. The frames only name hosts.
@@ -118,6 +118,8 @@ function opens(request: NetworkRequest) {
   );
 }
 
+/** Whether the bar with the notices is only open for the change. */
+let lent = false;
 /** Starts a change. Nothing happens yet if the person has to say so once more. */
 export function askNetwork(
   request: NetworkRequest,
@@ -125,6 +127,7 @@ export function askNetwork(
 ) {
   if (state.change?.busy) return;
   // The rest of it happens there, wherever it was asked.
+  if (!noticesOpen()) lent = true;
   showNotices();
   if (opens(request) && assistantRan())
     return set({ change: { request, rest, confirm: true } });
@@ -139,7 +142,12 @@ export const createConfig = () => {
   const { change } = state;
   if (change && !change.busy) void send({ ...change.request, create: true });
 };
-export const forgetNetwork = () => set({ change: undefined });
+export function forgetNetwork() {
+  set({ change: undefined });
+  // Whoever had it open answers the other notices next.
+  if (lent) showNotices(false);
+  lent = false;
+}
 
 async function send(request: NetworkRequest) {
   set({ change: { ...state.change, request, confirm: false, busy: true } });
@@ -151,8 +159,6 @@ async function send(request: NetworkRequest) {
 function finish() {
   keepBlocked(state.change?.rest ?? []);
   forgetNetwork();
-  // The person wants to see the screen with it.
-  showNotices(false);
 }
 async function post(
   request: NetworkRequest,

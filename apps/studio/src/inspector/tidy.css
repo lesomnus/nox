@@ -27,6 +27,9 @@
 }
 .tidy-list {
   display: grid;
+  /* A long word goes on in the next line, instead of making all rows wider than the panel. */
+  grid-template-columns: minmax(0, 1fr);
+  overflow-wrap: anywhere;
   gap: 8px;
   max-height: min(52vh, 460px);
   margin: 0 -6px;
@@ -78,6 +81,7 @@
   background: var(--ui-selected);
 }
 .tidy-acts {
+  min-width: 0;
   display: flex;
   flex-wrap: wrap;
   justify-content: flex-end;
@@ -88,7 +92,10 @@
   display: none;
 }
 .tidy .tidy-act {
+  max-width: 100%;
   min-height: 22px;
+  overflow: hidden;
+  text-overflow: ellipsis;
   padding: 1px 7px;
   border: 1px solid var(--ui-shade-72);
   border-radius: 4px;
@@ -102,6 +109,7 @@
   background: var(--ui-selected);
 }
 .tidy h4 .tidy-act {
+  flex-shrink: 0;
   margin-left: auto;
 }
 .tidy h4 .tidy-act + .tidy-act {

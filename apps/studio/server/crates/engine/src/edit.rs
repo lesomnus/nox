@@ -368,6 +368,22 @@ pub fn is_block(source: &str, range: Range) -> bool {
     starts_line(source, range.start) && is_blank(after_on_line(source, range.end))
 }
 
+/// The `{""}` that is all there is between two tags. That is what a text leaves that was emptied,
+/// and it says nothing, so what comes into the element takes its place.
+pub fn emptied(source: &str, start: usize, end: usize) -> Option<Range> {
+    let inner = slice(source, start, end);
+    let rest = inner.trim_start_matches(is_space);
+    let text = rest.trim_end_matches(is_space);
+    let is_gap = |space: &str| space.is_empty() || space.contains('\n');
+    let before = &inner[..inner.len() - rest.len()];
+    let fits = matches!(text, r#"{""}"# | "{''}") && is_gap(before) && is_gap(&rest[text.len()..]);
+    let start = start + before.len();
+    fits.then_some(Range {
+        start,
+        end: start + text.len(),
+    })
+}
+
 /// Where an element becomes one of a container, and what goes around it.
 #[derive(Debug)]
 pub struct Placement {
@@ -436,6 +452,20 @@ impl Placement {
                 }
             };
         };
+        if let Some(range) = emptied(source, parent.opening.end, closing) {
+            let indent = indent_of(source, range.start);
+            let inner = format!("{indent}{}", style.step(indent));
+            return if is_block(source, parent.range) && !starts_line(source, range.start) {
+                Self {
+                    range,
+                    before: format!("{newline}{inner}"),
+                    after: format!("{newline}{indent}"),
+                    indent: inner,
+                }
+            } else {
+                Self::instead(range, indent.into())
+            };
+        }
         let next = index.and_then(|index| children.get(index));
         let at = next.map_or(closing, |next| next.start);
         let range = Range { start: at, end: at };

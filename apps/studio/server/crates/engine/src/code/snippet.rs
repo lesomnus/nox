@@ -265,6 +265,20 @@ pub fn elements(text: &str) -> Result<Snippet<'_>, CodeError> {
     Ok(Snippet::new("<>", text, "</>"))
 }
 
+/// The tags of one element that has no children.
+pub fn around(text: &str) -> Result<(&str, &str), CodeError> {
+    const EXPECTED: &str = "one JSX element with a closing tag and no children";
+    let text = trim(text)?;
+    let is_empty = |e: &Expression| matches!(e, Expression::JSXElement(e) if e.children.is_empty());
+    parenthesized(text, EXPECTED, is_empty)?;
+    let closing = text
+        .rfind("</")
+        .filter(|at| text.starts_with('<') && text[..*at].ends_with('>'));
+    closing
+        .map(|at| text.split_at(at))
+        .ok_or(CodeError::InvalidSnippet(EXPECTED))
+}
+
 pub fn element_or_fragment(text: &str) -> Result<Snippet<'_>, CodeError> {
     parenthesized(text, "one JSX element or fragment", |e| e.is_jsx())
 }

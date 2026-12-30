@@ -3,7 +3,7 @@ import { Button, ScrollArea } from "@lesomnus/nox";
 import { useLayoutIssues } from "../canvas/layout-problems";
 import { aboutPlace, HostName } from "../canvas/network-notice";
 import { wordsOf } from "../client/blocked-kinds";
-import { placeIn } from "../client/config-problem";
+import { placeIn, whatCounts } from "../client/config-problem";
 import { reveal } from "../canvas/view";
 import { Glyph } from "../icons";
 import { iconOf } from "../layers/row";
@@ -124,8 +124,7 @@ export function IssuesPanel() {
             <li data-notice="">
               <Glyph name="alert" size={14} />
               <span>
-                {placeIn(mistake)}: {mistake.message} Studio goes on with the
-                last settings that worked.
+                {placeIn(mistake)}: {mistake.message} {whatCounts(mistake)}
               </span>
               <small>project</small>
             </li>

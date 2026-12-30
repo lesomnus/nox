@@ -1,5 +1,10 @@
 import type { Layer, NodeCommand } from "../../../../tooling/catalog";
-import { copyCommands, moveCommands, textPlaces } from "../state/arrange";
+import {
+  copyCommands,
+  moveCommands,
+  textPlaces,
+  withSpaces,
+} from "../state/arrange";
 import { shift } from "../state/shift";
 import { appInfo, usesNox } from "../state/app";
 import { isLockedLayer, whyHeld } from "../state/aside";
@@ -819,7 +824,7 @@ function move(press: Press, layer: Layer) {
     const place = { parent: at, index };
     const commands = copy
       ? copyCommands(layers, ids, place)
-      : moveCommands(layers, ids, place);
+      : withSpaces(layers, moveCommands(layers, ids, place));
     return { commands, parent: at, position };
   }
   startGesture(press, {

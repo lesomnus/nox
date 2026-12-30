@@ -39,6 +39,7 @@ function outcome(run: () => object) {
         ["needs_scope", "invalid_name", "name_taken", "not_siblings"].includes(
           code,
         ) ||
+        (code === "invalid_snippet" && message.includes(": ")) ||
         (code === "unavailable_component" && !/ added here/.test(message));
       return { error: true, code, ...(reason && { message }) };
     }

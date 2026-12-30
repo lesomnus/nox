@@ -34,6 +34,7 @@ import {
   areSiblings,
   copyCommands,
   moveCommands,
+  withSpaces,
   wrapCommands,
   type Place,
 } from "./arrange";
@@ -2376,7 +2377,8 @@ export const summaryOf = (what: string, ids: readonly string[]) =>
   `${what} ${ids.length > 1 ? `${ids.length} layers` : calledLayer(ids[0])}`;
 /** Move layers into a container. */
 export function moveInto(ids: readonly string[], place: Place) {
-  const commands = moveCommands(state.model.layers, ids, place);
+  const { layers } = state.model;
+  const commands = withSpaces(layers, moveCommands(layers, ids, place));
   if (commands.length)
     return run(commands, { summary: summaryOf("Move", ids) });
 }

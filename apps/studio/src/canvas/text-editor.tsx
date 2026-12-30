@@ -1,13 +1,17 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { textClosed, textTaken } from "../state/guard";
+import { makeLink, whyNoLink } from "../state/link";
+import { isContent } from "../state/runs";
 import {
   getState,
   holderOf,
   isLocked,
   layerById,
   notify,
+  potentialLayers,
   saveText,
   setState,
+  startText,
   typedIn,
   typeText,
   useStudio,
@@ -74,6 +78,7 @@ export function TextEditor({ edit }: { edit: TextEdit }) {
     return layer && nameOfLayer(layer);
   });
   const closing = useRef(false);
+  const [isPart, setIsPart] = useState(false);
   const [first] = useState(() => typedIn(edit));
   const place = placeOf(edit) ?? lastPlace;
   lastPlace = place;
@@ -95,6 +100,17 @@ export function TextEditor({ edit }: { edit: TextEdit }) {
   useLayoutEffect(() => {
     if (input.current && place) grow(input.current, place);
   });
+  useEffect(() => {
+    // React misses it after a focus that comes from an effect.
+    const look = () => {
+      if (!input.current) return;
+      const { selectionStart, selectionEnd, value } = input.current;
+      const length = selectionEnd - selectionStart;
+      setIsPart(length > 0 && length < value.length);
+    };
+    document.addEventListener("selectionchange", look);
+    return () => document.removeEventListener("selectionchange", look);
+  }, []);
   const now = () => getState().editing ?? edit;
   const save = (chosen = now()) => {
     closing.current = true;
@@ -115,6 +131,19 @@ export function TextEditor({ edit }: { edit: TextEdit }) {
     document.querySelector<HTMLElement>(".viewport")?.focus();
   };
   // Whoever had the file is done with it.
+  const linked = () => {
+    const { selectionStart: start, selectionEnd: end, value } = input.current!;
+    const { id, field, lost } = now();
+    if (closing.current || lost || start === end) return;
+    const layer = potentialLayers().find((l) => l.id === id);
+    const problem = layer && whyNoLink(layer, field);
+    if (problem) return notify(problem);
+    discard();
+    void makeLink(id, field, { text: value, start, end })?.then((done) => {
+      // What was typed is not lost with the link.
+      if (!done && !getState().editing) startText(id, field, value);
+    });
+  };
   const free = !holder && edit.lost === "waits";
   useEffect(() => {
     if (free && document.activeElement !== input.current) commit();
@@ -171,6 +200,10 @@ export function TextEditor({ edit }: { edit: TextEdit }) {
         onKeyDown={(e) => {
           e.stopPropagation();
           if (e.nativeEvent.isComposing) return;
+          if ((e.ctrlKey || e.metaKey) && e.key === "k") {
+            e.preventDefault();
+            return linked();
+          }
           if (e.key !== "Escape" && e.key !== "Enter") return;
           e.preventDefault();
           commit();
@@ -179,6 +212,20 @@ export function TextEditor({ edit }: { edit: TextEdit }) {
         }}
         onBlur={commit}
       />
+      {isPart && !edit.lost && isContent(edit.field) && (
+        <div
+          className="text-lost"
+          data-tools=""
+          style={{ left, top }}
+          // The text keeps the focus and what is selected in it.
+          onPointerDown={(e) => e.stopPropagation()}
+          onMouseDown={(e) => e.preventDefault()}
+        >
+          <button type="button" tabIndex={-1} onClick={linked}>
+            Make it a link
+          </button>
+        </div>
+      )}
       {edit.lost && (
         <div
           className="text-lost"

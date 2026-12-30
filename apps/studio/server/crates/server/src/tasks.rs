@@ -255,6 +255,7 @@ impl Permissions {
             CodeAction::SetAttribute { .. }
             | CodeAction::RemoveAttribute { .. }
             | CodeAction::ConnectEvent { .. }
+            | CodeAction::WrapText { .. }
             | CodeAction::InsertJsx { .. } => (has(CodeKind::Jsx), "jsx"),
             // The engine checks each part of it, with its import.
             CodeAction::ConnectState { .. } | CodeAction::RenameState { .. } => {

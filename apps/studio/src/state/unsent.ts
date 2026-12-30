@@ -12,6 +12,8 @@ import {
 } from "./store";
 
 const KEY = "nox-studio-unsent";
+/** The names of actions that still waited for the server when the page went away. */
+const WAITED = "nox-studio-waited";
 type Unsent = {
   file: string;
   edits: UnsentEdit[];
@@ -29,6 +31,11 @@ export function watchUnsent() {
   });
   addEventListener("pagehide", () => {
     const session = getSession();
+    // The layers can be others by the time that they could be done.
+    const waited = getState().waits.flatMap((w) =>
+      w.said && !w.choice ? w.said : [],
+    );
+    if (waited.length) sessionStorage.setItem(WAITED, JSON.stringify(waited));
     const edits = [...(kept?.edits ?? []), ...session.unsent()].map((e) =>
       session.carry(e),
     );
@@ -49,6 +56,17 @@ export function watchUnsent() {
 
 /** Saves what the page before could not. Call it when the screen is known. */
 export async function sendUnsent() {
+  const waited = sessionStorage.getItem(WAITED);
+  sessionStorage.removeItem(WAITED);
+  // The layers can be others now, so a person decides whether to do it again.
+  if (waited)
+    getSession().recall({
+      saved: 0,
+      edits: (JSON.parse(waited) as string[]).map((what) => ({
+        said: [{ what }],
+        reason: "It was not done, because Studio restarted.",
+      })),
+    });
   const found = sessionStorage.getItem(KEY);
   if (!found) return;
   const { file, edits, missed }: Unsent = JSON.parse(found);

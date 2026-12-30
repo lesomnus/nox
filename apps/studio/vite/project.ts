@@ -195,8 +195,9 @@ export async function projectConfig(
       appDirectory = dirname(path);
     }
   }
-  const setup = config.setup && resolve(directory, config.setup);
-  if (setup && !existsSync(setup)) throw new Error(`${setup} does not exist.`);
+  const named = config.setup && resolve(directory, config.setup);
+  // It can be on another branch as well. The page tells about it.
+  const setup = named && existsSync(named) ? named : undefined;
   // Away from the cache of the app, whose own server may be running.
   const cacheDir = join(root, "node_modules/.vite-nox-studio");
   const screens = () => [...new Set([...own, ...findScreens(root, patterns)])];

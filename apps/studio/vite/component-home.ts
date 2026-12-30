@@ -127,7 +127,7 @@ export class Homes {
   }
 
   /** The file that an import means, or nothing if it is not one of the app. */
-  private fileOf(from: string, specifier: string) {
+  at(from: string, specifier: string) {
     const module = moduleOf(this.project, from, specifier);
     if (!module.startsWith("/")) return;
     const path = module.slice(1);
@@ -156,14 +156,14 @@ export class Homes {
         return home === null ? { path, name } : home;
       }
       if (from === undefined || whole !== "" || name === "default") continue;
-      const file = this.fileOf(path, from);
+      const file = this.at(path, from);
       const home = file && (await this.declared(file, name, depth - 1));
       if (home && (await this.exports(home))) return home;
     }
     return { path, name };
   }
   private next(from: string, module: string, name: Named, depth: number) {
-    const file = this.fileOf(from, module);
+    const file = this.at(from, module);
     return file ? this.declared(file, name.imported, depth - 1) : undefined;
   }
   /** Whether a file has an export of this name, for `export *`, which does not tell. */
@@ -197,7 +197,7 @@ export class Homes {
     for (const { kind, from, names, all } of statements) {
       if (kind !== "import" || from === undefined) continue;
       if (member !== undefined && all === first) {
-        const file = this.fileOf(path, from);
+        const file = this.at(path, from);
         return file ? this.declared(file, member, depth - 1) : undefined;
       }
       const own = names.find((n) => n.local === local);

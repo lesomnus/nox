@@ -5,6 +5,7 @@ import { appProject, ownFrom, usesNox } from "./app";
 import { circleAmong, namedIn, usedIn } from "./circle";
 import { isUnsure, onceKnown } from "./known";
 import { bring, needsOf } from "./foreign";
+import { isHtml, jsxOfHtml } from "./from-html";
 import { hasCode, isPlain, rootsOf, textSnippet, tsxOf } from "./snippet";
 import {
   comesBack,
@@ -142,10 +143,12 @@ export function paste(given = clip?.text) {
     return onceKnown(only, () => pasteNow(given));
   return pasteNow(given);
 }
-function pasteNow(given: string) {
+function pasteNow(text: string) {
   const { model } = getState();
   const { layers, revision, file } = model;
-  const same = clip && clip.text === given.replace(/\r\n/g, "\n");
+  const same = clip && clip.text === text.replace(/\r\n/g, "\n");
+  // What a page or an editor has is HTML, which is not JSX as it is.
+  const given = !same && isHtml(text) ? jsxOfHtml(text) : text;
   const session = getSession();
   // The elements themselves, while they are still what was copied. That also keeps their code.
   const ids =
@@ -172,13 +175,16 @@ function pasteNow(given: string) {
     const at = layers[Math.max(0, indexOf(layers, selection.at(-1) ?? ""))];
     // A cell of a table has a place of its own, which says more.
     const misplaced = at && isPart(tag) && refusal(layers, at, tag);
-    return notify(
-      misplaced || "Only Nox components and plain HTML can be pasted.",
-    );
+    if (misplaced || !at)
+      return notify(
+        misplaced || "Only Nox components and plain HTML can be pasted.",
+      );
+    // The edit server refuses it, and knows which part of it is the reason.
+    return run({ type: "paste", id: at.id, source: given });
   }
-  const text = usesNox() ? "Text" : "p";
-  const source = roots ? given : textSnippet(given, text);
-  const names = roots ?? [text];
+  const plain = usesNox() ? "Text" : "p";
+  const source = roots ? given : textSnippet(given, plain);
+  const names = roots ?? [plain];
   const place = placeFor(names, ids);
   if (!place) {
     const [root] = layers;
@@ -208,7 +214,9 @@ function pasteNow(given: string) {
       "This layer uses code of its place, so a copy of it can only go inside of it.",
     );
   // A handler comes from Studio itself, and not from anything that is on the clipboard.
-  if (same && !hasCode(source) && !isPlain(source)) return pasteForeign();
+  // So does an address of another site.
+  if (same && !hasCode(source) && (!isPlain(source) || hasAddress(source)))
+    return pasteForeign();
   if (hasCode(source))
     return notify(
       "This was copied from another screen and uses its code. Only fixed properties can be pasted.",
@@ -220,11 +228,16 @@ function pasteNow(given: string) {
   // Nobody sees what is on the clipboard, and it can come from anywhere.
   if (!roots)
     void added?.then(
-      (ok) => ok && notify(`Pasted the text of the clipboard as a ${text}.`),
+      (ok) => ok && notify(`Pasted the text of the clipboard as a ${plain}.`),
     );
   return added;
 }
 
+/** Whether a copy can have what `paste` refuses, as it can load something from elsewhere. */
+const hasAddress = (tsx: string) =>
+  /\b(?:src|srcSet|poster|action|formAction)=|\b(?:url|image|image-set|src|expression)\(|@import|-moz-binding/i.test(
+    tsx,
+  );
 const byId = (id: string) => {
   const { layers } = getState().model;
   return layers[indexOf(layers, id)] as Layer | undefined;

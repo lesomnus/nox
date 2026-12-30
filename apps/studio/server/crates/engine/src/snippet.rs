@@ -2,6 +2,7 @@
 
 use std::collections::{HashMap, HashSet};
 
+use crate::address;
 use crate::catalog::{Catalog, Component};
 use crate::document::Lines;
 use crate::edit::{Change, Edited};
@@ -49,7 +50,7 @@ impl Snippet {
     fn read_as(given: &str, catalog: &Catalog, idle: bool) -> Result<Self, EditError> {
         let text = given.trim_matches(is_space);
         if given.encode_utf16().count() > LENGTH || text.matches('<').count() > TAGS {
-            return Err(EditError::InvalidSnippet);
+            return Err(EditError::InvalidSnippet(None));
         }
         let source = format!("{PREFIX}{text}{SUFFIX}");
         let inner = Range {
@@ -64,110 +65,103 @@ impl Snippet {
             tags: Vec::new(),
             verbatim: Vec::new(),
         };
-        if snippet.fill(parsed, catalog, idle).is_none() || snippet.roots.is_empty() {
-            return Err(EditError::InvalidSnippet);
+        (snippet.fill(parsed, catalog, idle)).map_err(EditError::InvalidSnippet)?;
+        if snippet.roots.is_empty() {
+            return Err(EditError::InvalidSnippet(None));
         }
         Ok(snippet)
     }
 
-    /// Takes over the elements, or nothing if there is anything else.
-    fn fill(&mut self, parsed: Parsed, catalog: &Catalog, idle: bool) -> Option<()> {
+    /// Takes over the elements, or tells what else there is.
+    fn fill(&mut self, parsed: Parsed, catalog: &Catalog, idle: bool) -> Refused {
         if parsed.broken {
-            return None;
+            return Err(None);
         }
         // The first one is the fragment that the snippet is in.
-        let elements = parsed.elements.get(1..)?;
-        let mut names: HashMap<usize, &Component> = HashMap::new();
-        let mut controls = HashSet::new();
-        let mut html = HashSet::new();
-        // What is directly in an element of HTML.
+        let elements = parsed.elements.get(1..).ok_or(None)?;
+        let names: HashMap<usize, &Component> = (elements.iter())
+            .filter_map(|element| Some((element.range.start, component(element, catalog)?)))
+            .collect();
+        // The names of the components that elements are in, and what is directly in one of HTML.
+        let mut parents: HashMap<usize, &str> = HashMap::new();
         let mut inside = HashSet::new();
         let mut end = self.inner.start;
         for element in elements {
-            let is_root = element.range.start >= end;
+            let at = element.range.start;
+            let is_root = at >= end;
             if is_root {
+                // Whatever is between the outermost elements must be blank.
+                self.blank(end, at)?;
                 end = element.range.end;
             }
-            let is_inside = inside.contains(&element.range.start);
-            let own = plain(element, catalog, &self.source)
-                .filter(|own| is_inside || (is_root && !CONTROLS.contains(&own.name.as_str())));
-            if let Some(own) = own {
-                check_html(element, own, &self.source)?;
-                html.insert(element.range.start);
+            let tag = element.name.of(&self.source);
+            let html = catalog.html(Some(tag)).filter(|_| is_plain(element));
+            if inside.contains(&at) || is_root && html.is_some() && !CONTROLS.contains(&tag) {
+                if names.contains_key(&at) {
+                    let only = "is in an element of HTML, which only takes others";
+                    return because(format!("{tag} {only}"));
+                }
+                let own = html.ok_or_else(|| unknown(element, &self.source))?;
+                check_html(element, own, &self.source, catalog)?;
                 inside.extend(element.elements().map(|child| child.start));
-                continue;
-            }
-            if is_inside {
-                return None;
-            }
-            if let Some(tag) = control(element, &self.source) {
-                check_control(element, tag, &self.source)?;
-                controls.insert(element.range.start);
-            } else {
-                names.insert(element.range.start, component(element, catalog)?);
-            }
-        }
-        let mut end = self.inner.start;
-        for element in elements {
-            let Some(own) = names.get(&element.range.start) else {
-                if element.range.start >= end {
-                    // A field without its label is not worth much.
-                    if !html.contains(&element.range.start) {
-                        return None;
-                    }
-                    self.blank(end, element.range.start)?;
-                    self.roots.push(element.name.of(&self.source).into());
-                    end = element.range.end;
+                if is_root {
+                    self.roots.push(tag.into());
                 }
                 continue;
-            };
+            }
+            if html.is_some() {
+                let Some(parent) = parents.get(&at) else {
+                    // A field without its label is not worth much.
+                    return because(format!("{tag} has no label around it"));
+                };
+                if !CONTROLS.contains(&tag) {
+                    return because(format!("{tag} is in {parent}, which only takes components"));
+                }
+                check_control(element, tag, parent, &self.source)?;
+                continue;
+            }
+            let own = *names
+                .get(&at)
+                .ok_or_else(|| unknown(element, &self.source))?;
+            if let Some(parent) = parents.get(&at) {
+                let holds = catalog.component(parent).is_some_and(|p| p.container);
+                let child = Placed::named(&own.name);
+                let fits = catalog.accepts(Some(Placed::named(parent)), &child);
+                if !holds || fits.is_err() {
+                    return because(format!("{} does not belong in {parent}", own.name));
+                }
+            }
             let held = |at: Range| elements.iter().find(|it| idle && it.range == at);
             for attribute in &element.attributes {
                 if let Attribute::Named { name, value, .. } = attribute
                     && let Some((_, Initializer::Expression(at, _))) = value
                     && let Some(held) = held(*at)
                 {
-                    let held = Placed::named(&names.get(&held.range.start)?.name);
+                    let held = names.get(&held.range.start).ok_or(None)?;
                     let parent = Some(Placed::named(&own.name));
-                    catalog.accepts_in(parent, name, &held).ok()?;
+                    (catalog.accepts_in(parent, name, &Placed::named(&held.name)))
+                        .map_err(|_| Some(format!("{} {name} {OTHER}", own.name)))?;
                 }
             }
             let is_held = |at: Range| held(at).is_some();
             check(element, own, &self.source, catalog, idle, is_held)?;
-            for child in element.elements() {
-                if controls.contains(&child.start) {
-                    if own.name != "FormField" {
-                        return None;
-                    }
-                    continue;
-                }
-                let child = names.get(&child.start)?;
-                if !own.container
-                    || (catalog
-                        .accepts(Some(Placed::named(&own.name)), &Placed::named(&child.name)))
-                    .is_err()
-                {
-                    return None;
-                }
-            }
+            parents.extend((element.elements()).map(|child| (child.start, own.name.as_str())));
             for name in [Some(element.name), element.closing_name] {
                 self.tags.extend(name.map(|at| (at, own.name.clone())));
             }
-            // Whatever is between the outermost elements must be blank, so there is nothing else.
-            if element.range.start >= end {
-                self.blank(end, element.range.start)?;
+            if is_root {
                 self.roots.push(own.name.clone());
-                end = element.range.end;
             }
         }
         self.blank(end, self.inner.end)?;
         self.tags.sort_by_key(|(range, _)| range.start);
         self.verbatim = parsed.verbatim;
-        Some(())
+        Ok(())
     }
 
-    fn blank(&self, start: usize, end: usize) -> Option<()> {
-        is_blank(Range { start, end }.of(&self.source)).then_some(())
+    fn blank(&self, start: usize, end: usize) -> Refused {
+        let is_blank = is_blank(Range { start, end }.of(&self.source));
+        if is_blank { Ok(()) } else { Err(None) }
     }
 
     /// Every component once, in the order it first appears.
@@ -228,96 +222,165 @@ impl Snippet {
     }
 }
 
+/// Why something cannot be pasted, if it is one part of it.
+type Refused = Result<(), Option<String>>;
+fn because(why: String) -> Refused {
+    Err(Some(why))
+}
+const FIXED: &str = "is not a fixed value";
+const OTHER: &str = "is not a property that can come from anywhere";
+const VALUE: &str = "has a value that it cannot have";
+/// The longest text of a property in UTF-16 units. Addresses can have pictures in them.
+const LONG: usize = 8192;
+fn unknown(element: &Element, source: &str) -> Option<String> {
+    let tag = if element.range.of(source).starts_with("<>") {
+        "A fragment"
+    } else {
+        source[element.name.start..element.name_end].trim()
+    };
+    Some(format!(
+        "{tag} is neither a component of Nox nor an element that Studio knows"
+    ))
+}
+
+fn is_plain(element: &Element) -> bool {
+    element.name_end == element.name.end
+}
 fn component<'c>(element: &Element, catalog: &'c Catalog) -> Option<&'c Component> {
     match &element.tag {
-        Tag::Name(name) if element.name_end == element.name.end => catalog.component(name),
+        Tag::Name(name) if is_plain(element) => catalog.component(name),
         _ => None,
     }
 }
 
-/// A native text control. A field without its control would be of no use.
-fn control<'s>(element: &Element, source: &'s str) -> Option<&'s str> {
-    let tag = element.name.of(source);
-    (element.name_end == element.name.end && CONTROLS.contains(&tag)).then_some(tag)
-}
-
-/// An element of HTML that can also be inserted.
-fn plain<'c>(element: &Element, catalog: &'c Catalog, source: &str) -> Option<&'c Component> {
-    let tag = element.name.of(source);
-    let own = catalog.html(Some(tag))?;
-    (element.name_end == element.name.end && own.content.template.is_some()).then_some(own)
-}
-
-/// Its attributes and the text in it. Nothing of it can load something or run.
-fn check_html(element: &Element, own: &Component, source: &str) -> Option<()> {
-    let tag = own.name.as_str();
-    let is_control = CONTROLS.contains(&tag);
+/// The attributes with their names, each of them once.
+fn attributes<'e>(
+    element: &'e Element,
+    tag: &str,
+    mut problem: impl FnMut(&'e str, Option<&'e (Range, Initializer)>) -> Option<String>,
+) -> Refused {
     let mut seen = HashSet::new();
     for attribute in &element.attributes {
         let Attribute::Named { name, value, .. } = attribute else {
-            return None;
+            return because(format!("{tag} takes properties from code"));
         };
-        if !seen.insert(name) {
-            return None;
-        }
-        if name == "style" {
-            let Some((_, Initializer::Expression(_, Literal::Object(members)))) = value else {
-                return None;
-            };
-            let mut values = members.iter().map(|m| (&m.name, m.value.as_ref()));
-            let fits = values.all(|(name, value)| {
-                name.is_some() && value.is_some_and(|(_, value)| is_style(value))
-            });
-            if !fits {
-                return None;
-            }
-            continue;
-        }
-        let value = literal(source, value.as_ref())?;
-        let fits = match (name.as_str(), &value) {
-            ("className" | "title" | "aria-label", Value::Text(text)) => {
-                text.encode_utf16().count() <= 512
-            }
-            ("className" | "title" | "aria-label", _) => false,
-            ("type", Value::Text(text)) if tag == "button" => {
-                ["button", "submit", "reset"].contains(&text.as_str())
-            }
-            _ => is_control && control_takes(tag, name, &value),
+        let why = if seen.insert(name) {
+            problem(name, value.as_ref())
+        } else {
+            Some("is there twice".into())
         };
-        if !fits {
-            return None;
+        if let Some(why) = why {
+            return because(format!("{tag} {name} {why}"));
         }
     }
-    let children = &element.children;
-    if !own.container && !own.text && !children.is_empty() {
-        return None;
-    }
-    let mut children = children.iter();
-    let fits = children.all(|child| match child {
-        Child::Text(range) => own.text || is_blank(range.of(source)),
-        Child::Expression(_, _, Literal::Text(_) | Literal::Number(_)) => own.text,
-        Child::Element(_) => true,
-        Child::Expression(..) | Child::Empty => false,
-    });
-    fits.then_some(())
+    Ok(())
 }
 
-/// The value of a style that cannot name an address, not even with an escape.
-fn is_style(value: &Literal) -> bool {
-    match scalar(value) {
-        Some(Value::Number(_)) => true,
-        Some(Value::Text(text)) => {
-            let plain = |c: char| {
-                c.is_ascii_alphanumeric() || c.is_ascii_whitespace() || "_#%.,()+*/-".contains(c)
-            };
-            let lower = text.to_ascii_lowercase();
-            text.len() <= 256
-                && text.chars().all(plain)
-                && !["url", "image", "src"]
-                    .iter()
-                    .any(|word| lower.contains(word))
+/// The text and the values between the tags.
+fn check_children(element: &Element, own: &Component, source: &str) -> Refused {
+    let tag = &own.name;
+    for child in &element.children {
+        let holds = match child {
+            Child::Text(range) => own.text || is_blank(range.of(source)),
+            Child::Expression(_, _, Literal::Text(_) | Literal::Number(_)) => own.text,
+            Child::Element(_) => true,
+            Child::Expression(..) | Child::Empty => {
+                return because(format!(
+                    "{tag} holds something other than text and elements"
+                ));
+            }
+        };
+        if !holds {
+            return because(format!("{tag} holds no text"));
         }
-        _ => false,
+    }
+    Ok(())
+}
+
+/// The attributes of an element of HTML and the text in it. Nothing of it can load something from
+/// another computer or run.
+fn check_html(element: &Element, own: &Component, source: &str, catalog: &Catalog) -> Refused {
+    let tag = own.name.as_str();
+    attributes(element, tag, |name, value| {
+        match name {
+            "class" => return Some("is called className here".into()),
+            "for" => return Some("is called htmlFor here".into()),
+            "style" => {
+                let Some((_, Initializer::Expression(_, Literal::Object(members)))) = value else {
+                    return Some(FIXED.into());
+                };
+                let mut values = members.iter().map(|m| (&m.name, m.value.as_ref()));
+                let fits = values.all(|(name, value)| {
+                    let value = value.and_then(|(_, value)| scalar(value));
+                    name.is_some() && matches!(value, Some(Value::Text(_) | Value::Number(_)))
+                });
+                return if fits {
+                    address_in(name, source, value)
+                } else {
+                    Some(FIXED.into())
+                };
+            }
+            _ => {}
+        }
+        let Some(fixed) = literal(source, value) else {
+            return Some(FIXED.into());
+        };
+        if matches!(&fixed, Value::Text(text) if text.encode_utf16().count() > LONG) {
+            return Some("is too long".into());
+        }
+        let field = own.fields.iter().find(|field| field.name == name);
+        let fits = match field {
+            Some(field) => field.spec.accepts(&fixed, catalog),
+            None => is_common(name) || CONTROLS.contains(&tag) && control_takes(tag, name, &fixed),
+        };
+        if !fits {
+            let is_value = field.is_some() && value.is_some();
+            return Some(if is_value { VALUE } else { OTHER }.into());
+        }
+        address_in(name, source, value)
+    })?;
+    if !own.container && !own.text && !element.children.is_empty() {
+        return because(format!("{tag} holds nothing"));
+    }
+    check_children(element, own, source)
+}
+
+/// What any element of HTML may have besides its properties in the catalog.
+fn is_common(name: &str) -> bool {
+    let is_word = |rest: &str| {
+        !rest.is_empty()
+            && rest
+                .chars()
+                .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '-')
+    };
+    matches!(name, "className" | "title" | "role" | "lang" | "dir")
+        || ["aria-", "data-"]
+            .iter()
+            .any(|start| name.strip_prefix(start).is_some_and(is_word))
+}
+
+/// What `address::problem` says about any of the texts in a fixed value.
+fn address_in(name: &str, source: &str, value: Option<&(Range, Initializer)>) -> Option<String> {
+    fn visit(name: &str, value: &Literal) -> Option<String> {
+        match value {
+            Literal::Object(members) => members.iter().find_map(|member| {
+                let (_, value) = member.value.as_ref()?;
+                let name = member.name.as_deref().unwrap_or_default();
+                Some(format!("{name} {}", visit(name, value)?))
+            }),
+            Literal::List(items) => items.iter().find_map(|(_, item)| visit(name, item)),
+            other => match scalar(other)? {
+                Value::Text(text) => address::problem(name, &text).map(Into::into),
+                _ => None,
+            },
+        }
+    }
+    match value {
+        Some((_, Initializer::Expression(_, literal))) => visit(name, literal),
+        value => match literal(source, value)? {
+            Value::Text(text) => address::problem(name, &text).map(Into::into),
+            _ => None,
+        },
     }
 }
 
@@ -339,18 +402,19 @@ fn control_takes(tag: &str, name: &str, value: &Value) -> bool {
 }
 
 /// It keeps its name, has nothing inside, and only properties that say what it is for.
-fn check_control(element: &Element, tag: &str, source: &str) -> Option<()> {
-    let mut seen = HashSet::new();
-    for attribute in &element.attributes {
-        let Attribute::Named { name, value, .. } = attribute else {
-            return None;
-        };
-        let fits = control_takes(tag, name, &literal(source, value.as_ref())?);
-        if !fits || !seen.insert(name) {
-            return None;
-        }
+fn check_control(element: &Element, tag: &str, parent: &str, source: &str) -> Refused {
+    if parent != "FormField" {
+        return because(format!("{tag} is in {parent} and not in FormField"));
     }
-    element.children.is_empty().then_some(())
+    if !element.children.is_empty() {
+        return because(format!("{tag} holds nothing"));
+    }
+    attributes(element, tag, |name, value| {
+        let Some(fixed) = literal(source, value) else {
+            return Some(FIXED.into());
+        };
+        (!control_takes(tag, name, &fixed)).then(|| OTHER.into())
+    })
 }
 
 /// The value of an attribute that is one string, number or boolean.
@@ -387,43 +451,40 @@ fn check(
     catalog: &Catalog,
     idle: bool,
     is_held: impl Fn(Range) -> bool,
-) -> Option<()> {
-    let mut seen = HashSet::new();
+) -> Refused {
     let lines = Lines::new(source);
-    for attribute in &element.attributes {
-        let Attribute::Named { name, value, .. } = attribute else {
-            return None;
-        };
-        if !seen.insert(name) {
-            return None;
-        }
+    attributes(element, &own.name, |name, value| {
         if matches!(value, Some((_, Initializer::Expression(at, _))) if is_held(*at)) {
-            continue;
+            return None;
         }
         let field = own.fields.iter().find(|f| f.name == *name);
+        let address = || (!idle).then(|| address_in(name, source, value)).flatten();
         if let Some((_, Initializer::Expression(at, _))) = value
             && name == "style"
             && catalog.begins_with_style(at.of(source))
         {
-            continue;
+            return address();
         }
         if let Some((_, Initializer::Expression(_, literal))) = value
             && idle
             && (name == "style" || (field.is_none() && own.has_binding(name)))
         {
-            if is_data(literal) {
-                continue;
-            }
-            return None;
+            return (!is_data(literal)).then(|| FIXED.into());
         }
         let Some(field) = field else {
-            let Some((_, Initializer::Expression(range, _))) = value else {
-                return None;
+            return match value {
+                Some((_, Initializer::Expression(range, literal))) => {
+                    if idle && own.has_event(name) && range.of(source) == "() => {}" {
+                        None
+                    } else if is_data(literal) {
+                        Some(OTHER.into())
+                    } else {
+                        Some(FIXED.into())
+                    }
+                }
+                Some((_, Initializer::Other)) => Some(FIXED.into()),
+                _ => Some(OTHER.into()),
             };
-            if idle && own.has_event(name) && range.of(source) == "() => {}" {
-                continue;
-            }
-            return None;
         };
         if let Some((_, Initializer::Expression(range, literal))) = value
             && is_structured(&field.spec, literal)
@@ -437,23 +498,17 @@ fn check(
                 literal,
             };
             if structure.parts().iter().any(Part::has_lock) {
-                return None;
+                return Some(FIXED.into());
             }
-            continue;
+            return address();
         }
-        let value = literal(source, value.as_ref())?;
-        if !field.spec.accepts(&value, catalog) {
-            return None;
+        let Some(fixed) = literal(source, value) else {
+            return Some(FIXED.into());
+        };
+        if !field.spec.accepts(&fixed, catalog) {
+            return Some(VALUE.into());
         }
-    }
-    element
-        .children
-        .iter()
-        .all(|child| match child {
-            Child::Text(range) => own.text || is_blank(range.of(source)),
-            Child::Expression(_, _, Literal::Text(_) | Literal::Number(_)) => own.text,
-            Child::Element(_) => true,
-            Child::Expression(..) | Child::Empty => false,
-        })
-        .then_some(())
+        address()
+    })?;
+    check_children(element, own, source)
 }

@@ -69,6 +69,72 @@ function pastRight(page: Document, width: number, within?: Element | null) {
   return found;
 }
 
+/** Whether the last line of what a range has ends below a place, by more than its letters do. */
+function endsBelow(range: Range, bottom: number) {
+  const last = [...range.getClientRects()]
+    .filter(({ width }) => width > 1)
+    .sort((a, b) => a.bottom - b.bottom)
+    .at(-1);
+  return !!last && last.bottom > bottom + Math.max(1, last.height / 2);
+}
+/**
+ * The layers with a text or a control that goes on past the bottom of a page that nobody can
+ * scroll. What an element inside the page clips or scrolls is not meant, nor what waits below.
+ */
+function pastBottom(page: Document, within: Element) {
+  const view = page.defaultView!;
+  const found: Found = new Map();
+  const range = page.createRange();
+  const { innerHeight } = view;
+  const clips = (style: CSSStyleDeclaration) =>
+    ["hidden", "clip"].includes(style.overflowY);
+  /** Whether an element is the page itself, as the outer one of an app often is. */
+  const isPage = (element: Element, box: DOMRect) =>
+    element === page.body ||
+    (box.top < 1 && Math.abs(box.bottom - innerHeight) < 1);
+  const root = [page.documentElement, page.body].filter(Boolean);
+  const held = root.some((e) => clips(view.getComputedStyle(e)));
+  const visit = (element: Element, end: number) => {
+    const style = view.getComputedStyle(element);
+    if (style.display === "none" || element.closest("svg")) return;
+    const box = element.getBoundingClientRect();
+    const isBeside = ["fixed", "absolute"].includes(style.position);
+    if (isBeside && box.top >= innerHeight) return;
+    if (style.transform !== "none" || style.translate !== "none") return;
+    if (style.overflowY !== "visible" && !root.includes(element as HTMLElement))
+      if (clips(style) && isPage(element, box)) end = Math.min(end, box.bottom);
+      else return;
+    const isSeen = style.visibility === "visible" && end < Infinity;
+    if (isSeen && element.matches("button,input,select,textarea"))
+      return void (
+        box.width > 1 &&
+        box.bottom > end + Math.max(1, box.height / 4) &&
+        add(found, element)
+      );
+    for (const child of element.childNodes) {
+      if (child.nodeType === 1 /* Node.ELEMENT_NODE */)
+        visit(child as Element, end);
+      else if (isSeen && child.nodeType === 3 && child.textContent?.trim()) {
+        range.selectNodeContents(child);
+        if (endsBelow(range, end)) add(found, element);
+      }
+    }
+  };
+  let end = held ? innerHeight : Infinity;
+  for (
+    let e = within.parentElement;
+    e && !root.includes(e);
+    e = e.parentElement
+  )
+    if (view.getComputedStyle(e).overflowY !== "visible") {
+      const box = e.getBoundingClientRect();
+      if (!clips(view.getComputedStyle(e)) || !isPage(e, box)) return found;
+      end = Math.min(end, box.bottom);
+    }
+  visit(within, end);
+  return found;
+}
+
 /** Scripts that go on in the next line anywhere have no words that could break. */
 const words =
   /(?:(?![\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}\p{Script=Thai}\p{Script=Lao}\p{Script=Khmer}\p{Script=Myanmar}])[\p{L}\p{N}\p{M}])+/gu;
@@ -166,8 +232,13 @@ function pastParent(page: Document, within: Element) {
       if (!child.textContent?.trim()) return false;
       range.selectNodeContents(child);
       const { left, right, width } = range.getBoundingClientRect();
-      // Lines can be lower than their letters, so only the width counts.
-      return width > 1 && (right > box.right + 1 || left < box.left - 1);
+      if (width <= 1) return false;
+      return (
+        right > box.right + 1 ||
+        left < box.left - 1 ||
+        // A box without a height is there for something else.
+        (box.height > 1 && endsBelow(range, box.bottom))
+      );
     });
   };
   const layers = [...within.querySelectorAll(LAYER)];
@@ -208,12 +279,14 @@ export function problemsIn(
 ) {
   const body = page.querySelector("body")!;
   const past = pastRight(page, width, within);
+  const bottom = pastBottom(page, within ?? body);
   const over = pastParent(page, within ?? body);
   const broken = brokenWords(page, within ?? body);
   const few = (found: Found) => [...found.keys()].slice(0, NAMES_MAX);
-  for (const id of past.keys()) over.delete(id);
+  for (const id of [...past.keys(), ...bottom.keys()]) over.delete(id);
   return {
-    ...{ past: few(past), broken: few(broken), over: few(over) },
-    where: placesIn(page, [past, over, broken]),
+    ...{ past: few(past), bottom: few(bottom) },
+    ...{ broken: few(broken), over: few(over) },
+    where: placesIn(page, [past, bottom, over, broken]),
   };
 }

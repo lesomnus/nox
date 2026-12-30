@@ -425,3 +425,45 @@ test("a key from before anybody knew waits for the connection, and can be cancel
   await expect(status).not.toContainText("waits");
   expect(studio.read()).toContain("Gamma");
 });
+
+test("a key that waited when the server started again was not done, and Studio says so", async ({
+  studio,
+  page,
+}) => {
+  await studio.selectLayer(3);
+  await page.locator(".viewport").focus();
+  await page.evaluate(() => {
+    const lost = new MutationObserver(() => {
+      const text = document.querySelector(".save-state")?.textContent;
+      if (!text?.startsWith("Reconnecting")) return;
+      lost.disconnect();
+      document
+        .querySelector(".viewport")!
+        .dispatchEvent(
+          new KeyboardEvent("keydown", { key: "Delete", bubbles: true }),
+        );
+    });
+    lost.observe(document.body, {
+      subtree: true,
+      childList: true,
+      characterData: true,
+    });
+  });
+  await studio.stop();
+  await expect(page.locator(".studio-status")).toContainText(
+    "Remove Text waits",
+  );
+  // What waits is gone with the page.
+  await page.evaluate(() => dispatchEvent(new Event("pagehide")));
+  const again = await restart(studio);
+  try {
+    await page.goto(studio.url);
+    const alert = missed(page);
+    await expect(alert).toContainText("Studio restarted", { timeout: BACK });
+    await expect(alert.getByRole("listitem")).toHaveText(["Remove Text"]);
+    expect(studio.read()).toBe(board());
+  } finally {
+    await page.goto("about:blank");
+    await again.close();
+  }
+});

@@ -1078,6 +1078,18 @@
   white-space: pre-line;
 }
 
+.sheet-missing {
+  display: grid;
+  justify-items: start;
+  gap: 6px;
+  min-width: 0;
+}
+.sheet-missing button {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 .sheet-uses {
   margin: 0;
   padding: 6px 8px;
