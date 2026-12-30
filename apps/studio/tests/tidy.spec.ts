@@ -191,6 +191,8 @@ test("a group is applied as one step", async ({ studio, page }) => {
   const group = tidy.getByRole("group", { name: "Styles with a property" });
   await group.getByRole("button", { name: /^Apply \d in Styles/ }).click();
   await expect(group).toHaveCount(0);
+  // The list goes ahead of the file.
+  await expect.poll(studio.read).not.toBe(source);
   const tidied = studio.read();
   expect(tidied).toContain(
     '<Stack gap="sm" padding="lg" style={{ boxShadow: "0 1px 2px #000" }}>',

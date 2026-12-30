@@ -7,6 +7,7 @@ import {
   count,
   flag,
   length,
+  looks,
   on,
   pixels,
   placement,
@@ -38,6 +39,8 @@ const action = {
 const labelled = { "aria-label": text, "aria-labelledby": text } as const;
 const submitted = { name: text, value: text } as const;
 const native = {
+  // Studio writes `button` although it applies without it, so it is no default here: Tidy would take
+  // it away again.
   type: choice("button", "submit", "reset"),
   loading: flag,
   effect,
@@ -120,8 +123,8 @@ export const components = {
     category: "Controls",
     props: {
       ...action,
-      danger: flag,
-      iconOnly: flag,
+      danger: looks,
+      iconOnly: looks,
       ...native,
       "aria-label": text,
       ...submitted,
@@ -211,7 +214,7 @@ export const components = {
     props: {
       label: required(text),
       size: { ...choice("default", "compact", "inline"), default: "default" },
-      iconOnly: flag,
+      iconOnly: looks,
       disabled: flag,
       value: current,
     },
@@ -235,7 +238,7 @@ export const components = {
         default: "default",
       },
       display: text,
-      muted: flag,
+      muted: looks,
       disabled: flag,
       disabledReason: text,
       searchable: flag,
@@ -771,7 +774,11 @@ export const components = {
     category: "Data",
     props: {
       href: required(text),
-      direction: { ...choice("right", "up-right"), default: "right" },
+      direction: {
+        ...choice("right", "up-right"),
+        default: "right",
+        look: true,
+      },
       inactive: flag,
       detail: slotText,
       "aria-label": text,
@@ -1037,7 +1044,7 @@ export const components = {
     props: {
       tone,
       size: { ...choice("xs", "sm", "md"), default: "sm" },
-      dot: flag,
+      dot: looks,
     },
     slots: { children: { ...label, required: true }, icon: label },
     example: "components-badge--default",
@@ -1111,7 +1118,7 @@ export const components = {
     category: "Data",
     props: {
       size: { ...choice("default", "compact"), default: "default" },
-      dividers: flag,
+      dividers: looks,
       ...labelled,
     },
     slots: {
@@ -1129,7 +1136,7 @@ export const components = {
       title: required(slotText),
       description: slotText,
       metadata: slotText,
-      truncate: on,
+      truncate: { ...on, look: true },
       ...pressed,
       value: text,
     },

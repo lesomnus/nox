@@ -706,3 +706,16 @@ export default function Plans() {
     expect(unused(file("", "export { PlanCard };"))).toEqual([]);
   });
 });
+
+it("leaves the type of a button, which Studio writes itself", () => {
+  const source = `import { Button } from "@lesomnus/nox";
+export default () => <Button type="button">Go</Button>;
+`;
+  const layers = read(source);
+  expect(findUntidy(source, layers, context)).toEqual([]);
+  const type = layers[0].fields.find((f) => f.name === "type");
+  expect(type).toMatchObject({ value: "button" });
+  expect(type).not.toHaveProperty("default");
+  const item = palette.find((p) => p.component === "Button")!;
+  expect(item.snippet("Button")).toContain('type="button"');
+});

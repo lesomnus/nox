@@ -149,3 +149,41 @@ test("the tabs keep clear of the button next to them at 200%", async ({
   ]);
   expect(button - text).toBeGreaterThanOrEqual(4);
 });
+
+test("nothing scrolls the window sideways", async ({ studio, page }) => {
+  await studio.selectLayer(0);
+  const handles = ["left", "right"].map((side) =>
+    page.getByRole("separator", { name: `Resize ${side} panel` }),
+  );
+  /** How far each element around the panels goes, as focus on something inside of it can do. */
+  const scrolled = () =>
+    page.evaluate(() => {
+      const { scrollingElement: root, body } = document;
+      const shell = [".studio", ".workspace"].map((s) =>
+        document.querySelector(s),
+      );
+      const far = [root, body, ...shell].map((node) => {
+        node!.scrollLeft = 100;
+        const { scrollLeft } = node!;
+        node!.scrollLeft = 0;
+        return scrollLeft;
+      });
+      return [root!.scrollWidth - root!.clientWidth, ...far];
+    });
+  // The last one is a window of 1440 px at 200 %.
+  for (const width of [1024, 1440, 720]) {
+    await studio.resize(width, 900);
+    for (const key of ["Home", "End"]) {
+      for (const handle of handles)
+        if (await handle.isVisible()) await handle.press(key);
+      await expect
+        .poll(scrolled, `${width} px after ${key}`)
+        .toEqual([0, 0, 0, 0, 0]);
+    }
+  }
+  await studio.resize(1440, 900);
+  for (const name of ["Hide left panel", "Hide right panel"]) {
+    await studio.button(name).click();
+    await expect.poll(scrolled, name).toEqual([0, 0, 0, 0, 0]);
+  }
+});

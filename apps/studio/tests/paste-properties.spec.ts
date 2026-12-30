@@ -152,3 +152,36 @@ test("properties go to another screen", async ({ studio, page }) => {
   await expect.poll(now).toBe(second);
   expect(studio.read()).toBe(source);
 });
+
+test.describe("a tone", () => {
+  const toned = (
+    tone: string,
+  ) => `import { Alert, Badge, Stack } from "@lesomnus/nox";
+
+export default function Tones() {
+  return (
+    <Stack>
+      <Alert title="No access" tone="danger">
+        Ask an owner.
+      </Alert>
+      <Badge${tone}>Blocked</Badge>
+    </Stack>
+  );
+}
+`;
+  test.use({ source: toned("") });
+  test("is a look, in sight and to copy", async ({ studio, page }) => {
+    await studio.selectLayer(1);
+    const looks = page.getByRole("region", { name: "Appearance" });
+    await expect(looks.getByLabel("Tone", { exact: true })).toBeVisible();
+    await page.locator(".viewport").focus();
+    await page.keyboard.press("Control+Alt+c");
+    await expect(status(page)).toHaveText("Copied 1 property of Alert.");
+    await studio.selectLayer(2);
+    await expect(looks.getByLabel("Tone", { exact: true })).toBeVisible();
+    await expect(looks.getByLabel("Dot", { exact: true })).toBeVisible();
+    await page.locator(".viewport").focus();
+    await page.keyboard.press("Control+Alt+v");
+    await studio.saved(toned(' tone="danger"'));
+  });
+});
