@@ -107,9 +107,14 @@ test.describe("Tidy by keyboard on a large screen", () => {
         .getByRole("button", { name: /^Apply to Gap of Stack/ })
         .nth(2);
       await button.focus();
-      // Each frame says who has the keyboard and what the title counts.
+      // Each frame says who has the keyboard and what the title counts, from before the first key.
       await page.evaluate(() => {
-        const seen = { lost: 0, counts: [] as number[] };
+        const seen = { lost: 0, strays: 0, counts: [] as number[] };
+        // A key can come between two frames.
+        const heard = ({ target }: Event) => {
+          if (!(target as Element).closest?.(".tidy")) seen.strays++;
+        };
+        addEventListener("keydown", heard, true);
         const look = () => {
           const { activeElement } = document;
           if (!activeElement?.closest(".tidy")) seen.lost++;
@@ -118,7 +123,7 @@ test.describe("Tidy by keyboard on a large screen", () => {
           if (seen.counts.at(-1) !== count) seen.counts.push(count);
           requestAnimationFrame(look);
         };
-        requestAnimationFrame(look);
+        look();
         Object.assign(window, { seen });
       });
       for (let i = 0; i < 8; i++) {
@@ -128,12 +133,15 @@ test.describe("Tidy by keyboard on a large screen", () => {
       await expect.poll(studio.read).not.toBe(rows(125));
       await allSaved(studio);
       await page.waitForTimeout(1500);
-      const { lost, counts } = await page.evaluate(
+      const { lost, strays, counts } = await page.evaluate(
         () =>
-          (window as unknown as { seen: { lost: number; counts: number[] } })
-            .seen,
+          (
+            window as unknown as {
+              seen: { lost: number; strays: number; counts: number[] };
+            }
+          ).seen,
       );
-      expect(lost).toBe(0);
+      expect({ lost, strays }).toEqual({ lost: 0, strays: 0 });
       // One less for each, and never more or fewer in between.
       expect(counts).toEqual(counts.map((_, i) => 250 - i));
       expect(counts.length).toBeGreaterThan(1);
