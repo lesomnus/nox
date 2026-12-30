@@ -281,8 +281,10 @@ test("a typed color leaves the line of a border alone", async ({
   await expect
     .poll(() => app.read(files.css))
     .toBe(css.replace("solid red", "solid #0000ff"));
-  await field(studio, "border-bottom of .card").fill("green");
-  await field(studio, "border-bottom of .card").press("Enter");
+  const said = field(studio, "border-bottom of .card");
+  await expect(said).toHaveValue("2px solid #0000ff");
+  await said.fill("green");
+  await said.press("Enter");
   await expect
     .poll(() => app.read(files.css))
     .toBe(css.replace("solid red", "solid green"));
