@@ -1,5 +1,5 @@
 import { defineConfig } from "vite";
-import { styleFiles } from "./scripts/style-files.mjs";
+import { styleFiles } from "./scripts/style-files";
 
 export default defineConfig({
   base: "./",
