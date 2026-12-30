@@ -1,5 +1,5 @@
 {
-  "version": "1.8.0",
+  "version": "1.9.0",
   "module": "@lesomnus/nox",
   "spacing": {
     "xs": 1,
@@ -4694,6 +4694,41 @@
       "omitted": []
     },
     {
+      "name": "SettingSection",
+      "container": true,
+      "open": true,
+      "text": true,
+      "fields": [
+        {
+          "name": "title",
+          "kind": "text",
+          "slot": true,
+          "required": true,
+          "accepts": ["Text", "Icon", "Skeleton"]
+        },
+        {
+          "name": "titleAs",
+          "kind": "choice",
+          "options": ["h1", "h2", "h3", "h4", "h5", "h6"],
+          "default": "h2"
+        },
+        { "name": "description", "kind": "text", "slot": true },
+        {
+          "name": "collapseAt",
+          "kind": "number",
+          "unit": "px",
+          "default": 640
+        },
+        { "name": "aria-label", "kind": "text" },
+        { "name": "aria-labelledby", "kind": "text" },
+        { "name": "data-nox-name", "kind": "text" }
+      ],
+      "slots": ["children", "title", "description"],
+      "bindings": {},
+      "events": {},
+      "omitted": []
+    },
+    {
       "name": "DangerZone",
       "container": true,
       "open": true,
@@ -5735,6 +5770,7 @@
         "CommentActions",
         "CommentThread",
         "Alert",
+        "SettingSection",
         "DangerZone"
       ]
     },
@@ -5774,6 +5810,7 @@
         "CommentActions",
         "CommentThread",
         "Alert",
+        "SettingSection",
         "DangerZone"
       ]
     },
@@ -5813,6 +5850,7 @@
         "CommentActions",
         "CommentThread",
         "Alert",
+        "SettingSection",
         "DangerZone"
       ]
     },
@@ -5852,6 +5890,7 @@
         "CommentActions",
         "CommentThread",
         "Alert",
+        "SettingSection",
         "DangerZone"
       ]
     },
@@ -5891,6 +5930,7 @@
         "CommentActions",
         "CommentThread",
         "Alert",
+        "SettingSection",
         "DangerZone"
       ]
     },
@@ -5930,6 +5970,7 @@
         "CommentActions",
         "CommentThread",
         "Alert",
+        "SettingSection",
         "DangerZone"
       ]
     },
@@ -5969,6 +6010,7 @@
         "CommentActions",
         "CommentThread",
         "Alert",
+        "SettingSection",
         "DangerZone"
       ]
     },
@@ -6008,6 +6050,7 @@
         "CommentActions",
         "CommentThread",
         "Alert",
+        "SettingSection",
         "DangerZone"
       ]
     },
@@ -6047,6 +6090,7 @@
         "CommentActions",
         "CommentThread",
         "Alert",
+        "SettingSection",
         "DangerZone"
       ]
     },
@@ -6085,6 +6129,7 @@
         "CommentActions",
         "CommentThread",
         "Alert",
+        "SettingSection",
         "DangerZone"
       ]
     },
@@ -6125,6 +6170,7 @@
         "CommentActions",
         "CommentThread",
         "Alert",
+        "SettingSection",
         "DangerZone"
       ]
     },
@@ -6165,6 +6211,7 @@
         "CommentActions",
         "CommentThread",
         "Alert",
+        "SettingSection",
         "DangerZone"
       ]
     },
@@ -6215,6 +6262,7 @@
         "Mention",
         "Badge",
         "Alert",
+        "SettingSection",
         "DangerZone"
       ]
     },
@@ -6253,6 +6301,7 @@
         "CommentActions",
         "CommentThread",
         "Alert",
+        "SettingSection",
         "DangerZone"
       ]
     },
@@ -6293,6 +6342,7 @@
         "CommentActions",
         "CommentThread",
         "Alert",
+        "SettingSection",
         "DangerZone"
       ]
     },
@@ -6343,6 +6393,7 @@
         "Mention",
         "Badge",
         "Alert",
+        "SettingSection",
         "DangerZone"
       ]
     },
@@ -6393,6 +6444,7 @@
         "Mention",
         "Badge",
         "Alert",
+        "SettingSection",
         "DangerZone"
       ]
     },
@@ -6431,6 +6483,7 @@
         "CommentActions",
         "CommentThread",
         "Alert",
+        "SettingSection",
         "DangerZone"
       ]
     },
@@ -6469,6 +6522,7 @@
         "CommentActions",
         "CommentThread",
         "Alert",
+        "SettingSection",
         "DangerZone"
       ]
     },
@@ -6508,6 +6562,7 @@
         "CommentActions",
         "CommentThread",
         "Alert",
+        "SettingSection",
         "DangerZone"
       ]
     },
@@ -6547,6 +6602,7 @@
         "CommentActions",
         "CommentThread",
         "Alert",
+        "SettingSection",
         "DangerZone"
       ]
     },
@@ -6587,6 +6643,7 @@
         "CommentActions",
         "CommentThread",
         "Alert",
+        "SettingSection",
         "DangerZone"
       ]
     },
@@ -6628,6 +6685,7 @@
         "CommentActions",
         "CommentThread",
         "Alert",
+        "SettingSection",
         "DangerZone"
       ]
     },
@@ -6667,6 +6725,7 @@
         "CommentActions",
         "CommentThread",
         "Alert",
+        "SettingSection",
         "DangerZone"
       ]
     },
@@ -6707,6 +6766,7 @@
         "CommentActions",
         "CommentThread",
         "Alert",
+        "SettingSection",
         "DangerZone"
       ]
     },
@@ -6744,6 +6804,7 @@
         "CommentActions",
         "CommentThread",
         "Alert",
+        "SettingSection",
         "DangerZone"
       ]
     },
@@ -6788,6 +6849,7 @@
         "CommentActions",
         "CommentThread",
         "Alert",
+        "SettingSection",
         "DangerZone"
       ]
     },
@@ -6825,6 +6887,7 @@
         "CommentActions",
         "CommentThread",
         "Alert",
+        "SettingSection",
         "DangerZone"
       ]
     },
@@ -6863,6 +6926,7 @@
         "CommentActions",
         "CommentThread",
         "Alert",
+        "SettingSection",
         "DangerZone"
       ]
     },
@@ -6901,6 +6965,7 @@
         "CommentActions",
         "CommentThread",
         "Alert",
+        "SettingSection",
         "DangerZone"
       ]
     },
@@ -6950,6 +7015,7 @@
         "Mention",
         "Badge",
         "Alert",
+        "SettingSection",
         "DangerZone"
       ]
     },
@@ -6987,6 +7053,7 @@
         "CommentActions",
         "CommentThread",
         "Alert",
+        "SettingSection",
         "DangerZone"
       ]
     },
@@ -7038,6 +7105,7 @@
         "CommentActions",
         "CommentThread",
         "Alert",
+        "SettingSection",
         "DangerZone"
       ]
     },
@@ -7086,6 +7154,7 @@
         "Mention",
         "Badge",
         "Alert",
+        "SettingSection",
         "DangerZone"
       ]
     },
@@ -7123,6 +7192,7 @@
         "CommentActions",
         "CommentThread",
         "Alert",
+        "SettingSection",
         "DangerZone"
       ]
     },
@@ -7160,6 +7230,7 @@
         "CommentActions",
         "CommentThread",
         "Alert",
+        "SettingSection",
         "DangerZone"
       ]
     },
@@ -7198,6 +7269,7 @@
         "CommentActions",
         "CommentThread",
         "Alert",
+        "SettingSection",
         "DangerZone"
       ]
     },
@@ -7236,6 +7308,7 @@
         "CommentActions",
         "CommentThread",
         "Alert",
+        "SettingSection",
         "DangerZone"
       ]
     },
@@ -7274,6 +7347,7 @@
         "CommentActions",
         "CommentThread",
         "Alert",
+        "SettingSection",
         "DangerZone"
       ]
     },
@@ -7312,6 +7386,7 @@
         "CommentActions",
         "CommentThread",
         "Alert",
+        "SettingSection",
         "DangerZone"
       ]
     },
@@ -7350,6 +7425,7 @@
         "CommentActions",
         "CommentThread",
         "Alert",
+        "SettingSection",
         "DangerZone"
       ]
     },
@@ -7388,6 +7464,7 @@
         "CommentActions",
         "CommentThread",
         "Alert",
+        "SettingSection",
         "DangerZone"
       ]
     },
@@ -7426,6 +7503,7 @@
         "CommentActions",
         "CommentThread",
         "Alert",
+        "SettingSection",
         "DangerZone"
       ]
     },
@@ -7463,6 +7541,7 @@
         "CommentActions",
         "CommentThread",
         "Alert",
+        "SettingSection",
         "DangerZone"
       ]
     },
@@ -7500,6 +7579,7 @@
         "CommentActions",
         "CommentThread",
         "Alert",
+        "SettingSection",
         "DangerZone"
       ]
     },
@@ -7538,6 +7618,7 @@
         "CommentActions",
         "CommentThread",
         "Alert",
+        "SettingSection",
         "DangerZone"
       ]
     },
@@ -7611,6 +7692,7 @@
         "CommentActions",
         "CommentThread",
         "Alert",
+        "SettingSection",
         "DangerZone"
       ]
     },
@@ -7648,6 +7730,7 @@
         "CommentActions",
         "CommentThread",
         "Alert",
+        "SettingSection",
         "DangerZone"
       ]
     },
@@ -7685,6 +7768,7 @@
         "CommentActions",
         "CommentThread",
         "Alert",
+        "SettingSection",
         "DangerZone"
       ]
     },
@@ -7722,6 +7806,7 @@
         "CommentActions",
         "CommentThread",
         "Alert",
+        "SettingSection",
         "DangerZone"
       ]
     },
@@ -7759,6 +7844,7 @@
         "CommentActions",
         "CommentThread",
         "Alert",
+        "SettingSection",
         "DangerZone"
       ]
     },
@@ -7796,6 +7882,7 @@
         "CommentActions",
         "CommentThread",
         "Alert",
+        "SettingSection",
         "DangerZone"
       ]
     },
@@ -7833,6 +7920,7 @@
         "CommentActions",
         "CommentThread",
         "Alert",
+        "SettingSection",
         "DangerZone"
       ]
     },
@@ -7870,6 +7958,7 @@
         "CommentActions",
         "CommentThread",
         "Alert",
+        "SettingSection",
         "DangerZone"
       ]
     },
@@ -7909,6 +7998,7 @@
         "CommentActions",
         "CommentThread",
         "Alert",
+        "SettingSection",
         "DangerZone"
       ]
     },
@@ -7957,6 +8047,7 @@
         "CommentActions",
         "CommentThread",
         "Alert",
+        "SettingSection",
         "DangerZone"
       ]
     },
@@ -8010,6 +8101,7 @@
         "CommentActions",
         "CommentThread",
         "Alert",
+        "SettingSection",
         "DangerZone"
       ]
     },
@@ -8048,6 +8140,7 @@
         "CommentActions",
         "CommentThread",
         "Alert",
+        "SettingSection",
         "DangerZone"
       ]
     },
@@ -8088,6 +8181,7 @@
         "CommentActions",
         "CommentThread",
         "Alert",
+        "SettingSection",
         "DangerZone"
       ]
     },
@@ -8174,6 +8268,7 @@
         "CommentActions",
         "CommentThread",
         "Alert",
+        "SettingSection",
         "DangerZone"
       ]
     },
@@ -8211,6 +8306,7 @@
         "CommentActions",
         "CommentThread",
         "Alert",
+        "SettingSection",
         "DangerZone"
       ]
     },
@@ -8248,6 +8344,7 @@
         "CommentActions",
         "CommentThread",
         "Alert",
+        "SettingSection",
         "DangerZone"
       ]
     },
@@ -8285,6 +8382,7 @@
         "CommentActions",
         "CommentThread",
         "Alert",
+        "SettingSection",
         "DangerZone"
       ]
     },
@@ -8332,6 +8430,7 @@
         "Mention",
         "Badge",
         "Alert",
+        "SettingSection",
         "DangerZone"
       ]
     },
@@ -8369,6 +8468,7 @@
         "CommentActions",
         "CommentThread",
         "Alert",
+        "SettingSection",
         "DangerZone"
       ]
     },
@@ -8406,6 +8506,7 @@
         "CommentActions",
         "CommentThread",
         "Alert",
+        "SettingSection",
         "DangerZone"
       ]
     },
@@ -8443,6 +8544,7 @@
         "CommentActions",
         "CommentThread",
         "Alert",
+        "SettingSection",
         "DangerZone"
       ]
     },
@@ -8480,6 +8582,7 @@
         "CommentActions",
         "CommentThread",
         "Alert",
+        "SettingSection",
         "DangerZone"
       ]
     },
@@ -8525,6 +8628,7 @@
         "CommentActions",
         "CommentThread",
         "Alert",
+        "SettingSection",
         "DangerZone"
       ]
     },
@@ -8562,6 +8666,7 @@
         "CommentActions",
         "CommentThread",
         "Alert",
+        "SettingSection",
         "DangerZone"
       ]
     },
@@ -8600,6 +8705,7 @@
         "CommentActions",
         "CommentThread",
         "Alert",
+        "SettingSection",
         "DangerZone"
       ]
     },
@@ -8637,6 +8743,7 @@
         "CommentActions",
         "CommentThread",
         "Alert",
+        "SettingSection",
         "DangerZone"
       ]
     },
@@ -8675,6 +8782,7 @@
         "CommentActions",
         "CommentThread",
         "Alert",
+        "SettingSection",
         "DangerZone"
       ]
     },
@@ -8711,6 +8819,7 @@
         "CommentActions",
         "CommentThread",
         "Alert",
+        "SettingSection",
         "DangerZone"
       ]
     },
@@ -8748,6 +8857,7 @@
         "CommentActions",
         "CommentThread",
         "Alert",
+        "SettingSection",
         "DangerZone"
       ]
     },
@@ -8785,6 +8895,7 @@
         "CommentActions",
         "CommentThread",
         "Alert",
+        "SettingSection",
         "DangerZone"
       ]
     },
@@ -8822,6 +8933,7 @@
         "CommentActions",
         "CommentThread",
         "Alert",
+        "SettingSection",
         "DangerZone"
       ]
     },
@@ -8859,6 +8971,7 @@
         "CommentActions",
         "CommentThread",
         "Alert",
+        "SettingSection",
         "DangerZone"
       ]
     },
@@ -8896,6 +9009,7 @@
         "CommentActions",
         "CommentThread",
         "Alert",
+        "SettingSection",
         "DangerZone"
       ]
     },
@@ -8934,6 +9048,7 @@
         "CommentActions",
         "CommentThread",
         "Alert",
+        "SettingSection",
         "DangerZone"
       ]
     },
@@ -8978,6 +9093,7 @@
         "CommentActions",
         "CommentThread",
         "Alert",
+        "SettingSection",
         "DangerZone"
       ]
     },
@@ -9015,6 +9131,7 @@
         "CommentActions",
         "CommentThread",
         "Alert",
+        "SettingSection",
         "DangerZone"
       ]
     },
@@ -9052,6 +9169,7 @@
         "CommentActions",
         "CommentThread",
         "Alert",
+        "SettingSection",
         "DangerZone"
       ]
     },
@@ -9089,6 +9207,46 @@
         "CommentActions",
         "CommentThread",
         "Alert",
+        "SettingSection",
+        "DangerZone"
+      ]
+    },
+    {
+      "id": "nox.setting-section",
+      "name": "SettingSection",
+      "template": "<{tag} title=\"Contact\" description=\"How we reach you.\" />",
+      "starter": "<FormField label=\"Email\">\n  <input type=\"email\" />\n</FormField>",
+      "parents": [
+        "Layer",
+        "LayerItem",
+        "AspectRatio",
+        "Stack",
+        "Box",
+        "Grid",
+        "GridItem",
+        "Container",
+        "Form",
+        "Dialog",
+        "DialogHeader",
+        "DialogBody",
+        "DialogFooter",
+        "Drawer",
+        "AppShell",
+        "PageToolbar",
+        "ListPage",
+        "DetailPage",
+        "SectionLayout",
+        "Section",
+        "SectionScrollArea",
+        "TableHead",
+        "TableCell",
+        "ScrollArea",
+        "PageTransition",
+        "Comment",
+        "CommentActions",
+        "CommentThread",
+        "Alert",
+        "SettingSection",
         "DangerZone"
       ]
     },
@@ -9127,6 +9285,7 @@
         "CommentActions",
         "CommentThread",
         "Alert",
+        "SettingSection",
         "DangerZone"
       ]
     },

@@ -5,7 +5,7 @@
   --ui-liquid-background: var(--ui-section-background, var(--ui-shade-16));
   --ui-liquid-inset: 1px;
   --ui-liquid-radius: calc(
-    var(--ui-section-radius, var(--ui-radius)) - var(--ui-liquid-outer-inset)
+    var(--ui-section-radius) - var(--ui-liquid-outer-inset)
   );
   position: relative;
   display: grid;

@@ -181,3 +181,46 @@ for (const height of [720, 240]) {
     await expect(first).toBeInViewport();
   });
 }
+
+for (const width of [360, 600, 1000])
+  for (const role of ["button", "combobox"] as const)
+    test(`the handle of a long menu of a ${role} can be reached at ${width}px`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width, height: 720 });
+      await page.goto(
+        "/iframe.html?id=menus-features--scrolling&viewMode=story",
+      );
+      await page.getByRole(role).first().click();
+      const area = page.locator('[data-scroll-area="root"]');
+      const handle = area.locator('[data-scroll-area="handle"]');
+      await area.hover();
+      await expect(handle).toBeVisible();
+      await handle.evaluate((node) =>
+        Promise.all(
+          node
+            .closest(".action-menu-popup, .setting-menu")!
+            .getAnimations({ subtree: true })
+            .map(({ finished }) => finished.catch(() => {})),
+        ),
+      );
+      const reached = await handle.evaluate((node) => {
+        const box = node.getBoundingClientRect();
+        const y = box.y + box.height / 2;
+        return [box.left - 1, box.right + 1].map((x) =>
+          node.parentElement!.contains(document.elementFromPoint(x, y)),
+        );
+      });
+      expect(reached).toEqual([true, true]);
+      const box = (await handle.boundingBox())!;
+      const viewport = area.locator('[data-scroll-area="viewport"]');
+      const top = () => viewport.evaluate((node) => node.scrollTop);
+      const before = await top();
+      await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+      await page.mouse.down();
+      await page.mouse.move(box.x + box.width / 2, box.y + box.height + 40, {
+        steps: 4,
+      });
+      await page.mouse.up();
+      expect(await top()).toBeGreaterThan(before + 20);
+    });

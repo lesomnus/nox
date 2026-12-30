@@ -14,7 +14,7 @@ A short word about the state of something. It cannot be pressed.
 - `dot` adds a dot in the color of the tone. `icon` adds a small icon instead. Both are
   decorative.
 
-It is as wide as its text and ends with an ellipsis where there is less room. The
+It is as wide as its text, also in a `Stack` or a `Grid`, and ends with an ellipsis where there is less room. The
 background is opaque, so a badge can be read on every surface and on a picture. It
 renders a `span` and takes its attributes and `ref`.
 

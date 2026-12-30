@@ -6,6 +6,12 @@
   /* Fields and avatars have an outline on the page only. See theme/tokens.css. */
   --nox-field-line: ;
   --nox-avatar-line: none;
+  /* The widened handle is 2px away from the end of the rows. */
+  --nox-menu-rail-inside: calc(
+    var(--ui-control-inset) + var(--ui-scroll-area-handle-size) *
+      var(--ui-scroll-area-handle-expansion) / 2 -
+      var(--ui-scroll-area-hit-size) / 2
+  );
   --menu-surface-radius: calc(6px + var(--ui-control-inset) + 1px);
   --menu-surface-shadow: 0 6px 24px #0005;
   position: fixed;
@@ -79,6 +85,8 @@
 
 @media (max-width: 850px) {
   .surface[data-fill-on-narrow] {
+    /* There is no room for the handle beside the surface. */
+    --ui-scroll-area-rail-offset: var(--nox-menu-rail-inside);
     /* Override inline horizontal placement while keeping the trigger's vertical placement. */
     inset-inline: 2px !important;
     inline-size: auto !important;

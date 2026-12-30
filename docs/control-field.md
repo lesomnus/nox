@@ -29,5 +29,11 @@ needs an `id`. A label can have a link in it, which does not change the checkbox
   `controlRef` is the control in it.
 
 The text of a `SwitchField` starts where the label of a [`FormField`](form.md) does, so
-both can be in one column. Rows have no lines between them. Use `gap`, or a `Divider`.
+both can be in one column. `Checkbox` alone shows no text. Use `CheckboxField` for a box with a text beside it, whose
+`label` is what the checkbox is called. For a title above the box, put a `Checkbox` alone
+into a [`FormField`](form.md): its `label` names the box, and a click on it changes it.
+Only a box whose meaning is clear from its place, such as in a table row, needs an
+`aria-label`.
+
+Rows have no lines between them. Use `gap`, or a `Divider`.
 Several checkboxes about one question need a `role="group"` with a name around them.
