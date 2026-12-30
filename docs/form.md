@@ -36,6 +36,9 @@ labelled without further props. A click on the label focuses the menu and does n
 open it, as with a native `select`. The menu keeps its own `label` as its accessible
 name, so give both the same words. Use `htmlFor` with the control's `id` when there is
 more than one child. For other controls the visible label is plain text.
+For a checkbox with its text beside it, such as a consent, use
+[`CheckboxField`](control-field.md) instead of a `Checkbox` in a FormField.
+
 `FormField.required` adds a star next to the label. Apply `required` to a
 native input to enable its validation. `FormField.dirty` gives the control the
 border of a changed value.
