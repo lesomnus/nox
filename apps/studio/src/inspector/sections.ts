@@ -50,7 +50,7 @@ const htmlSections = new Map([
   ),
   ...list(
     "Appearance",
-    "className style boxShadow opacity borderTop borderRight borderBottom borderLeft borderWidth borderStyle borderColor",
+    "className style boxShadow opacity borderCollapse borderTop borderRight borderBottom borderLeft borderWidth borderStyle borderColor",
   ),
   ...list(
     "Appearance",
@@ -60,9 +60,15 @@ const htmlSections = new Map([
 /** What a primitive of Nox says with `className` and `style`, next to its own properties. */
 const isLook = (layer: Layer, name: string) =>
   isPrimitive(layer) && /^(className$|style($|\/))/.test(name);
+/** What makes no difference for this element, so that nobody has to look past it. */
+export const isIdle = (layer: Layer, { name, value, locked }: Property) =>
+  lastName(name) === "borderCollapse" &&
+  layer.name !== "table" &&
+  value === undefined &&
+  !locked;
 /** The styles that stay hidden until they are set. */
 const quiet =
-  "flexDirection flexWrap alignItems justifyContent justifyItems gridTemplateColumns gap rowGap columnGap position top right bottom left zIndex minWidth maxWidth minHeight maxHeight flexGrow flexShrink alignSelf justifySelf overflow paddingTop paddingRight paddingBottom paddingLeft marginTop marginRight marginBottom marginLeft border borderTop borderRight borderBottom borderLeft borderRadius boxShadow opacity lineHeight letterSpacing title".split(
+  "flexDirection flexWrap alignItems justifyContent justifyItems gridTemplateColumns gap rowGap columnGap position top right bottom left zIndex minWidth maxWidth minHeight maxHeight flexGrow flexShrink alignSelf justifySelf overflow paddingTop paddingRight paddingBottom paddingLeft marginTop marginRight marginBottom marginLeft border borderCollapse borderTop borderRight borderBottom borderLeft borderRadius boxShadow opacity lineHeight letterSpacing title".split(
     " ",
   );
 const text = "variant as font size weight align wrap lines truncate color";

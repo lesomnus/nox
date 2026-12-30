@@ -95,6 +95,7 @@ export const styleFields = {
   borderTopRightRadius: plain,
   borderBottomRightRadius: plain,
   borderBottomLeftRadius: plain,
+  borderCollapse: choice("separate", "collapse"),
   boxShadow: text,
   opacity: { ...ratio, limits: { min: 0, max: 1 } },
   fontSize: plain,

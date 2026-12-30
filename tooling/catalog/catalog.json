@@ -5005,6 +5005,10 @@
             "css": true,
             "values": 1
           },
+          "borderCollapse": {
+            "kind": "choice",
+            "options": ["separate", "collapse"]
+          },
           "boxShadow": { "kind": "text" },
           "opacity": {
             "kind": "number",
