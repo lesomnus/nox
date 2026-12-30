@@ -240,7 +240,7 @@ function redraw(rendering = false) {
   clearLive();
   showValues(container, plan?.commands ?? [], rendering);
   slot = draw(plan);
-  outline(plan);
+  outline(screen.model.layers, plan?.hidden);
 }
 
 /** When the last position of a drag was drawn on the elements themselves. */
@@ -320,9 +320,9 @@ function follow({ plans, serial, watch, ...live }: Live) {
 const outlines = document.createElement("style");
 outlines.dataset.noxOverlay = "";
 /** An empty container without a size of its own cannot be seen, so give it one while designing. */
-function outline(plan?: Plan) {
+function outline(layers: readonly Layer[], hidden: readonly string[] = []) {
   const containers = state?.design
-    ? screen.model.layers.filter(
+    ? layers.filter(
         // A style sheet decides about the size of an element with a class.
         (l) =>
           l.container &&
@@ -345,7 +345,6 @@ function outline(plan?: Plan) {
       : "";
   const narrow = containers.filter((l) => lacks(l, "width"));
   const flat = containers.filter((l) => lacks(l, "height"));
-  const hidden = plan?.hidden ?? [];
   const css =
     (hidden.length
       ? `${hidden.map(selectorOf).join(",")}{display:none!important}`
@@ -710,12 +709,15 @@ function leave() {
   rendered = false;
   const next = evaluatedModel();
   if (!next || !screen) return;
+  const { layers, revision } = screen.model;
+  const follow = (ids: readonly string[]) =>
+    ids.flatMap((id) => followLayer(layers, next.layers, id) || []);
+  const plan = planFor(next.revision);
   // A dialog that closed here for a moment would start its exit.
-  const { layers } = screen.model;
-  keepOpen(
-    planFor(next.revision)?.opened ??
-      openedNow().flatMap((id) => followLayer(layers, next.layers, id) || []),
-  );
+  keepOpen(plan?.opened ?? follow(openedNow()));
+  // The same ID can mean another element there. Until the version has its name, that one would be
+  // hidden or have the size of an empty container for whoever measures the page.
+  outline(next.layers, plan?.hidden ?? follow(planFor(revision)?.hidden ?? []));
 }
 
 function Frame() {
