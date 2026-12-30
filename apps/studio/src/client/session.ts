@@ -2101,12 +2101,35 @@ export class EditSession {
     this.renewal = undefined;
     const leases = this.grants;
     this.grants = [];
-    if (leases.length)
-      await this.client
-        .call("lease.release", { leases })
-        .then(({ seq }) => this.client.reached(seq))
-        // The lease is gone already, or it expires.
-        .catch(() => {});
+    if (leases.length) await this.giveBack(leases);
+  }
+  /**
+   * Another program that saves the file gives the lease a new token, of which this page can hear
+   * later than it lets go. Nobody else could edit until the lease expires then.
+   */
+  private async giveBack(leases: LeaseGrant[]) {
+    const { client } = this;
+    for (;;)
+      try {
+        const { seq } = await client.call("lease.release", { leases });
+        return await client.reached(seq);
+      } catch (e) {
+        const { code, seq } = e as StudioError;
+        // It is gone already, or somebody handed it over again.
+        if (code !== "lease_stale" || seq === undefined) return;
+        await client.reached(seq);
+        const now = leases.flatMap(({ document }) => {
+          const lease = client.state?.leases[document];
+          return lease?.owner === client.session
+            ? [{ document, token: lease.token }]
+            : [];
+        });
+        const isKnown = ({ document, token }: LeaseGrant) =>
+          leases.some((l) => l.document === document && l.token === token);
+        if (!now.length || (now.length === leases.length && now.every(isKnown)))
+          return;
+        leases = now;
+      }
   }
 
   /** Rolls back what this session left open before a reload. */
@@ -2150,10 +2173,7 @@ export class EditSession {
         !this.waiting &&
         !this.locked
       )
-        this.client
-          .call("lease.release", { leases: [{ document, token }] })
-          // It is gone already, or somebody handed it over again.
-          .catch(() => {});
+        void this.giveBack([{ document, token }]);
     }
     this.interrupt();
     if (!this.client.state!.documents[this.document]) {

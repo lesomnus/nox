@@ -757,6 +757,29 @@ describe.skipIf(process.env.NOX_SKIP_STUDIO_SERVER)("edit session", () => {
     );
   });
 
+  it("lets go of a file that was saved outside before it heard of that", async () => {
+    const other = await open();
+    // Hears of everything later than its requests are answered, as on a slow machine.
+    class Slow extends WebSocket {
+      set onmessage(hear: (e: MessageEvent) => void) {
+        super.onmessage = (e) => void setTimeout(() => hear(e), 400);
+      }
+    }
+    vi.stubGlobal("WebSocket", Slow);
+    const edit = await open().finally(() => vi.unstubAllGlobals());
+    const { revision } = other.getState();
+    const gesture = edit.gesture();
+    gesture.update({ type: "set", id: "n0", name: "gap", value: 20 });
+    await until(() => other.getState().revision !== revision);
+    writeFileSync(join(root, file), SCREEN.replace("Two", "Later"));
+    await until(() => other.getState().source.includes("Later"));
+    await failure(gesture.commit());
+    // The lease lasts for a minute if nobody gives it back.
+    await until(() => !other.getState().lease);
+    await other.set("n0", "gap", 10);
+    expect(read()).toContain("gap={10}");
+  });
+
   it("follows the server through a crash", async () => {
     const edit = await open();
     await edit.set("n0", "gap", 10);
