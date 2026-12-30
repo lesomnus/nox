@@ -164,7 +164,7 @@ Studio reads two kinds of files:
 
 It does not read Sass and Less.
 
-A class that nothing on the page has a rule for says **No rule for .card yet** under **Classes**. **Create .card in page.css** adds an empty one at the end of the style sheet that the screen imports, and its values can be set under **Style sheet** then.
+A class that nothing on the page has a rule for says **No rule for .card yet** under **Classes**. **Create .card in page.css** adds an empty one at the end of the style sheet that the screen imports, and its values can be set under **Style sheet** then. With several elements selected, it is there for a class that all of them have.
 
 - **Used by 3 elements** means that a change applies to all of them. Studio counts them first, which can take a second or two. Until then nothing can be edited. To change one alone, set the value under **Appearance**.
 - **May be used through code** means that nobody can count them, because code puts the class together or passes it on, such as `styles[size]`. A developer can tell you more. Studio names the files.
@@ -182,7 +182,7 @@ A class that nothing on the page has a rule for says **No rule for .card yet** u
 ![The search for a component. What does not fit at this place is grey](images/insert.png)
 
 - **Insert** — Press `/`, type a name and press Enter. It goes into the selected container, or next to the element you selected. A form field that has its input is full, so the next field goes after it. A new dialog or drawer is open until you select something outside of it. What cannot go there is grey and says why. Other names work as well, such as `card`, `dropdown` or `price`. After a `<`, as in `<table`, the elements of HTML come first. You can also drag from **Components**.
-- **Tables** — A new Table has a header and rows to start with. Select it or a cell, and use **Table** on the right or in the menu of a right click to add and remove rows and columns. A cell from `/` adds a whole column, so that all rows stay equally long.
+- **Tables** — A new Table has a header and rows to start with. Select it or a cell, and use **Table** on the right or in the menu of a right click to add and remove rows and columns. A cell from `/` adds a whole column, so that all rows stay equally long. **Select all cells of this column** includes its header.
 - **Text** — `T` inserts a text, and you can type at once.
 - **Containers** — `F` and then a drag on the canvas makes a Stack, and `R` a Box. A Stack puts its children in a row or a column. A Box is one area with a background or padding. In an app without Nox both draw a `div`, with its children in a column or a background.
 - **Reorder** — Drag an element, or press the arrow keys. A line shows where it will be. An arrow key that cannot move it says why. Text between elements counts as one of them.
@@ -214,6 +214,8 @@ A right click on an element has all of this in a menu.
 ![A text while it is edited on the canvas](images/text.png)
 
 Double-click a text on the canvas, also deep inside other elements, or select it there or in Layers and press `Enter`. Type, then press Enter or click elsewhere to save.
+
+A component can have several texts, such as the number and the label of a Stat. A double-click edits the one under the pointer, and `Enter` the most important one. This is the same for components of Nox and of your app. If two texts say the same, or the text is not one that this use gives, Studio goes to a field in **Properties** instead.
 
 **Variant** decides how a text looks, and **Element** what it means, such as a heading for screen readers. **Truncate** keeps it on one line and ends it with “…”. **Lines**, under **More**, sets how many lines it may have.
 
@@ -297,8 +299,8 @@ Undo puts the elements back and removes the new file, unless it is used elsewher
 A new Switch or Dialog does nothing yet, because the app has to remember whether it is on or open. Simple cases need no developer:
 
 - **Something that turns on and off** — Select it and choose **Add state** in its properties. The Close button in a Dialog then closes it. The state is called like the label and follows it when that changes.
-- **A button** — Choose under **Interaction** what happens **On click**: open a dialog of this screen, turn something on or off, or go to an address. For an address, **Screen** lists the screens of the app and fills it in.
-- **A link** — Choose **Make it a link** in the menu of a right click on a text. For a part of it, press Enter to edit the text, select the words and press `Ctrl+K` or the button above them.
+- **A button** — Choose under **Interaction** what happens **On click**: open a dialog of this screen, turn something on or off, or go to an address. For an address, **Screen** lists the screens of the app and fills it in. The same list is there for everything else with an address, such as a List item or a Link button.
+- **A link** — Choose **Make it a link** in the menu of a right click on a text. For a part of it, press Enter to edit the text, select the words and press `Ctrl+K` or the button above them. A text that comes from code, such as `{name}`, becomes a link as a whole.
 
 A copy of something with a state gets a state of its own, so that the two do not change together. If they should, choose the same one for both under **State**. **Issues** lists controls that share a state until you say **Keep it shared**.
 

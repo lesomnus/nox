@@ -21,20 +21,21 @@ import {
 } from "../state/store";
 import type { Look } from "../frame/protocol";
 import { nodeOf, rectOf, right } from "./dom";
-import { rectOfText, textNode } from "./pick";
+import { rectOfSpot, spotOf } from "./pick";
 
 type Place = { rect: Rect; padding: Look["padding"]; style: Look["text"] } & {
   /** How wide the text can get before it wraps. */
   room: number;
 };
-function placeOf({ id, instance, field, value }: TextEdit): Place | undefined {
+function placeOf({ id, instance, nth, value }: TextEdit): Place | undefined {
   const owner = id ? nodeOf(id, instance) : undefined;
   // The text can be deeper inside, next to an icon for example.
-  const node = owner && ((value && textNode(owner, value)) || owner);
+  const spot = owner && value ? spotOf(owner, value, nth) : undefined;
+  const node = spot?.node ?? owner;
   if (!node) return;
   // Next to other text or elements it is only a part of what the element shows.
   const part = !!node.spots.length;
-  const rect = part ? rectOfText(node, value) : rectOf(node);
+  const rect = part && spot ? rectOfSpot(spot) : rectOf(node);
   const { parent } = node;
   const around = parent && rectOf(parent);
   const room = around
@@ -141,7 +142,7 @@ export function TextEditor({ edit }: { edit: TextEdit }) {
     discard();
     void makeLink(id, field, { text: value, start, end })?.then((done) => {
       // What was typed is not lost with the link.
-      if (!done && !getState().editing) startText(id, field, value);
+      if (!done && !getState().editing) startText(id, field, { draft: value });
     });
   };
   const free = !holder && edit.lost === "waits";

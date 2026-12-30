@@ -587,3 +587,38 @@ export function Marks() {
     expect(existsSync(file)).toBe(false);
   });
 });
+
+test.describe("an item of a list", () => {
+  const list = `import { List, ListItem, Stack } from "@lesomnus/nox";
+
+export default function Screen() {
+  return (
+    <Stack padding={24}>
+      <List>
+        <ListItem title="Ada" />
+      </List>
+    </Stack>
+  );
+}
+`;
+  test.use({ source: list });
+  test("says before it asks for a name why it is no component", async ({
+    studio,
+    page,
+  }) => {
+    await studio.selectLayer(2);
+    await studio.layers().nth(2).click({ button: "right" });
+    await expect(
+      page.getByRole("menuitem", { name: "Create component…" }),
+    ).toBeDisabled();
+    await expect(
+      page.getByRole("menuitem", { name: /^List only takes ListItem/ }),
+    ).toBeVisible();
+    await page.keyboard.press("Escape");
+    // The list itself can be one.
+    await studio.layers().nth(1).click({ button: "right" });
+    await expect(
+      page.getByRole("menuitem", { name: "Create component…" }),
+    ).toBeEnabled();
+  });
+});

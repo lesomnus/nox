@@ -576,8 +576,12 @@ export function noxStudio({
       vite.middlewares.use(
         "/__nox/routes",
         (_, res) =>
-          void handleRoutes(res, resolve(workspace), infoOf(app).project, () =>
-            screens.offered(),
+          void handleRoutes(
+            res,
+            resolve(workspace),
+            infoOf(app).project,
+            async () =>
+              (await screens.offered()).filter((path) => !setup?.is(path)),
           ).catch(() => res.writeHead(500).end()),
       );
       vite.middlewares.use("/__nox/screens", (req, res) =>

@@ -51,6 +51,12 @@ test("a screen looks like in the app once the setup has what main.tsx has", asyn
   await expect(frame.locator("button")).toHaveCSS("padding-left", "16px");
   await expect(issue).toHaveCount(0);
   expect(app.read("nox-studio.config.ts")).toContain("studio/setup.tsx");
+  // It is around the screens and none itself, so no link goes there.
+  const routes: { file: string }[] = await page.evaluate(() =>
+    fetch("/__nox/routes").then((r) => r.json()),
+  );
+  expect(routes.map((r) => r.file)).toContain("src/screens/welcome.tsx");
+  expect(routes.map((r) => r.file)).not.toContain("studio/setup.tsx");
   await expectSameLooks(app, studio);
 });
 

@@ -1,4 +1,4 @@
-import type { Layer, NodeCommand } from "../../../../tooling/catalog";
+import type { Layer, NodeCommand, Property } from "../../../../tooling/catalog";
 import type { AnyCommand, OutlineSymbol } from "../client";
 import { quoteFor } from "../source/quotes";
 import { attributesOf } from "./lint";
@@ -458,6 +458,31 @@ export const clickName = (event: string) =>
   event.replace(/[A-Z]/g, (c) => ` ${c.toLowerCase()}`);
 /** Whether the element goes to an address anyway. */
 export const isLink = (layer: Layer) => !!layer.html && layer.name === "a";
+
+/** What routers call the address of their `Link`. */
+export const routers: Readonly<Record<string, string>> = {
+  "react-router": "to",
+  "react-router-dom": "to",
+  "@remix-run/react": "to",
+  "@tanstack/react-router": "to",
+  "next/link": "href",
+  wouter: "href",
+};
+/**
+ * Whether a property is where a click goes. Any `href` is, and so is the `to` of a router. For a
+ * component of the app, `to` can mean anything, such as a person, unless an address is in it.
+ */
+export function isAddress(layer: Layer, { name, kind, value }: Property) {
+  if (kind !== "text") return false;
+  // What a style sheet or a drawing has is no place to go to.
+  if (name === "href") return !layer.html || ["a", "area"].includes(layer.name);
+  if (name !== "to" || layer.html) return false;
+  const { module = "" } = layer;
+  return (
+    (Object.hasOwn(routers, module) && routers[module] === "to") ||
+    (typeof value === "string" && value.startsWith("/"))
+  );
+}
 
 /** What a click on a button does. */
 export type Interaction =

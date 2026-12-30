@@ -68,9 +68,15 @@ for (const [name, table] of [
       await choose(page, "Paris", "Select all cells of this column");
       await expect(
         page.locator('[role=treeitem][aria-selected="true"]'),
-      ).toHaveText([/Paris/, /Oslo/]);
+      ).toHaveText([/City/, /Paris/, /Oslo/]);
+      await layer(page, "Ada").click();
+      // The header is one of them, and leads to the others as well.
+      await choose(page, "City", "Select all cells of this column");
+      await expect(
+        page.locator('[role=treeitem][aria-selected="true"]'),
+      ).toHaveText([/City/, /Paris/, /Oslo/]);
       // One that is among several keeps them, so another one comes first.
-      await layer(page, "City").click();
+      await layer(page, "Name").click();
       await choose(page, "Ada", "Select all cells of this row");
       await expect(
         page.locator('[role=treeitem][aria-selected="true"]'),

@@ -11,6 +11,7 @@ import {
   hrefProblem,
   idleHandlers,
   interactionOf,
+  isAddress,
   isIdle,
   navigate,
   needsState,
@@ -487,4 +488,32 @@ export default () => (
     expect(set(named("Text", 2).id, "content", "Loud")).toEqual([]);
     expect(set(named("Text").id, "content", " ")).toEqual([]);
   });
+});
+
+it("knows which properties are an address", () => {
+  const { layers } = read(`import { Link } from "react-router-dom";
+import { ListItem } from "@lesomnus/nox";
+import { Message, Tab } from "./own";
+export default () => (
+  <main>
+    <link href="/a.css" />
+    <a href="/a">A</a>
+    <Link to="/b">B</Link>
+    <ListItem title="C" />
+    <Tab to="/d" />
+    <Message to="Ada" />
+  </main>
+);
+`);
+  const found = layers.flatMap((layer) =>
+    layer.fields.flatMap((f) =>
+      isAddress(layer, f) ? `${layer.name} ${f.name} ${f.value ?? ""}` : [],
+    ),
+  );
+  expect(found).toEqual([
+    "a href /a",
+    "Link to /b",
+    "ListItem href ",
+    "Tab to /d",
+  ]);
 });
