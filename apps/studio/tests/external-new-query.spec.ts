@@ -1,5 +1,5 @@
 import { check } from "prettier";
-import { layer, open, test, type App } from "./external";
+import { layer, onElementOnly, open, test, type App } from "./external";
 import { expect, type Studio } from "./studio";
 
 // Values for some widths in an app without a rule for them, and without Nox or Tailwind.
@@ -238,7 +238,7 @@ test("a value that another rule beats says so, and is not shown as if it counted
   const first = field(studio, "gap of .twice up to 640px, 1st rule");
   const second = field(studio, "gap of .twice up to 640px, 2nd rule");
   await expect(first).toBeEditable(COUNT);
-  await expect(sheet(studio).getByRole("textbox")).toHaveCount(6);
+  await expect(sheet(studio).getByRole("textbox")).toHaveCount(5);
   await first.fill("50px");
   await expect(div).toHaveCSS("row-gap", "11px");
   await first.press("Enter");
@@ -266,6 +266,7 @@ test("a value that another rule beats says so, and is not shown as if it counted
   await studio.button("Undo").click();
   await studio.button("Undo").click();
   await expect.poll(() => app.read(files.twice)).toBe(twice);
+  await onElementOnly(studio);
   await studio.field("gap").fill("9");
   await studio.field("gap").press("Enter");
   await expect

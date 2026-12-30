@@ -2,6 +2,7 @@ import type { WireLayer } from "../../../../tooling/catalog";
 import { conditionsOf, isImpossible } from "../frame/conditions";
 import type { Condition } from "../frame/protocol";
 import { inWords, partsOf } from "./conditional";
+import { borderSides } from "./shorthand";
 
 /*
  * The rules of a style sheet that stand in a media query. Those for a single class can be changed
@@ -105,7 +106,8 @@ export const keyOf = (query: string) =>
 const MOST_WIDTHS = 4;
 /**
  * The media queries that a value can go to: both sides of each width that the style sheet has a
- * query for, in its own words, or else of the width of the frame.
+ * query for, in its own words. Those that apply in the frame come first. If none of them is for a
+ * page up to some width that the frame has, there is one of its own for that.
  */
 export function queriesFor(rules: readonly Rule[], frame: number): string[] {
   const found = new Map<string, string>();
@@ -124,10 +126,11 @@ export function queriesFor(rules: readonly Rule[], frame: number): string[] {
     sides.push(only);
     edges.add(only.width);
   }
-  if (!sides.length) {
-    const width = Math.round(frame / 10) * 10;
-    sides.push({ is: "width", than: "<=", width });
-    edges.add(width);
+  const isNarrower = ({ width }: Width) => width < frame;
+  const own = Math.ceil(frame / 10) * 10;
+  if (sides.every(isNarrower)) {
+    sides.push({ is: "width", than: "<=", width: own });
+    edges.add(own);
   }
   for (const side of sides)
     for (const than of [side.than, otherSide[side.than]])
@@ -140,6 +143,8 @@ export function queriesFor(rules: readonly Rule[], frame: number): string[] {
     .filter(({ side }) => near.includes(side.width))
     .sort(
       (a, b) =>
+        Number(appliesAt([b.side], frame)) -
+          Number(appliesAt([a.side], frame)) ||
         a.side.width - b.side.width ||
         (a.side.than < b.side.than ? -1 : a.side.than > b.side.than ? 1 : 0),
     )
@@ -147,13 +152,13 @@ export function queriesFor(rules: readonly Rule[], frame: number): string[] {
 }
 
 /** The styles that a declaration is about, such as the four sides for `padding`. */
-const partsIn = (name: string) =>
+export const partsIn = (name: string) =>
   name === "padding-inline"
     ? partsOf("paddingX")
     : name === "padding-block"
       ? partsOf("paddingY")
       : name === "border"
-        ? [...partsOf(name), "borderRight", "borderBottom", "borderLeft"]
+        ? borderSides.flatMap(partsOf)
         : partsOf(camel(name));
 /**
  * The rule of the same style sheet that decides about a declaration in place of its own on a page

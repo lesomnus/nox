@@ -5,14 +5,13 @@ import {
   clearPreview,
   cssOf,
   isToken,
-  previewProps,
-  typeProps,
   resolveCss,
   tokensOf,
 } from "../canvas/preview";
 import { valid } from "../source/value";
-import { borderOf } from "../state/shorthand";
-import { setProps, type Value } from "../state/store";
+import { previewValues, setValues, typeValues } from "../state/class-values";
+import { borderOf, typedBorder } from "../state/shorthand";
+import type { Value } from "../state/store";
 import {
   closePanel,
   enterField,
@@ -108,9 +107,17 @@ export function ColorField({
     property === "border" && borderOf(value) ? `${name}:color` : name;
   /** A color that a class has a name for. */
   const paletteOf = (text: string) => paletteColor(field.palette, text);
-  // A lone color is a border of its own, which the component draws.
-  const written = (text: string) =>
-    themed && property === "border" && /\s/.test(text) ? spelled(text) : text;
+  // A lone color of the theme is a border of its own, which the component draws.
+  const isLine = (value: Value | undefined): value is string =>
+    typeof value === "string" && /\s/.test(value);
+  const written = (given: string) => {
+    if (property !== "border") return given;
+    const text =
+      isThemed(given) && !isLine(value)
+        ? given
+        : typedBorder(given, value, themed);
+    return themed && /\s/.test(text) ? spelled(text) : text;
+  };
   const allowed = (typed: string) => {
     const text = written(typed);
     return (
@@ -212,7 +219,7 @@ export function ColorField({
               start(text);
               explain("");
               const color = allowed(text.trim()) && written(text.trim());
-              typeProps(layer.id, color ? { [name]: color } : undefined);
+              typeValues(layer.id, color ? { [name]: color } : undefined);
             }}
             onKeyDown={(e) => {
               if (e.key === "Enter") {
@@ -246,10 +253,12 @@ export function ColorField({
               isChosen={(token) => chosen === token}
               onPreview={(token) =>
                 token
-                  ? previewProps(layer.id, { [target]: token })
+                  ? previewValues(layer.id, { [target]: token })
                   : clearPreview()
               }
-              onChoose={(token) => void setProps(layer.id, { [target]: token })}
+              onChoose={(token) =>
+                void setValues(layer.id, { [target]: token })
+              }
             />
           )}
           {field.palette && (
@@ -268,10 +277,10 @@ export function ColorField({
                   aria-pressed={value === color}
                   title={color}
                   onPointerEnter={() =>
-                    previewProps(layer.id, { [name]: color })
+                    previewValues(layer.id, { [name]: color })
                   }
                   onPointerLeave={clearPreview}
-                  onClick={() => void setProps(layer.id, { [name]: color })}
+                  onClick={() => void setValues(layer.id, { [name]: color })}
                 >
                   <span className="swatch">
                     <i style={{ background: css }} />

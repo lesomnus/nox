@@ -1,4 +1,4 @@
-import type { Condition, Conditional } from "./protocol";
+import type { Condition, Conditional, Deciding } from "./protocol";
 import {
   conditionsOf,
   isImpossible,
@@ -31,10 +31,12 @@ const inside: Readonly<Record<string, readonly string[]>> = {
     corners.map((corner) => [`border-${corner}-radius`, ["border-radius"]]),
   ),
   ...Object.fromEntries(
-    ["width", "style", "color"].map((part) => [
-      `border-top-${part}`,
-      ["border", `border-${part}`, "border-top"],
-    ]),
+    sides.flatMap((side) =>
+      ["width", "style", "color"].map((part) => [
+        `border-${side}-${part}`,
+        ["border", `border-${part}`, `border-${side}`],
+      ]),
+    ),
   ),
   "background-color": ["background"],
   "row-gap": ["gap"],
@@ -55,6 +57,8 @@ const wanted: ReadonlySet<string> = new Set([
   ...["width", "height", "min-width", "max-width", "min-height", "max-height"],
   ...["color", "opacity", "box-shadow", "text-align", "letter-spacing"],
   ...["align-items", "justify-content", "display", "position", "z-index"],
+  ...["grid-template-columns", "justify-items", "align-self", "justify-self"],
+  ...["border-collapse"],
 ]);
 const logical: Readonly<Record<string, string>> = {
   "inline-start": "left",
@@ -334,6 +338,54 @@ function valueOf(name: string, { by, text }: Said) {
   probe.style.cssText = "";
   shown.set(key, value);
   return value;
+}
+
+/**
+ * The rules that decide how an element looks now, next to its own `style`, with the styles that
+ * each one decides about.
+ */
+export function decidingOf(node: Element): Deciding[] {
+  index ??= readRules();
+  const near = [...index.others];
+  for (const name of node.classList)
+    near.push(...(index.classes.get(name) ?? []));
+  const now = near.filter(
+    (r) =>
+      // Nothing tells how wide a container is.
+      r.sure &&
+      r.media.every((m) => matchMedia(m).matches) &&
+      matches(node, r.selector),
+  );
+  const best = new Map<string, Rule>();
+  for (const rule of now)
+    for (const name of rule.said.keys()) {
+      const before = best.get(name);
+      if (!before || beats(rule, before, name)) best.set(name, rule);
+    }
+  /** The place among those with the same words around it, which the file has in the same order. */
+  const nth = (rule: Rule) =>
+    near.filter(
+      (r) =>
+        r.sheet === rule.sheet &&
+        r.selector === rule.selector &&
+        r.media.join() === rule.media.join() &&
+        r.order <= rule.order,
+    ).length;
+  return [...new Set(best.values())].map((rule) => {
+    const names = [...best].flatMap(([name, r]) => (r === rule ? [name] : []));
+    const { selector, media, sheet, weight, layer } = rule;
+    const important = names.filter((name) => rule.said.get(name)!.important);
+    return {
+      ...{ selector: selector.slice(0, 200), media, nth: nth(rule) },
+      ...(sheet && { sheet }),
+      styles: names.map(camel),
+      ...(important.length && { important: important.map(camel) }),
+      // No rule for a single class can win over it, unless it comes later.
+      ...((weight >= 100 && layer === Infinity) || important.length
+        ? { strong: true as const }
+        : {}),
+    };
+  });
 }
 
 const RULES_MAX = 24;

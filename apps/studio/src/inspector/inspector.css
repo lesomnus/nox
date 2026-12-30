@@ -526,7 +526,8 @@
 }
 
 .inspector-hint .link,
-.sheet-width .link {
+.sheet-width .link,
+.field-shadows .link {
   padding: 0;
   border: 0;
   background: none;
@@ -1078,6 +1079,23 @@
   white-space: pre-line;
 }
 
+.new-values > .value-menu {
+  width: 100%;
+}
+.field-from {
+  flex: none;
+  width: 5px;
+  height: 5px;
+  margin-inline: 3px 1px;
+  border-radius: 50%;
+  background: var(--studio-accent);
+}
+.field-shadows {
+  margin: 0 0 4px 84px;
+  color: var(--ui-muted);
+  font-size: 11px;
+  line-height: 15px;
+}
 .sheet-missing {
   display: grid;
   justify-items: start;
@@ -1130,6 +1148,35 @@
   line-height: 15px;
 }
 /* Only the sign. The heading above has the words, and values need the space. */
+.sheet-choice {
+  flex: 1;
+  min-width: 0;
+}
+.sheet-choice > .value-menu {
+  width: 100%;
+}
+.field-control > .sheet-where {
+  flex: none;
+  width: 28px;
+}
+.sheet-add > .sheet-more {
+  flex: none;
+  width: 72px;
+  margin-block: -8px;
+  margin-left: -6px;
+  color: var(--ui-muted);
+}
+.sheet-add > .sheet-more > [role="combobox"] {
+  padding-inline: 6px 0;
+  font-size: 11px;
+}
+.sheet-rule:focus {
+  outline: none;
+}
+.sheet-rule:focus-visible {
+  outline: 2px solid var(--studio-accent);
+  outline-offset: 3px;
+}
 .number > .sheet-where {
   width: 28px;
   padding-right: 0;

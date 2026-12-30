@@ -29,7 +29,6 @@ import {
   measure,
   nearestToken,
   toPixels,
-  typeProps,
   tokensOf,
 } from "../canvas/preview";
 import { showCode } from "../code/reveal";
@@ -37,7 +36,6 @@ import { Glyph } from "../icons";
 import { outside, problem, valid } from "../source/value";
 import {
   consentTo,
-  dragProps,
   getState,
   idsOf,
   isLocked,
@@ -46,12 +44,18 @@ import {
   isWaiting,
   notify,
   setEach,
-  setProps,
   useStudio,
   whenFree,
   type PropsDrag,
   type Value,
 } from "../state/store";
+import {
+  dragValues,
+  originOf,
+  setValues,
+  typeValues,
+} from "../state/class-values";
+import { queryWords } from "../state/queries";
 import { wordsOf } from "../state/shorthand";
 import { attributeLine } from "../state/source";
 import { ContentField } from "./content";
@@ -95,6 +99,8 @@ const About = createContext<
   Pick<Property, "description" | "deprecated"> & {
     /** It is saved once somebody else is done with the file. */
     waiting?: { on: string; cancel: () => void };
+    /** The rule that says it, and that a change goes to. */
+    from?: { name: string; title: string };
   }
 >({});
 
@@ -112,7 +118,7 @@ export function Row({
   onReset?: (() => void) | false;
   children: ReactNode;
 }) {
-  const { description, deprecated, waiting } = useContext(About);
+  const { description, deprecated, waiting, from } = useContext(About);
   const [helps, setHelps] = useState(false);
   const helpId = useId();
   const row = (
@@ -133,6 +139,14 @@ export function Row({
           </label>
         ) : (
           <span title={description}>{label}</span>
+        )}
+        {from && (
+          <i
+            className="field-from"
+            role="img"
+            aria-label={`From ${from.name}`}
+            title={from.title}
+          />
         )}
         {(description || deprecated) && (
           <button
@@ -204,7 +218,7 @@ export const reset = (layer: Layer, field: Property) =>
   !field.locked &&
   !field.required &&
   field.name !== "content" &&
-  (() => void setProps(layer.id, { [field.name]: undefined }));
+  (() => void setValues(layer.id, { [field.name]: undefined }));
 
 const reasons: Record<string, string> = {
   "Shared expression": "Repeated in code",
@@ -269,6 +283,13 @@ export function useReason() {
   };
 }
 
+/** What the rule of a class says for a field, or for the whole that it is a part of. */
+function declaredNow(layer: Layer, name: string) {
+  const [base] = name.split(":");
+  const field = layer.fields.find((f) => f.name === base);
+  return field && originOf(field)?.raw;
+}
+
 /**
  * Keep what was typed until the file has been written and the screen reloaded.
  * `base` is the revision the edit started from. If somebody changed the same
@@ -280,7 +301,10 @@ export function useDraft(layer: Layer, name: string) {
   // Otherwise undo is for the file, also while a value is being saved.
   const [typing, setTyping] = useState(false);
   /** The layer as it was when somebody started to type. */
-  const base = useRef({ id: layer.id, revision: revisionNow() });
+  const base = useRef<{ id: string; revision: string; was?: string }>({
+    id: layer.id,
+    revision: revisionNow(),
+  });
   const edits = useRef(0);
   /** Which of them was saved last, or waits for that. */
   const sent = useRef(-1);
@@ -300,12 +324,15 @@ export function useDraft(layer: Layer, name: string) {
       setTyping(false);
       edits.current++;
       setDraft(shown);
-      drag.current ??= dragProps(layer.id);
+      drag.current ??= dragValues(layer.id);
       drag.current.update({ [part]: value });
     },
     start(next: string) {
       if (draft === undefined || saving.current)
-        base.current = { id: layer.id, revision: revisionNow() };
+        base.current = {
+          ...{ id: layer.id, revision: revisionNow() },
+          was: declaredNow(layer, name),
+        };
       saving.current = false;
       edits.current++;
       setTyping(true);
@@ -325,15 +352,18 @@ export function useDraft(layer: Layer, name: string) {
       sent.current = edit;
       const scrubbed = drag.current;
       drag.current = undefined;
-      const { id, revision: at } =
-        draft === undefined
-          ? { id: layer.id, revision: revisionNow() }
-          : base.current;
+      const {
+        id,
+        revision: at,
+        was,
+      } = draft === undefined
+        ? { id: layer.id, revision: revisionNow(), was: undefined }
+        : base.current;
       const wanted = () => edits.current === edit;
       const write = () => {
         saving.current = true;
         setTyping(false);
-        return setProps(id, { [name]: value }, at);
+        return setValues(id, { [name]: value }, at, was);
       };
       // Until somebody else is done with the file, it can still be changed or taken back.
       await (scrubbed?.commit() ?? whenFree(write, wanted));
@@ -519,7 +549,7 @@ export function ChoiceField({ layer, field, inherited }: Shown) {
             <Icon name={value as IconProps["name"]} size={14} />
           ) : undefined,
         }))}
-        choose={(value) => setProps(layer.id, { [field.name]: value })}
+        choose={(value) => setValues(layer.id, { [field.name]: value })}
       />
     </Row>
   );
@@ -542,7 +572,7 @@ function AllowedField({ layer, field }: FieldProps) {
         muted={field.value === undefined}
         options={options.map((value) => ({ value, label: value }))}
         choose={(value) =>
-          setProps(layer.id, {
+          setValues(layer.id, {
             [field.name]: numbers.includes(value) ? Number(value) : value,
           })
         }
@@ -566,7 +596,7 @@ export function BooleanField({ layer, field }: FieldProps) {
         checked={!isMixed(field) && !!(field.value ?? field.default)}
         indeterminate={isMixed(field) || isCoded}
         onChange={(e) =>
-          void setProps(layer.id, { [field.name]: e.target.checked })
+          void setValues(layer.id, { [field.name]: e.target.checked })
         }
       />
       {isCoded && <span className="field-coded">{IN_CODE}</span>}
@@ -755,7 +785,7 @@ export const NumberField = memo(function NumberField({
     start(text);
     explain("");
     const next = parse(text);
-    typeProps(layer.id, next === undefined ? undefined : { [name]: next });
+    typeValues(layer.id, next === undefined ? undefined : { [name]: next });
   };
   /**
    * Save what was typed. A value that is refused goes away together with the focus. Tells whether
@@ -795,7 +825,7 @@ export const NumberField = memo(function NumberField({
   function step(direction: 1 | -1, large: boolean) {
     if (token && draft === undefined) {
       const next = names[names.indexOf(String(value)) + direction];
-      if (next) void setProps(layer.id, { [name]: next });
+      if (next) void setValues(layer.id, { [name]: next });
       return;
     }
     if (words.length > 1)
@@ -917,9 +947,9 @@ export const NumberField = memo(function NumberField({
             })),
           ]}
           choose={(unit) => {
-            if (unit !== "px") return setProps(layer.id, { [name]: unit });
+            if (unit !== "px") return setValues(layer.id, { [name]: unit });
             if (typeof value === "string" && pixels !== undefined)
-              return setProps(layer.id, { [name]: pixels });
+              return setValues(layer.id, { [name]: pixels });
           }}
         />
       ) : (
@@ -974,7 +1004,7 @@ export const NumberField = memo(function NumberField({
           className="split"
           data-nox-focus-ring=""
           onClick={() =>
-            void setProps(layer.id, {
+            void setValues(layer.id, {
               [name]: Array.from({ length: Number(value ?? 1) }, () => "1fr"),
             })
           }
@@ -1000,16 +1030,21 @@ export const Field = memo(function Field(props: Omit<Shown, "prefix">) {
       ? (holderOf(s)?.label ?? "the file")
       : undefined,
   );
+  const origin = originOf(field);
   const about = useMemo(
     () => ({
       description,
       deprecated,
+      from: origin && {
+        name: `.${origin.className}`,
+        title: `.${origin.className} says it${origin.query ? ` ${queryWords(origin.query)}` : ""}, in ${origin.file.path}. A change goes there.`,
+      },
       waiting:
         on === undefined
           ? undefined
           : { on, cancel: () => cancelChoice(layer.id, field.name) },
     }),
-    [description, deprecated, on, layer.id, field.name],
+    [description, deprecated, on, layer.id, field.name, origin],
   );
   const fields = useMemo(() => [field], [field]);
   return (

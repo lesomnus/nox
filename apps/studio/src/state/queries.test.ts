@@ -127,16 +127,29 @@ describe("where a value can go", () => {
 @media (width >= 1000px) { .row { gap: 1px } }
 @media print { .row { gap: 1px } }`);
     expect(queriesFor(rules, 960)).toEqual([
-      "@media (max-width:640px)",
       "@media (width > 640px)",
       "@media (width < 1000px)",
+      "@media (max-width:640px)",
       "@media (width >= 1000px)",
+    ]);
+  });
+  it("has one that the frame is not too wide for", () => {
+    const rules = rulesIn("@media (max-width: 640px) { .card { gap: 1px } }");
+    expect(queriesFor(rules, 713)).toEqual([
+      "@media (width > 640px)",
+      "@media (max-width: 720px)",
+      "@media (max-width: 640px)",
+      "@media (width > 720px)",
+    ]);
+    expect(queriesFor(rules, 640)).toEqual([
+      "@media (max-width: 640px)",
+      "@media (width > 640px)",
     ]);
   });
   it("starts from the width of the frame if there is none", () => {
     expect(queriesFor(rulesIn(".card { gap: 1px }"), 483)).toEqual([
-      "@media (max-width: 480px)",
-      "@media (width > 480px)",
+      "@media (max-width: 490px)",
+      "@media (width > 490px)",
     ]);
   });
   it("offers no more than the four widths that are close", () => {
@@ -145,7 +158,8 @@ describe("where a value can go", () => {
       .join("\n");
     const found = queriesFor(rulesIn(css), 580);
     expect(found).toHaveLength(8);
-    expect(found[0]).toBe("@media (width < 300px)");
+    expect(found).toContain("@media (width < 300px)");
+    expect(found).not.toContain("@media (width < 200px)");
   });
   it("knows the same query in other words", () => {
     expect(keyOf("@media (width <= 640px)")).toBe(keyOf(narrow));

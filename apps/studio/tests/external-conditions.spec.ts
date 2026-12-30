@@ -1,6 +1,6 @@
 import { join } from "node:path";
 import { check } from "prettier";
-import { built, layer, open, test, type App } from "./external";
+import { built, layer, onElementOnly, open, test, type App } from "./external";
 import { outsideAgent } from "./pictures";
 import { expect, type Studio } from "./studio";
 
@@ -89,6 +89,7 @@ test("the rule of a CSS Module takes a value that is for the rest only", async (
   await expect(notes(studio).first()).toHaveText(
     "Also 32px from 768px up, by .notice",
   );
+  await onElementOnly(studio);
   await studio.field("padding").fill("12");
   await studio.field("padding").press("Enter");
   await expect
@@ -171,6 +172,7 @@ test("a screen that comes back has no conditions from being turned off", async (
   await expect(notes(studio)).toHaveText([
     "Also 32px from 768px up, by .notice",
   ]);
+  await onElementOnly(studio);
   await studio.field("padding").fill("12");
   await studio.field("padding").press("Enter");
   await expect(notes(studio).first()).toContainText(
@@ -186,8 +188,8 @@ test("a screen that comes back has no conditions from being turned off", async (
     .getByRole("combobox", { name: "Where the padding counts" })
     .click();
   await expect(page.getByRole("option")).toHaveText([
-    "Only below 768px",
-    "Only from 768px up",
+    "Only below 768pxReplaces 18px",
+    "Only from 768px upReplaces 32px",
     "At every width",
   ]);
   await page.keyboard.press("Escape");

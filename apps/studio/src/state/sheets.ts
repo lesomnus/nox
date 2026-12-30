@@ -12,6 +12,7 @@ import { isActive, working } from "../client/state";
 import { hot } from "../client/hot";
 import { StudioError, type Edit } from "../client/protocol";
 import { dom, useMeasured } from "../canvas/dom";
+import type { Deciding } from "../frame/protocol";
 import { inspectSheet } from "../source/sheet";
 import {
   classesIn,
@@ -78,6 +79,7 @@ hot?.on("vite:afterUpdate", () => {
   changes++;
   tell();
 });
+export const useSheetChanges = () => useSyncExternalStore(watch, () => changes);
 async function readPlainSheets(screen: string) {
   const answer = await fetch(
     `/__nox/style-sheets?path=${encodeURIComponent(screen)}`,
@@ -151,7 +153,7 @@ export function useSheetFiles(documents: readonly string[]) {
   );
   return documents.map(fileOf);
 }
-const fileAt = (path: string) => {
+export const fileAt = (path: string) => {
   const documents = Object.values(getSession().client.state?.documents ?? {});
   const document = documents.find((d) => d.path === path);
   return document && fileOf(document.id);
@@ -244,6 +246,14 @@ export type SheetUses = {
   partial?: true;
 };
 const counted = new Map<string, SheetUses>();
+/** Goes up when the uses of some style sheet were counted. */
+let counts = 0;
+export const useCounts = () => useSyncExternalStore(watch, () => counts);
+/** How many elements have a class, or undefined until that is counted. */
+export function usesOf(file: SheetFile, name: string) {
+  const uses = counted.get(file.path);
+  return uses && reachOf(uses, name, file);
+}
 async function countUses(path: string, signal?: AbortSignal) {
   const found = await fetch(
     `/__nox/style-uses?path=${encodeURIComponent(path)}`,
@@ -251,7 +261,11 @@ async function countUses(path: string, signal?: AbortSignal) {
   )
     .then((r) => (r.ok ? (r.json() as Promise<SheetUses>) : undefined))
     .catch(() => undefined);
-  if (found) counted.set(path, found);
+  if (found) {
+    counted.set(path, found);
+    counts++;
+    tell();
+  }
   // Without an answer nobody should wait for one.
   const none: SheetUses = { classes: {}, code: {}, dynamic: [], partial: true };
   return found ?? none;
@@ -459,14 +473,32 @@ export async function whenSheetFree(document: string) {
 export const RELOAD_MS = 400;
 
 type Values = Readonly<Record<string, Value | undefined>>;
-/** What sets the declarations of a rule. One that is not there yet is made with them. */
-const commandsFor = (
+/** Whether a rule says nothing once it lost what has no value here. A comment is something. */
+function isEmptied(file: SheetFile, rule: WireLayer, values: Values) {
+  const names = rule.fields.map((f) => f.name);
+  return (
+    names.length > 0 &&
+    rule.openingEnd >= rule.end &&
+    Object.values(values).every((value) => value === undefined) &&
+    names.every((name) => Object.hasOwn(values, name)) &&
+    !file.source.slice(rule.start, rule.end).includes("/*")
+  );
+}
+/**
+ * What sets the declarations of a rule. One that is not there yet is made with them, and one in a
+ * query goes with its last one.
+ */
+function commandsFor(
+  file: SheetFile,
   rule: WireLayer | undefined,
   className: string,
   values: Values,
   query?: string,
-) =>
-  Object.entries(values).flatMap(([name, value]): NodeCommand[] => {
+  goes = !!query,
+) {
+  if (rule && goes && isEmptied(file, rule, values))
+    return [{ type: "remove", id: rule.id } satisfies NodeCommand];
+  return Object.entries(values).flatMap(([name, value]): NodeCommand[] => {
     if (rule)
       return value === undefined
         ? [{ type: "unset", id: rule.id, name }]
@@ -475,6 +507,7 @@ const commandsFor = (
     const within = query && { query: query.replace(/^@media\s*/i, "") };
     return [{ type: "rule", id: `.${className}`, ...within, name, value }];
   });
+}
 /** Whether a rule for a class in a query can be changed, or made because there is none. */
 export function canHold(file: SheetFile, className: string, query?: string) {
   const isOne = (rule: WireLayer) => {
@@ -509,7 +542,7 @@ export function besideFor(
       );
     const { revision } = file;
     const rule = ruleFor(file.rules, className, query);
-    const commands = commandsFor(rule, className, values, query);
+    const commands = commandsFor(file, rule, className, values, query);
     const made: NodeCommand[] = commands.length
       ? commands
       : [{ type: "rule", id: `.${className}` }];
@@ -545,13 +578,24 @@ export function moveDeclaration(
         document,
         file.revision,
         [
-          ...(keep ? [] : commandsFor(rule, className, { [name]: undefined })),
           ...commandsFor(
+            file,
             ruleFor(file.rules, className, to),
             className,
             { [name]: value as Value },
             to,
           ),
+          ...(keep
+            ? []
+            : commandsFor(
+                file,
+                rule,
+                className,
+                { [name]: undefined },
+                from,
+                // The class has a rule elsewhere then.
+                true,
+              )),
         ],
         keep
           ? `Add ${name} of .${className} ${words}`
@@ -573,7 +617,7 @@ let edited: Promise<unknown> = Promise.resolve();
  * Sets declarations of a class, or removes those without a value. `was` is what they said when
  * somebody began to change them. If another window changed one since, nothing is saved, as with a
  * property. `query` names the media query that the rule is in, without one it is that for every
- * width.
+ * width. With `make` it is made if there is none.
  */
 export function setDeclarations(
   ...change: Parameters<typeof changeRule>
@@ -589,6 +633,7 @@ async function changeRule(
   values: Readonly<Record<string, Value | undefined>>,
   was?: Readonly<Record<string, string | undefined>>,
   query?: string,
+  make = false,
 ) {
   // The rule can be another one once the server is back.
   if (deniedOffline()) return false;
@@ -596,15 +641,16 @@ async function changeRule(
   const file = fileOf(document);
   const rule = file && ruleFor(file.rules, className, query);
   const called = `.${className}${query ? ` ${queryWords(query)}` : ""}`;
-  if (!rule) {
+  if (!file || (!rule && !(make && canHold(file, className, query)))) {
     notify(`The rule of ${called} is gone or changed.`, "error");
     return false;
   }
   const saidOf = (name: string) => {
-    const now = rule.fields.find((f) => f.name === name)?.value;
+    const now = rule?.fields.find((f) => f.name === name)?.value;
     return now === undefined ? undefined : String(now);
   };
-  const commands = commandsFor(rule, className, values, query);
+  const commands = commandsFor(file, rule, className, values, query);
+  if (!commands.length) return true;
   const [name] =
     Object.entries(values).find(([, value]) => value !== undefined) ??
     Object.entries(values)[0];
@@ -705,6 +751,54 @@ export function useBareClasses(layer: Layer) {
       sheet: paths.filter((path) => own.includes(path)).at(-1) ?? paths.at(-1),
     };
   }, [of, now, sheets, source, screen]);
+}
+
+const isDeciding = (one: Deciding) =>
+  !!one &&
+  typeof one.selector === "string" &&
+  Number.isInteger(one.nth) &&
+  [one.media, one.styles, one.important ?? []].every(
+    (all) => Array.isArray(all) && all.every((a) => typeof a === "string"),
+  ) &&
+  (one.sheet === undefined || typeof one.sheet === "string");
+/** What the frame said last about the rules that decide how an element looks. */
+let decided: { of: string; rules: readonly Deciding[] } | undefined;
+let decidingAsked = "";
+/**
+ * The rules that decide about a layer in the frame, as the browser sees it. Undefined until the
+ * frame has told, while a new style sheet still comes, and for a layer that nobody asks about.
+ */
+export function useDeciding(layer: Layer | undefined, comes = false) {
+  const id = layer?.id;
+  const instance = useStudio((s) => s.instance);
+  const revision = useStudio((s) => s.model.revision);
+  const width = useStudio((s) => s.frameWidth);
+  const shown = useMeasured(() => {
+    const { settled, mirror } = dom.link ?? {};
+    return settled && mirror?.revision === revision
+      ? Math.round(mirror.snapshot.width)
+      : undefined;
+  });
+  const count = useSyncExternalStore(watch, () => changes);
+  const now = useSyncExternalStore(watch, () => decided);
+  const of =
+    id && shown && !comes
+      ? [revision, id, instance, width, shown, count].join(" ")
+      : "";
+  useEffect(() => {
+    if (!of || of === decidingAsked) return;
+    decidingAsked = of;
+    dom.link
+      ?.capture({ width, rules: true, node: id, instance })
+      .then((answer) => {
+        if (of !== decidingAsked || !Array.isArray(answer?.deciding)) return;
+        // The code of the screen can say anything.
+        decided = { of, rules: answer.deciding.filter(isDeciding) };
+        tell();
+      })
+      .catch(() => {});
+  }, [of]);
+  return of && now?.of === of ? now.rules : undefined;
 }
 
 /** The classes of a layer from its style sheets. Undefined until it is known where they are. */

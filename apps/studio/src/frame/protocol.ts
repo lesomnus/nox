@@ -78,6 +78,22 @@ export type Conditional = {
   /** The condition holds now. */
   applies?: true;
 };
+/** A rule that decides now about some styles of an element, unless its own `style` says them. */
+export type Deciding = {
+  selector: string;
+  /** The media queries around it. */
+  media: readonly string[];
+  /** Which one it is of those with the same selector in the same queries. */
+  nth: number;
+  /** The file that the rule is from, as Vite calls it. */
+  sheet?: string;
+  /** By the names that a `style` has, and only lengths and colors of one side each. */
+  styles: readonly string[];
+  /** Those of them that win over the `style` as well. */
+  important?: readonly string[];
+  /** It weighs at least as much as a rule for a single class. */
+  strong?: true;
+};
 /** The computed styles Studio reads, with lengths in pixels. */
 export type Look = {
   display: string;
@@ -280,8 +296,10 @@ export type ToFrame =
       open?: string[];
       /** Only what the page finds wrong with its layout, and no picture. */
       layout?: boolean;
-      /** Only which of the `classes` no style sheet has a rule for. */
+      /** Only which of the `classes` no style sheet has a rule for, and what decides about `node`. */
       rules?: boolean;
+      /** Which of the elements of `node` that is about. */
+      instance?: number;
     };
 
 /** Layers with a problem that the page can find by itself. */
@@ -376,6 +394,7 @@ export type FromFrame =
       layout?: LayoutProblems;
       /** The same for `rules`. */
       unstyled?: string[];
+      deciding?: Deciding[];
       problem?: string;
     }
   /** The revision is empty if no version could be loaded. */

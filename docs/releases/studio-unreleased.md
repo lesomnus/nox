@@ -16,10 +16,12 @@ What comes after the last tag. Move it into the notes of the next version.
 - The line at a field, such as "Also 32px from 768px up, by .card", leads to that rule.
 - **Both sides of a width** — The menu at a value that wins over a rule for some widths now has both: "Only above 640px" and "Only up to 640px". The second writes the value into the rule, or into a class such as `md:p-8` if the project has the setting for Tailwind.
 - **A value for some widths, where no rule is yet** — The button in each field of **Style sheet** chooses where the value counts. "Another value up to 640px" writes a second one that only counts there, and "Only up to 640px" moves the value. Studio writes the `@media` if the style sheet does not have it, behind the rule that it changes. It offers the widths that the style sheet uses already, or else that of the frame.
+- **New values go to the class** — In an element of HTML with a class, the fields show what its rule says and change it there, so that a phone can have another value. **New values go to** says so, and has **This element only** as the other choice. A value of the element that wins over its class has **Move to .card**, and **Move all to .card** moves all of them, in one step.
+- **Every property in a style sheet** — **More…** below a rule adds any property that Studio can edit, also in a rule for some widths. Those with a few values have a menu.
 - **Give it a class** — In an app without Nox and Tailwind, an element without a class gets one with a click, in the style sheet that the screen uses. The rule takes over what the `style` of the element said. It is one step for undo.
 - **Another rule wins here** — A field of **Style sheet** says when another rule or the element itself decides about its value at this width, and leads to that rule. Typing shows nothing on the canvas then. It showed the value and jumped back.
 - **A border on one side** — **Sides** under **Border** chooses one line for all sides or one for each. The styles `borderTop`, `borderRight`, `borderBottom` and `borderLeft` can be edited in a style sheet as well.
-- Agents can make a rule in a style sheet with `rule`.
+- Agents can make a rule in a style sheet with `rule`, and take one away with `remove`.
 - Agents can `set` and `unset` declarations inside `@media` too. `studio_read` lists such a rule with its query as `condition`.
 - **A class without a rule.** Under **Classes**, Studio says "No rule for .card yet" if nothing on the page has one, and **Create .card in page.css** writes an empty rule at the end of the style sheet of the screen. Undo takes it back.
 
@@ -41,6 +43,13 @@ What comes after the last tag. Move it into the notes of the next version.
 - **Only up to 640px** and **Only above 640px** are one step for undo when they move a value from the element into its class. They were two.
 - Rules for the same widths are under one heading, also if their queries are written in different ways, and are told apart as "1st rule" and "2nd rule".
 - A locked rule such as `.grid:hover` says that it is "A rule for :hover".
+- The menu for where a value counts offers a width that includes that of the frame, and says which ones do not apply there and what a value replaces.
+- A rule and a media query that lose their last value go away.
+- **Another rule wins here** names the rule that the browser uses, also if Studio cannot edit it, such as `main.title`.
+- A color that is typed into **Border** changes only the color. It removed the line.
+- **Give it a class** and **Create .card** keep the keyboard, which goes on in the new rule.
+- **Border collapse** is there for tables.
+- A draft lists each rule of a style sheet once.
 - The changes of a draft in a style sheet say when they count, such as "Changed .grid up to 640px", instead of the code of the query.
 - The fields of a flex container and of a grid show as soon as the `display` of an HTML element is one of them. They were behind **More**.
 - A selected element that a rule hides says so, "Hidden at this width by .menu, up to 640px", instead of "0 × 0".

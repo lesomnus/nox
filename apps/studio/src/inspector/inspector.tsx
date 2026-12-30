@@ -55,8 +55,11 @@ import { Editable, Field, NumberField, usePreviewCleanup } from "./fields";
 import { hasSides, isPadding, Padding } from "./padding";
 import { isStyled, paddingProps } from "../state/padding";
 import { BareClasses, StyleSheets } from "./sheet";
+import { useClassValues } from "../state/class-values";
+import { NewValues } from "./new-values";
 import { Tidy } from "./tidy";
 import {
+  isIdle,
   isRare,
   labelOf,
   sectionOf,
@@ -296,7 +299,9 @@ function Properties({
   more: readonly SectionName[];
   onMore: (name: SectionName) => void;
 }) {
-  const layer = useLive(chosen);
+  const saved = useLive(chosen);
+  const values = useClassValues(saved);
+  const layer = values?.layer ?? saved;
   const several = chosen.length > 1;
   const names = new Set(chosen.map((l) => l.name));
   usePreviewCleanup();
@@ -378,11 +383,13 @@ function Properties({
       {!several && <StyleSheets layer={chosen[0]} />}
       {/* The values stay readable while somebody else has the file. */}
       <Editable className="inspector-fields">
+        {values && <NewValues values={values} />}
         {sections.map((name) => {
           const own = layer.fields.filter(
             (f) =>
               sectionOf(layer, f) === name &&
               f.name !== nameAttribute &&
+              !isIdle(layer, f) &&
               !hiddenProps.includes(f.name) &&
               !isRun(f.name) &&
               !(styled && isPadding(f.name)) &&

@@ -1,5 +1,5 @@
 import { check } from "prettier";
-import { layer, open, test, type App } from "./external";
+import { layer, onElementOnly, open, test, type App } from "./external";
 import { expect, type Studio } from "./studio";
 
 // The rules of a class for some widths, in a CSS Module and in plain CSS.
@@ -182,6 +182,7 @@ test("a value goes to one side of a width, into the rule that is there", async (
   await open(studio, "welcome");
   await widen(studio, "320");
   await layer(studio, "div").click();
+  await onElementOnly(studio);
   await studio.field("padding").fill("9");
   await studio.field("padding").press("Enter");
   await expect
@@ -192,7 +193,9 @@ test("a value goes to one side of a width, into the rule that is there", async (
   await page
     .getByRole("combobox", { name: "Where the padding counts" })
     .click();
-  await page.getByRole("option", { name: "Only up to 640px" }).click();
+  const narrow = page.getByRole("option", { name: "Only up to 640px" });
+  await expect(narrow).toContainText("Replaces 6px");
+  await narrow.click();
   await expect
     .poll(() => app.read(files.css))
     .toBe(css.replace("padding: 6px", "padding: 9px"));

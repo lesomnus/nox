@@ -9,13 +9,15 @@ import {
   DialogTitle,
   ValueMenu,
 } from "@lesomnus/nox";
-import type {
-  Layer,
-  WireLayer,
-  WireProperty,
+import {
+  styleFields,
+  type Layer,
+  type Property,
+  type WireLayer,
+  type WireProperty,
 } from "../../../../tooling/catalog";
 import { askAbout } from "../agent/state";
-import { dom } from "../canvas/dom";
+import { dom, nodeOf, useMeasured } from "../canvas/dom";
 import {
   clearPreview,
   clearPreviewAfter,
@@ -27,8 +29,13 @@ import {
 import { showSheet } from "../code/reveal";
 import { Glyph } from "../icons";
 import { problem } from "../source/value";
+import { movable, useClassValuesOf, winnerIn } from "../state/class-values";
+import { kebab } from "../state/give-way";
+import { typedBorder } from "../state/shorthand";
+import { MoveToClass } from "./new-values";
+import { sectionOf, sections } from "./sections";
 import { usesNox } from "../state/app";
-import { partsOf } from "../state/conditional";
+import { partsOf, styleOf } from "../state/conditional";
 import { giveClass, homeFor, needsClass } from "../state/give-class";
 import {
   createRule,
@@ -53,6 +60,7 @@ import {
 import {
   appliesAt,
   keyOf,
+  partsIn,
   queriesFor,
   queryHeading,
   queryOf,
@@ -120,8 +128,10 @@ function GiveClass({ layer }: { layer: Layer }) {
   if (!home && usesNox()) return null;
   const give = async () => {
     setBusy(true);
-    setReason((await giveClass(layer, home!, plain)) ?? "");
+    const reason = await giveClass(layer, home!, plain);
+    setReason(reason ?? "");
     setBusy(false);
+    if (!reason) focusRule();
   };
   return (
     <section className="inspector-section" aria-label="Style sheet">
@@ -161,6 +171,22 @@ function GiveClass({ layer }: { layer: Layer }) {
       )}
     </section>
   );
+}
+
+/** The button that made a rule goes away with it, and the keyboard goes on in the rule. */
+function focusRule() {
+  const until = Date.now() + 5000;
+  const look = () => {
+    // Somebody went on elsewhere, or the button is still there.
+    if (document.activeElement !== document.body) return;
+    const group = document.querySelector<HTMLElement>(".sheet-rule[data-rule]");
+    if (group)
+      return (
+        group.querySelector<HTMLElement>("[data-declaration]") ?? group
+      ).focus();
+    if (Date.now() < until) requestAnimationFrame(look);
+  };
+  requestAnimationFrame(look);
 }
 
 function ClassRules({
@@ -265,7 +291,9 @@ function NoRule({
           disabled={busy}
           onClick={() => {
             setBusy(true);
-            void createRule(document, name).finally(() => setBusy(false));
+            void createRule(document, name)
+              .then((made) => void (made && focusRule()))
+              .finally(() => setBusy(false));
           }}
         >
           Create .{name} in {file}
@@ -365,8 +393,16 @@ type RuleProps = {
 /** What people add most. The others are in the source. */
 const common = [
   ...["color", "background-color", "border-radius", "padding", "gap"],
-  "font-size",
+  ...["font-size", "display", "width"],
 ];
+const forFlex = ["flex-direction", "align-items", "justify-content"];
+const forGrid = ["grid-template-columns", "align-items", "justify-items"];
+/** More of them would hide the values. */
+const MOST_ADDED = 9;
+const allNames = Object.keys(styleFields).map((key) => ({
+  key,
+  name: kebab(key),
+}));
 const ordinals = ["1st", "2nd", "3rd"];
 const ordinal = (nth: number) => ordinals[nth - 1] ?? `${nth}th`;
 function RuleFields(props: RuleProps) {
@@ -374,7 +410,31 @@ function RuleFields(props: RuleProps) {
   const [adding, setAdding] = useState<string>();
   const { document, path } = file;
   const name = path.split("/").at(-1);
-  const missing = common.filter((c) => !rule.fields.some((f) => f.name === c));
+  const isMissing = (name: string) => !rule.fields.some((f) => f.name === name);
+  const instance = useStudio((s) => s.instance);
+  const display = useMeasured(() => nodeOf(layer.id, instance)?.look.display);
+  // Another value for some widths is mostly one for what the class says anyway.
+  const usual = query ? ruleFor(file.rules, className) : undefined;
+  const offered = [
+    ...(usual?.fields ?? [])
+      .map((f) => f.name)
+      .filter((name) => allNames.some((n) => n.name === name)),
+    ...(/flex/.test(display ?? "") ? forFlex : []),
+    ...(/grid/.test(display ?? "") ? forGrid : []),
+    ...common,
+  ];
+  const missing = [...new Set(offered)].filter(isMissing).slice(0, MOST_ADDED);
+  const more = sections.flatMap((section) => {
+    const items = allNames
+      .filter(({ name }) => isMissing(name) && !missing.includes(name))
+      .filter(
+        ({ key }) =>
+          sectionOf(layer, { name: key, ...styleFields[key as "gap"] }) ===
+          section,
+      )
+      .map(({ name }) => ({ value: name, label: name }));
+    return items.length ? [{ label: section, items }] : [];
+  });
   const which = nth === undefined ? "" : `${ordinal(nth)} rule`;
   const called = [
     query ? `${rule.name} ${queryWords(query)}` : rule.name,
@@ -384,6 +444,7 @@ function RuleFields(props: RuleProps) {
     <div
       className="sheet-rule"
       role="group"
+      tabIndex={-1}
       aria-label={called}
       data-rule={`${path} ${rule.id}`}
     >
@@ -424,7 +485,7 @@ function RuleFields(props: RuleProps) {
           />
         ),
       )}
-      {adding && missing.includes(adding) && (
+      {adding && isMissing(adding) && (
         <Declaration
           key={adding}
           {...{ layer, file, rule, className, query, called, counting }}
@@ -432,7 +493,7 @@ function RuleFields(props: RuleProps) {
           fresh
         />
       )}
-      {!rule.locked && missing.length > 0 && (
+      {!rule.locked && (
         <div className="sheet-add">
           {missing
             .filter((c) => c !== adding)
@@ -449,6 +510,20 @@ function RuleFields(props: RuleProps) {
                 + {c}
               </button>
             ))}
+          {more.length > 0 && (
+            <ValueMenu
+              className="sheet-more"
+              label={`Add another property to ${called}`}
+              variant="compact"
+              minMenuWidth={200}
+              searchable
+              disabled={counting}
+              value=""
+              display="+ More…"
+              groups={more}
+              choose={setAdding}
+            />
+          )}
         </div>
       )}
     </div>
@@ -525,7 +600,7 @@ function Declaration({
   const saving = useRef<string>(undefined);
   /** What the file said when somebody began to type. */
   const base = useRef<{ value: string | undefined }>(undefined);
-  const { key, spec } = declared(name);
+  const { key, spec } = declared(name)!;
   const called = `${name} of ${ruleName}`;
   const mine = (useSheetClasses(layer) ?? [])
     .filter((c) => c.path === file.path)
@@ -533,12 +608,12 @@ function Declaration({
   /** What decides in place of this rule on a page of some width. */
   const beats = (width: number) =>
     winnerOver(file.rules, mine, rule, name, width);
-  const ownValue = layer.fields.find(
-    (f) =>
-      [key, `style/${key}`].includes(f.name) &&
-      f.value !== undefined &&
-      !f.utility,
-  );
+  const parts = partsIn(name);
+  const ownValue = layer.fields.find((f) => {
+    if (f.value === undefined || f.utility) return false;
+    const style = styleOf(layer, f.name);
+    return !!style && parts.every((p) => partsIn(style).includes(p));
+  });
   // Where the rule does not count, the element would show what it never looks like.
   const isShown = useStudio(
     (s) => !query || s.frames.every((width) => appliesAt(whenOf(query), width)),
@@ -557,7 +632,10 @@ function Declaration({
           ? cssOf(text, "color")
           : isColor
             ? text
-            : spelled(text)
+            : spec.syntax === "border"
+              ? // A lone color leaves the width and the style alone.
+                spelled(typedBorder(text, value, false))
+              : spelled(text)
         : text;
   };
   /** Only this element shows it at once. The others follow with the style sheet. */
@@ -638,15 +716,44 @@ function Declaration({
     type(next ? `${next}px` : "0");
     preview(next);
   };
+  const where = value !== undefined && (
+    <Where
+      {...{ file, className, query, name, counting, called }}
+      explain={explain}
+    />
+  );
+  const notes = (
+    <>
+      {reason}
+      <Beaten
+        {...{ layer, file, rule, className, name, query, beats, ownValue }}
+      />
+      {query && <AtWidth query={query} />}
+    </>
+  );
+  const onReset =
+    value !== undefined && !counting && (() => void save(undefined));
+  if (spec.kind === "choice")
+    return (
+      <>
+        <Row label={name} onReset={onReset}>
+          <Choices
+            {...{ name, called, counting, fresh }}
+            value={shown}
+            options={spec.options}
+            choose={(next) => {
+              preview(next);
+              void save(next);
+            }}
+          />
+          {where}
+        </Row>
+        {notes}
+      </>
+    );
   return (
     <>
-      <Row
-        label={name}
-        htmlFor={id}
-        onReset={
-          value !== undefined && !counting && (() => void save(undefined))
-        }
-      >
+      <Row label={name} htmlFor={id} onReset={onReset}>
         <div className={isColor ? "number color" : "number"}>
           {isColor && (
             <button
@@ -695,17 +802,10 @@ function Declaration({
               }
             }}
           />
-          {value !== undefined && (
-            <Where
-              {...{ file, className, query, name, counting, called }}
-              explain={explain}
-            />
-          )}
+          {where}
         </div>
       </Row>
-      {reason}
-      <Beaten {...{ file, name, query, beats, isOwn: !!ownValue }} />
-      {query && <AtWidth query={query} />}
+      {notes}
       {picking && (
         <div
           className="color-panel"
@@ -737,31 +837,118 @@ function Declaration({
     </>
   );
 }
+/** One of the values that a property has a name for, as in the other fields. */
+function Choices({
+  name,
+  called,
+  value,
+  options,
+  counting,
+  fresh,
+  choose,
+}: {
+  name: string;
+  called: string;
+  value: string;
+  options: readonly string[];
+  counting: boolean;
+  fresh: boolean;
+  choose: (value: string) => void;
+}) {
+  const own = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!fresh) return;
+    // The menu that it was chosen from has the focus until it is closed.
+    const wait = requestAnimationFrame(() =>
+      own.current
+        ?.querySelector<HTMLElement>("[aria-haspopup=listbox]")
+        ?.focus(),
+    );
+    return () => cancelAnimationFrame(wait);
+  }, []);
+  const all = value && !options.includes(value) ? [value, ...options] : options;
+  return (
+    <div ref={own} className="sheet-choice" data-declaration={name}>
+      <ValueMenu
+        label={called}
+        value={value}
+        display={value || "Choose…"}
+        muted={!value}
+        disabled={counting}
+        options={all.map((one) => ({ value: one, label: one }))}
+        choose={choose}
+      />
+    </div>
+  );
+}
+
 /** Tells what decides in place of a rule at the width of the frame, and leads there. */
 function Beaten({
+  layer,
   file,
+  rule,
+  className,
   name,
   query,
   beats,
-  isOwn,
+  ownValue,
 }: {
+  layer: Layer;
   file: SheetFile;
+  rule: WireLayer;
+  className: string;
   name: string;
   query?: string;
   beats: (width: number) => WireLayer | undefined;
-  isOwn: boolean;
+  /** What the element says itself. */
+  ownValue?: Property;
 }) {
   const width = useStudio((s) => s.frameWidth);
+  const values = useClassValuesOf(layer.id);
   // That it does not apply here is said already.
   if (query && appliesAt(whenOf(query), width) === false) return null;
-  if (isOwn)
+  if (ownValue) {
+    const css = kebab(styleOf(layer, ownValue.name)!);
     return (
-      <p className="sheet-width">The value of the element itself wins here</p>
+      <p className="sheet-width">
+        The value of the element itself wins here{" "}
+        {canHold(file, className) && movable(layer).includes(css) && (
+          <MoveToClass layer={layer} name={css} home={{ file, className }} />
+        )}
+      </p>
     );
-  const winner = beats(width);
-  if (!winner) return null;
-  const around = queryOf(file.rules, winner);
-  const nth = rulesByQuery(file, winner.name.slice(1))
+  }
+  // The browser knows it, and the rules for one class alone are a guess.
+  const said = values && winnerIn(values, { file, rule }, name);
+  if (said === "this") return null;
+  const guess = said ? undefined : beats(width);
+  const at = said?.behind ?? (guess && { file, rule: guess });
+  if (!at || at.rule.locked) {
+    if (!said) return null;
+    const { behind, selector } = said;
+    return (
+      <p className="sheet-width">
+        Another rule wins here:{" "}
+        {behind ? (
+          <button
+            type="button"
+            className="link"
+            data-nox-focus-ring=""
+            title={`${behind.file.path}. Show in the Code panel`}
+            onClick={() => showSheet(behind.file.document, behind.rule.line)}
+          >
+            {selector}
+          </button>
+        ) : (
+          <code>{selector}</code>
+        )}
+        . Studio cannot edit it.
+      </p>
+    );
+  }
+  const winner = at.rule;
+  const around = queryOf(at.file.rules, winner);
+  const nth = rulesByQuery(at.file, winner.name.slice(1))
     .flatMap(({ rules }) => rules)
     .find(({ rule }) => rule.id === winner.id)?.nth;
   const where = [
@@ -776,9 +963,7 @@ function Beaten({
         className="link"
         data-nox-focus-ring=""
         title="Go to that rule"
-        onClick={() =>
-          goToRule({ file, rule: winner }, partsOf(declared(name).key))
-        }
+        onClick={() => goToRule(at, partsOf(declared(name)!.key))}
       >
         {winner.name}, {where}
       </button>
@@ -811,19 +996,34 @@ function Where({
     ...(query && !all.some(isHere) ? [query] : []),
     ...all.map((q) => (isHere(q) ? query! : q)),
   ];
-  const says = (q: string) =>
-    ruleFor(file.rules, className, q)?.fields.some((f) => f.name === name);
+  const says = (q: string | undefined) =>
+    ruleFor(file.rules, className, q)?.fields.find((f) => f.name === name)
+      ?.value;
+  /** What somebody should know before it happens. */
+  const notes = (q: string | undefined) => {
+    const lost = q === query ? undefined : says(q);
+    const isHidden = !!q && appliesAt(whenOf(q), width) === false;
+    const words = [
+      ...(lost === undefined ? [] : [`replaces ${String(lost)}`]),
+      ...(isHidden ? [`not in this ${width}px frame`] : []),
+    ].join(", ");
+    return words && { description: words[0].toUpperCase() + words.slice(1) };
+  };
   const items = [
-    { value: "", label: "At every width" },
-    ...places.map((q) => ({ value: q, label: `Only ${queryWords(q)}` })),
+    { value: "", label: "At every width", ...notes(undefined) },
+    ...places.map((q) => ({
+      ...{ value: q, label: `Only ${queryWords(q)}` },
+      ...notes(q),
+    })),
   ];
   const more = query
     ? []
     : places
-        .filter((q) => !says(q))
+        .filter((q) => says(q) === undefined)
         .map((q) => ({
           value: `+${q}`,
           label: `Another value ${queryWords(q)}`,
+          ...notes(q),
         }));
   const choose = async (value: string) => {
     const keep = value.startsWith("+");
@@ -842,7 +1042,7 @@ function Where({
       const now = sheetNow(document);
       const rule = now && ruleFor(now.rules, className, to);
       if (now && rule)
-        goToRule({ file: now, rule }, partsOf(declared(name).key));
+        goToRule({ file: now, rule }, partsOf(declared(name)!.key));
     });
   };
   return (

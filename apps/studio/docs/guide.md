@@ -149,7 +149,15 @@ Studio writes a change to the first of these places that applies:
 1. Where the element already says it.
 2. The property of the component, such as `radius` of a `Box`.
 3. A Tailwind class, if the project switched that on. It is an experiment and needs Tailwind 4. An element with a `style` and no class keeps to its `style`.
-4. The `style` of the element.
+4. For an element of HTML, the rule of its class, if Studio can edit that.
+5. The `style` of the element.
+
+**New values go to** says which of the last two it is, and lets you choose:
+
+- **.card** — The value is saved in the style sheet, so another one can count on a phone or on hover. If other elements have the class, Studio asks before it changes them. A dot next to a field means that its value comes from a class. A change goes to the rule that counts at the width of the frame, which can be one for some widths, and the tip of the dot names it.
+- **This element only** — The value is saved in the `style` of the element. It wins at every width. The choice is for this selection.
+- **Move to .card** below a field moves a value of the element that wins over a rule of its class into the class. **Move all to .card** does that with everything the element says for itself. Both are one step for undo, and say what they replace.
+- If a rule that Studio cannot edit would win over the class, such as `main.title`, the value goes to the element.
 
 ### Style sheets
 
@@ -166,15 +174,16 @@ It does not read Sass and Less.
 
 A class that nothing on the page has a rule for says **No rule for .card yet** under **Classes**. **Create .card in page.css** adds an empty one at the end of the style sheet that the screen imports, and its values can be set under **Style sheet** then.
 
-- **Used by 3 elements** means that a change applies to all of them. Studio counts them first, which can take a second or two. Until then nothing can be edited. To change one alone, set the value under **Appearance**.
+- **Used by 3 elements** means that a change applies to all of them. Studio counts them first, which can take a second or two. Until then nothing can be edited. To change one alone, choose **This element only** under **New values go to**.
 - **May be used through code** means that nobody can count them, because code puts the class together or passes it on, such as `styles[size]`. A developer can tell you more. Studio names the files.
 - The round handles in the corners and the areas of padding and gaps change the rule as well, if the value comes from it and not from the element. The badge at the pointer then names the class. If other elements have it too, Studio asks once before it saves.
 - Numbers can be calculated here as well, such as `4*3`. A color can be typed by its name in the design system, such as `brand`. The style sheet gets the variable behind it.
 - If somebody else changes a value while you type in its field, yours is not saved, and Studio says so.
 - **Up to 640px** and **From 768px up** are headings above rules that count only at some widths, which is `@media` in the code. Their values change in place, and those for every width stay. A field whose rule the frame does not show says **Does not apply at this width**. **Show at 800px** next to it changes the width of the frame, and **Back to 480px** returns. If two rules are for the same widths, they are called **1st rule** and **2nd rule**.
-- **Where a value counts** — The button at the end of a field has a menu. **Another value up to 640px** adds a second value for these widths, and you can type it at once. **Only up to 640px** moves the value there, so that it does not count at other widths any more, and **At every width** moves it back. Studio writes the rule if there is none. It offers the widths that the style sheet has already, or else that of the frame.
-- **Another rule wins here** means that a value does nothing at this width, because of a rule further down or a value of the element itself. A click goes to that rule. What you type is saved, but the canvas does not change.
-- **Give it a class** is there for an element without one, if the app has neither Nox nor Tailwind. Studio writes a class in the style sheet that the screen uses, named after the layer, and moves what the element says for itself into it. If the screen has no style sheet, the assistant can add one.
+- **Add a property** — The buttons below a rule add what people need most, and **More…** has every other one that Studio can edit, also for a rule that counts only at some widths.
+- **Where a value counts** — The button at the end of a field has a menu. **Another value up to 640px** adds a second value for these widths, and you can type it at once. **Only up to 640px** moves the value there, so that it does not count at other widths any more, and **At every width** moves it back. Studio writes the rule if there is none. It offers the widths that the style sheet has already, those that apply in the frame first, and one that includes the width of the frame. The menu says which ones do not apply in the frame and what a value **replaces**. A rule that has nothing left goes away.
+- **Another rule wins here** means that a value does nothing at this width, because of another rule or a value of the element itself. A click goes to that rule. If Studio cannot edit it, its selector is there, and a click shows it in **Code**. What you type is saved, but the canvas does not change.
+- **Give it a class** is there for an element of HTML without one, if the screen uses a style sheet and the project has not switched Tailwind on. Studio writes a class in the style sheet that the screen uses, named after the layer, and moves what the element says for itself into it. If the screen has no style sheet, the assistant can add one. In an app with Nox, Studio offers nothing then, because its components have breakpoints of their own.
 - Rules for a state, such as `:hover`, and those inside `@container`, `@layer` or `@supports` are only shown. So is a value that another rule for the class can replace, and one that is marked as `!important`. Studio says why.
 
 ## Add and arrange

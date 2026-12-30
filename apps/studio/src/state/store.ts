@@ -218,6 +218,11 @@ export type StudioState = Focus & {
   frameWidth: number;
   /** The width that shows the rules of a query, and the one from before somebody asked for it. */
   visit?: { query: string; width: number; back: number };
+  /**
+   * The class whose rule takes the new values of the selection, or none for the element itself.
+   * Only for the selection with this `pick`.
+   */
+  newValues?: { pick: number; to?: string };
   /** The widths of all frames. Each shows the same screen. */
   frames: readonly number[];
   /** Which frame is being edited. */

@@ -11,9 +11,12 @@ import {
   noteText,
   otherwise,
   partsOfField,
+  styleOf,
   type Note,
 } from "../state/conditional";
+import { replacedBy } from "../state/class-values";
 import {
+  kebab,
   moveValue,
   placeFor,
   placeInside,
@@ -29,6 +32,7 @@ import {
   type SheetFile,
 } from "../state/sheets";
 import { layerById, useStudio } from "../state/store";
+import { Shadowing } from "./new-values";
 import { labelOf } from "./sections";
 
 type Props = {
@@ -58,6 +62,7 @@ export function Conditions({ layer, fields, named }: Props) {
         <Winner key={field.name} layer={now} field={field} />
       ))}
       {text && <Notes layer={now} fields={fields} text={text} named={named} />}
+      <Shadowing layer={now} fields={fields} />
     </>
   );
 }
@@ -104,17 +109,19 @@ export function goToRule(
     `[data-rule="${CSS.escape(`${file.path} ${rule.id}`)}"]`,
   );
   if (!group) return showSheet(file.document, rule.line);
-  const fields = [
-    ...group.querySelectorAll<HTMLInputElement>("[data-declaration]"),
-  ];
+  const fields = [...group.querySelectorAll<HTMLElement>("[data-declaration]")];
   const name = declarationFor(
     fields.map((f) => f.dataset.declaration!),
     styles,
   );
   const field = fields.find((f) => f.dataset.declaration === name);
   if (field) {
-    field.focus();
-    field.select();
+    // A menu has the name around it.
+    const control = field.matches("input")
+      ? field
+      : field.querySelector<HTMLElement>("[aria-haspopup=listbox]");
+    control?.focus();
+    if (control instanceof HTMLInputElement) control.select();
     return;
   }
   // The rule does not say it yet.
@@ -211,6 +218,15 @@ function Choice({
       .filter(({ rule }) => rule.when.every((c) => c.is === "width" && !c.of))
       .map((note) => [`Only ${note.when}`, note]),
   );
+  /** What the class says already where the value would go. */
+  const lost = () => {
+    const place = placeFor(layer, field, notes, classes, files);
+    if (!("to" in place) || place.to !== "sheet") return;
+    const said = replacedBy(place, [kebab(styleOf(layer, field.name)!)]);
+    return said[0]?.value;
+  };
+  const replaces = (value: string | undefined) =>
+    value === undefined ? {} : { description: `Replaces ${value}` };
   const [wanted, setWanted] = useState(elsewhere);
   const choose = async (value: string) => {
     setReason("");
@@ -242,8 +258,11 @@ function Choice({
         label={`Where the ${label.toLowerCase()} counts`}
         value="all"
         options={[
-          { value: elsewhere, label: elsewhere },
-          ...[...inside.keys()].map((value) => ({ value, label: value })),
+          { value: elsewhere, label: elsewhere, ...replaces(lost()) },
+          ...[...inside].map(([value, note]) => ({
+            ...{ value, label: value },
+            ...replaces(note.value),
+          })),
           { value: "all", label: everywhere },
         ]}
         choose={choose}

@@ -43,7 +43,7 @@ import type { SentVersion } from "../client/version";
 import { isInline } from "../state/nesting";
 import { followLayer } from "../state/tree";
 import { forgetClasses, unstyled, withoutShown } from "./classes";
-import { forgetRules } from "./conditional";
+import { decidingOf, forgetRules } from "./conditional";
 import { draw, tryOut, undraw } from "./draw";
 import { canDraw, clearLive, drawLive, isLive, setTyping } from "./live";
 import { keepProps, propsOf, unpack } from "./given";
@@ -645,7 +645,11 @@ function receive(message: ToFrame) {
           settleScreen();
           const revision = screen?.model.revision ?? "";
           const without = unstyled(classes);
-          post({ type: "captured", key, revision, unstyled: without });
+          const all = node ? document.querySelectorAll(selectorOf(node)) : [];
+          const one = all[message.instance ?? 0] ?? all[0];
+          const deciding = one && decidingOf(one);
+          const said = { unstyled: without, deciding };
+          post({ type: "captured", key, revision, ...said });
         });
       let revision = "";
       if (open.length) {

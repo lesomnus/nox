@@ -16,7 +16,7 @@ import {
   shadowOf,
   type Corner,
 } from "../state/shorthand";
-import { setProps } from "../state/store";
+import { setValues } from "../state/class-values";
 import { inheritedFor, type Inherited } from "./computed";
 import { Conditions, PairConditions } from "./conditions";
 import { Field, NumberField, reset, Row } from "./fields";
@@ -160,7 +160,7 @@ function SideFields({ layer, field, show, inherited }: Part) {
     // React loses a side that is taken away next to a value for all of them.
     const line = borderOf((mode === "each" ? whole! : set[0]).value);
     if (!line || !whole) return;
-    void setProps(
+    void setValues(
       layer.id,
       mode === "each"
         ? {
@@ -257,7 +257,7 @@ function RadiusFields({ layer, find, field, show, inherited }: Part) {
     if (mode === "each" || !differ) return;
     // The first corner stands for all of them, as the first side does for a padding.
     const first = longhands[0]?.value ?? all?.[0];
-    void setProps(layer.id, {
+    void setValues(layer.id, {
       ...Object.fromEntries(
         longhands.flatMap((f) => (isSet(f) ? [[f.name, undefined]] : [])),
       ),
@@ -374,7 +374,7 @@ function ShadowFields({
               : []),
           ]}
           choose={(next) =>
-            setProps(layer.id, {
+            setValues(layer.id, {
               [name]:
                 next === "none" && inherited.boxShadow === "None"
                   ? undefined

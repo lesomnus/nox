@@ -7,6 +7,7 @@ import {
   cornersOf,
   joinShadow,
   shadowOf,
+  typedBorder,
   withPartValue,
   wordsOf,
 } from "./shorthand";
@@ -113,5 +114,21 @@ describe("tokens of the theme in a style", () => {
       expect.arrayContaining(["style/zIndex", "style/boxShadow", "className"]),
     );
     expect(names).not.toContain("style/padding");
+  });
+});
+
+describe("a color that is typed for a border", () => {
+  it("leaves the width and the style alone", () => {
+    expect(typedBorder("#00f", "2px dashed red", false)).toBe(
+      "2px dashed #00f",
+    );
+    expect(typedBorder("#00f", undefined, false)).toBe("1px solid #00f");
+    expect(typedBorder("rgb(0 0 0 / 50%)", "3px solid", false)).toBe(
+      "3px solid rgb(0 0 0 / 50%)",
+    );
+  });
+  it("is not what is typed otherwise", () => {
+    for (const text of ["none", "2px", "1px solid red", "inherit"])
+      expect(typedBorder(text, "2px dashed red", false)).toBe(text);
   });
 });

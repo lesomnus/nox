@@ -134,6 +134,24 @@ export function joinBorder({ width, style, color }: Border, tokens: boolean) {
   ].join(" ");
 }
 
+/**
+ * A border after somebody typed `text` in the place of all of it. A lone color changes only the
+ * color, because a line without a width and a style is not there.
+ */
+export function typedBorder(text: string, before: Value, tokens: boolean) {
+  const words = wordsOf(text);
+  const [word] = words;
+  if (words.length !== 1 || !isColorWord(word)) return text;
+  return joinBorder(
+    { ...(borderOf(before) ?? borderOf("")!), color: word },
+    tokens,
+  );
+}
+const isColorWord = (word: string) =>
+  !lineStyles.test(word) &&
+  !/^[\d.]/.test(word) &&
+  !/^(thin|medium|thick|inherit|initial|unset|revert|revert-layer)$/.test(word);
+
 export type Shadow = {
   x: number;
   y: number;

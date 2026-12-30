@@ -25,6 +25,12 @@ const parts: Readonly<Record<string, readonly string[]>> = {
   background: ["backgroundColor"],
   border: ["borderTopWidth", "borderTopStyle", "borderTopColor"],
   borderTop: ["borderTopWidth", "borderTopStyle", "borderTopColor"],
+  ...Object.fromEntries(
+    ["borderRight", "borderBottom", "borderLeft"].map((side) => [
+      side,
+      [`${side}Width`, `${side}Style`, `${side}Color`],
+    ]),
+  ),
   borderWidth: ["borderTopWidth"],
   borderStyle: ["borderTopStyle"],
   borderColor: ["borderTopColor"],

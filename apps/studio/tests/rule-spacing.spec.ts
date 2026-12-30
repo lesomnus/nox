@@ -198,27 +198,34 @@ test("a variable of the theme stays one", async ({ studio, page }) => {
   expect(studio.read()).toBe(source);
 });
 
-test("the inspector shows in grey what a class says", async ({
+test("the inspector shows what a class says, and changes it there", async ({
   studio,
   page,
 }) => {
-  const grey = (name: string) =>
+  const field = (name: string) =>
     page.getByRole("spinbutton", { name, exact: true });
   await select(studio, "Tile");
-  await expect(grey("Padding")).toHaveAttribute("placeholder", "18");
-  await expect(grey("Margin")).toHaveAttribute("placeholder", "0 7");
+  await expect(field("Padding")).toHaveValue("18");
+  await expect(field("Margin")).toHaveValue("0 7px");
+  await expect(page.getByRole("img", { name: "From .tile" })).toHaveCount(2);
   const display = page.getByRole("combobox", {
     name: "Display",
     exact: true,
   });
   await expect(display).toContainText("block");
   // A step starts from what is shown.
-  await grey("Padding").press("ArrowUp");
-  await grey("Padding").press("Enter");
+  await field("Padding").press("ArrowUp");
+  await field("Padding").press("Enter");
+  // A file of the repository has the word, so others could have the class.
+  await page.getByRole("button", { name: "Change .tile" }).click();
   await expect
-    .poll(studio.read)
-    .toContain('<p className="tile" style={{ padding: 19 }}>');
+    .poll(() => read(studio, "page.css"))
+    .toBe(plain.replace("18px", "19px"));
+  expect(studio.read()).toBe(source);
   await select(studio, "ul");
   await expect(display).toContainText("flex");
-  await expect(grey("Padding")).toHaveAttribute("placeholder", "20 20 20 40");
+  await expect(field("Padding")).toHaveValue("20");
+  await expect(field("Padding left")).toHaveValue("40");
+  // What the class does not say is grey.
+  await expect(field("Margin")).toHaveAttribute("placeholder", "0");
 });

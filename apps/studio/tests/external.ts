@@ -196,6 +196,12 @@ export async function open(studio: Studio, name: string) {
   await expect(studio.layers().first()).toBeVisible({ timeout: 60_000 });
 }
 
+/** The next values of the selection are for its `style`, and not for its class. */
+export async function onElementOnly({ page }: Studio) {
+  await page.getByRole("combobox", { name: "New values go to" }).click();
+  await page.getByRole("option", { name: /^This element only/ }).click();
+}
+
 const TAGS = "body, h1, button, input, a";
 /** Whether the frame draws the elements of a screen as the app does that Vite serves by itself. */
 export async function expectSameLooks(app: App, studio: Studio) {
