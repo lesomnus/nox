@@ -18,6 +18,41 @@
   aspect-ratio: 1;
   border-radius: 50%;
 }
+/* The wave of InkSparkle without its canvas: ink comes in from the left, fills
+   the box and fades. A browser allows few WebGL contexts, and opening one for
+   each of many placeholders holds up the page that they stand for. */
+.skeleton[data-wave]::after {
+  content: "";
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 250%;
+  background: linear-gradient(
+    90deg,
+    var(--ui-skeleton-ink-color) 40%,
+    transparent
+  );
+  animation: wave var(--ui-skeleton-duration) linear infinite;
+}
+@keyframes wave {
+  0% {
+    transform: translateX(-100%);
+    animation-timing-function: ease-out;
+  }
+  50% {
+    transform: none;
+    opacity: 1;
+  }
+  100% {
+    transform: none;
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .skeleton[data-wave]::after {
+    transform: translateX(-40%);
+    animation: none;
+  }
+}
 .group {
   position: relative;
   isolation: isolate;

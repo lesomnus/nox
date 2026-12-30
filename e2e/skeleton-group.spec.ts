@@ -189,3 +189,68 @@ test("static groups have no effect and separate groups own separate surfaces", a
   for (const group of await groups.all())
     await expect(group.locator("canvas[data-ink-sparkle]")).toHaveCount(1);
 });
+
+const countContexts = () => {
+  const seen = new WeakSet();
+  const original = HTMLCanvasElement.prototype.getContext;
+  (window as unknown as { contexts: number }).contexts = 0;
+  HTMLCanvasElement.prototype.getContext = function (
+    this: HTMLCanvasElement,
+    type: string,
+    ...rest: unknown[]
+  ) {
+    if (type.startsWith("webgl") && !seen.has(this)) {
+      seen.add(this);
+      (window as unknown as { contexts: number }).contexts++;
+    }
+    return (original as (...args: unknown[]) => unknown).call(
+      this,
+      type,
+      ...rest,
+    );
+  } as typeof original;
+};
+const contexts = () => (window as unknown as { contexts: number }).contexts;
+
+test("many placeholders and pending figures open no WebGL context", async ({
+  page,
+}) => {
+  await page.addInitScript(countContexts);
+  await page.goto(story("many"));
+  const boxes = page.locator('[data-skeleton="placeholder"]');
+  await expect(boxes).toHaveCount(40);
+  // The wave moves on every one of them.
+  expect(
+    await boxes.evaluateAll(
+      (nodes) =>
+        nodes.filter((node) =>
+          node
+            .getAnimations({ subtree: true })
+            .some((animation) => animation.playState === "running"),
+        ).length,
+    ),
+  ).toBe(40);
+  expect(await page.evaluate(contexts)).toBe(0);
+  await page.goto("/iframe.html?id=components-stat--pending&viewMode=story");
+  await expect(boxes.first()).toBeVisible();
+  expect(await page.evaluate(contexts)).toBe(0);
+  // The counter does count: a group has one.
+  await page.goto(story("grouped"));
+  await expect(page.locator("canvas[data-ink-sparkle]")).toHaveAttribute(
+    "data-renderer",
+    "webgl2",
+  );
+  expect(await page.evaluate(contexts)).toBe(1);
+});
+
+test("the wave of a single placeholder stands still with reduced motion", async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto(story("default"));
+  const box = page.locator('[data-skeleton="placeholder"]');
+  await expect(box).toBeVisible();
+  expect(
+    await box.evaluate((node) => node.getAnimations({ subtree: true }).length),
+  ).toBe(0);
+});

@@ -79,7 +79,7 @@ test("Skeleton has stable dimensions and honors reduced motion", async ({
   await page.clock.install({ time: start });
   await page.clock.pauseAt(new Date(start.getTime() + 60_000));
   await page.goto(
-    "/iframe.html?id=components-skeleton--default&viewMode=story",
+    "/iframe.html?id=components-skeleton--own-surface&viewMode=story",
   );
   const placeholder = page.locator(
     '#storybook-root [aria-hidden="true"][data-variant="text"]',

@@ -13,6 +13,25 @@ type Story = StoryObj<typeof meta>;
 export const Default: Story = {};
 export const Rectangle: Story = { args: { variant: "rect", height: 90 } };
 export const Circle: Story = { args: { variant: "circle", width: 40 } };
+/** An InkSparkle of its own. Each of these opens a WebGL context. */
+export const OwnSurface: Story = { args: { sparkleOptions: { seed: 7 } } };
+export const Many: Story = {
+  render: () => (
+    <div
+      role="status"
+      aria-label="Loading items"
+      style={{
+        display: "grid",
+        gridTemplateColumns: "repeat(4, minmax(0, 1fr))",
+        gap: 12,
+      }}
+    >
+      {Array.from({ length: 40 }, (_, index) => (
+        <Skeleton key={index} variant={index % 3 ? "text" : "rect"} />
+      ))}
+    </div>
+  ),
+};
 export const Static: Story = { args: { animated: false } };
 export const Profile: Story = {
   render: () => (
