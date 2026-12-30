@@ -110,9 +110,9 @@ export function selectorIn(
     return name ? `.${name}` : all;
   });
 }
+const flat = (text: string) => text.toLowerCase().replace(/\s+/g, "");
 const sameQuery = (query: string | undefined, media: readonly string[]) => {
   if (!query || !media.length) return !query && !media.length;
-  const flat = (text: string) => text.toLowerCase().replace(/\s+/g, "");
   const said = `@media ${media[0]}`;
   return (
     media.length === 1 &&
@@ -138,7 +138,13 @@ export function ruleBehind(
         rule.name.split(",").some((n) => spaced(n.trim()) === selector) &&
         sameQuery(queryOf(file.rules, rule), one.media),
     );
-    const rule = same[one.nth - 1] ?? same.at(-1);
+    // The frame counts those with the same words, and `(width <= 640px)` is `(max-width: 640px)`.
+    const said = flat(`@media ${one.media[0]}`);
+    const alike = same.filter(
+      (rule) => flat(queryOf(file.rules, rule) ?? "") === said,
+    );
+    const counted = alike.length ? alike : same;
+    const rule = counted[one.nth - 1] ?? counted.at(-1);
     if (rule) return { file, rule };
   }
 }

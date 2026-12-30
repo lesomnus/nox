@@ -55,6 +55,14 @@ describe("the rule that the frame means", () => {
     expect(line({ media, nth: 2 })).toBe(4);
     expect(line({ media: ["print"] })).toBeUndefined();
   });
+  it("is the one with the words of the page, of two for the same widths", () => {
+    const twice = fileOf(`@media (max-width: 640px) { .card { gap: 8px } }
+@media (width <= 640px) { .card { gap: 11px } }`);
+    const line = (media: string) =>
+      ruleBehind(one({ media: [media] }), classes, [twice])?.rule.line;
+    expect(line("(max-width: 640px)")).toBe(1);
+    expect(line("(width <= 640px)")).toBe(2);
+  });
 });
 
 describe("what the class of an element says", () => {
