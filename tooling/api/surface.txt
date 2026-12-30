@@ -2653,6 +2653,20 @@ component SettingField
   summary?: string
   title: string
   default controlPlacement = "below"
+component SettingSection(SettingSectionProps)
+  default collapseAt = 640
+  default titleAs = "h2"
+type SettingSectionProps
+  children?: ReactNode
+  collapseAt?: number
+  description?: ReactNode
+  title: ReactNode
+  titleAs?: "h1" | "h2" | "h3" | "h4" | "h5" | "h6"
+  ...AriaAttributes
+  ...Attributes
+  ...DOMAttributes
+  ...HTMLAttributes
+  ...RefAttributes
 component SettingSlider
   allowCustomValue?: boolean
   customMax?: number

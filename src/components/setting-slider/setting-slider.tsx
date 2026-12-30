@@ -128,6 +128,7 @@ export function SettingSlider({
           <SliderTick value={9} selectable={false}>
             <input
               className={styles.custom}
+              data-nox-focus-ring=""
               type="number"
               inputMode="numeric"
               min={1}

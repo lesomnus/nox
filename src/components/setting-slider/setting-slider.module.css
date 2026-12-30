@@ -42,10 +42,6 @@
 .custom::-webkit-outer-spin-button {
   appearance: none;
 }
-.custom:focus-visible {
-  outline: 1px solid var(--ui-control-focus-border);
-  outline-offset: 1px;
-}
 .custom:disabled {
   opacity: 0.4;
 }

@@ -52,7 +52,7 @@ These exports are new. Use them, but expect that a name, a property or a default
 
 <!-- provisional -->
 
-These components are as new, with their prop types and the type `Tone`: `Alert` `Badge` `CheckboxField` `DangerZone` `DangerZoneRow` `EmptyState` `List` `ListItem` `MediaCard` `PageHeader` `Stat` `SwitchField`.
+These components are as new, with their prop types and the type `Tone`: `Alert` `Badge` `CheckboxField` `DangerZone` `DangerZoneRow` `EmptyState` `List` `ListItem` `MediaCard` `PageHeader` `SettingSection` `Stat` `SwitchField`.
 
 Padding per side (`paddingTop` and the others) belongs to the same group, as part of `BoxProps`. So do `as`, `sticky` and the borders per side, and the sizing properties of `FormField`.
 

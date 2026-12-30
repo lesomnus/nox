@@ -41,6 +41,7 @@ the components, so do not choose from it.
 | A plain card or panel                                 | `Stack` with `background="surface"`, `padding`, `radius` | [Primitives](primitives.md#a-card-grid)  |
 | A card with a picture or a video                      | `MediaCard`                                              | [MediaCard](media-card.md)               |
 | Actions that delete or archive something, on a page   | `DangerZone`, `DangerZoneRow`                            | [DangerZone](danger-zone.md)             |
+| A subject of a settings page beside a card of fields  | `SettingSection`                                         | [SettingSection](setting-section.md)     |
 | Titled sections of settings or details, in one column | `SectionLayout`, `SectionGroup`, `Section`               | [Sections](section-layout.md)            |
 | The title of a section with its actions               | `SectionHeading`                                         | [Sections](section-layout.md)            |
 | Sections side by side that stack when narrow          | `SectionGroup columns`, `SectionColumn`                  | [Sections](section-layout.md)            |

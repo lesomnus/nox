@@ -10,6 +10,10 @@
      the content still slides in would move everything by a few pixels for good. */
   overflow: clip;
 }
+/* What is beside the frame is cut off, so the handle is over the end of the rows. */
+.action_menu_popup:not([data-scrollbar-offset]) {
+  --ui-scroll-area-rail-offset: var(--nox-menu-rail-inside);
+}
 .action_menu_popup[data-scrollbar-offset] {
   overflow: visible;
 }

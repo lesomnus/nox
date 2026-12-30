@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 
-/** Stat, EmptyState, PageHeader, DangerZone, Alert and Badge: what only a browser can tell. */
+/** Stat, EmptyState, PageHeader, SettingSection, DangerZone, Alert and Badge: what only a browser can tell. */
 const open = (page: Page, story: string, width: number, theme = "dark") =>
   page.goto(
     `/iframe.html?id=components-${story}&viewMode=story&globals=theme:${theme}&args=width:${width}`,
@@ -11,6 +11,8 @@ for (const story of [
   "stat--parts",
   "emptystate--default",
   "pageheader--parts",
+  "settingsection--default",
+  "settingsection--parts",
   "dangerzone--default",
   "alert--parts",
   "alert--actions",
@@ -48,6 +50,57 @@ test("the actions of a page header go below the text when it is narrow", async (
   ({ text, button } = await boxes());
   expect(button.y).toBeLessThan(text.y + text.height);
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Billing");
+});
+
+test("the card of a setting section is beside its title, or below when it is narrow", async ({
+  page,
+}) => {
+  const contact = page.getByRole("group", { name: "Contact" });
+  const boxes = async () => ({
+    title: (await contact.getByRole("heading", { level: 2 }).boundingBox())!,
+    field: (await contact.getByLabel("Email").boundingBox())!,
+  });
+  await open(page, "settingsection--default", 640);
+  await expect(contact).toHaveAccessibleDescription(/^How we reach you/);
+  let { title, field } = await boxes();
+  expect(field.y).toBeGreaterThan(title.y + title.height);
+  await open(page, "settingsection--default", 660);
+  ({ title, field } = await boxes());
+  expect(field.x).toBeGreaterThan(title.x + title.width);
+  // The titles of all sections are in one line, and so are the cards.
+  const lefts = await page
+    .getByRole("textbox")
+    .evaluateAll((nodes) => nodes.map((n) => n.getBoundingClientRect().x));
+  expect(new Set(lefts).size).toBe(1);
+});
+
+test("a badge is as wide as its word, wherever it is", async ({ page }) => {
+  await page.goto(
+    "/iframe.html?id=components-badge--in-containers&viewMode=story",
+  );
+  const badges = page.locator("[data-tone]");
+  await expect(badges).toHaveCount(6);
+  const boxes = await badges.evaluateAll((nodes) =>
+    nodes.map((node) => {
+      const { x, width, height } = node.getBoundingClientRect();
+      const parent = node.parentElement!.getBoundingClientRect();
+      return {
+        width,
+        height,
+        start: x - parent.x,
+        end: parent.right - x - width,
+      };
+    }),
+  );
+  const [inText, stack, center, stretch, grid, row] = boxes;
+  for (const box of [stack, center, grid, row]) {
+    expect(box.width).toBeCloseTo(inText.width, 0);
+    expect(box.height).toBeCloseTo(inText.height, 0);
+  }
+  expect(stack.start).toBeCloseTo(0, 0);
+  // The parent can still place it, and a width of its own wins.
+  expect(center.start).toBeCloseTo(center.end, 0);
+  expect(stretch.width).toBeGreaterThan(2 * inText.width);
 });
 
 test("figures keep their place while they are pending", async ({ page }) => {

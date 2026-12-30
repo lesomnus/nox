@@ -80,6 +80,8 @@ export const words: Readonly<Record<string, string>> = {
   PageHeader: "title headline hero breadcrumb actions top",
   SwitchField: "toggle setting row option preference label on off",
   CheckboxField: "check tick option label consent agree terms",
+  SettingSection:
+    "settings group fieldset form preferences account card title beside",
   DangerZone: "delete destructive remove archive settings",
   DangerZoneRow: "delete destructive remove action",
   "nox.preset.figures": "statistics metrics kpi numbers dashboard cards stats",

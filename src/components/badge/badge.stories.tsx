@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { Badge, Box, Icon, Stack } from "@lesomnus/nox";
+import { Badge, Box, Grid, Icon, Stack, Text } from "@lesomnus/nox";
 
 const meta = {
   title: "Components/Badge",
@@ -86,5 +86,33 @@ export const Surfaces: Story = {
         </Badge>
       </Box>
     </Stack>
+  ),
+};
+
+/** As wide as its word in every container, which can still place it. */
+export const InContainers: Story = {
+  render: () => (
+    <Box width={320}>
+      <Stack gap="md">
+        <Text as="p">
+          Invoice <Badge>Paid</Badge>
+        </Text>
+        <Stack>
+          <Badge>Paid</Badge>
+        </Stack>
+        <Stack align="center">
+          <Badge>Paid</Badge>
+        </Stack>
+        <Stack>
+          <Badge style={{ inlineSize: "100%" }}>Paid</Badge>
+        </Stack>
+        <Grid columns={2}>
+          <Badge>Paid</Badge>
+        </Grid>
+        <Stack direction="row" height={48} align="stretch">
+          <Badge>Paid</Badge>
+        </Stack>
+      </Stack>
+    </Box>
   ),
 };
