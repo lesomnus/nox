@@ -3,6 +3,9 @@
   align-items: center;
   vertical-align: middle;
   box-sizing: border-box;
+  /* Not auto, which a Stack or a Grid would stretch. Its align still applies. */
+  inline-size: fit-content;
+  block-size: fit-content;
   max-inline-size: 100%;
   min-inline-size: 0;
   gap: 0.4em;
