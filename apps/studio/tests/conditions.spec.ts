@@ -2,6 +2,7 @@ import type { Page } from "@playwright/test";
 import { readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { check } from "prettier";
+import { onElementOnly } from "./external";
 import { expect, test, type Studio } from "./studio";
 
 // What a style sheet says for some widths or states only, next to a value that wins over it.
@@ -60,6 +61,7 @@ test("a value that wins over a rule can go below its width", async ({
   await expect(notes(page).filter({ hasText: "on hover" })).toContainText(
     "#ff0000 on hover, by .card",
   );
+  await onElementOnly(studio);
   await studio.field("padding").fill("12");
   await studio.field("padding").press("Enter");
   await expect(notes(page).first()).toContainText(
@@ -98,11 +100,38 @@ test("a value that wins over a rule can go below its width", async ({
   expect(await check(readCss(studio), { parser: "css" })).toBe(true);
 });
 
+test("a value that goes to the class wins over nothing", async ({
+  studio,
+  page,
+}) => {
+  await widen(page, "320");
+  await select(studio, "section");
+  await expect(studio.field("padding")).toHaveValue("18");
+  await studio.field("padding").fill("12");
+  await studio.field("padding").press("Enter");
+  await page
+    .getByRole("dialog")
+    .getByRole("button", { name: /^Change/ })
+    .click({ timeout: 60_000 });
+  await expect
+    .poll(() => readCss(studio))
+    .toBe(css.replace("padding: 18px", "padding: 12px"));
+  await studio.saved(source);
+  const card = studio.screen().getByText("Card");
+  await expect(card).toHaveCSS("padding-top", "12px");
+  await expect(notes(page).first()).toHaveText(
+    "Also 32px from 768px up, by .card",
+  );
+  await widen(page, "960");
+  await expect(card).toHaveCSS("padding-top", "32px");
+});
+
 test("what overrides a rule is there to tidy, for the assistant", async ({
   studio,
   page,
 }) => {
   await select(studio, "section");
+  await onElementOnly(studio);
   await studio.field("padding").fill("12");
   await studio.field("padding").press("Enter");
   await expect(where(page)).toBeVisible();
