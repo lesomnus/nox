@@ -12,7 +12,7 @@ import {
 } from "./properties";
 
 const read = (body: string): Layer[] => {
-  const source = `import { Button, Grid, Image, LayerItem, Stack, Text } from "@lesomnus/nox";\nconst wide = 1;\nexport default () => (\n  <Stack>${body}</Stack>\n);\n`;
+  const source = `import { Alert, Badge, Button, Grid, Image, LayerItem, List, Stack, Stat, Text } from "@lesomnus/nox";\nconst wide = 1;\nexport default () => (\n  <Stack>${body}</Stack>\n);\n`;
   const { wire } = inspect(source, "screen.tsx");
   return readModel(wire, source).layers.slice(1);
 };
@@ -40,6 +40,24 @@ describe("what is copied", () => {
     expect(copied('<Image src="/a.png" alt="" fit="cover" />')).toEqual({
       fit: "cover",
     });
+  });
+  it("has the tone, the size and the signs of a component", () => {
+    expect(copied('<Alert tone="danger" title="No">Gone</Alert>')).toEqual({
+      tone: "danger",
+    });
+    expect(copied('<Badge tone="success" size="md" dot>On</Badge>')).toEqual({
+      ...{ tone: "success", size: "md", dot: true },
+    });
+    expect(
+      copied('<Stat label="Sales" value="4" delta="1" direction="up" />'),
+    ).toEqual({});
+    // Only what the other one has, and with the values that it takes.
+    const from = '<Badge tone="warning" size="xs" dot>On</Badge>';
+    expect(fit(from, '<Alert title="a">b</Alert>').values).toEqual({
+      tone: "warning",
+    });
+    expect(fit(from, "<List dividers />").values).toEqual({});
+    expect(fit(from, "<Text>a</Text>").values).toEqual({});
   });
   it("has rules, tracks and styles as they are", () => {
     expect(

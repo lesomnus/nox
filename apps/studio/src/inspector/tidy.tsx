@@ -1,11 +1,14 @@
 import {
+  memo,
   useEffect,
   useLayoutEffect,
+  useMemo,
   useRef,
   useState,
   type KeyboardEvent,
 } from "react";
 import { Button, SegmentedControl } from "@lesomnus/nox";
+import type { Layer } from "../../../../tooling/catalog";
 import { askToTidy, useAssistant } from "../agent/state";
 import { openPrompt, tidyPrompt } from "../agent/tidy";
 import {
@@ -14,11 +17,12 @@ import {
   useLayoutProblems,
   type LayoutProblem,
 } from "../canvas/layout-problems";
-import { useUntidyNow } from "../canvas/untidy";
+import { useUntidyNow, whileApplied } from "../canvas/untidy";
 import { reveal } from "../canvas/view";
 import { Glyph } from "../icons";
 import {
   consented,
+  getSession,
   hover,
   isStill,
   layerById,
@@ -44,8 +48,16 @@ import {
 import { labelOf } from "./sections";
 import "./tidy.css";
 
-/** Applies findings of a version as one step in the history. Returns whether that worked. */
-function applyAll(findings: readonly Finding[], at: string, one?: string) {
+/**
+ * Applies findings of a version as one step in the history. Returns whether that worked. The list
+ * goes on without them as soon as it is agreed.
+ */
+function applyAll(
+  findings: readonly Finding[],
+  at: string,
+  one?: string,
+  agreed = () => {},
+) {
   const ids = [...new Set(findings.flatMap((f) => f.layers))];
   const count = findings.length;
   const summary = `Tidy ${one || (count === 1 ? "1 value" : `${count} values`)}`;
@@ -53,7 +65,11 @@ function applyAll(findings: readonly Finding[], at: string, one?: string) {
     ids,
     findings.some((f) => f.kind === "wrapper"),
     summary,
-    () => run(commandsOf(findings), { at, summary }),
+    () => {
+      const saving = run(commandsOf(findings), { at, summary });
+      agreed();
+      return whileApplied(findings, at, saving);
+    },
   );
 }
 
@@ -62,6 +78,8 @@ type Acts = {
   apply(findings: readonly Finding[], from: Element, one?: string): void;
   /** Not there without an assistant. */
   ask?(prompt: string, layers?: readonly string[]): void;
+  /** Selects the layer of a row. */
+  show(id: string): void;
   selected: number;
 };
 
@@ -71,24 +89,26 @@ type Filter = "all" | "exact" | "looks";
 let filter: Filter = "all";
 /** What is untidy about the selected layers or the screen, and the ways to tidy up. */
 export function Tidy({ selection }: { selection: readonly string[] }) {
-  const { findings, revision } = useUntidyNow(selection);
-  const layers = useStudio((s) => s.model.layers);
+  const { findings, layers, revision } = useUntidyNow(selection);
+  const current = useStudio((s) => s.model.layers);
   const compares = useStudio((s) => s.frames.length > 1 && !s.frameStates);
   const wrong = useLayoutProblems();
   const problems = compares
-    ? findingsIn(distinct(wrong), layers, selection)
+    ? findingsIn(distinct(wrong), current, selection)
     : [];
   const still = useStudio(isStill);
   const asks = useAssistant((s) => !!s.status?.available || !!s.external);
   const [open, setOpen] = useState(opened);
   const [chosen, setShown] = useState(filter);
   const section = useRef<HTMLElement>(null);
-  /** The row to go to once a version without the applied one is there. */
-  const next = useRef<{ index: number; at: string }>(undefined);
+  /** The row to go to once the list is there without the applied one. */
+  const next = useRef<{ index: number; before: readonly Finding[] }>(undefined);
+  /** An edit that somebody may still have to agree to. */
+  const asked = useRef(false);
   const { held, ...keeping } = useKeptFocus(section);
   useEffect(() => {
     const to = next.current;
-    if (!to || to.at === revision) return;
+    if (!to || to.before === findings) return;
     next.current = undefined;
     // The person went on somewhere else meanwhile.
     const { activeElement } = document;
@@ -100,6 +120,34 @@ export function Tidy({ selection }: { selection: readonly string[] }) {
     const rows = rowsIn(section.current);
     const row = rows[Math.min(to.index, rows.length - 1)];
     row?.focus();
+  });
+  const acts = useSteady({
+    selected: selection.length,
+    apply(ones, from, one) {
+      // The same key again, before the list is there without the first one.
+      if (still || asked.current || next.current) return;
+      const row = (from.closest("li") ?? from.closest("[role=group]"))!;
+      const index = rowsIn(section.current).indexOf(rowsIn(row)[0]);
+      asked.current = true;
+      const settled = () => void (asked.current = false);
+      applyAll(ones, revision, one, () => {
+        next.current = { index, before: findings };
+        settled();
+      }).then(settled, settled);
+    },
+    show(id) {
+      // The canvas can have a later version than the list.
+      const now = getSession().resolve(id, revision) ?? id;
+      selectNear(now);
+      reveal(now);
+    },
+    ...(asks && {
+      ask(prompt, layers) {
+        // The request is about them, and may change them.
+        if (layers) selectAll(layers);
+        void askToTidy(prompt);
+      },
+    }),
   });
   const count = findings.length + problems.length;
   // Whoever has the keyboard in it goes on pressing keys, which must not reach the layers.
@@ -124,30 +172,6 @@ export function Tidy({ selection }: { selection: readonly string[] }) {
   const toggle = () => setOpen((opened = !open));
   // Without an exact one there is no rest.
   const ask = () => askToTidy(tidyPrompt(selection.length, exact.length > 0));
-  const acts: Acts = {
-    selected: selection.length,
-    apply(findings, from, one) {
-      // The same key again, before the screen shows the first one.
-      if (still || next.current?.at === revision) return;
-      const row = (from.closest("li") ?? from.closest("[role=group]"))!;
-      const index = rowsIn(section.current).indexOf(rowsIn(row)[0]);
-      const to = (next.current = { index, at: revision });
-      const forget = () => {
-        if (next.current === to) next.current = undefined;
-      };
-      applyAll(findings, revision, one).then(
-        (done) => done || forget(),
-        forget,
-      );
-    },
-    ...(asks && {
-      ask(prompt, layers) {
-        // The request is about them, and may change them.
-        if (layers) selectAll(layers);
-        void askToTidy(prompt);
-      },
-    }),
-  };
   return (
     <section
       {...keeping}
@@ -191,6 +215,7 @@ export function Tidy({ selection }: { selection: readonly string[] }) {
                 key={kind}
                 kind={kind}
                 of={list.filter((f) => f.kind === kind)}
+                layers={layers}
                 acts={acts}
               />
             ))}
@@ -272,6 +297,22 @@ function useKeptFocus(section: { readonly current: HTMLElement | null }) {
     },
   };
 }
+/** The same object as long as nothing but its functions change, which always are the latest ones. */
+function useSteady(now: Acts): Acts {
+  const latest = useRef(now);
+  useLayoutEffect(() => void (latest.current = now));
+  const { selected } = now;
+  const asks = !!now.ask;
+  return useMemo(
+    () => ({
+      selected,
+      apply: (...given) => latest.current.apply(...given),
+      show: (id) => latest.current.show(id),
+      ...(asks && { ask: (...given) => latest.current.ask?.(...given) }),
+    }),
+    [selected, asks],
+  );
+}
 /** What a button is called, however many there are of something by now. */
 const nameOf = (button: Element) =>
   (button.getAttribute("aria-label") ?? button.textContent ?? "").replace(
@@ -285,10 +326,12 @@ const rowsIn = (node: Element | null) => [
 function Group({
   kind,
   of,
+  layers,
   acts,
 }: {
   kind: FindingKind;
   of: readonly Finding[];
+  layers: readonly Layer[];
   acts: Acts;
 }) {
   if (!of.length) return null;
@@ -336,6 +379,7 @@ function Group({
             key={`${finding.layers} ${finding.property} ${finding.to}`}
             id={`${kind} ${finding.layers} ${finding.property}`}
             finding={finding}
+            {...nearOf(layers, finding.layers[0])}
             acts={acts}
           />
         ))}
@@ -348,18 +392,43 @@ const sentence = (text: string) => text[0].toUpperCase() + text.slice(1);
 const bare = (text: string) => text.replace(/"/g, "");
 const goalOf = ({ to, worth }: { to?: string; worth?: string }) =>
   to && `${bare(to)}${worth ? ` (${worth})` : ""}`;
-function Row({
-  id,
-  finding,
-  acts,
-}: {
+const known = new WeakMap<
+  readonly Layer[],
+  Map<string, { layer?: Layer; text: string }>
+>();
+/** A layer and the text that tells it from others. A large screen has hundreds of rows. */
+function nearOf(layers: readonly Layer[], id: string) {
+  let all = known.get(layers);
+  if (!all) known.set(layers, (all = new Map()));
+  let near = all.get(id);
+  if (!near)
+    all.set(
+      id,
+      (near = {
+        layer: layers.find((l) => l.id === id),
+        text: textNear(layers, id),
+      }),
+    );
+  return near;
+}
+/** Each version has new objects, and most of them say what the ones before said. */
+const saysTheSame = (a: RowProps, b: RowProps) =>
+  a.acts === b.acts &&
+  a.text === b.text &&
+  a.layer?.name === b.layer?.name &&
+  !!a.layer === !!b.layer &&
+  (!a.layer || nameOfLayer(a.layer) === nameOfLayer(b.layer!)) &&
+  (a.finding === b.finding ||
+    JSON.stringify(a.finding) === JSON.stringify(b.finding));
+type RowProps = {
   id: string;
   finding: Finding;
+  layer?: Layer;
+  text: string;
   acts: Acts;
-}) {
+};
+const Row = memo(function Row({ id, finding, layer, text, acts }: RowProps) {
   const { kind, layers, property, has, to, look, note } = finding;
-  const layer = useStudio((s) => layerById(s, layers[0]));
-  const text = useStudio((s) => textNear(s.model.layers, layers[0]));
   if (!layer) return null;
   const colors = typeof look === "object" && "from" in look ? look : undefined;
   // The two colors are there to see, and what nobody can apply has its reason in the note.
@@ -405,10 +474,7 @@ function Row({
         onFocus={() => hover(layer.id)}
         onBlur={() => hover("")}
         onKeyDown={enter}
-        onClick={() => {
-          selectNear(layer.id);
-          reveal(layer.id);
-        }}
+        onClick={() => acts.show(layer.id)}
       >
         <span className="tidy-layer">
           <b>{name}</b>
@@ -473,7 +539,7 @@ function Row({
       </span>
     </li>
   );
-}
+}, saysTheSame);
 
 /** What breaks or does not fit at the widths that are next to each other. */
 function Widths({ of, acts }: { of: readonly LayoutProblem[]; acts: Acts }) {

@@ -253,6 +253,8 @@ export const cases: Record<string, string> = {
   "media card": use("Grid", use("MediaCard").repeat(2)),
   "page header": use("PageHeader"),
   "field rows": use("column", use("SwitchField") + use("CheckboxField")),
+  "setting section":
+    use("SettingSection") + use("SettingSection", use("SwitchField")),
   "danger zone": use("DangerZone") + use("DangerZone", use("DangerZoneRow")),
   "split layout": `<div style={{ height: 80 }}>${use("SplitLayout")}</div>`,
 };

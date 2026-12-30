@@ -1045,6 +1045,11 @@ export class EditSession {
     return this.links.between(from, to)?.(id) ?? null;
   }
 
+  /** The same for many nodes, or nothing if no way between the two is known. */
+  resolver(from: string, to: string) {
+    return this.links.between(from, to);
+  }
+
   /** Whether edits of this client lead from one revision to the other, in either direction. */
   connects(from: string, to = this.state.revision) {
     return this.links.between(from, to) !== undefined;

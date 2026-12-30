@@ -1,4 +1,4 @@
-import type { Page } from "@playwright/test";
+import type { Locator, Page } from "@playwright/test";
 import { expect, test } from "./studio";
 
 /** Closes the open dialog and tells what could still take a click meant for the page. */
@@ -64,4 +64,49 @@ test("every dialog gives the page back as soon as it is closed", async ({
   expect(await page.locator("dialog:modal").count()).toBe(0);
   await page.keyboard.press("Escape");
   await expect(page.getByRole("menu")).toHaveCount(0);
+});
+
+test("a name field looks the same in every dialog, and Enter confirms it", async ({
+  studio,
+  page,
+}) => {
+  const dialog = page.getByRole("dialog");
+  /** What shows that somebody types into the field. */
+  const ringOf = (field: Locator) =>
+    field.evaluate((node) => {
+      const own = getComputedStyle(node);
+      // The one of a new screen has its end in the same box.
+      const box = node.closest(".new-screen-name") ?? node;
+      return {
+        outline: own.outlineStyle,
+        border: getComputedStyle(box).borderTopColor,
+      };
+    });
+  await studio.button("New screen").click();
+  const name = dialog.getByRole("textbox", { name: "Name", exact: true });
+  await expect(name).toBeFocused();
+  const ring = await ringOf(name);
+  expect(ring.outline).toBe("none");
+  const folder = dialog.getByRole("combobox", { name: "Folder" });
+  await folder.focus();
+  expect(await ringOf(folder)).toEqual(ring);
+  await page.keyboard.press("Escape");
+
+  await expect(dialog).toHaveCount(0);
+
+  await studio.button("Add a preview state…").click();
+  const state = dialog.getByRole("textbox", { name: "Name of the state" });
+  await state.fill("Busy");
+  expect(await ringOf(state)).toEqual(ring);
+  await state.press("Enter");
+  await expect(dialog).toHaveCount(0);
+  await expect(studio.button("Edit preview states…")).toBeVisible();
+  await expect(page.getByText("The canvas shows “Busy”")).toBeVisible();
+
+  await studio.selectLayer(2);
+  await studio.button("Layer actions").click();
+  await page.getByRole("menuitem", { name: "Create component…" }).click();
+  await expect(dialog).toHaveAccessibleName("Create component");
+  await expect(name).toBeFocused();
+  expect(await ringOf(name)).toEqual(ring);
 });

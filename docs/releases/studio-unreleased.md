@@ -98,3 +98,9 @@ What comes after the last tag. Move it into the notes of the next version.
 - More than 200 layers get a value, go away or are tidied up in one step, which one undo takes back. Studio said that a batch must have 1 to 200 edits.
 - **Tidy** keeps the keyboard while an edit is saved, also on a large screen, and its count goes down once for each edit. The next Enter could change the layers of the canvas.
 - How many elements use a class of plain CSS is there at once, also in a large project.
+- An **Apply** of **Tidy** takes its row off the list at once, and the count only goes down. On a screen with 500 layers that took more than half a second, and the count went up in between.
+- **Copy properties** takes the tone, the dot and other looks of a component along. An Alert had "no properties to copy".
+- The inspector shows the description, the value and other texts of a component under **Content**, and its tone, its size and its dot under **Appearance**. They were under **Behavior**, most of them behind **More**.
+- A setting in `nox-studio.config.ts` with a value of the wrong type, such as `screens: 5`, is told in the page and in **Issues**, with what it takes. The rest of the file counts.
+- The window cannot be scrolled sideways any more, which moved all of Studio by a few pixels.
+- The name fields of the dialogs show the same focus, and Enter in the name of a preview state applies it.
