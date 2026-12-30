@@ -1,4 +1,4 @@
-import "./theme/tokens.css";
+import "./theme/styles.css";
 import "./effects/grain/grain.css";
 export { BRAND_COLOR } from "./theme/colors";
 export { monospaceFont, MONOSPACE_FONT_FALLBACK } from "./theme/fonts";

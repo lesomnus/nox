@@ -1,6 +1,6 @@
 # The public API of @lesomnus/nox, written by `npm run api:update`
 
-files: ./styles.css ./catalog.json
+files: ./styles.css ./styles-core.css ./catalog.json
 
 ## .
 

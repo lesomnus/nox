@@ -77,7 +77,7 @@ Studio finds what an element rendered by the first one, so every component in it
 
 ### Styles
 
-- Import `@lesomnus/nox/styles.css` once.
+- Import `@lesomnus/nox/styles.css` once, or `@lesomnus/nox/styles-core.css` if the app has [its own fonts](content-security-policy.md#fonts).
 - **Restyle with theme tokens.** The custom properties named `--ui-*` in `src/theme/tokens.css` are public. The package has that file, and [Tokens](primitives.md#tokens) lists the values that the primitives use. Set them on `:root`, or on an element for one part of the page. `data-ui-theme="light"` on the root selects the light values, which [ThemeProvider](theme.md) does for you.
 - **Restyle one element with `className` or `style`.** A primitive adds one class and one custom property for each property that is set, and nothing for the others. Your class wins if it has the same specificity and its style sheet comes later. `style` always wins.
 - **`--nox-*` properties carry values** from a component to its own style sheet. They are not public, and neither are the generated class names. Do not set or select them.

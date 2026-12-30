@@ -32,7 +32,9 @@ to body share the same CSS tokens. Use one provider per document. Unmount restor
 the previous root attributes and inline color scheme and removes subscriptions.
 
 Nox bundles Geist for prose and Geist Mono for fixed-width text. Applications
-can set `--ui-font-sans` and `--ui-font-mono` to choose their own font families.
+can set `--ui-font-sans` and `--ui-font-mono` to choose their own font families,
+and import `@lesomnus/nox/styles-core.css` to leave the font files out. See
+[Content Security Policy](content-security-policy.md#fonts).
 
 ## Focus rings
 
