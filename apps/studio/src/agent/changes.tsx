@@ -73,7 +73,8 @@ export function Changes({
                 )}
               </h4>
               <ul>
-                {(changes ? changeLines(changes) : []).map(
+                {/* The words tell each rule with where it counts, and its name alone does not. */}
+                {(changes && !words?.length ? changeLines(changes) : []).map(
                   ({ kind, text, layout }) => (
                     <li key={text} data-kind={kind}>
                       <span aria-hidden="true">{signs[kind]}</span>
