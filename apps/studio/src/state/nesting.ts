@@ -189,6 +189,20 @@ export function refusal(
   if (isInline(parent) && (component === "Text" || parent.name === "Text"))
     return `${parent.name} holds a single line of text.`;
 }
+/** Why a component made of a layer could not take its place, or undefined. */
+export function refusalOfComponent(
+  layers: readonly Layer[],
+  layer: Layer,
+): string | undefined {
+  // A property takes any component.
+  if (propOf(layer)) return;
+  const parent = parentOf(layers, layer.id);
+  if (parent?.fragment) return refusalOfComponent(layers, parent);
+  const { accepts } =
+    infoOf(parent ? catalogName(parent) : "")?.slots.children ?? {};
+  if (!parent || !Array.isArray(accepts)) return;
+  return `${parent.name} only takes ${accepts.join(" or ")}, and no other component. Make one of the ${parent.name} or of what is inside.`;
+}
 /** What a table has once, for both kinds of tables. */
 const once: Record<string, string> = {
   TableHeader: "header",

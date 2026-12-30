@@ -1280,5 +1280,6 @@ export async function insertText() {
     await new Promise((resolve) => setTimeout(resolve, 20));
   const text = textArrived();
   const { selected } = getState();
-  if (added && ready()) startText(selected, "content", text || undefined, step);
+  if (added && ready())
+    startText(selected, "content", { draft: text || undefined, added: step });
 }

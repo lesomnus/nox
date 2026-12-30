@@ -369,12 +369,35 @@ export function readSnippet(
     tags.push({ ...at(node.closingElement.tagName), name });
     return name;
   }
+  const textAt = (
+    node: ts.JsxElement | ts.JsxSelfClosingElement,
+    name: string,
+  ) => {
+    const opening = ts.isJsxElement(node) ? node.openingElement : node;
+    const attr = opening.attributes.properties.find(
+      (a): a is ts.JsxAttribute =>
+        ts.isJsxAttribute(a) && a.name.getText(ast) === name,
+    );
+    const value = attr && literalOf(attr);
+    return typeof value === "string" && value ? value : undefined;
+  };
+  /** Whether a label anywhere in the snippet names it. */
+  function isLabelled(control: ts.JsxElement | ts.JsxSelfClosingElement) {
+    const id = textAt(control, "id");
+    const names = (node: ts.Node): boolean =>
+      (isElement(node) &&
+        !ts.isJsxFragment(node) &&
+        tagOf(node) === "label" &&
+        textAt(node, "htmlFor") === id) ||
+      !!ts.forEachChild(node, names);
+    return id !== undefined && names(outer!);
+  }
   const roots = outer.children.flatMap((child) => {
     if (isElement(child)) {
       if (ts.isJsxFragment(child)) throw invalid(notOne());
       const tag = tagOf(child);
       // A field without its label is not worth much.
-      if (controls.includes(tag))
+      if (controls.includes(tag) && !isLabelled(child))
         throw invalid(`${tag} has no label around it`);
       if (!htmlInfo(tag)) return [check(child)];
       checkHtml(child, tag);

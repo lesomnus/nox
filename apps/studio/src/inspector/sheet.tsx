@@ -41,6 +41,7 @@ import {
   createRule,
   canHold,
   declared,
+  literalClasses,
   moveDeclaration,
   reachOf,
   RELOAD_MS,
@@ -251,8 +252,12 @@ function Rules({
 }
 
 /** For the classes of an element that nothing has a rule for, next to where they are typed. */
-export function BareClasses({ layer }: { layer: Layer }) {
-  const { names, sheet } = useBareClasses(layer);
+export function BareClasses({ layers }: { layers: readonly Layer[] }) {
+  const { names: all, sheet } = useBareClasses(layers[0]);
+  // One rule is for all that are selected.
+  const names = all.filter((name) =>
+    layers.every((l) => literalClasses(l).includes(name)),
+  );
   const { document } =
     useSheets(names.length && sheet ? [sheet] : [])[sheet ?? ""] ?? {};
   const file = useSheetFile(document);

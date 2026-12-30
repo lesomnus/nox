@@ -231,3 +231,24 @@ test.describe("a new screen", () => {
     expect(existsSync(file)).toBe(false);
   });
 });
+
+for (const [name, alert] of [
+  ["a text from code", "<Alert>{text}</Alert>"],
+  ["a title", '<Alert title="Saved"></Alert>'],
+])
+  test.describe(`a screen of an element with ${name}`, () => {
+    test.use({
+      source: `import { Alert } from "@lesomnus/nox";
+
+export default function Note({ text = "All is saved." }: { text?: string }) {
+  return ${alert};
+}
+`,
+    });
+    test("has something to show", async ({ studio, page }) => {
+      await expect(studio.layers()).toHaveCount(1);
+      await expect(studio.screen().getByText(/saved/i)).toBeVisible();
+      await studio.selectLayer(0);
+      await expect(page.getByText("Nothing here yet")).toHaveCount(0);
+    });
+  });

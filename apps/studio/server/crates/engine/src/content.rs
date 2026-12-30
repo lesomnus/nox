@@ -201,7 +201,28 @@ impl<'d> Content<'d> {
         (start, end): (usize, Option<usize>),
         (open, close): (&str, &str),
     ) -> Result<Change, EditError> {
+        let around = |range: Range| Change {
+            range,
+            text: format!("{open}{}{close}", range.of(self.source)),
+        };
+        let is_whole = start == 0 && end.is_none();
+        // Texts and code next to each other are one text to whoever reads them.
+        if name == "content" && self.pieces.len() > 1 {
+            let is_words = |p: &Piece| !matches!(p.kind, PieceKind::Element | PieceKind::Elements);
+            let inner = self.inner.ok_or(EditError::LockedProperty)?;
+            if !is_whole || !self.pieces.iter().all(is_words) {
+                return Err(EditError::LockedProperty);
+            }
+            let raw = inner.of(self.source);
+            let start = inner.start + raw.len() - raw.trim_start_matches(is_space).len();
+            let end = inner.start + raw.trim_end_matches(is_space).len();
+            return Ok(around(Range { start, end }));
+        }
         let (piece, _) = self.piece(name)?;
+        // Code has no characters to count.
+        if matches!(piece.kind, PieceKind::Code) && is_whole {
+            return Ok(around(piece.range));
+        }
         let raw = piece.range.of(self.source);
         let atoms = match &piece.kind {
             PieceKind::Text(_) => read_text(raw),

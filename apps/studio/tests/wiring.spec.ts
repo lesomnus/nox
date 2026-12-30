@@ -408,3 +408,40 @@ export default function Page() {
     expect(one.width).toBeCloseTo(two.width, 0);
   });
 });
+
+test.describe("properties with an address", () => {
+  test.use({
+    source: `import { LinkButton, List, ListItem, MediaCard, Stack } from "@lesomnus/nox";
+
+export default function Team() {
+  return (
+    <Stack padding={24}>
+      <LinkButton href="/old">Open</LinkButton>
+      <List>
+        <ListItem title="Ada" />
+      </List>
+      <MediaCard title="Photo" src="" alt="" href="/old" />
+    </Stack>
+  );
+}
+`,
+  });
+  test("offer the screens of the app", async ({ studio, page }) => {
+    await page.route(/__nox\/routes/, (route) =>
+      route.fulfill({ json: [{ path: "/people", file: "src/people.tsx" }] }),
+    );
+    for (const name of ["LinkButton", "ListItem", "MediaCard"]) {
+      const before = studio.read();
+      await layer(studio, name).click();
+      await section(page, "Interaction")
+        .getByRole("combobox", { name: "Screen to go to" })
+        .click();
+      await page.getByRole("option", { name: "people" }).click();
+      await expect
+        .poll(studio.read)
+        .toMatch(new RegExp(`<${name}[^>]*href="/people"`));
+      await studio.button("Undo").click();
+      await studio.saved(before);
+    }
+  });
+});

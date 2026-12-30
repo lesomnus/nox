@@ -21493,6 +21493,72 @@
     }
   },
   {
+    "name": "paste: a control with a label beside it",
+    "source": "import { Stack } from \"@lesomnus/nox\";\nexport default function A() {\n  return <Stack></Stack>;\n}\n",
+    "command": {
+      "type": "paste",
+      "id": "n0",
+      "source": "<label htmlFor=\"q\">Q</label>\n<input id=\"q\" type=\"search\" />"
+    },
+    "expect": {
+      "output": "import { Stack } from \"@lesomnus/nox\";\nexport default function A() {\n  return (\n    <Stack>\n      <label htmlFor=\"q\">Q</label>\n      <input id=\"q\" type=\"search\" />\n    </Stack>\n  );\n}\n"
+    }
+  },
+  {
+    "name": "paste: a control in front of its label",
+    "source": "export default function A() {\n  return <main></main>;\n}\n",
+    "command": {
+      "type": "paste",
+      "id": "h0",
+      "source": "<input id=\"q\" /><div><label htmlFor=\"q\">Q</label></div>"
+    },
+    "expect": {
+      "output": "export default function A() {\n  return (\n    <main>\n      <input id=\"q\" />\n      <div>\n        <label htmlFor=\"q\">Q</label>\n      </div>\n    </main>\n  );\n}\n"
+    }
+  },
+  {
+    "name": "paste: a control whose label names another one",
+    "source": "import { Stack } from \"@lesomnus/nox\";\nexport default function A() {\n  return <Stack></Stack>;\n}\n",
+    "command": {
+      "type": "paste",
+      "id": "n0",
+      "source": "<label htmlFor=\"p\">Q</label><input id=\"q\" />"
+    },
+    "expect": {
+      "error": true,
+      "code": "invalid_snippet",
+      "message": "This cannot be pasted: input has no label around it."
+    }
+  },
+  {
+    "name": "paste: a control with a label without a name",
+    "source": "import { Stack } from \"@lesomnus/nox\";\nexport default function A() {\n  return <Stack></Stack>;\n}\n",
+    "command": {
+      "type": "paste",
+      "id": "n0",
+      "source": "<label>Q</label><input id=\"q\" />"
+    },
+    "expect": {
+      "error": true,
+      "code": "invalid_snippet",
+      "message": "This cannot be pasted: input has no label around it."
+    }
+  },
+  {
+    "name": "paste: a label for a control further inside",
+    "source": "export default function A() {\n  return <main></main>;\n}\n",
+    "command": {
+      "type": "paste",
+      "id": "h0",
+      "source": "<div><label htmlFor=\"q\">Q</label><select id=\"q\"><option>A</option></select></div>"
+    },
+    "expect": {
+      "error": true,
+      "code": "invalid_snippet",
+      "message": "This cannot be pasted: select holds nothing."
+    }
+  },
+  {
     "name": "paste: a control in a field that is in a stack",
     "source": "import { Stack } from \"@lesomnus/nox\";\nexport default function A() {\n  return <Stack></Stack>;\n}\n",
     "command": {

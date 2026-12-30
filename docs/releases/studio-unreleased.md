@@ -9,9 +9,9 @@ What comes after the last tag. Move it into the notes of the next version.
 - **Words that break and what does not fit** — Issues lists them for every width on the canvas, such as "At 320 px, “Visa” breaks in the middle of the word", with a dashed mark on the layer in that frame. With **Compare widths** on, Tidy has them in a group of their own.
 - **Apps without Nox.** `F` and `R` draw a `div`, and an empty screen has the same templates as a new one, made of plain HTML. A text that is pasted becomes a `p`.
 - **HTML from the clipboard.** Plain HTML with fixed values can be pasted, also through `paste` of the agents. Links and pictures with an address of the app get in as well. Nothing that runs or loads something from elsewhere does, such as a handler or a `url()` in a style, and the message names the element and the property.
-- **Make it a link** — In the menu of a text, or with `Ctrl+K` for the words that are selected while you edit it. A file that has the `Link` of its router gets another one of those.
-- **Screens instead of addresses** — **Go to a page** and links list the screens of the app and fill in the address, from the router or from the name of the file. If a preview goes to one of them, the notice offers **Open**.
-- **Cells of a table** — The menu of a cell selects all cells of its column, of its row, or of the table.
+- **Make it a link** — In the menu of a text, or with `Ctrl+K` for the words that are selected while you edit it. A file that has the `Link` of its router gets another one of those. A text from code, such as `{name}`, goes into the link as a whole.
+- **Screens instead of addresses** — **Go to a page** and links list the screens of the app and fill in the address, from the router or from the name of the file. If a preview goes to one of them, the notice offers **Open**. The list is there for every `href`, such as that of a List item, and for the `to` of a router.
+- **Cells of a table** — The menu of a cell selects all cells of its column with the header, of its row, or of the table.
 - **Values for some widths change in place** — **Style sheet** shows the rules inside `@media` under a heading such as "Up to 640px" or "From 768px up", and their values can be edited, in a CSS Module and in plain CSS. If the frame is too wide or too narrow for a rule, its fields say so, and **Show at 800px** changes the width of the frame. A second click returns. Rules inside `@container`, `@layer` or `@supports`, for `:hover` and nested ones stay locked, and so does a class that two rules for the same query set.
 - The line at a field, such as "Also 32px from 768px up, by .card", leads to that rule.
 - **Both sides of a width** — The menu at a value that wins over a rule for some widths now has both: "Only above 640px" and "Only up to 640px". The second writes the value into the rule, or into a class such as `md:p-8` if the project has the setting for Tailwind.
@@ -23,10 +23,13 @@ What comes after the last tag. Move it into the notes of the next version.
 - **A border on one side** — **Sides** under **Border** chooses one line for all sides or one for each. The styles `borderTop`, `borderRight`, `borderBottom` and `borderLeft` can be edited in a style sheet as well.
 - Agents can make a rule in a style sheet with `rule`, and take one away with `remove`.
 - Agents can `set` and `unset` declarations inside `@media` too. `studio_read` lists such a rule with its query as `condition`.
-- **A class without a rule.** Under **Classes**, Studio says "No rule for .card yet" if nothing on the page has one, and **Create .card in page.css** writes an empty rule at the end of the style sheet of the screen. Undo takes it back.
+- **A class without a rule.** Under **Classes**, Studio says "No rule for .card yet" if nothing on the page has one, and **Create .card in page.css** writes an empty rule at the end of the style sheet of the screen. Undo takes it back. Several elements with the same class get one rule for all.
 
 ## Changed
 
+- **Double-click a text of a component** — It edits the text under the pointer, such as the number of a Stat. It was always the title or the label. Where Studio cannot tell which property is meant, it goes to the field in Properties. `Enter` edits the first text of a component of the app as well, whatever the property is called.
+- **Create component…** is grey for what only one component can be in, such as an item of a List, and says why.
+- A `label` with `for` and its field with that `id` can be pasted next to each other.
 - **Faster** — A choice in the inspector shows on the canvas in about 0.1 s on a screen with 500 layers, before the file has it, and so does text while you type it. Saving it takes about a quarter of a second there. Studio starts in about half the time, and so does another window.
 - Escape in a dialog leads back to the button that opened it, and in the menu of a layer back to that layer.
 - In the list of `/`, what cannot go in where you are is never what Enter takes. It stays in the list and says why.

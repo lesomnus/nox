@@ -475,9 +475,7 @@ function Properties({
                           : inheritedFor(laidOut, f.name) || undefined
                       }
                     />
-                    {f.name === "className" && !several && (
-                      <BareClasses layer={chosen[0]} />
-                    )}
+                    {f.name === "className" && <BareClasses layers={chosen} />}
                   </Fragment>
                 ))}
               {offsets.length > 0 && (
