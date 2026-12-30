@@ -73,10 +73,9 @@ const quiet =
   );
 const text = "variant as font size weight align wrap lines truncate color";
 /** Group by meaning so properties added to the catalog find a sensible place. */
-export function sectionOf(
-  layer: Layer,
-  { name, kind, filled }: Property,
-): SectionName {
+export function sectionOf(layer: Layer, field: Property): SectionName {
+  const { kind, filled } = field;
+  let { name } = field;
   if (kind === "slot" || filled) return "Slots";
   if (isNox(layer) && layer.name === "Text" && text.split(" ").includes(name))
     return "Typography";
@@ -87,7 +86,15 @@ export function sectionOf(
   }
   if (layer.html && htmlSections.has(name)) return htmlSections.get(name)!;
   if (isNox(layer) && ofComponent[layer.name]?.[name]) return "Content";
+  const { look, slot } = field;
+  // One of a few sizes is a look, and a number is a size.
+  if (look || (kind === "choice" && /^(size|tone)$/.test(name)))
+    return "Appearance";
+  // Where something goes, such as a trend, unless it is how a Stack lays out what is in it.
+  if (name === "direction" && kind === "choice" && isNox(layer))
+    return field.options.includes("row") ? "Layout" : "Content";
   if (known.has(name)) return known.get(name)!;
+  if (/^aria-|ScrollbarLabel$/.test(name)) return "Accessibility";
   if (/width|height|size$|overflow|grow|shrink/i.test(name)) return "Size";
   if (/padding|margin/i.test(name)) return "Spacing";
   if (
@@ -96,18 +103,31 @@ export function sectionOf(
   )
     return "Appearance";
   if (/label$|text|placeholder/i.test(name)) return "Content";
+  // What also takes elements is there to be seen.
+  if (kind === "text" && slot) return "Content";
+  if (isOfApp(layer) && isSaid(field)) return "Content";
   return "Behavior";
 }
+
+/** What a component of the app shows, as far as a name and a type tell. */
+const isSaid = ({ name, kind }: Property) =>
+  kind === "text"
+    ? !/^(className|style|key|ref|type|target|rel|role|locale|pattern|min|max)$|(^i|I)d$/.test(
+        name,
+      )
+    : kind === "number" && name === "value";
+const isOfApp = (layer: Layer) =>
+  !!(layer.project || layer.local || layer.external) && !layer.html;
 
 const rare = new Set(
   "minWidth maxWidth minHeight maxHeight grow shrink basis alignSelf justifySelf overflow paddingX paddingY rowGap columnGap rows column row position placeholder as font lines"
     .split(" ")
-    .concat("effect", "type", "border"),
+    .concat("effect", "type", "border", "aria-labelledby"),
 );
 /** Properties most elements leave alone. They stay hidden until they are set. */
 export const isRare = (layer: Layer, field: Property) =>
   // Nobody knows which ones of the app matter.
-  !(layer.project || layer.local || layer.external) &&
+  !isOfApp(layer) &&
   field.value === undefined &&
   !field.parts &&
   !field.locked &&

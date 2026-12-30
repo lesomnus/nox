@@ -159,6 +159,27 @@ test("tells of a setting that it does not know, and uses the others", async () =
   }
 });
 
+test("tells what a setting takes, and goes on with the others", async () => {
+  const network = await of(
+    `export default {\n  frameHosts: ["a.dev"],\n  screens: 5,\n  port: "6010",\n  tailwind: true,\n};\n`,
+  );
+  network.follow({ info: vi.fn(), error: vi.fn() }, () => {});
+  const about = network.about();
+  await network.close();
+  expect(about.listedHosts).toEqual(["a.dev"]);
+  expect(about.configProblem).toEqual({
+    file: "nox-studio.config.ts",
+    line: 3,
+    message:
+      'screens takes a path in quotes or a list of them, and not 5. port takes a whole number from 1 to 65535, and not "6010".',
+    partly: true,
+  });
+  expect(await readConfig(path())).toEqual({
+    frameHosts: ["a.dev"],
+    tailwind: true,
+  });
+});
+
 test("tells of a setup file that is missing, until it is there", async () => {
   const network = await of(`export default {\n  setup: "setup.tsx",\n};\n`);
   const setup = new AppSetup(

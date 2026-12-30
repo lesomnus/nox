@@ -1,18 +1,42 @@
 import type { StudioConfig } from "../package/index.mjs";
 
-/** The compiler says so if one is missing. */
-const KEYS: Record<keyof StudioConfig, true> = {
-  root: true,
-  screens: true,
-  screen: true,
-  setup: true,
-  vite: true,
-  port: true,
-  stateDir: true,
-  frameNetwork: true,
-  frameHosts: true,
-  tailwind: true,
-  components: true,
+type Kind = { takes: string; is(value: unknown): boolean };
+const isText = (value: unknown) => typeof value === "string";
+const isObject = (value: unknown) =>
+  typeof value === "object" && value !== null && !Array.isArray(value);
+const areTexts = (value: unknown) =>
+  Array.isArray(value) && value.every(isText);
+const path: Kind = { takes: "a path in quotes", is: isText };
+/** What each setting takes. The compiler says so if one is missing. */
+const KEYS: Record<keyof StudioConfig, Kind> = {
+  root: path,
+  screens: {
+    takes: "a path in quotes or a list of them",
+    is: (value) => isText(value) || areTexts(value),
+  },
+  screen: path,
+  setup: path,
+  vite: {
+    takes: "a path in quotes, a configuration of Vite or false",
+    is: (value) => isText(value) || isObject(value) || value === false,
+  },
+  port: {
+    takes: "a whole number from 1 to 65535",
+    is: (value) =>
+      Number.isInteger(value) && Number(value) > 0 && Number(value) < 65_536,
+  },
+  stateDir: path,
+  frameNetwork: {
+    takes: '"open", "listed" or "same-origin"',
+    // Another text is refused where the mode is read, and nothing opens meanwhile.
+    is: isText,
+  },
+  frameHosts: { takes: "a list of hosts in quotes", is: areTexts },
+  tailwind: {
+    takes: "true or false",
+    is: (value) => typeof value === "boolean",
+  },
+  components: { takes: "an object with one entry per component", is: isObject },
 };
 
 /** How many letters are missing, extra, wrong or in the place of their neighbour. */
@@ -59,3 +83,22 @@ export const unknownSettings = (config: object) =>
           : `Unknown setting ${key}.`,
       };
     });
+
+const inWords = (value: unknown) => {
+  if (typeof value === "function") return "a function";
+  const text = JSON.stringify(value) ?? String(value);
+  return text.length > 40 ? `${text.slice(0, 39)}…` : text;
+};
+/** Settings with a value of another type than they take, which nothing could use. */
+export const wrongSettings = (config: object) =>
+  Object.entries(config)
+    .filter(
+      ([key, value]) =>
+        value !== undefined &&
+        Object.hasOwn(KEYS, key) &&
+        !KEYS[key as keyof StudioConfig].is(value),
+    )
+    .map(([key, value]) => ({
+      key,
+      message: `${key} takes ${KEYS[key as keyof StudioConfig].takes}, and not ${inWords(value)}.`,
+    }));

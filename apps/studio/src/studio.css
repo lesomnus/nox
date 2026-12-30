@@ -80,7 +80,11 @@ body {
   grid-template-columns: minmax(0, 1fr);
   grid-template-rows: auto minmax(0, 1fr) auto;
   height: 100dvh;
-  overflow: hidden;
+  /*
+   * The rail of a scroll area reaches over the edge of its panel. What is only hidden can still be
+   * scrolled into view, with everything else in the window.
+   */
+  overflow: clip;
   background: var(--studio-panel);
   color: var(--ui-shade-237);
   font: 13px/1.45 var(--ui-font-sans);
