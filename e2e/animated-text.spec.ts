@@ -405,7 +405,7 @@ test("long paths respect the cap and interrupted sequences cancel their timers",
 test("custom alphabets and time components forward the flip options", async ({
   page,
 }) => {
-  await page.goto(story("korean-text", "duration:2000"));
+  await page.goto(story("korean-text", "duration:10000"));
   const value = page.locator(display);
   await page.getByRole("button", { name: "라마바", exact: true }).click();
   await expect(value).toHaveAttribute("aria-label", "라마바");
@@ -413,7 +413,7 @@ test("custom alphabets and time components forward the flip options", async ({
   await page.goto(
     story(
       "rollover",
-      "motion:flip;direction:down;duration:2000;maxFlipSteps:4",
+      "motion:flip;direction:down;duration:10000;maxFlipSteps:4",
     ),
   );
   await page.getByRole("button", { name: "Next second" }).click();
@@ -446,7 +446,7 @@ test("multi-step flips skip all intermediate frames with reduced motion or durat
 test("slide follows numeric changes and animates only changed characters", async ({
   page,
 }) => {
-  await page.goto(story("slide", "duration:2000"));
+  await page.goto(story("slide", "duration:10000"));
   const value = page.locator(display);
   await expect(value).toHaveAttribute("aria-label", "59");
   await expect(value.locator("[data-changing]")).toHaveCount(0);
@@ -475,7 +475,7 @@ for (const direction of ["up", "down"]) {
     page,
   }) => {
     await page.goto(
-      story(direction === "up" ? "slide-up" : "slide-down", "duration:2000"),
+      story(direction === "up" ? "slide-up" : "slide-down", "duration:10000"),
     );
     const value = page.locator(display);
     await page.getByRole("button", { name: "Decrease", exact: true }).click();
@@ -502,7 +502,8 @@ for (const direction of ["up", "down"]) {
 test("split flaps rotate two halves and settle to a single current value", async ({
   page,
 }) => {
-  await page.goto(story("flip"));
+  // Long enough to be seen on a slow machine.
+  await page.goto(story("flip", "duration:3000"));
   const value = page.locator(display);
   await page.getByRole("button", { name: "Increase", exact: true }).click();
   await expect(value).toHaveAttribute("aria-label", "60");
@@ -519,7 +520,9 @@ test("split flaps rotate two halves and settle to a single current value", async
   expect(
     frames.some((frame) => String(frame.transform).includes("rotateX")),
   ).toBe(true);
-  await expect(value.locator("[data-changing]")).toHaveCount(0);
+  await expect(value.locator("[data-changing]")).toHaveCount(0, {
+    timeout: 15000,
+  });
   await expect(value).toHaveText("60");
 });
 

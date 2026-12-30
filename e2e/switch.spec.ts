@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { holdTimers } from "./held-timers";
 
 test("pending transitions retain the confirmed state and block repeat input", async ({
   page,
@@ -12,6 +13,7 @@ test("pending transitions retain the confirmed state and block repeat input", as
       original.call(this, program);
     };
   });
+  const requests = await holdTimers(page, 1500);
   await page.goto(
     "/iframe.html?id=components-switch--async-transition&viewMode=story",
   );
@@ -21,6 +23,8 @@ test("pending transitions retain the confirmed state and block repeat input", as
   await expect(control).toHaveAttribute("aria-busy", "true");
   await expect(control).not.toBeChecked();
   await control.press("Space");
+  await expect(control).not.toBeChecked();
+  await requests.release();
   await expect(control).toBeChecked();
   await expect(control).not.toHaveAttribute("aria-busy");
   await expect(control.locator("canvas")).toHaveCount(0);
@@ -36,6 +40,7 @@ test("pending transitions retain the confirmed state and block repeat input", as
   await control.press("Space");
   await expect(control).toHaveAttribute("aria-busy", "true");
   await expect(control).toBeChecked();
+  await requests.release();
   await expect(control).not.toBeChecked();
   await expect(control).not.toHaveAttribute("aria-busy");
 });

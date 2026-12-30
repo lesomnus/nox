@@ -79,7 +79,12 @@ for (const [component, reducedMotion] of [
                 )
               : Infinity,
           });
-          if (performance.now() - start < 350) requestAnimationFrame(sample);
+          // A slow machine draws few frames in that time, and starts later.
+          const entering = popup
+            .getAnimations({ subtree: true })
+            .some((animation) => animation.playState === "running");
+          if (performance.now() - start < 350 || frames.length < 5 || entering)
+            requestAnimationFrame(sample);
           else resolve();
         };
         requestAnimationFrame(sample);
