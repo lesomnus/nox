@@ -158,6 +158,7 @@ Studio writes a change to the first of these places that applies:
 - **This element only** — The value is saved in the `style` of the element. It wins at every width. The choice is for this selection.
 - **Move to .card** below a field moves a value of the element that wins over a rule of its class into the class. **Move all to .card** does that with everything the element says for itself. Both are one step for undo, and say what they replace.
 - If a rule that Studio cannot edit would win over the class, such as `main.title`, the value goes to the element.
+- A class whose rule is in `@layer`, or that a framework makes, is not in the list, and values go to the element. A helper that says one thing, such as `.p-4` in a style sheet of the app, has to be chosen.
 
 ### Style sheets
 

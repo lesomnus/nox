@@ -5,6 +5,8 @@ import { inspect } from "../source/tsx";
 import {
   changesFor,
   declaredAt,
+  isHelper,
+  isHome,
   ruleBehind,
   selectorIn,
   strongerThan,
@@ -93,6 +95,36 @@ describe("what the class of an element says", () => {
     const both = one({ styles: ["rowGap", "columnGap"], selector: ".x" });
     expect(winner([both], "gap")).toMatchObject({ selector: ".x" });
     expect(winner([other], "gap")).toBeUndefined();
+  });
+});
+
+describe("a class that new values can go to", () => {
+  const home = (source: string, name = "card") => isHome(fileOf(source), name);
+  it("has a rule of its own that can be edited", () => {
+    expect(home(".card { gap: 8px }")).toBe(true);
+    expect(home(".card {}")).toBe(true);
+    expect(home("@media (max-width: 640px) { .card { gap: 8px } }")).toBe(true);
+  });
+  it("is not one that is only in a layer, in a state or next to others", () => {
+    expect(home("@layer components { .card { gap: 8px } }")).toBe(false);
+    const both = "@layer a { .card { gap: 8px } }\n@media print";
+    expect(home(`${both} { .card { gap: 4px } }`)).toBe(false);
+    expect(home("main .card { gap: 8px }")).toBe(false);
+    expect(home(".card:hover { gap: 8px }")).toBe(false);
+  });
+  it("is not one of a framework, which no file has", () => {
+    const source = '@import "tailwindcss";\n.other { gap: 8px }';
+    expect(home(source, "p-4")).toBe(false);
+  });
+  it("is not a helper by itself", () => {
+    const helper = (name: string, says: string) =>
+      isHelper(fileOf(`.${name} { ${says} }`), name);
+    expect(helper("p-4", "padding: 16px")).toBe(true);
+    expect(helper("flex", "display: flex")).toBe(true);
+    expect(helper("text-muted", "color: gray")).toBe(true);
+    expect(helper("card", "padding: 16px")).toBe(false);
+    expect(helper("text-block", "max-width: 60ch")).toBe(false);
+    expect(helper("p-4", "padding: 16px; color: red")).toBe(false);
   });
 });
 

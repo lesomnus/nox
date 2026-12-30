@@ -328,6 +328,47 @@ function useComing(paths: string, revisions: string) {
   return comes;
 }
 
+/** What the first part of the name of a helper is about, such as `p-4` and `text-muted`. */
+const helpers: readonly [RegExp, RegExp][] = [
+  [/^-?m[trblxyse]?-/, /^margin/],
+  [/^p[trblxyse]?-/, /^padding/],
+  [/^(min-|max-)?(w|h|size)-/, /^(min-|max-)?(width|height)$/],
+  [/^(gap|space)-/, /gap$|^margin/],
+  [/^text-/, /^(color|font-size|text-)/],
+  [/^font-/, /^font-/],
+  [/^bg-/, /^background/],
+  [/^(rounded|radius)(-|$)/, /radius$/],
+];
+/**
+ * Whether a class is a helper that says one thing, which its name tells, such as `.p-4` or `.flex`.
+ * It is not a place for anything else.
+ */
+export function isHelper({ rules }: SheetFile, className: string) {
+  const own = rules.filter((r) => r.name === `.${className}`);
+  const said = own.flatMap((r) => r.fields);
+  if (own.length !== 1 || said.length !== 1) return false;
+  const [{ name, value }] = said;
+  return (
+    className === String(value) ||
+    (className === "hidden" && value === "none") ||
+    helpers.some(([call, about]) => call.test(className) && about.test(name))
+  );
+}
+/**
+ * Whether a class of an element is one that new values can go to. It has a rule of its own in a file
+ * of the app that can be edited. One in `@layer`, or one that something else makes, such as a
+ * framework, is not. A second rule would only win over it.
+ */
+export function isHome(file: SheetFile, className: string) {
+  const own = file.rules.filter((r) => r.name === `.${className}`);
+  return (
+    !file.broken &&
+    canHold(file, className) &&
+    own.some((r) => !r.locked) &&
+    own.every((r) => !r.depth || queryOf(file.rules, r))
+  );
+}
+
 const none: readonly SheetClass[] = [];
 /** Shows a layer with what its classes say. Anything but one element of HTML stays as it is. */
 export function useClassValues(saved: Layer): ClassValues | undefined {
@@ -351,9 +392,7 @@ export function useClassValues(saved: Layer): ClassValues | undefined {
     const homes = classes
       .flatMap(({ path, name: className }): Home[] => {
         const file = files.find((f) => f.path === path);
-        return file && !file.broken && canHold(file, className)
-          ? [{ file, className }]
-          : [];
+        return file && isHome(file, className) ? [{ file, className }] : [];
       })
       .reverse()
       .map((home) => ({
@@ -363,8 +402,9 @@ export function useClassValues(saved: Layer): ClassValues | undefined {
       .sort((a, b) => a.uses - b.uses)
       .map(({ home }) => home);
     const from: Sources = { classes, files, deciding, width };
+    // A helper can be chosen, but nobody expects a width in `.p-4`.
     const home = !wanted
-      ? homes[0]
+      ? homes.find((h) => !isHelper(h.file, h.className))
       : homes.find((h) => key(h) === wanted.to) ||
         (wanted.to ? homes[0] : undefined);
     const layer = home ? withDeclared(saved, from) : saved;
