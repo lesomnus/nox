@@ -48,7 +48,7 @@ What comes after the last tag. Move it into the notes of the next version.
 
 ## Fixed
 
-- **On a slow connection**, the selection stays after **Discard**, a second element from `/` goes in where the first one did, and a file that was saved outside during an edit is free again at once instead of after a minute.
+- **On a slow connection**, the selection stays after **Discard** and after a click that follows Escape in a drag, undo says why a step is gone that somebody saved over, a second element from `/` goes in where the first one did, and a file that was saved outside during an edit is free again at once instead of after a minute.
 - A value that a component throws with counts as a problem once it is in the file. Before, undoing it could leave "This version could not render" there although the canvas showed the version that works.
 - **Redo over several files** — Redo repeats the steps of a screen and its style sheets in the order in which they were taken back, also after a restart. A new edit in one of them ends what could be redone in all of them.
 - A `url()` in a property of a Nox component is refused when it is pasted, as in plain HTML.

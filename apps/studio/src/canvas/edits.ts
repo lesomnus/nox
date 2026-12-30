@@ -178,7 +178,8 @@ async function edgeRatio(
 
 /**
  * Starts a drag from what is there without the one that was just cancelled. What the pointer does
- * until the canvas shows that is done over.
+ * until the canvas shows that is done over. A click has no need to wait, and would undo what
+ * somebody selected since.
  */
 function onceBack(press: Press, layer: Layer, start: (layer: Layer) => void) {
   const wait = cancelling();
@@ -186,18 +187,27 @@ function onceBack(press: Press, layer: Layer, start: (layer: Layer) => void) {
   const { revision } = getState().model;
   const events: { move?: PointerEvent; end?: PointerEvent } = {};
   let over = false;
-  startGesture(press, {
-    move: (event) => (events.move = event),
-    end: (_, event) => (events.end = event),
-    cancel: () => (over = true),
-  });
-  void wait.then(() => {
+  const go = () => {
     const now = layerById(getState(), current(layer.id, revision));
     if (over || !now) return;
+    over = true;
     start(now);
     for (const event of [events.move, events.end])
-      if (event) document.documentElement.dispatchEvent(event);
+      if (event)
+        // The same one cannot be on its way twice.
+        document.documentElement.dispatchEvent(
+          new PointerEvent(event.type, event),
+        );
+  };
+  startGesture(press, {
+    move: (event) => (events.move = event),
+    end: (moved, event) => {
+      events.end = event;
+      if (!moved) go();
+    },
+    cancel: () => (over = true),
   });
+  void wait.then(go);
 }
 
 /** The lines from the rulers that a drag can stop at, measured as the layers are. */

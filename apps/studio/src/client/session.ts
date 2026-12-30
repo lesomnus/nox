@@ -1166,6 +1166,10 @@ export class EditSession {
     const { epoch, seq = 0 } = this.client.state ?? {};
     return epoch !== this.reason.epoch || seq >= this.reason.seq;
   }
+  /** Ends once it has. */
+  hearsWhy() {
+    return this.client.reached(this.reason.seq);
+  }
   /** How many edits were refused so far, for `takeRefusals`. */
   get refusalMark() {
     return this.refusals.mark;

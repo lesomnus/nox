@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { createServer } from "vite";
-import { expect, test, type Studio } from "./studio";
+import { expect, slowEvents, test, type Studio } from "./studio";
 
 const css = `.card {
   padding: 8px;
@@ -110,6 +110,22 @@ test("a step of a file that changed while no server ran is explained", async ({
     await page.goto("about:blank");
     await server.close();
   }
+});
+
+test("undo explains a save outside Studio that the page has not heard of yet", async ({
+  studio,
+  page,
+}) => {
+  await slowEvents(page, 1000);
+  await page.reload();
+  await expect(studio.layers()).toHaveCount(3);
+  await gap(studio, 12);
+  await expect(studio.button("Undo")).toBeEnabled();
+  const outside = studio.read().replace("Alpha", "Omega");
+  studio.write(outside);
+  await undo(studio);
+  await expect(notice(studio)).toContainText("outside Studio");
+  expect(studio.read()).toBe(outside);
 });
 
 test("a reload still explains what a save outside Studio ended", async ({

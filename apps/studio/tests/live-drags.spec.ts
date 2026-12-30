@@ -187,6 +187,29 @@ for (const [name, drag] of Object.entries({ ...drags, "a place": order }))
     expect(studio.read()).toBe(source);
   });
 
+test("a click after Escape does not come back over what is selected next", async ({
+  studio,
+  page,
+}) => {
+  const letGo = await holdDrafts(page);
+  await pull(studio, order);
+  await page.keyboard.press("Escape");
+  await page.mouse.up();
+  const badge = studio.screen().getByText("Badge", { exact: true });
+  await studio.click(badge, { modifiers: ["ControlOrMeta"] });
+  const chosen = page.locator('[role=treeitem][aria-selected="true"]');
+  await expect(chosen).toContainText("Badge");
+  await page.keyboard.press("Escape");
+  await expect(chosen).toContainText("LayerItem");
+  letGo();
+  await expect(page.locator(".save-state:not([data-behind])")).toContainText(
+    "Saved to",
+  );
+  // The drag that was cancelled is over then.
+  await page.waitForTimeout(1500);
+  await expect(chosen).toContainText("LayerItem");
+});
+
 async function neverShown({ studio, page }: { studio: Studio; page: Page }) {
   const source = studio.read();
   const before = await markup(studio);
