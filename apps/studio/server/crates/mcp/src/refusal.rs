@@ -206,7 +206,7 @@ fn of_layer(
     }
     match reason {
         "unsupported_command" if is_rule => Some(format!(
-            "A rule of a style sheet only takes `set` and `unset` of its declarations. {} of {kind} has to be done by the person.",
+            "A rule of a style sheet only takes `set` and `unset` of its declarations, `remove`, and `rule` for a new one. {} of {kind} has to be done by the person.",
             text("type"),
         )),
         "not_child" | "shared_node" => {

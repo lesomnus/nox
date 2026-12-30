@@ -1120,8 +1120,8 @@ export function ProfileCard({ wide }: { wide: boolean }) {
     );
     const camel = { ...rule, id: "r0", name: "borderRadius" };
     expect(await refuse(path, camel)).toContain("use `border-radius`");
-    expect(await refuse(path, { type: "remove", id: "r0" })).toContain(
-      "only takes `set` and `unset`",
+    expect(await refuse(path, { type: "duplicate", id: "r0" })).toContain(
+      "only takes `set` and `unset` of its declarations, `remove`",
     );
     const { error } = await use("studio_screenshot", { path });
     expect(error.message).toContain("Name the .tsx file");
