@@ -4,6 +4,13 @@ What comes after the last tag. Move it into the notes of the next version.
 
 ## Added
 
+- **Studio for any app, without a checkout** — A release has `nox.tgz` and `nox-studio.tgz`, which `npm install` takes by address. The edit server for Linux and macOS is built already, so Rust is only needed on other computers. [Use Studio in your app](../studio.md) says how, with screens, the setup file, data and troubleshooting.
+- **Pages at their addresses** — Properties has **Address** while nothing is selected. Studio reads the router of the app, opens a page at its route with its parameters, and **Open file** takes an address such as `/assets/a-1`. If the app goes to another page in Preview, Studio opens that one at the same address.
+- **With the app around it** — A switch shows a page inside of the navigation of the app. The setup says with `shell` what that is. `wrapper` gets `place`, with the address, the route and its parameters, and starts anew when the address changes.
+- **`ScreenRouter`** from `@lesomnus/nox-studio/react-router` gives a page of React Router 7 its route, with the loaders and layouts of the app if it gets the route objects.
+- **Preview states with an address** — So that a page can be shown as somebody else, empty or with an error, next to each other.
+- **A server inside of the page** — Workers, WebAssembly with threads and the private file system work on the canvas. Studio takes the headers for that from `server.headers` of the Vite configuration, or from the new option `crossOriginIsolation`.
+- **Sign-in through a proxy** — The browser keeps the session cookie of a server behind the proxy of Vite. It dropped cookies with `SameSite=Lax` before, which is the usual kind.
 - **More components in Insert** — Badge, Stat, Empty state, Alert, List, Media card, Page header, Switch field, Checkbox field and Danger zone, and an arrangement of Figures. What was “Badge” is called “Pill” now, and “Checkbox field” is “Checkbox below a label”.
 - **Apply a suggestion of Tidy on its own** — Every line that has an answer gets **Apply**, also if it changes the look, and `Enter` on a line applies it and goes on to the next one. Where two values would do, each has a button, such as `lg (16)` and `xl (24)`. A group has **Apply all**. Each is one step for undo. What only the assistant can do has **Ask the assistant** per line and per group.
 - **Words that break and what does not fit** — Issues lists them for every width on the canvas, such as "At 320 px, “Visa” breaks in the middle of the word", with a dashed mark on the layer in that frame. With **Compare widths** on, Tidy has them in a group of their own.
