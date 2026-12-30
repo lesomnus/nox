@@ -77,8 +77,9 @@ test("a value that wins over a rule can go below its width", async ({
     await page.screenshot({ path: `${process.env.SHOTS}/conditions.png` });
   await where(page).click();
   await expect(page.getByRole("option")).toHaveText([
-    "Only below 768px",
-    "Only from 768px up",
+    // What each of them would replace.
+    /^Only below 768px\s*Replaces 18px$/,
+    /^Only from 768px up\s*Replaces 32px$/,
     "At every width",
   ]);
   await page.getByRole("option", { name: "Only below 768px" }).click();

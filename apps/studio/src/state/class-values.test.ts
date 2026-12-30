@@ -104,6 +104,8 @@ describe("a class that new values can go to", () => {
     expect(home(".card { gap: 8px }")).toBe(true);
     expect(home(".card {}")).toBe(true);
     expect(home("@media (max-width: 640px) { .card { gap: 8px } }")).toBe(true);
+    const more = "@container (min-width: 300px) { .card { gap: 3px } }";
+    expect(home(`.card { gap: 8px }\n${more}`)).toBe(true);
   });
   it("is not one that is only in a layer, in a state or next to others", () => {
     expect(home("@layer components { .card { gap: 8px } }")).toBe(false);

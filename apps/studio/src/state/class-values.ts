@@ -360,9 +360,10 @@ export function isHelper({ rules }: SheetFile, className: string) {
  * framework, is not. A second rule would only win over it.
  */
 export function isHome(file: SheetFile, className: string) {
+  if (file.broken) return false;
+  if (ruleFor(file.rules, className)) return true;
   const own = file.rules.filter((r) => r.name === `.${className}`);
   return (
-    !file.broken &&
     canHold(file, className) &&
     own.some((r) => !r.locked) &&
     own.every((r) => !r.depth || queryOf(file.rules, r))
