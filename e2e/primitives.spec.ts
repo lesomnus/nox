@@ -202,22 +202,27 @@ test("switching columns keeps the input, its value, selection and focus", async 
 test("never paints a stale arrangement on mount or while resizing", async ({
   page,
 }) => {
-  // Record the column count the browser is about to paint in every frame.
+  // An intersection observer that starts in a frame callback reports the boxes of
+  // that same frame, after its layout and resize notifications and just before its
+  // paint. A task cannot tell: it can run after a change and before the next frame,
+  // and reading a style there computes a layout that is never painted.
   await page.addInitScript(() => {
     const seen: string[] = [];
     Object.assign(window, { seen });
-    const channel = new MessageChannel();
-    // A message sent in a frame callback arrives after that frame's layout,
-    // resize notifications and paint.
-    channel.port1.onmessage = () => {
-      const grid = document.querySelector('[data-testid="grid"]');
-      if (grid)
-        seen.push(
-          `${grid.clientWidth}:${getComputedStyle(grid).gridTemplateColumns.split(" ").length}`,
-        );
-    };
     const frame = () => {
-      channel.port2.postMessage(0);
+      const grid = document.querySelector('[data-testid="grid"]');
+      if (grid) {
+        const parts = [grid, grid.children[0], grid.children[1]];
+        const observer = new IntersectionObserver((entries) => {
+          observer.disconnect();
+          const [all, first, second] = parts.map(
+            (part) =>
+              entries.find(({ target }) => target === part)!.boundingClientRect,
+          );
+          seen.push(`${all.width}:${first.top === second.top ? 2 : 1}`);
+        });
+        for (const part of parts) observer.observe(part);
+      }
       requestAnimationFrame(frame);
     };
     requestAnimationFrame(frame);
@@ -225,11 +230,14 @@ test("never paints a stale arrangement on mount or while resizing", async ({
   await story(page, "primitives-grid--fields-below", 320);
   await expect(page.getByTestId("grid")).toBeVisible();
   await page.locator("[data-frame]").evaluate(async (node) => {
-    for (const width of [700, 400, 480, 479, 900, 300]) {
-      (node as HTMLElement).style.width = `${width}px`;
-      for (let i = 0; i < 3; i++)
-        await new Promise((resolve) => requestAnimationFrame(resolve));
-    }
+    const frame = () => new Promise(requestAnimationFrame);
+    // A change comes from a frame callback, or from a task between two frames.
+    for (const between of [false, true])
+      for (const width of [700, 400, 480, 479, 900, 300]) {
+        if (between) await new Promise((resolve) => setTimeout(resolve));
+        (node as HTMLElement).style.width = `${width}px`;
+        for (let i = 0; i < 3; i++) await frame();
+      }
   });
   const seen = await page.evaluate(
     () => (window as unknown as { seen: string[] }).seen,
