@@ -64,7 +64,7 @@ import {
 } from "./measure";
 import { holdMenus, keepOpen, openedNow } from "./opened";
 import { dressPage, themeForPage } from "./page-theme";
-import { forgetValues, showValues } from "./values";
+import { forgetValues, refuseValues, showValues } from "./values";
 import { settle } from "./settle";
 import { refreshStyles, showStyles, someHidden } from "./sheets";
 import { Traces } from "./traces";
@@ -148,6 +148,10 @@ const host: ScreenHost = {
   }),
   renderSucceeded: () => void (rendered = true),
   renderFailed(revision, error) {
+    if (!between && refuseValues()) {
+      const now = screen;
+      return queueMicrotask(() => screen === now && show({ ...now }));
+    }
     rendered = false;
     failures++;
     const path = file;
