@@ -18,12 +18,13 @@ What comes after the last tag. Move it into the notes of the next version.
 - **A value for some widths, where no rule is yet** — The button in each field of **Style sheet** chooses where the value counts. "Another value up to 640px" writes a second one that only counts there, and "Only up to 640px" moves the value. Studio writes the `@media` if the style sheet does not have it, behind the rule that it changes. It offers the widths that the style sheet uses already, or else that of the frame.
 - **New values go to the class** — In an element of HTML with a class, the fields show what its rule says and change it there, so that a phone can have another value. **New values go to** says so, and has **This element only** as the other choice. A value of the element that wins over its class has **Move to .card**, and **Move all to .card** moves all of them, in one step.
 - **Every property in a style sheet** — **More…** below a rule adds any property that Studio can edit, also in a rule for some widths. Those with a few values have a menu.
-- **Give it a class** — In an app without Nox and Tailwind, an element without a class gets one with a click, in the style sheet that the screen uses. The rule takes over what the `style` of the element said. It is one step for undo.
+- **Give it a class** — In an app without Nox and Tailwind, an element without a class gets one with a click, in the style sheet that the screen uses, which the button names. The rule takes over what the `style` of the element said. It is one step for undo.
 - **Another rule wins here** — A field of **Style sheet** says when another rule or the element itself decides about its value at this width, and leads to that rule. Typing shows nothing on the canvas then. It showed the value and jumped back.
 - **A border on one side** — **Sides** under **Border** chooses one line for all sides or one for each. The styles `borderTop`, `borderRight`, `borderBottom` and `borderLeft` can be edited in a style sheet as well.
 - Agents can make a rule in a style sheet with `rule`, and take one away with `remove`.
 - Agents can `set` and `unset` declarations inside `@media` too. `studio_read` lists such a rule with its query as `condition`.
 - **A class without a rule.** Under **Classes**, Studio says "No rule for .card yet" if nothing on the page has one, and **Create .card in page.css** writes an empty rule at the end of the style sheet of the screen. Undo takes it back. Several elements with the same class get one rule for all.
+- **One style sheet for a new class** — **Give it a class** and **Create .card in page.css** choose the file by the same rule: what the screen and the elements next to this one take their classes from, or else the nearest file. A reset or the styles of the whole app come last. Without any, both say so and offer **Ask the assistant**.
 
 ## Changed
 
@@ -59,6 +60,9 @@ What comes after the last tag. Move it into the notes of the next version.
 
 ## Fixed
 
+- **On a slow connection**, the selection stays after **Discard** and after a click that follows Escape in a drag, undo says why a step is gone that somebody saved over, a second element from `/` goes in where the first one did, and a file that was saved outside during an edit is free again at once instead of after a minute.
+- A value that a component throws with counts as a problem once it is in the file. Before, undoing it could leave "This version could not render" there although the canvas showed the version that works.
+- An edit that is saved is not made a second time if Studio restarts right after it. That could overwrite what somebody else saved meanwhile.
 - **Redo over several files** — Redo repeats the steps of a screen and its style sheets in the order in which they were taken back, also after a restart. A new edit in one of them ends what could be redone in all of them.
 - A `url()` in a property of a Nox component is refused when it is pasted, as in plain HTML.
 - If Studio restarts while an action waits for the connection, it says afterwards that this was not done.

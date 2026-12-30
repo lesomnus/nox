@@ -193,3 +193,30 @@ test("a rule that is written later shows without a reload", async ({
     section.getByRole("textbox", { name: "opacity of .unknown" }),
   ).toHaveValue("0.5");
 });
+
+test.describe("a screen without a style sheet", () => {
+  test.use({
+    source: `export default function Page() {
+  return (
+    <main>
+      <p className="lonely">Bare</p>
+    </main>
+  );
+}
+`,
+    files: {},
+  });
+  test("says so for a class without a rule, and offers the assistant", async ({
+    studio,
+    page,
+  }) => {
+    await select(studio, "Bare");
+    const missing = page.getByRole("note").filter({ hasText: "No rule for" });
+    await expect(missing).toContainText("The screen has no plain style sheet");
+    await missing.getByRole("button", { name: "Ask the assistant" }).click();
+    // There is none in the tests, so it says how to get one.
+    await expect(
+      page.getByRole("heading", { name: "Connect an assistant" }),
+    ).toBeVisible();
+  });
+});

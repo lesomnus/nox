@@ -174,7 +174,9 @@ test("an element without a class gets one, in a CSS Module", async ({
   await open(studio, "welcome");
   await layer(studio, "p").click();
   await expect(sheet(studio)).toContainText("This element has no class.");
-  await sheet(studio).getByRole("button", { name: "Give it a class" }).click();
+  await sheet(studio)
+    .getByRole("button", { name: "Give it a class in welcome.module.css" })
+    .click();
   await expect
     .poll(() => app.read(files.welcome))
     .toBe(
@@ -207,7 +209,9 @@ test("an element without a class gets one, in plain CSS", async ({
 }) => {
   await open(studio, "account");
   await layer(studio, "h1").click();
-  await sheet(studio).getByRole("button", { name: "Give it a class" }).click();
+  await sheet(studio)
+    .getByRole("button", { name: "Give it a class in account.css" })
+    .click();
   await expect
     .poll(() => app.read(files.account))
     .toBe(account.replace("<h1>", '<h1 className="title">'));
@@ -307,12 +311,12 @@ test("the fields of a flex container and of a grid show with it", async ({
   await layer(studio, "section").click();
   const layout = studio.page.getByRole("region", { name: "Layout" });
   await expect(layout.getByText("Justify content")).toHaveCount(0);
-  await layout.getByRole("combobox", { name: "display" }).click();
+  await layout.getByRole("combobox", { name: "Display", exact: true }).click();
   await studio.page.getByRole("option", { name: "flex", exact: true }).click();
   for (const name of ["Flex direction", "Align items", "Justify content"])
     await expect(layout.getByText(name)).toBeVisible();
   await expect(studio.field("gap")).toBeVisible();
-  await layout.getByRole("combobox", { name: "display" }).click();
+  await layout.getByRole("combobox", { name: "Display", exact: true }).click();
   await studio.page.getByRole("option", { name: "grid", exact: true }).click();
   await expect(layout.getByText("Grid template columns")).toBeVisible();
   await expect(layout.getByText("Flex direction")).toHaveCount(0);

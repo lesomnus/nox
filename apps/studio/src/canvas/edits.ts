@@ -38,6 +38,7 @@ import {
   getSession,
   nameOfLayer,
   notify,
+  onSelection,
   pendingValues,
   withPending,
   run,
@@ -177,7 +178,8 @@ async function edgeRatio(
 
 /**
  * Starts a drag from what is there without the one that was just cancelled. What the pointer does
- * until the canvas shows that is done over.
+ * until the canvas shows that is done over. A click has no need to wait, and would undo what
+ * somebody selected since.
  */
 function onceBack(press: Press, layer: Layer, start: (layer: Layer) => void) {
   const wait = cancelling();
@@ -185,18 +187,27 @@ function onceBack(press: Press, layer: Layer, start: (layer: Layer) => void) {
   const { revision } = getState().model;
   const events: { move?: PointerEvent; end?: PointerEvent } = {};
   let over = false;
-  startGesture(press, {
-    move: (event) => (events.move = event),
-    end: (_, event) => (events.end = event),
-    cancel: () => (over = true),
-  });
-  void wait.then(() => {
+  const go = () => {
     const now = layerById(getState(), current(layer.id, revision));
     if (over || !now) return;
+    over = true;
     start(now);
     for (const event of [events.move, events.end])
-      if (event) document.documentElement.dispatchEvent(event);
+      if (event)
+        // The same one cannot be on its way twice.
+        document.documentElement.dispatchEvent(
+          new PointerEvent(event.type, event),
+        );
+  };
+  startGesture(press, {
+    move: (event) => (events.move = event),
+    end: (moved, event) => {
+      events.end = event;
+      if (!moved) go();
+    },
+    cancel: () => (over = true),
   });
+  void wait.then(go);
 }
 
 /** The lines from the rulers that a drag can stop at, measured as the layers are. */
@@ -1264,6 +1275,8 @@ function insertAt(name: string, selected: string) {
 /** Add a Text next to the selection and type into it. Keys pressed meanwhile are not lost. */
 export async function insertText() {
   textExpected();
+  // The last edit may select something else in a moment.
+  await new Promise<void>((resolve) => onSelection(resolve));
   const before = getState().pick;
   const added = await insertAtSelection(usesNox() ? "Text" : "p");
   // What is typed now and the layer are one step.
@@ -1276,10 +1289,15 @@ export async function insertText() {
       : undefined;
   };
   // The canvas shows it a moment after it is saved.
-  for (let i = 0; added && i < 150 && !ready(); i++)
+  for (let i = 0; added && i < 500 && !ready(); i++)
     await new Promise((resolve) => setTimeout(resolve, 20));
   const text = textArrived();
   const { selected } = getState();
   if (added && ready())
     startText(selected, "content", { draft: text || undefined, added: step });
+  else if (added && text)
+    notify(
+      `“${text}” was not written, because the canvas does not show the new text yet.`,
+      "error",
+    );
 }

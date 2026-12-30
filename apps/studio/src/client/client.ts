@@ -123,7 +123,7 @@ export class StudioClient {
           this.become("connecting");
           socket?.close();
         }
-        throw new StudioError(code, message, details);
+        throw new StudioError(code, message, details, reply.seq);
       }
       if (attempt === RETRIES || this.status === "closed")
         throw new StudioError(

@@ -21,6 +21,7 @@ import {
   sheetImports,
 } from "../source/sheet-names";
 import { appProject } from "./app";
+import { siblingsOf } from "./tree";
 import { keyOf, queryOf, queryWords, ruleFor } from "./queries";
 import {
   deniedOffline,
@@ -115,6 +116,84 @@ export function literalClasses(layer: Layer) {
   if (!field || (field.locked && !field.unlock)) return [];
   if (typeof field.value !== "string") return [];
   return [...new Set(field.value.split(/\s+/).filter(Boolean))];
+}
+
+/** Where the rule of a new class goes. */
+export type ClassHome = {
+  path: string;
+  /** The name that the screen has for a CSS Module. */
+  module?: string;
+};
+const folderOf = (path: string) => path.split("/").slice(0, -1);
+/** How many folders are between two files. */
+function distance(a: string, b: string) {
+  const [from, to] = [folderOf(a), folderOf(b)];
+  let same = 0;
+  while (same < from.length && from[same] === to[same]) same++;
+  return from.length + to.length - 2 * same;
+}
+/** The style of a whole app, which nobody expects the class of one element in. */
+const isForAll = (path: string) =>
+  /(^|[._-])(reset|normalize|preflight|globals?)[._-]/i.test(
+    path.split("/").at(-1)!,
+  );
+/**
+ * The one style sheet that a new class of a layer goes into, for everything that makes one. In this
+ * order: a CSS Module that the screen takes classes from, plain CSS that the screen imports and has
+ * classes of, a CSS Module that it only imports, and the nearest of the other files that it loads.
+ * Of several, that which the layers next to this one use counts first. A class that is there as a
+ * text needs `plain` CSS, because a CSS Module gives its classes other names.
+ */
+export function homeFor(
+  { source, file, layers }: { source: string; file: string; layers: Layer[] },
+  id: string,
+  sheets: readonly PlainSheet[],
+  only?: "plain",
+): ClassHome | undefined {
+  const near = layers.some((l) => l.id === id) ? siblingsOf(layers, id) : [];
+  const pathOf = (module: string) => moduleOf(appProject(), file, module);
+  const modules = only
+    ? []
+    : sheetImports(source).flatMap(([module, specifier]) => {
+        const path = pathOf(specifier);
+        // A package has style sheets of its own.
+        if (!path.startsWith("/") || !isModule(path)) return [];
+        const uses = (code: string) => classesIn(code, module).length;
+        return {
+          ...{ path: path.slice(1), module, uses: uses(source) },
+          near: near.filter((l) => uses(l.opening)).length,
+        };
+      });
+  const own = plainImports(source).map((m) => pathOf(m).replace(/^\//, ""));
+  const plain = sheets.map(({ path, classes }) => {
+    const isUsed = (l: Layer) =>
+      literalClasses(l).some((name) => classes.includes(name));
+    return {
+      module: undefined,
+      ...{ path, isOwn: own.includes(path), far: distance(path, file) },
+      uses: layers.filter(isUsed).length,
+      near: near.filter(isUsed).length,
+    };
+  });
+  type Used = { near: number; uses: number };
+  // What comes later counts more, so it is the better one of two that are alike.
+  const mostUsed = <T extends Used>(all: T[]) =>
+    all
+      .filter((s) => s.uses)
+      .reverse()
+      .sort((a, b) => b.near - a.near || b.uses - a.uses)[0];
+  const local = plain.filter((s) => !isForAll(s.path));
+  const nearest = (local.length ? local : plain)
+    .reverse()
+    .sort((a, b) => a.far - b.far || Number(b.isOwn) - Number(a.isOwn))[0];
+  const found =
+    mostUsed(modules) ??
+    mostUsed(local.filter((s) => s.isOwn)) ??
+    modules.at(-1) ??
+    nearest;
+  if (!found) return;
+  const { path, module } = found;
+  return { path, ...(module && { module }) };
 }
 
 export type SheetFile = {
@@ -706,13 +785,14 @@ export function createRule(document: string, className: string) {
 let bare: { of: string; names: readonly string[] } | undefined;
 let wondered = "";
 /**
- * The classes of a layer that nothing on the page has a rule for, and the style sheet of the screen
- * that could have one: the last that the screen itself imports. Classes with another way to be
+ * The classes of a layer that nothing on the page has a rule for, and the style sheet that could have
+ * one. Classes with another way to be
  * written, such as `md:p-8`, are not meant.
  */
 export function useBareClasses(layer: Layer) {
   const screen = useStudio((s) => s.model.file);
   const source = useStudio((s) => s.source);
+  const layers = useStudio((s) => s.model.layers);
   const width = useStudio((s) => s.frameWidth);
   const sheets = usePlainSheets();
   const shown = useMeasured(() =>
@@ -742,15 +822,12 @@ export function useBareClasses(layer: Layer) {
       .catch(() => {});
   }, [of, count]);
   return useMemo(() => {
-    const own = plainImports(source).map((module) =>
-      moduleOf(appProject(), screen, module).replace(/^\//, ""),
-    );
-    const paths = (sheets ?? []).map(({ path }) => path);
+    const at = { source, file: screen, layers };
     return {
       names: of && now?.of === of ? now.names : [],
-      sheet: paths.filter((path) => own.includes(path)).at(-1) ?? paths.at(-1),
+      sheet: homeFor(at, layer.id, sheets ?? [], "plain")?.path,
     };
-  }, [of, now, sheets, source, screen]);
+  }, [of, now, sheets, source, screen, layers, layer.id]);
 }
 
 const isDeciding = (one: Deciding) =>

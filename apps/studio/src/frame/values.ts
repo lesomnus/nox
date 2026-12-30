@@ -15,8 +15,26 @@ type Given = { path: (string | number)[]; value: unknown };
 type Shown = Given & { before: unknown };
 /** By layer and path. */
 let shown = new Map<string, Shown & { id: string }>();
+/** Those that somebody wanted to see last, also while React is about to render them. */
+let tried = new Map<string, Given & { id: string }>();
+/** Those that this version of the screen threw with. */
+let refused = new Map<string, unknown>();
+/**
+ * Tells whether the screen can have thrown because of these values. They are not in the file, so
+ * nothing is wrong with that. Render the screen anew then, and it goes on without them.
+ */
+export function refuseValues() {
+  if (!tried.size) return false;
+  for (const [key, { value }] of tried) refused.set(key, value);
+  tried = new Map();
+  shown = new Map();
+  found = new Map();
+  return true;
+}
 /** The next version of the screen has other elements, which have what the file says. */
 export function forgetValues() {
+  tried = new Map();
+  refused = new Map();
   shown = new Map();
   found = new Map();
 }
@@ -98,8 +116,10 @@ export function showValues(
     // The last one wins.
     wanted.delete(key);
     const given = givenBy(command, layers);
-    if (given) wanted.set(key, { ...given, id: command.id });
+    if (given && !(refused.has(key) && refused.get(key) === given.value))
+      wanted.set(key, { ...given, id: command.id });
   }
+  tried = wanted;
   const changes = [
     ...[...shown].filter(([key]) => !wanted.has(key)),
     ...[...wanted].filter(([key, { value }]) => {
@@ -134,5 +154,6 @@ export function showValues(
   };
   if (rendering) apply();
   else flushSync(apply);
-  shown = next;
+  // The screen can have thrown with them.
+  if (tried === wanted) shown = next;
 }

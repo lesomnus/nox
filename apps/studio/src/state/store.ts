@@ -1136,7 +1136,7 @@ const staging = (
 };
 
 // When something else than an edit was refused, and for which version of the file.
-let refused: { since: number; revision: string } | undefined;
+let refused: { since: number; revision: string; heard: boolean } | undefined;
 /**
  * That undo did not work explains one version of the file. Drop it once a later one is saved. What
  * an edit did not do is still to be done then.
@@ -1144,9 +1144,12 @@ let refused: { since: number; revision: string } | undefined;
 function forgetRefusal({ savedRevision, busy }: EditState) {
   if (!session.isPassing) return (refused = undefined);
   const now = Date.now();
-  refused ??= { since: now, revision: savedRevision };
-  if (refused.revision === savedRevision || busy) return;
   // The change that caused a conflict can be announced after it.
+  const heard = session.knowsWhy;
+  refused ??= { since: now, revision: savedRevision, heard };
+  if (!refused.heard)
+    Object.assign(refused, { revision: savedRevision, heard });
+  if (refused.revision === savedRevision || busy) return;
   if (now - refused.since > 1000) session.dismiss();
   else refused.revision = savedRevision;
 }
@@ -1189,11 +1192,15 @@ export function connect(edit: EditSession) {
     // Something else is next by now.
     const over =
       stuck &&
-      (next.savedRevision !== state.edit.savedRevision ||
-        (!stuck.gone &&
+      (stuck.gone
+        ? // What made it impossible can arrive after that was said.
+          stuck.op === "undo"
+          ? next.canUndo
+          : next.canRedo
+        : next.savedRevision !== state.edit.savedRevision ||
           !client.state?.history.entries.some(
             (e) => e.id === stuck.entry.id && e.undone === stuck.entry.undone,
-          )));
+          ));
     setState({
       ...(over && { stuck: undefined }),
       edit: next,
@@ -1344,7 +1351,15 @@ function follow(before: readonly Layer[], after: readonly Layer[], id: string) {
 /** Correct a selection that was guessed because the canvas was faster than the edit server. */
 function settled({ busy }: EditState) {
   const { revision } = state.model;
-  if (anchor.revision === revision) return;
+  if (anchor.revision === revision) {
+    // The canvas went back to it before anybody told that it is the current one again.
+    const had = state.selection.length
+      ? undefined
+      : selectedBefore(state.model);
+    if (!had) return;
+    anchor = { ids: had, revision };
+    return selecting(had);
+  }
   if (session.connects(anchor.revision, revision)) {
     let next = selectionIn(state.model);
     // The canvas went back before the answer to an undo was here.
@@ -1905,7 +1920,13 @@ async function takeStep(op: Travel): Promise<void> {
   }
   if (denied()) return;
   const going = session[op]();
-  if (!(await finish(alsoIn(op, going), here()))) return;
+  if (!(await finish(alsoIn(op, going), here()))) {
+    if (reviewing || state.edit.error?.code !== "history_not_found") return;
+    // The server knew before this page that somebody saved the file.
+    await session.hearsWhy();
+    if (lostStep(op)) session.dismiss();
+    return noStep(op);
+  }
   if ((await going).entry) setState({ stuck: undefined });
   else if (!reviewing) noStep(op);
 }
@@ -1914,18 +1935,23 @@ export const isWithout = ({ documents }: HistoryEntry) =>
   documents.some(
     (d) => session.client.state?.documents[d.document]?.deleted === true,
   );
+const isMine = (e: HistoryEntry) =>
+  e.owner === session.client.session &&
+  e.documents.some((d) => d.document === session.document);
+/** The last step in this file that a save outside Studio ended. */
+const lostStep = (op: Travel) =>
+  session.client
+    .state!.history.lost.filter(
+      (e) => isMine(e) && e.undone === (op === "redo"),
+    )
+    .at(-1);
 /** Says why the open file stays as it is. */
 function noStep(op: Travel) {
-  const mine = (e: HistoryEntry) =>
-    e.owner === session.client.session &&
-    e.documents.some((d) => d.document === session.document);
-  const { entries, lost } = session.client.state!.history;
-  const gone = lost
-    .filter((e) => mine(e) && e.undone === (op === "redo"))
-    .at(-1);
+  const { entries } = session.client.state!.history;
+  const gone = lostStep(op);
   // There would be nothing to redo after a later edit anyway.
   const over =
-    op === "redo" && entries.some((e) => mine(e) && e.at > (gone?.at ?? 0));
+    op === "redo" && entries.some((e) => isMine(e) && e.at > (gone?.at ?? 0));
   const entry = (!over && gone) || session.stepElsewhere(op);
   const waiting = entry === gone ? undefined : session.waitingStep(op);
   if (entry) setState({ stuck: { op, entry, gone: entry === gone, waiting } });

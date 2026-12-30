@@ -34,8 +34,10 @@ test("a window that closes during a drag frees the file", async ({
   );
   const closed = Date.now();
   await other.page.context().close();
-  await expect(state(studio)).toContainText("Saved to", { timeout: 2500 });
-  expect(Date.now() - closed).toBeLessThan(2500);
+  // The server waits for a moment, because a window that loads again is gone as well. Without that
+  // it would take the minute that a lease lasts.
+  await expect(state(studio)).toContainText("Saved to", { timeout: 15_000 });
+  expect(Date.now() - closed).toBeLessThan(15_000);
   expect(studio.read()).toBe(profile);
   // This window can edit at once.
   await studio.selectLayer(0);

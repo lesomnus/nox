@@ -474,7 +474,7 @@ export class EditSession {
   /** The edits that somebody confirmed and that are not saved, and whether the server was away. */
   private confirmed = new Map<
     Pending,
-    { summary?: string; late: boolean; said?: Said[] }
+    { summary?: string; late: boolean; saved?: boolean; said?: Said[] }
   >();
   private missed: Missed = { saved: 0, edits: [] };
   private cancelled: Cancelled[] = [];
@@ -547,7 +547,8 @@ export class EditSession {
   ) {
     this.stop = client.listen((message) => {
       if (message.type === "status" && message.status !== "ready")
-        for (const edit of this.confirmed.values()) edit.late = true;
+        // The answer to one that is saved can be here before the event.
+        for (const edit of this.confirmed.values()) edit.late ||= !edit.saved;
       this.heard(message);
     });
   }
@@ -684,6 +685,7 @@ export class EditSession {
     const edit = {
       summary,
       said,
+      saved: false,
       late: !!said || this.client.status !== "ready",
     };
     this.confirmed.set(pending, edit);
@@ -716,10 +718,15 @@ export class EditSession {
       : [{ what: summary ?? "A change" }];
     return { base, commands, summary, said };
   }
+  /** The server has answered that it saved this. Doing it again could undo what came after. */
+  private isSaved(pending: Pending) {
+    const edit = this.confirmed.get(pending);
+    if (edit) edit.saved = true;
+  }
   /** The confirmed edits that wait because the server was away. */
   unsent(): UnsentEdit[] {
     return [...this.confirmed]
-      .filter(([, { late }]) => late)
+      .filter(([, { late, saved }]) => late && !saved)
       .map(([pending, edit]) => this.unsentOf(pending, edit));
   }
 
@@ -1164,6 +1171,17 @@ export class EditSession {
   get isPassing() {
     return !!(this.conflict || this.error);
   }
+  /** The last event that the refusal of that may be about. */
+  private reason: { epoch?: string; seq: number } = { seq: 0 };
+  /** Whether what it is about has arrived here. The events can be later than the refusal. */
+  get knowsWhy() {
+    const { epoch, seq = 0 } = this.client.state ?? {};
+    return epoch !== this.reason.epoch || seq >= this.reason.seq;
+  }
+  /** Ends once it has. */
+  hearsWhy() {
+    return this.client.reached(this.reason.seq);
+  }
   /** How many edits were refused so far, for `takeRefusals`. */
   get refusalMark() {
     return this.refusals.mark;
@@ -1323,6 +1341,10 @@ export class EditSession {
     const outside =
       code === "revision_conflict" ||
       (code === "task_closed" && changedOutside.has(String(details.reason)));
+    this.reason = {
+      epoch: this.client.state?.epoch,
+      seq: (e instanceof StudioError && e.seq) || 0,
+    };
     const { force, entry, op, created, fits } = details;
     const overwrites =
       code === "read_only" && details.overwrite
@@ -1483,6 +1505,7 @@ export class EditSession {
         // The answers above are on the screen.
         shown: true,
       });
+      this.isSaved(pending);
       this.left.delete(file.revision);
       await client.reached(done.seq);
       return { revision: file.revision, nodes: file.nodes };
@@ -1783,6 +1806,7 @@ export class EditSession {
                 ...(create && { create }),
               }),
         );
+        if (!open) this.isSaved(pending);
         const own = done.files.filter((f) => f.document === document);
         this.meant(own[0].revision);
         await this.take(
@@ -2106,12 +2130,35 @@ export class EditSession {
     this.renewal = undefined;
     const leases = this.grants;
     this.grants = [];
-    if (leases.length)
-      await this.client
-        .call("lease.release", { leases })
-        .then(({ seq }) => this.client.reached(seq))
-        // The lease is gone already, or it expires.
-        .catch(() => {});
+    if (leases.length) await this.giveBack(leases);
+  }
+  /**
+   * Another program that saves the file gives the lease a new token, of which this page can hear
+   * later than it lets go. Nobody else could edit until the lease expires then.
+   */
+  private async giveBack(leases: LeaseGrant[]) {
+    const { client } = this;
+    for (;;)
+      try {
+        const { seq } = await client.call("lease.release", { leases });
+        return await client.reached(seq);
+      } catch (e) {
+        const { code, seq } = e as StudioError;
+        // It is gone already, or somebody handed it over again.
+        if (code !== "lease_stale" || seq === undefined) return;
+        await client.reached(seq);
+        const now = leases.flatMap(({ document }) => {
+          const lease = client.state?.leases[document];
+          return lease?.owner === client.session
+            ? [{ document, token: lease.token }]
+            : [];
+        });
+        const isKnown = ({ document, token }: LeaseGrant) =>
+          leases.some((l) => l.document === document && l.token === token);
+        if (!now.length || (now.length === leases.length && now.every(isKnown)))
+          return;
+        leases = now;
+      }
   }
 
   /** Rolls back what this session left open before a reload. */
@@ -2155,10 +2202,7 @@ export class EditSession {
         !this.waiting &&
         !this.locked
       )
-        this.client
-          .call("lease.release", { leases: [{ document, token }] })
-          // It is gone already, or somebody handed it over again.
-          .catch(() => {});
+        void this.giveBack([{ document, token }]);
     }
     this.interrupt();
     if (!this.client.state!.documents[this.document]) {

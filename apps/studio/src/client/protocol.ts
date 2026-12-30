@@ -854,6 +854,8 @@ export class StudioError extends Error {
     readonly code: string,
     message: string,
     readonly details: Record<string, unknown> = {},
+    /** The last event that the refusal may depend on. See `StudioClient.reached`. */
+    readonly seq?: number,
   ) {
     super(message);
     this.name = "StudioError";

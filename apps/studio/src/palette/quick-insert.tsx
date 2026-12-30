@@ -6,6 +6,7 @@ import {
   layerById,
   layersOf,
   nameOfLayer,
+  onSelection,
   setState,
   useStudio,
 } from "../state/store";
@@ -112,7 +113,8 @@ export function QuickInsert() {
               run: () =>
                 at
                   ? insertShown(at.parent, name, at.index, at.slot)
-                  : insertAtSelection(name),
+                  : // The last edit may select something else in a moment.
+                    onSelection(() => insertAtSelection(name)),
             };
           });
         // Enter takes the first one, so that has to be one that can go in. What the query names
