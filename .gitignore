@@ -11,3 +11,4 @@ core.*
 apps/studio/.screen-*/
 apps/studio/server/target/
 .nox-studio/
+apps/studio/server/prebuilt/

@@ -13,7 +13,8 @@ nox-studio mcp [--config]
 mcp connects an AI agent to the Studio of this project, over standard input and output. With
 --config it prints the entry for the configuration of an MCP client.
 
-NOX_STUDIO_SERVER names a built edit server. Without it, the first start needs Rust.`;
+The package has a built edit server for the usual computers. On another one the first start compiles
+it, which needs Rust. NOX_STUDIO_SERVER names one that is built already.`;
 
 function options() {
   try {

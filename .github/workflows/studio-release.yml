@@ -1,0 +1,139 @@
+# What an app installs. A tag such as `studio-v0.1.5` gets two archives on its release:
+# `nox.tgz` and `nox-studio.tgz`, which has a built edit server for each platform below. Without a
+# tag, this only tries all of it and keeps the archives for a day.
+name: Studio release
+
+on:
+  push:
+    tags: ["studio-v*"]
+  pull_request:
+    paths:
+      - .github/workflows/studio-release.yml
+      - scripts/pack-*.mjs
+      - scripts/try-release.mjs
+      - apps/studio/package/**
+      - apps/studio/server/Cargo.*
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: studio-release-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  server:
+    name: server (${{ matrix.platform }})
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      matrix:
+        include:
+          # Without a C library of the system, so that they run on every Linux.
+          - platform: linux-x64
+            runner: ubuntu-24.04
+            target: x86_64-unknown-linux-musl
+          - platform: linux-arm64
+            runner: ubuntu-24.04-arm
+            target: aarch64-unknown-linux-musl
+          - platform: darwin-arm64
+            runner: macos-15
+            target: aarch64-apple-darwin
+          - platform: darwin-x64
+            runner: macos-15
+            target: x86_64-apple-darwin
+    defaults:
+      run:
+        working-directory: apps/studio/server
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.target }}
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: apps/studio/server
+          key: ${{ matrix.target }}
+      - if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install --yes musl-tools
+      - run: >-
+          cargo build --release --locked --target ${{ matrix.target }}
+          --package nox-studio-server --package nox-studio-mcp
+      - run: |
+          mkdir -p out/${{ matrix.platform }}
+          cp target/${{ matrix.target }}/release/nox-studio-{server,mcp} out/${{ matrix.platform }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: server-${{ matrix.platform }}
+          path: apps/studio/server/out
+          if-no-files-found: error
+          retention-days: 1
+
+  pack:
+    needs: server
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: server-*
+          path: servers
+          merge-multiple: true
+      - name: Pack
+        env:
+          TAG: ${{ github.ref_type == 'tag' && github.ref_name || '' }}
+        run: |
+          node scripts/pack-release.mjs release --servers servers ${TAG:+--version "${TAG#studio-v}"}
+          ls -l release
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release
+          path: release/
+          if-no-files-found: error
+          retention-days: 1
+
+  # In an app of its own, on computers without Rust.
+  try:
+    needs: pack
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [ubuntu-24.04, ubuntu-24.04-arm, macos-15]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+      - uses: actions/download-artifact@v4
+        with:
+          name: release
+          path: release
+      - run: node scripts/try-release.mjs release
+
+  publish:
+    if: github.ref_type == 'tag'
+    needs: [pack, try]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      TAG: ${{ github.ref_name }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: release
+          path: release
+      # Somebody may have written the release already, with its notes.
+      - run: |
+          gh release view "$TAG" > /dev/null 2>&1 ||
+            gh release create "$TAG" --verify-tag --prerelease --title "Nox Studio ${TAG#studio-v}" --generate-notes
+          gh release upload "$TAG" release/nox.tgz release/nox-studio.tgz release/SHA256SUMS --clobber

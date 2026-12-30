@@ -8,6 +8,7 @@ import { spawn } from "node:child_process";
 import { existsSync, realpathSync } from "node:fs";
 import { dirname, join, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
+import { bundled } from "../package/programs.mjs";
 
 const here = fileURLToPath(import.meta.url);
 /** The checkout, or the package that Studio was installed from. */
@@ -77,7 +78,10 @@ async function main() {
     process.platform === "win32" ? "nox-studio-mcp.exe" : "nox-studio-mcp";
   const built =
     env.CARGO_TARGET_DIR || resolve(home, "apps/studio/server/target");
-  const program = env.NOX_STUDIO_MCP || resolve(built, "debug", name);
+  const program =
+    env.NOX_STUDIO_MCP ||
+    bundled("nox-studio-mcp") ||
+    resolve(built, "debug", name);
   if (!existsSync(program))
     throw new Error(
       `${program} does not exist. Start Studio once, which builds it, or set NOX_STUDIO_MCP.`,
