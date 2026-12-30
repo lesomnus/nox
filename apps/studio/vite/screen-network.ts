@@ -16,7 +16,7 @@ import {
   type NetworkAnswer,
   type NetworkRequest,
 } from "../src/client/network";
-import { unknownSettings } from "./config-keys";
+import { unknownSettings, wrongSettings } from "./config-keys";
 import type { Address, Log } from "./edit-server";
 import { formatted, readFormats } from "./format";
 import { frameNetwork, networkFrom } from "./network";
@@ -37,12 +37,23 @@ const env = { command: "serve", mode: "development" } as const;
 export const findConfig = (directory: string) =>
   EXTENSIONS.map((e) => join(directory, `${NAME}.${e}`)).find(existsSync);
 
-/** Runs the configuration of a project, as at the start. */
+/** What each configuration had that nothing can use. */
+const wrong = new WeakMap<object, ReturnType<typeof wrongSettings>>();
+/**
+ * Runs the configuration of a project, as at the start. A value of a wrong type is left out, so that
+ * the rest of the file counts.
+ */
 export async function readConfig(file: string) {
   if (!existsSync(file)) throw new Error(`${file} does not exist.`);
   const loaded = await loadConfigFromFile(env, file, dirname(file));
   if (!loaded) throw new Error(`${file} could not be read.`);
-  return loaded.config as StudioConfig;
+  const mistakes = wrongSettings(loaded.config);
+  const keys = mistakes.map(({ key }) => key);
+  const config = Object.fromEntries(
+    Object.entries(loaded.config).filter(([key]) => !keys.includes(key)),
+  ) as StudioConfig;
+  wrong.set(config, mistakes);
+  return config;
 }
 
 /** What a page shows of it. */
@@ -83,8 +94,8 @@ function ignoredIn(
   config: StudioConfig,
   more: string | undefined,
 ): ConfigProblem | undefined {
-  const unknown = unknownSettings(config);
-  const messages = unknown.map(({ message }) => message);
+  const mistakes = [...unknownSettings(config), ...(wrong.get(config) ?? [])];
+  const messages = mistakes.map(({ message }) => message);
   if (more) messages.push(more);
   if (!messages.length) return;
   let source = "";
@@ -93,7 +104,7 @@ function ignoredIn(
   } catch {
     // It was there a moment ago.
   }
-  const key = unknown[0]?.key ?? "setup";
+  const key = mistakes[0]?.key ?? "setup";
   const line = source
     .split("\n")
     .findIndex((text) =>

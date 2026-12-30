@@ -27,8 +27,10 @@
   align-items: center;
   gap: 4px;
 }
-.new-screen .new-screen-name:focus-within {
+.new-screen
+  :is(input:not([type="radio"]):focus, .new-screen-name:focus-within) {
   border-color: var(--studio-accent);
+  outline: 0;
 }
 .new-screen .new-screen-name input {
   height: 100%;

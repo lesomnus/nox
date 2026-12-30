@@ -2721,8 +2721,13 @@
           "default": "default"
         },
         { "name": "disabled", "kind": "boolean", "default": false },
-        { "name": "danger", "kind": "boolean", "default": false },
-        { "name": "iconOnly", "kind": "boolean", "default": false },
+        { "name": "danger", "kind": "boolean", "default": false, "look": true },
+        {
+          "name": "iconOnly",
+          "kind": "boolean",
+          "default": false,
+          "look": true
+        },
         {
           "name": "type",
           "kind": "choice",
@@ -2884,7 +2889,12 @@
           "options": ["default", "compact", "inline"],
           "default": "default"
         },
-        { "name": "iconOnly", "kind": "boolean", "default": false },
+        {
+          "name": "iconOnly",
+          "kind": "boolean",
+          "default": false,
+          "look": true
+        },
         { "name": "disabled", "kind": "boolean", "default": false },
         { "name": "value", "kind": "text", "required": true },
         { "name": "data-nox-name", "kind": "text" }
@@ -2914,7 +2924,7 @@
           "default": "default"
         },
         { "name": "display", "kind": "text" },
-        { "name": "muted", "kind": "boolean", "default": false },
+        { "name": "muted", "kind": "boolean", "default": false, "look": true },
         { "name": "disabled", "kind": "boolean", "default": false },
         { "name": "disabledReason", "kind": "text" },
         { "name": "searchable", "kind": "boolean", "default": false },
@@ -3801,7 +3811,8 @@
           "name": "direction",
           "kind": "choice",
           "options": ["right", "up-right"],
-          "default": "right"
+          "default": "right",
+          "look": true
         },
         { "name": "inactive", "kind": "boolean", "default": false },
         {
@@ -4288,7 +4299,7 @@
           "options": ["xs", "sm", "md"],
           "default": "sm"
         },
-        { "name": "dot", "kind": "boolean", "default": false },
+        { "name": "dot", "kind": "boolean", "default": false, "look": true },
         { "name": "data-nox-name", "kind": "text" },
         {
           "name": "icon",
@@ -4432,7 +4443,12 @@
           "options": ["default", "compact"],
           "default": "default"
         },
-        { "name": "dividers", "kind": "boolean", "default": false },
+        {
+          "name": "dividers",
+          "kind": "boolean",
+          "default": false,
+          "look": true
+        },
         { "name": "aria-label", "kind": "text" },
         { "name": "aria-labelledby", "kind": "text" },
         { "name": "data-nox-name", "kind": "text" }
@@ -4463,7 +4479,12 @@
           "accepts": ["Text", "Icon", "Skeleton"]
         },
         { "name": "metadata", "kind": "text", "slot": true },
-        { "name": "truncate", "kind": "boolean", "default": true },
+        {
+          "name": "truncate",
+          "kind": "boolean",
+          "default": true,
+          "look": true
+        },
         { "name": "href", "kind": "text" },
         { "name": "target", "kind": "text" },
         { "name": "disabled", "kind": "boolean", "default": false },

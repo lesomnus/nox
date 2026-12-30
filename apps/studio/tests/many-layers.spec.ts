@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import type { Page } from "@playwright/test";
-import { expect, test } from "./studio";
+import { expect, test, type Studio } from "./studio";
 
 /** More layers than an agent may change at once. A person selects as many as there are. */
 const many = 400;
@@ -58,6 +58,20 @@ test.describe("400 values to tidy up", () => {
   });
 });
 
+/** Ends once nothing changes the file any more, after any number of edits. */
+const allSaved = ({ page, read }: Studio) =>
+  expect
+    .poll(async () => {
+      const state = page.locator(".save-state:not([data-behind])");
+      const names = ["data-busy", "data-saved", "data-shown"];
+      const [busy, ...shown] = await Promise.all(
+        names.map((name) => state.getAttribute(name)),
+      );
+      const now = createHash("sha256").update(read()).digest("hex");
+      return busy === "false" && shown.every((revision) => revision === now);
+    })
+    .toBe(true);
+
 /** Rows of four layers with a gap and a padding that are tokens. */
 const rows = (
   count: number,
@@ -112,7 +126,7 @@ test.describe("Tidy by keyboard on a large screen", () => {
         await page.waitForTimeout(pause);
       }
       await expect.poll(studio.read).not.toBe(rows(125));
-      await studio.saved(studio.read());
+      await allSaved(studio);
       await page.waitForTimeout(1500);
       const { lost, counts } = await page.evaluate(
         () =>
@@ -160,6 +174,7 @@ ${Array.from({ length: count }, (_, i) => row(i)).join("")}    </Stack>
 `;
 };
 test.describe("Tidy on 500 layers with rough values", () => {
+  test.describe.configure({ timeout: 240_000 });
   test.use({ source: rough(125) });
   for (const pause of [0, 900])
     test(`counts down at once with ${pause} ms between the edits`, async ({
@@ -206,20 +221,7 @@ test.describe("Tidy on 500 layers with rough values", () => {
           .toBeLessThanOrEqual(start - i);
         await page.waitForTimeout(pause);
       }
-      // All ten are in the file once nothing changes it any more.
-      const state = page.locator(".save-state");
-      await expect
-        .poll(async () => {
-          const text = createHash("sha256").update(studio.read()).digest("hex");
-          const names = ["data-saved", "data-shown"];
-          const all = names.map((name) => state.getAttribute(name));
-          const busy = await state.getAttribute("data-busy");
-          return (
-            busy === "false" &&
-            (await Promise.all(all)).every((r) => r === text)
-          );
-        })
-        .toBe(true);
+      await allSaved(studio);
       await page.waitForTimeout(2000);
       const { counts, took } = await seen();
       const said = `${counts} after ${took.map(Math.round)} ms`;

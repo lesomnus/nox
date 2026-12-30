@@ -37,6 +37,8 @@ type Details = {
   slot?: boolean;
   /** The only components of the catalog that fit into a slot. */
   accepts?: readonly string[];
+  /** It only changes how the component looks, where neither its kind nor its options tell. */
+  look?: true;
   /** What the comment in the source says about it. */
   description?: string;
   /** Not to be used any more, and why. */
@@ -151,6 +153,8 @@ export const text = { kind: "text" } as const;
 /** Text in a prop that also takes elements. */
 export const slotText = { kind: "text", slot: true } as const;
 export const flag = { kind: "boolean", default: false } as const;
+/** A flag that says how the component looks, and not what it does. */
+export const looks = { ...flag, look: true } as const;
 export const on = { kind: "boolean", default: true } as const;
 export const pixels = { kind: "number", unit: "px" } as const;
 export const length = { ...pixels, css: true } as const;

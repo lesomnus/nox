@@ -497,6 +497,10 @@
   margin: 8px 0 0;
   color: var(--ui-action-error-color);
 }
+.states-dialog :is(input, textarea):focus {
+  border-color: var(--studio-accent);
+  outline: 0;
+}
 .states-list {
   display: flex;
   flex-wrap: wrap;

@@ -160,6 +160,12 @@ export function StatesDialog() {
                 aria-label="Name of the state"
                 value={draft.name}
                 onChange={(e) => change({ name: e.target.value })}
+                onKeyDown={(e) => {
+                  // That of an input method only ends a word.
+                  if (e.key !== "Enter" || e.nativeEvent.isComposing) return;
+                  e.preventDefault();
+                  void submit();
+                }}
               />
               <Button
                 type="button"
