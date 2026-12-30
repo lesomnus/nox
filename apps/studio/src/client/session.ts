@@ -1159,6 +1159,13 @@ export class EditSession {
   get isPassing() {
     return !!(this.conflict || this.error);
   }
+  /** The last event that the refusal of that may be about. */
+  private reason: { epoch?: string; seq: number } = { seq: 0 };
+  /** Whether what it is about has arrived here. The events can be later than the refusal. */
+  get knowsWhy() {
+    const { epoch, seq = 0 } = this.client.state ?? {};
+    return epoch !== this.reason.epoch || seq >= this.reason.seq;
+  }
   /** How many edits were refused so far, for `takeRefusals`. */
   get refusalMark() {
     return this.refusals.mark;
@@ -1318,6 +1325,10 @@ export class EditSession {
     const outside =
       code === "revision_conflict" ||
       (code === "task_closed" && changedOutside.has(String(details.reason)));
+    this.reason = {
+      epoch: this.client.state?.epoch,
+      seq: (e instanceof StudioError && e.seq) || 0,
+    };
     const { force, entry, op, created, fits } = details;
     const overwrites =
       code === "read_only" && details.overwrite

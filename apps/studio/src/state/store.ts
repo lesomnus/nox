@@ -1129,7 +1129,7 @@ const staging = (
 };
 
 // When something else than an edit was refused, and for which version of the file.
-let refused: { since: number; revision: string } | undefined;
+let refused: { since: number; revision: string; heard: boolean } | undefined;
 /**
  * That undo did not work explains one version of the file. Drop it once a later one is saved. What
  * an edit did not do is still to be done then.
@@ -1137,9 +1137,12 @@ let refused: { since: number; revision: string } | undefined;
 function forgetRefusal({ savedRevision, busy }: EditState) {
   if (!session.isPassing) return (refused = undefined);
   const now = Date.now();
-  refused ??= { since: now, revision: savedRevision };
-  if (refused.revision === savedRevision || busy) return;
   // The change that caused a conflict can be announced after it.
+  const heard = session.knowsWhy;
+  refused ??= { since: now, revision: savedRevision, heard };
+  if (!refused.heard)
+    Object.assign(refused, { revision: savedRevision, heard });
+  if (refused.revision === savedRevision || busy) return;
   if (now - refused.since > 1000) session.dismiss();
   else refused.revision = savedRevision;
 }

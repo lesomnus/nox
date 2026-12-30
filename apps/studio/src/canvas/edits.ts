@@ -1279,9 +1279,14 @@ export async function insertText() {
       : undefined;
   };
   // The canvas shows it a moment after it is saved.
-  for (let i = 0; added && i < 150 && !ready(); i++)
+  for (let i = 0; added && i < 500 && !ready(); i++)
     await new Promise((resolve) => setTimeout(resolve, 20));
   const text = textArrived();
   const { selected } = getState();
   if (added && ready()) startText(selected, "content", text || undefined, step);
+  else if (added && text)
+    notify(
+      `“${text}” was not written, because the canvas does not show the new text yet.`,
+      "error",
+    );
 }
