@@ -227,5 +227,5 @@ test("the inspector shows what a class says, and changes it there", async ({
   await expect(field("Padding")).toHaveValue("20");
   await expect(field("Padding left")).toHaveValue("40");
   // What the class does not say is grey.
-  await expect(field("Margin")).toHaveAttribute("placeholder", "0");
+  await expect(field("Margin")).toHaveAttribute("placeholder", "14 0");
 });
