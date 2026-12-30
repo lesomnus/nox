@@ -1,0 +1,346 @@
+# Use Studio in your app
+
+Nox Studio shows the screens of your app on a canvas. A designer changes them there, and Studio writes the changes to the TSX files. It is a dev tool: nothing of it gets into the code or the build of the app.
+
+- [Install and start](#install-and-start)
+- [Screens](#screens)
+- [The setup file](#the-setup-file): providers, router, session
+- [Data in screens](#data-in-screens): a sandbox in the page, the real server, and other situations
+- [How a designer works](#how-a-designer-works)
+- [What Studio writes](#what-studio-writes)
+- [Configuration](#configuration)
+- [Coding agents](#coding-agents)
+- [Troubleshooting](#troubleshooting)
+
+## Install and start
+
+The app needs Vite 7 or later, `@vitejs/plugin-react`, React 19 and Node 22.12 or later. It does not have to use Nox in its code, but the package has to be installed.
+
+Nox and Studio are not on npm yet. A release on GitHub has both as archives. Choose one from the [list of releases](https://github.com/lesomnus/nox/releases) and take both files from it:
+
+```sh
+VERSION=studio-v0.1.5
+npm install https://github.com/lesomnus/nox/releases/download/$VERSION/nox.tgz
+npm install --save-dev https://github.com/lesomnus/nox/releases/download/$VERSION/nox-studio.tgz
+npx nox-studio
+```
+
+Run this in the directory with the `package.json` and the `vite.config.*` of the app. Open the address that the terminal shows, which is `http://127.0.0.1:6010` or the next free port. Studio needs no configuration to start. It takes plugins, aliases, styles, variables and proxies from the Vite configuration.
+
+The archive has a built edit server for Linux and macOS, on x64 and arm64. On another computer the first start compiles it with [Rust](https://rustup.rs), which can take several minutes.
+
+`npm run studio` is easier to remember. Add `"studio": "nox-studio"` to the `scripts` of the app.
+
+## Screens
+
+A **screen** is a component in a TSX file that Studio shows on the canvas. There are two kinds, and both open the same way:
+
+- **A page of the app.** Studio reads the router. `/assets/:id` with `<AssetPage />` opens `asset.tsx` with that component, at an address of that route.
+- **Any other file with a component**, such as a view that only gets properties, or a draft that no route has yet.
+
+You do not have to move files. Name the ones that a designer works on in `nox-studio.config.ts`, next to `package.json`:
+
+```ts
+import { defineConfig } from "@lesomnus/nox-studio";
+
+export default defineConfig({
+  screens: ["src/pages/**/*.tsx", "src/app/*.view.tsx"],
+  setup: "studio/setup.tsx",
+});
+```
+
+A page is easier to work on in two files: `assets.tsx` reads the data and passes it on, and `assets.view.tsx` draws it from properties. The view then needs no server, and its properties can be anything. This is a suggestion. Studio shows pages that do both as well.
+
+### Addresses
+
+While nothing is selected, Properties has **Address**. It is what the address bar of a browser would show, and the router and the page see it.
+
+- **Open file** (`Ctrl/Cmd+O`) lists the routes. Type an address such as `/assets/a-1` to open that page there.
+- A route with parameters opens with `1` for each, as in `/assets/1`. Put an identifier that exists in its place, or give one for everybody in the setup, as [below](#the-setup-file).
+- **With the app around it** shows the page inside of the navigation of the app, if the setup has a `shell`. The layers stay those of the page.
+- When the app goes to another page in Preview, the screen stays and Studio offers to open that page.
+
+### Which routers
+
+Studio finds the routes in the code of React Router 6 and 7, TanStack Router and wouter: `<Route path element>` and `<Route path Component>`, also nested and without a path, and route objects with `children`. An address that the code computes is not found.
+
+`ScreenRouter`, described below, is for React Router 7. For other routers, write the wrapper yourself. The frame has the address already when it runs, so a router that reads `location` works.
+
+| React Router 7                                                | On the canvas                                                               |
+| ------------------------------------------------------------- | --------------------------------------------------------------------------- |
+| `useParams`, `useNavigate`, `useLocation`, `Link`             | Work                                                                        |
+| Loaders and actions of route objects                          | Work if `ScreenRouter` gets `routes`. Those of the layouts run too          |
+| `lazy` of a route object                                      | Its loader works. The component comes from the file on the canvas           |
+| Layout routes with an `Outlet`                                | Drawn while **With the app around it** is on, from `routes` or from `shell` |
+| `errorElement`                                                | Not tested. A screen that throws is listed in Issues                        |
+| Framework mode (`routes.ts`, `+types`, rendering on a server) | Not supported                                                               |
+
+## The setup file
+
+Pages expect something around them: a session, a router, a theme, a client for the server. The app has that in `main.tsx`, which Studio does not run. The setup file says it for the canvas. The names from `../src` are those of your app:
+
+```tsx
+// studio/setup.tsx
+import { defineSetup } from "@lesomnus/nox-studio";
+import { ScreenRouter } from "@lesomnus/nox-studio/react-router";
+import { Providers } from "../src/app/providers";
+import { Shell } from "../src/app/shell";
+import { SessionProvider } from "../src/session";
+import "../src/app.css";
+
+export default defineSetup({
+  wrapper: ({ children, place }) => (
+    <Providers>
+      <ScreenRouter place={place}>
+        <SessionProvider>{children}</SessionProvider>
+      </ScreenRouter>
+    </Providers>
+  ),
+  shell: ({ children }) => <Shell>{children}</Shell>,
+  screens: {
+    "src/pages/asset.tsx": { address: "/assets/a-1" },
+    "src/pages/asset.view.tsx": { props: { name: "Laptop", tags: [] } },
+  },
+});
+```
+
+It runs in the browser, in the same page as the screen, through the Vite configuration of the app. Everything that the app can import, it can import.
+
+- **`wrapper`** is around every screen, also around a component that is open alone. It must not need a route.
+- **`place`** is `{ path, route, params, shell }`: the address, the route that the app has for it, its parameters, and whether somebody wants to see the app around the page. `route` is missing for a file without one. The wrapper starts anew when the address changes.
+- **`shell`** is what the app has around its pages. Studio puts it inside of the wrapper while the switch is on. With `true`, the wrapper does that itself, by `place.shell`.
+- **`screens`** has an entry for each file that needs one: `props`, `address`, `export` for a file with several components, and `render` for properties that need hooks.
+- **Theme and language** are providers like the others. The styles of Nox are there without an import if the app uses Nox. Import the global style sheets of the app here.
+
+With route objects, `ScreenRouter` can take them, and a page has its loaders. The layouts come from the same place, so `shell` is `true`:
+
+```tsx
+import { routes } from "../src/routes";
+
+export default defineSetup({
+  wrapper: ({ children, place }) => (
+    <ScreenRouter place={place} routes={routes}>
+      {children}
+    </ScreenRouter>
+  ),
+  shell: true,
+});
+```
+
+For routes in JSX, `routes={createRoutesFromElements(…)}` does the same.
+
+Without a setup file, Studio looks at what `main.tsx` imports and wraps, says what a screen does not get, and offers to write the file.
+
+## Data in screens
+
+Three ways, from the least to the most. An app can use all of them.
+
+| Way                                             | Good for                               | Needs                      |
+| ----------------------------------------------- | -------------------------------------- | -------------------------- |
+| [Example properties](#example-properties)       | Views, and rare situations             | Nothing                    |
+| [A sandbox in the page](#a-sandbox-in-the-page) | Pages that read and write, for anybody | A server that runs in wasm |
+| [The real server](#the-real-server)             | Pages with the data of a dev server    | That server, and a sign-in |
+
+### Example properties
+
+`props` in the setup is for everybody. **Preview states** in Properties is for one person and takes JSON: _Empty_, _Loading_, _Error_. **Compare states** shows them side by side.
+
+### A sandbox in the page
+
+A sandbox is the server of the app compiled to WebAssembly, with its database, inside of the page. [payday](https://github.com/lesomnus/payday) makes one for its apps. Start it in the setup, once, outside of the components:
+
+```tsx
+// studio/setup.tsx of a payday app with `pd sandbox init`
+import { Suspense, use, type ReactNode } from "react";
+import { Provider } from "@lesomnus/payday/react";
+import { withHeaders } from "@lesomnus/payday/sandbox";
+import { defineSetup } from "@lesomnus/nox-studio";
+import { start } from "../src/sandbox.js";
+import { open } from "../src/store.js";
+
+const box = start({ mode: "shared" });
+const stores = new Map<string, ReturnType<typeof open>>();
+function storeOf(who: string) {
+  const known = stores.get(who);
+  if (known) return known;
+  const store = box.then((b) =>
+    open(
+      withHeaders(b.transport, { authorization: `Plain ${who}` }),
+      `studio:${who}@${b.state.generation ?? ""}`,
+    ),
+  );
+  stores.set(who, store);
+  return store;
+}
+
+function Signed(props: { who: string; children: ReactNode }) {
+  const app = use(storeOf(props.who));
+  return <Provider app={app}>{props.children}</Provider>;
+}
+
+export default defineSetup({
+  wrapper: ({ children, place }) => {
+    const { searchParams } = new URL(place.path, location.origin);
+    return (
+      <Suspense fallback={<p>Starting the sandbox…</p>}>
+        <Signed who={searchParams.get("as") ?? "@acme/admin"}>
+          {children}
+        </Signed>
+      </Suspense>
+    );
+  },
+});
+```
+
+- **Use `mode: "shared"`.** Every frame on the canvas is a page of its own. In this mode one of them runs the server, the others talk to it, and the data stays in the browser. **Compare widths** shows the same data in each frame, and an edit or a reload does not reset it. With a server for each tab, every frame would have its own data and lose it at a reload.
+- **Headers.** The database needs `SharedArrayBuffer`, which a browser gives only to a page with `Cross-Origin-Opener-Policy: same-origin` and `Cross-Origin-Embedder-Policy`. payday has you put them into `server.headers` of `vite.config.ts`. Studio takes them from there, for itself and for the frames. `crossOriginIsolation` in the configuration of Studio does the same without them.
+- With `require-corp`, pictures and fonts from other sites load only if that site allows it. `credentialless` loads them without cookies, and not in Safari.
+- Workers, WebAssembly, `BroadcastChannel`, Web Locks and the private file system work with the default setting of the network.
+- The frames have an origin of their own, `screen.localhost`. The data on the canvas is not that of the app in another tab.
+- After a change of the Go code, build the module again (`go tool pd sandbox build .`) and reload Studio.
+
+A server that links native database drivers, or needs a network, does not compile to a sandbox. `pd sandbox build` says which package is in the way. Use the real server until then.
+
+### The real server
+
+If the Vite configuration has a `proxy`, screens reach the server through Studio as the app does through `npm run dev`:
+
+```sh
+LOFT_ADDR=http://127.0.0.1:8080 npx nox-studio   # whatever variable your vite.config.ts reads
+```
+
+Sign in once on the canvas. Show the sign-in form in the setup when nobody is signed in, switch to **Preview** and use it. The browser keeps the cookie for the frames of Studio, also over a reload. Studio changes `Set-Cookie` of a proxied answer to `SameSite=None; Secure; Partitioned`, because the browser would drop it in a frame otherwise. The server gets the cookie as always.
+
+- A sign-in that goes to another site (OIDC, SAML) does not work in a frame. Use a password account of the dev server.
+- A server on another origin needs `frameNetwork` and `frameHosts`. Studio asks when a screen tries to reach it. A proxy is easier.
+- Use a dev server with example data. Preview really calls it.
+
+### Do clicks write?
+
+**In Design, no.** A click selects an element, and the app never hears of it. **In Preview, yes.** A button does what it does in the app, and the data changes. Holding `Ctrl/Cmd+Alt` in Design is Preview for as long as you hold it.
+
+What a page does by itself while it is drawn, such as loading a list in an effect, happens in both. A page that writes when it opens, such as one that marks messages as read, does so in Design too, once for each frame.
+
+### Other people, and other situations
+
+The setup decides what an address means, so a page can have variants without a change of its code. This one shows a page as somebody else with `?as=Mina`, and in situations that a server is rarely in with `?data=empty`, `loading` and `error`:
+
+```tsx
+function clientAt(path: string): Call {
+  const query = new URL(path, location.origin).searchParams;
+  const call = backendAs(query.get("as") ?? "admin");
+  switch (query.get("data")) {
+    case "empty":
+      return async (method) => (method === "session" ? call(method) : []);
+    case "loading":
+      return (method) =>
+        method === "session" ? call(method) : new Promise(() => {});
+    case "error":
+      return (method) =>
+        method === "session"
+          ? call(method)
+          : Promise.reject(new Error("The server does not answer."));
+    default:
+      return call;
+  }
+}
+```
+
+`Call` is however your app calls its server. With Connect, it is a `Transport`. A preview state can have such an address, and **Compare states** then shows the page for an admin, for a member, empty and with an error, next to each other.
+
+## How a designer works
+
+1. **Start with `npm run studio`** and choose a screen in the menu or with `Ctrl/Cmd+O`.
+2. **Change it.** Click an element and use its handles or Properties. Drag, `Insert`, double-click a text. Each change is in the file at once, and `Ctrl/Cmd+Z` takes it back.
+3. **Work on a component alone.** Select it and press `Enter`, or choose **Edit component**. It opens by itself, with the properties of that place, and shows how many places use it. `Esc` goes back. A file with one component opens like a screen.
+4. **Make a component** of what repeats with **Create component…** in the menu of a layer.
+5. **Compare widths** next to the width of the frame shows a phone, a tablet and a desktop at once.
+6. **Try it in Preview** (`P`), and return with `Ctrl/Cmd+E`.
+7. **Look at the changes in git** and commit them, as with any other change.
+
+A developer can have the same file open in an editor. Studio follows what is saved there, and keeps the layers selected.
+
+A value with `<>` in Layers comes from code. Studio locks it and leads to its line.
+
+## What Studio writes
+
+| Where                                 | What                                                                                                                                    |
+| ------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
+| The TSX file that is open             | Every change, and nothing around it. Imports come and go with their components                                                          |
+| Files of components, and style sheets | Only if you edit that component or that rule                                                                                            |
+| New files                             | Only with **New screen**, or when you let Studio write a style sheet or the setup                                                       |
+| `nox-studio.config.ts`                | Only when you allow a host or change the network                                                                                        |
+| `.nox-studio/`                        | The journal, a cache of types and preview states. git ignores the directory by itself. Do not commit it: `agent.json` is for this start |
+
+Commit `nox-studio.config.ts`, the setup and the entry in `package.json`. Studio never commits, never writes outside of `root`, and never adds an import of itself to the app. Addresses, widths, preview states and the data of a sandbox do not get into any file of the app.
+
+## Configuration
+
+`nox-studio.config.ts` is optional, and so is every key. Paths are relative to the file.
+
+| Key                    | Meaning                                                                                                                                                                                         | Example                               |
+| ---------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------- |
+| `screens`              | The files in the menu. Default: every TSX file with a component                                                                                                                                 | `["src/pages/**/*.tsx"]`              |
+| `screen`               | The one to start with. `npx nox-studio <file>` does the same                                                                                                                                    | `"src/pages/dashboard.tsx"`           |
+| `setup`                | [The setup file](#the-setup-file)                                                                                                                                                               | `"studio/setup.tsx"`                  |
+| `root`                 | Studio opens and writes only files below it. Default: the directory of the configuration                                                                                                        | `"apps/web"`                          |
+| `vite`                 | Another Vite configuration, as a path or an object, or `false` for none                                                                                                                         | `"vite.studio.config.ts"`             |
+| `port`                 | Default: 6010, or the next free one. Also `--port`                                                                                                                                              | `6020`                                |
+| `stateDir`             | Default: `.nox-studio` in `root`                                                                                                                                                                | `"../.nox-studio"`                    |
+| `frameNetwork`         | Where the code of the screens may go. `same-origin`: only to Studio, with its proxies. `listed`: to `frameHosts` too. `open`: anywhere. Also `NOX_STUDIO_FRAME_NETWORK`. Default: `same-origin` | `"listed"`                            |
+| `frameHosts`           | The hosts for `listed`. Also `NOX_STUDIO_FRAME_HOSTS`, with commas                                                                                                                              | `["localhost:8080", "*.example.com"]` |
+| `crossOriginIsolation` | For `SharedArrayBuffer`: `true` or `"require-corp"`, `"credentialless"`, `false`. Default: what `server.headers` of the Vite configuration say                                                  | `true`                                |
+| `tailwind`             | Experimental. Writes classes of Tailwind 4. Also `NOX_STUDIO_TAILWIND`                                                                                                                          | `true`                                |
+| `components`           | What types do not tell about components of the app: a name, example properties, where they can be                                                                                               | `{ "src/ui/card.tsx#Card": { … } }`   |
+
+The configuration for an app such as [Loft](https://github.com/lesomnus/loft), with pages on a server and views on examples:
+
+```ts
+export default defineConfig({
+  screens: ["src/app/*.view.tsx", "src/pages/**/*.tsx"],
+  screen: "src/pages/dashboard/dashboard.view.tsx",
+  setup: "studio/setup.tsx",
+  components: {
+    "src/components/status.tsx#Status": {
+      label: "Status",
+      group: "Loft",
+      props: { word: "In use", tone: "success" },
+      hidden: ["testId"],
+    },
+  },
+});
+```
+
+`README.md` of `@lesomnus/nox-studio` has every option of `components`, and the assistant and Tailwind.
+
+## Coding agents
+
+An agent that writes screens has to know how Nox is meant. The package has the rules for it. Add this to the `CLAUDE.md` or `AGENTS.md` of the app:
+
+```md
+The UI uses `@lesomnus/nox`. Read `node_modules/@lesomnus/nox/llms.txt` before you change a page,
+and find components in `node_modules/@lesomnus/nox/docs/components.md`. Layout primitives arrange a
+page. Do not create components unless somebody asks for one. Designers edit these files with Nox
+Studio: write values as literals in JSX, not computed ones, where a designer should change them.
+```
+
+An agent can also work in Studio, on the screen that a designer has open. `npx nox-studio mcp --config` prints the entry for its configuration.
+
+## Troubleshooting
+
+| What you see                                                     | What to do                                                                                                 |
+| ---------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
+| `useNavigate() may be used only in the context of a <Router>`    | Give the wrapper a `ScreenRouter`                                                                          |
+| The page has no styles                                           | Import the global style sheets in the setup                                                                |
+| “not found” on a page with a parameter                           | Its address has `1` as the identifier. Put a real one into **Address**, or into `screens` of the setup     |
+| The setup shows a sign-in form, and clicks on it select elements | Switch to **Preview** and sign in there                                                                    |
+| `401` or `502` in the terminal                                   | The server of the proxy does not run, or the variable for its address is not set                           |
+| `SharedArrayBuffer is not defined`                               | The headers are missing. Set `crossOriginIsolation: true`                                                  |
+| “The worker itself failed” with payday                           | Keep `optimizeDeps: { exclude: ["@lesomnus/grpc-dgram"] }` in `vite.config.ts`                             |
+| Every frame has other data                                       | The sandbox runs once for each tab. Use `mode: "shared"`                                                   |
+| Studio asks about the network                                    | The page calls another origin. Allow the host, or add a proxy to `vite.config.ts`                          |
+| “outside of Vite serving allow list”, or a file is refused       | Studio does not serve apps in a directory below `node_modules/.cache`. Move the app                        |
+| The first start wants Rust                                       | The archive has no edit server for this computer. Install Rust, or name a built one in `NOX_STUDIO_SERVER` |
+| An older or newer Nox                                            | Take both archives from the same release                                                                   |
+
+A page with a strict Content Security Policy: see [Content Security Policy](content-security-policy.md). It concerns the app, and not Studio.

@@ -15,6 +15,7 @@ Rules for coding agents:
 - [Component index](docs/components.md): every component by what you need, and what Nox does not have
 - [Layout primitives](docs/primitives.md): page setup, complete page layouts, properties and values, sizing, responsive rules, common mistakes
 - [Component contract](docs/contract.md): what is stable, how to restyle
+- [Use Studio in your app](docs/studio.md): install, start, setup file, data in screens, configuration
 
 ## Controls
 

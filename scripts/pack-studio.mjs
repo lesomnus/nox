@@ -29,6 +29,7 @@ const PARTS = [
   "apps/studio/src",
   "apps/studio/vite",
   "docs/component-composition.md",
+  "docs/studio.md",
   // The names of the design tokens. This is all Studio takes from the inside of Nox.
   "src/primitives/tokens.ts",
   "tooling/catalog",

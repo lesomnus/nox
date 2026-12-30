@@ -14,7 +14,7 @@ Package: `@lesomnus/nox` · Repository: [lesomnus/nox](https://github.com/lesomn
 2. Do not create components unless a person asks for one. Write the page inline.
 3. If Nox has nothing for a part, use the nearest and tell the person what was missing.
 
-To arrange a screen on a canvas, run `npm run dev:studio` in a checkout.
+**Arranging screens on a canvas?** [Use Studio in your app](docs/studio.md) says how to install and start it, and how pages get their router, session and data.
 [Nox Studio](https://github.com/lesomnus/nox/tree/main/apps/studio) writes changes directly to the selected TSX file. You make them on the canvas or ask an AI assistant, and review its result in the running screen before it is saved.
 
 The [component contract](docs/contract.md) says what an app can rely on, and the [changelog](https://github.com/lesomnus/nox/blob/main/CHANGELOG.md) what is new.
