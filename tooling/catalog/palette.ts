@@ -127,6 +127,7 @@ export const presets = {
   PageHeader: empty('title="Page" description="Say what this page is for."'),
   SwitchField: empty('label="Setting" checked={false} onChange={() => {}}'),
   CheckboxField: empty('label="Option"'),
+  SettingSection: element('title="Contact" description="How we reach you."'),
   DangerZone: element('title="Danger zone"'),
   DangerZoneRow: empty('label="Delete this workspace"'),
 } satisfies Record<Name, Snippet>;
@@ -190,6 +191,9 @@ export const starters: Partial<Record<Name, string>> = {
   List: `<ListItem title="Mina" description="mina@example.com" />
 <ListItem title="Alex" description="alex@example.com" />
 <ListItem title="Noor" description="noor@example.com" />`,
+  SettingSection: `<FormField label="Email">
+  <input type="email" />
+</FormField>`,
   DangerZone: `<DangerZoneRow
   label="Delete this workspace"
   description="Its projects are deleted with it. This cannot be undone."
