@@ -111,6 +111,8 @@ export function Artboard() {
   const opening = useStudio((s) => s.opening);
   const shown = useStudio((s) => s.shownState);
   const frameStates = useStudio((s) => s.frameStates);
+  const address = useStudio((s) => s.address);
+  const shell = useStudio((s) => s.shell);
   useLayoutEffect(draw, [
     edit,
     model,
@@ -125,6 +127,8 @@ export function Artboard() {
     opening,
     shown,
     frameStates,
+    address,
+    shell,
   ]);
   useLayoutEffect(adoptActive, [frame]);
   useEffect(watchLayout, []);

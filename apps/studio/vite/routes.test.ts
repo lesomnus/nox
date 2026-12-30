@@ -53,7 +53,7 @@ const other = { path: "/x", title: "no route" };`,
   ).toEqual([
     { path: "/team", name: "Team" },
     { path: "/team/orders", module: "./orders" },
-    { path: "/team/tasks", module: "./tasks" },
+    { path: "/team/tasks", module: "./tasks", from: "Component" },
   ]);
 });
 
@@ -100,10 +100,10 @@ export const all = <><Route path="/o" component={Orders} /><Route path="/help"><
   expect(
     await routesOf(root, noProject, ["src/help.tsx", "src/team.tsx"]),
   ).toEqual([
-    { path: "/o", file: "src/parts/orders.tsx" },
+    { path: "/o", file: "src/parts/orders.tsx", name: "Orders" },
     { path: "/help", file: "src/help.tsx" },
     { path: "/late", file: "src/late.tsx" },
-    { path: "/own", file: "src/router.tsx" },
+    { path: "/own", file: "src/router.tsx", name: "Own" },
     { path: "/team", file: "src/team.tsx", guessed: true },
   ]);
 });

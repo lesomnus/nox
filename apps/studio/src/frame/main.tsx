@@ -18,6 +18,7 @@ import { boot } from "../client/boot";
 import {
   connected,
   keepFresh,
+  routesOfScreen,
   screenNow,
   VERSION_EVENT,
 } from "../client/fresh";
@@ -33,9 +34,13 @@ import {
   type ScreenHost,
 } from "../client/screen";
 import {
+  exportOf,
+  givePlace,
   giveProps,
+  giveRoutes,
+  hasShell,
   loadSetup,
-  setupOf,
+  placeOf,
   showAlone,
   type ScreenModule,
 } from "../client/setup";
@@ -392,12 +397,25 @@ const snapshot = () => {
   return takeSnapshot(container, {
     file,
     component: alone?.key,
-    shows: setupOf(file)?.export,
+    shows: showsNow(),
+    ...placed(),
     revision: screen.model.revision,
     rendered,
     slot,
   });
 };
+/** Studio guesses the default export by itself, and knows no name for it. */
+function showsNow() {
+  const name = exportOf(file);
+  return name === "default" ? undefined : name;
+}
+function placed(): Pick<Snapshot, "place" | "hasShell"> {
+  const { path, route } = placeOf(file);
+  return {
+    place: { path, ...(route && { route }) },
+    ...(hasShell() && { hasShell: true }),
+  };
+}
 /** Takes over the changes of the page that no observer has told about yet. */
 let changes: (() => void) | undefined;
 
@@ -575,6 +593,12 @@ function takeFrom({ key, from }: Alone) {
   if (props) keepProps(key, props);
 }
 
+/** Names all that a screen may have kept from before. */
+const situationOf = (state: FrameState | undefined) =>
+  state?.address === undefined && !state?.shell
+    ? state?.situation
+    : JSON.stringify([state.situation, state.address, !!state.shell]);
+
 function receive(message: ToFrame) {
   switch (message.type) {
     case "state": {
@@ -583,11 +607,17 @@ function receive(message: ToFrame) {
       boot?.step("state");
       letGo();
       const { component } = state;
-      const another = state.file !== file || component?.key !== alone?.key;
+      const shownBefore = exportOf(file);
+      givePlace({ address: state.address, shell: state.shell });
+      const another =
+        state.file !== file ||
+        component?.key !== alone?.key ||
+        // Its other component is at the other address.
+        (!loading && exportOf(file) !== shownBefore);
       if (another && component) takeFrom(component);
       const changed =
         another ||
-        before?.situation !== state.situation ||
+        situationOf(before) !== situationOf(state) ||
         JSON.stringify(before?.props) !== JSON.stringify(state.props);
       if (changed)
         giveProps(
@@ -737,7 +767,7 @@ function Frame() {
       root={root}
       screen={now}
       props={given}
-      situation={state?.situation}
+      situation={situationOf(state)}
     />
   );
   return usesNox ? (
@@ -839,8 +869,9 @@ async function open(path: string) {
   loading = true;
   showAlone(alone?.name);
   follower?.pause();
-  await prepared;
+  const [routes] = await Promise.all([routesOfScreen(path), prepared]);
   if (latest !== own) return;
+  giveRoutes(routes);
   traces.begin();
   if (await traces.ofModules()) return startOver();
   if (latest !== own) return;
@@ -867,8 +898,6 @@ async function open(path: string) {
     flushSync(render);
     blank = false;
     if (traces.onPage()) return startOver();
-    if (location.pathname + location.search + location.hash !== "/")
-      history.replaceState(null, "", "/");
     scrollTo(0, 0);
     last = undefined;
     between = rendered = loading = false;

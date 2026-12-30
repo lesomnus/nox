@@ -103,3 +103,84 @@ test("a real server keeps the session of the person, and hears nothing while des
     server.close();
   }
 });
+
+const address = (page: Page) =>
+  page.getByRole("textbox", { name: "Address of the screen" });
+
+test("a page of the app opens at its address, alone or with the app around it", async ({
+  studio,
+  app,
+}) => {
+  const { page } = studio;
+  await expect(address(page)).toHaveValue("/assets");
+  await page.keyboard.press("Control+o");
+  const find = page.getByRole("dialog", { name: "Open file" });
+  await expect(find.getByRole("option", { name: "/assets/:id" })).toBeVisible();
+  await find.getByRole("combobox").fill("/assets/a-2");
+  await page.keyboard.press("Enter");
+  await expect(frame(page)).toContainText("a-2 in Busan");
+  await expect(address(page)).toHaveValue("/assets/a-2");
+
+  await address(page).fill("/assets/a-3");
+  await address(page).press("Enter");
+  await expect(frame(page)).toContainText("Label printer");
+  await address(page).fill("assets");
+  await address(page).press("Enter");
+  await expect(page.getByRole("alert")).toContainText("begins with a slash");
+  await address(page).press("Escape");
+
+  const layers = await studio.layers().allTextContents();
+  await expect(frame(page)).not.toContainText("Signed in as");
+  await page.getByRole("switch", { name: "With the app around it" }).click();
+  await expect(frame(page)).toContainText("Signed in as Ada");
+  await expect(frame(page)).toContainText("Label printer");
+  expect(await studio.layers().allTextContents()).toEqual(layers);
+
+  // A button of the page changes the data in Preview only.
+  await studio.click(frame(page).getByRole("button"));
+  await expect(studio.selection()).toBeVisible();
+  await page.getByRole("radio", { name: "Preview" }).check();
+  await expect(frame(page).getByRole("heading")).toHaveText("Label printer");
+  await frame(page).getByRole("button").click();
+  await expect(frame(page).getByRole("heading")).toHaveText(
+    "Label printer, checked",
+  );
+
+  // The page stays, and Studio offers the one that the app goes to.
+  await frame(page).getByRole("link", { name: "Assets" }).click();
+  await expect(frame(page).getByRole("heading")).toHaveText(
+    "Label printer, checked",
+  );
+  await page.getByRole("button", { name: "Open assets" }).click();
+  await expect(frame(page)).toContainText("Label printer, checkedSeoul");
+  await page.getByRole("radio", { name: "Design" }).check();
+  await expect(address(page)).toHaveValue("/assets");
+  expect(app.diff()).toEqual([]);
+});
+
+test("preview states are other people and other data at an address", async ({
+  studio,
+  app,
+}) => {
+  const { page } = studio;
+  await page.getByRole("button", { name: "Add a preview state…" }).click();
+  const dialog = page.getByRole("dialog", { name: "Preview states" });
+  const at = dialog.getByRole("textbox", { name: "Address of the state" });
+  await at.fill("/assets?as=Mina");
+  for (const data of ["empty", "loading", "error"]) {
+    await dialog.getByRole("button", { name: "Add state" }).click();
+    await at.fill(`/assets?data=${data}`);
+  }
+  await dialog.getByRole("button", { name: "Apply" }).click();
+  await expect(frame(page)).toContainText("The server does not answer.");
+  await expect(address(page)).toBeDisabled();
+
+  await page.getByRole("button", { name: /^Preview state: / }).click();
+  await page.getByText("Compare states", { exact: true }).click();
+  await expect(frame(page, 0)).toContainText("LaptopSeoul");
+  await expect(frame(page, 0)).toContainText("Mina, start");
+  await expect(frame(page, 1)).toContainText("No assets yet");
+  await expect(frame(page, 2)).toContainText("Loading assets…");
+  await expect(frame(page, 3)).toContainText("The server does not answer.");
+  expect(app.diff()).toEqual([]);
+});

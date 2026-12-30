@@ -1,11 +1,12 @@
 import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { join } from "node:path";
+import { isAddressHere } from "../src/client/place";
 import { isOwnPage } from "./proxy";
 
 type Props = Record<string, unknown>;
 /** What the app would pass to a screen in one situation, such as "Empty" or "Loading". */
-type PreviewState = { name: string; props: Props };
+type PreviewState = { name: string; props: Props; address?: string };
 const LIMIT = 256 * 1024;
 const isObject = (value: unknown): value is Props =>
   typeof value === "object" && value !== null && !Array.isArray(value);
@@ -14,7 +15,9 @@ const isState = (value: unknown): value is PreviewState =>
   isObject(value) &&
   typeof value.name === "string" &&
   !!value.name.trim() &&
-  isObject(value.props);
+  isObject(value.props) &&
+  (value.address === undefined ||
+    (typeof value.address === "string" && isAddressHere(value.address)));
 /** Two states with one name could not be told apart. */
 const areStates = (value: unknown): value is PreviewState[] =>
   Array.isArray(value) &&

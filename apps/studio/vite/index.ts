@@ -45,7 +45,7 @@ import {
   urlOf,
 } from "./screen-module";
 import { classesOfSheet } from "../src/source/sheet-names";
-import { handleRoutes } from "./routes";
+import { AppRoutes, handleRoutes, routesOf } from "./routes";
 import { handleFormat, Screens } from "./screens";
 import { followChecks } from "./type-check";
 import { handleStyleUses, indexOf } from "./style-uses";
@@ -435,6 +435,14 @@ export function noxStudio({
           })
           .end(JSON.stringify(found ?? null));
       });
+      const routes = new AppRoutes(async () =>
+        routesOf(
+          resolve(workspace),
+          infoOf(app).project,
+          (await screens.offered()).filter((path) => !setup?.is(path)),
+        ),
+      );
+      vite.watcher.on("all", (_, file) => routes.changed(file));
       const states = new PreviewStates(
         resolve(stateDir ?? join(workspace, ".nox-studio")),
       );
@@ -488,6 +496,15 @@ export function noxStudio({
         );
       vite.middlewares.use("/__nox/screen", async (req, res) => {
         const { searchParams } = new URL(req.url ?? "", "http://localhost");
+        // The places in the app of the screen that a frame is about to open.
+        const placed = searchParams.get("routes");
+        if (placed !== null) {
+          const all = await routes.now().catch(() => []);
+          const own = all.filter((r) => r.file === placed && !r.guessed);
+          return void res
+            .writeHead(200, { "content-type": "application/json" })
+            .end(JSON.stringify(own));
+        }
         const left = searchParams.get("left");
         const path = searchParams.get("path") ?? left ?? screens.latest ?? "";
         const frame = parts.ofFrame("start.ts");
@@ -582,13 +599,7 @@ export function noxStudio({
       vite.middlewares.use(
         "/__nox/routes",
         (_, res) =>
-          void handleRoutes(
-            res,
-            resolve(workspace),
-            infoOf(app).project,
-            async () =>
-              (await screens.offered()).filter((path) => !setup?.is(path)),
-          ).catch(() => res.writeHead(500).end()),
+          void handleRoutes(res, routes).catch(() => res.writeHead(500).end()),
       );
       vite.middlewares.use("/__nox/screens", (req, res) =>
         screens.handle(req, res).then(() => {

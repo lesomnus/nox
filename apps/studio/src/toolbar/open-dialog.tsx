@@ -4,7 +4,9 @@ import { Glyph } from "../icons";
 import { Finder, type Finding } from "../palette/finder";
 import { getSession, nameOf, setState, useStudio } from "../state/store";
 import { forgetField } from "../state/guard";
-import { openScreen, recentFiles } from "../state/screens";
+import { exampleOf, isAddressHere } from "../client/place";
+import { routeFor, useRoutes } from "../state/routes";
+import { goToPlace, openScreen, recentFiles } from "../state/screens";
 import { inOrder } from "./match";
 
 /** More rows help nobody, and take long to draw. */
@@ -23,6 +25,7 @@ export function OpenDialog() {
       file={file}
       client={getSession().client}
       openScreen={openScreen}
+      openPlace={goToPlace}
       onNew={() => setState({ dialog: "new" })}
       onClose={() => setState({ dialog: undefined })}
     />
@@ -35,6 +38,7 @@ export function FileFinder({
   file,
   client,
   openScreen,
+  openPlace,
   onNew,
   onClose: close,
 }: {
@@ -43,9 +47,12 @@ export function FileFinder({
   file?: string;
   client: StudioClient;
   openScreen: (path: string) => Promise<unknown>;
+  /** Opens a page of the app at an address. */
+  openPlace?: (path: string, address: string) => Promise<unknown>;
   onNew: () => void;
   onClose: () => void;
 }) {
+  const routes = useRoutes(open && !!openPlace) ?? [];
   const [listing, setListing] = useState<Listing>();
   const [problem, setProblem] = useState<string>();
   const [opening, setOpening] = useState<string>();
@@ -96,6 +103,28 @@ export function FileFinder({
   };
   function findFiles(query: string): Finding[] {
     const typed = query.trim();
+    const page = (path: string, address: string, file: string): Finding => ({
+      key: `\0${path}`,
+      label: address,
+      icon: <Glyph name="LinkButton" size={14} />,
+      detail: file,
+      group: "Pages of the app",
+      run: () => {
+        close();
+        return openPlace!(file, address);
+      },
+    });
+    const pages = routes.filter((r) => !r.guessed);
+    // As in the address bar of a browser.
+    const there = isAddressHere(typed) && routeFor(pages, typed);
+    if (there) return [page(there.path, typed, there.file)];
+    const matching = pages
+      .filter((r) => !typed || r.path.includes(typed.toLowerCase()))
+      .slice(0, SHOWN)
+      .map((r) => ({
+        ...page(r.path, exampleOf(r.path), r.file),
+        label: r.path,
+      }));
     const item = (f: Candidate, group?: string): Finding => ({
       key: f.path,
       label: nameOf(f.path),
@@ -120,6 +149,7 @@ export function FileFinder({
           .map((f) =>
             item(f, f.screen && !f.problem ? "Screens" : "Other files"),
           ),
+        ...matching,
       ];
     }
     const found = inOrder(typed, files, recentFiles()).slice(0, SHOWN);
@@ -127,11 +157,14 @@ export function FileFinder({
     const path = /[/\\]|\.\w+$/.test(typed);
     if (path && !files.some((f) => f.path === typed))
       found.push({ path: typed });
-    return found.map((f) =>
-      f.path === typed && !files.includes(f)
-        ? { ...item(f), key: "\0typed", label: `Open ${typed}`, detail: "" }
-        : item(f),
-    );
+    return [
+      ...found.map((f) =>
+        f.path === typed && !files.includes(f)
+          ? { ...item(f), key: "\0typed", label: `Open ${typed}`, detail: "" }
+          : item(f),
+      ),
+      ...matching,
+    ];
   }
   const text = opening
     ? `Opening ${nameOf(opening)}…`
@@ -145,7 +178,7 @@ export function FileFinder({
       title="Open file"
       label="Find a file"
       list="Files"
-      placeholder="Name or path"
+      placeholder={routes.length ? "Name, path or address" : "Name or path"}
       empty={listing ? "No file matches." : "Looking for files…"}
       hint={problem ? { text: problem, problem: true } : { text }}
       find={find}

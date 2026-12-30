@@ -81,6 +81,8 @@ export type ScreenSetup = {
   export?: string;
   /** Values for the properties that the app passes to it. */
   props?: Readonly<Record<string, unknown>>;
+  /** Where it is at first, such as `/assets/a-1`. Default: its route in the router of the app. */
+  address?: string;
   /**
    * Renders `Screen` in its place, for properties that need hooks. `props` are those above with the
    * ones of the preview state. The latter reach `Screen` in any case, and win over what it gets here.
@@ -91,9 +93,29 @@ export type ScreenSetup = {
   }>;
 };
 
+/** Where in the app a screen is. The frame has this address before anything is rendered. */
+export type ScreenPlace = {
+  /** Such as `/assets/a-1?as=Mina`. Without a route it is `/`. */
+  path: string;
+  /** The route that the router of the app has for it, such as `/assets/:id`. */
+  route?: string;
+  /** The values in the address, such as `{ id: "a-1" }`. */
+  params: Readonly<Record<string, string>>;
+  /** Somebody wants to see it with what the app has around its pages. */
+  shell: boolean;
+};
+
 export type StudioSetup = {
-  /** Providers, a router and a theme that every screen expects around it. */
-  wrapper?: ComponentType<{ children: ReactNode }>;
+  /**
+   * Providers, a router and a theme that every screen expects around it. It starts anew when the
+   * place is another one.
+   */
+  wrapper?: ComponentType<{ children: ReactNode; place: ScreenPlace }>;
+  /**
+   * What the app has around its pages, such as the navigation. Studio puts it inside of `wrapper`
+   * while somebody wants to see it. `true` if `wrapper` does that itself, by `place.shell`.
+   */
+  shell?: ComponentType<{ children: ReactNode; place: ScreenPlace }> | true;
   /** By path from `root`. */
   screens?: Readonly<Record<string, ScreenSetup>>;
 };

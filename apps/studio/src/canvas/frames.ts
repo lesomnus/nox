@@ -13,6 +13,7 @@ import {
   setState,
   showScreen,
   showsExport,
+  showsPlace,
 } from "../state/store";
 import { until } from "./capture";
 import { dom, touchGeometry } from "./dom";
@@ -30,8 +31,15 @@ const rendered = new WeakMap<FrameLink, string>();
 /** Take over what the frame that is being edited shows. The rest of Studio follows it. */
 function adopt(link: FrameLink, version: ScreenVersion | undefined) {
   if (link.index !== getState().frame) return;
-  const { revision, shows, rendered: works } = link.mirror!.snapshot;
+  const {
+    revision,
+    shows,
+    place,
+    hasShell,
+    rendered: works,
+  } = link.mirror!.snapshot;
   if (revision) showsExport(shows === undefined ? undefined : String(shows));
+  if (revision) showsPlace(place, hasShell);
   const { model } = getState();
   const late = ahead?.past.includes(revision) && revision !== latestVersion();
   // It draws what it began to load, and hears of the version that is shown in a moment.

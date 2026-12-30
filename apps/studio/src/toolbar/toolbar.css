@@ -523,6 +523,18 @@
   gap: 8px;
   margin-bottom: 8px;
 }
+.states-address {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 28px;
+  margin-bottom: 8px;
+  font-size: 12px;
+}
+.states-address input {
+  align-self: stretch;
+}
+.states-address input,
 .states-name input {
   flex: 1;
   min-width: 0;

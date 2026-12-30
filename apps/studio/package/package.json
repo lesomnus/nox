@@ -9,11 +9,16 @@
     ".": {
       "types": "./apps/studio/package/index.d.mts",
       "default": "./apps/studio/package/index.mjs"
+    },
+    "./react-router": {
+      "types": "./apps/studio/package/react-router.d.mts",
+      "default": "./apps/studio/package/react-router.mjs"
     }
   },
   "peerDependencies": {
     "@vitejs/plugin-react": ">=5",
-    "vite": ">=7"
+    "vite": ">=7",
+    "react-router": ">=7"
   },
   "peerDependenciesMeta": {
     "@vitejs/plugin-react": {
@@ -23,6 +28,9 @@
       "optional": true
     },
     "@modelcontextprotocol/client": {
+      "optional": true
+    },
+    "react-router": {
       "optional": true
     }
   },

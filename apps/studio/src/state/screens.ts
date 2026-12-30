@@ -45,6 +45,8 @@ import {
   settleInput,
   takeOffered,
   typedIn,
+  setState,
+  shownPreview,
 } from "./store";
 
 const PLACE = "nox-studio-component";
@@ -532,6 +534,19 @@ export async function goToScreen(path: string, led = false) {
     else say(e, "The screen was not opened");
     void checkPages().catch(() => {});
   }
+}
+
+/** Shows a page of the app at an address, or at its usual one. */
+export async function goToPlace(path: string, address: string | undefined) {
+  if (getState().model.file !== path || isInside(getState()))
+    await goToScreen(path);
+  const state = getState();
+  if (state.model.file !== path) return;
+  setState({
+    address,
+    // One with an address of its own would win.
+    ...(shownPreview(state)?.address !== undefined && { shownState: "" }),
+  });
 }
 
 /** Goes on with a file that has another name now, which takes the place of the old one. */

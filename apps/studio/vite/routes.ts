@@ -3,6 +3,7 @@ import type { ServerResponse } from "node:http";
 import { join, relative } from "node:path";
 import type * as TS from "typescript";
 import type { Project } from "../../../tooling/catalog";
+import type { Route } from "../src/client/place";
 import { Homes } from "./component-home";
 import { slashes } from "./components";
 import { codeAround } from "./style-uses";
@@ -14,9 +15,9 @@ export type RouteUse = {
   name?: string;
   /** The module that a function loads. */
   module?: string;
+  /** The name that a route of React Router takes from the module, instead of the default export. */
+  from?: string;
 };
-/** `guessed` if only the name of the file says so. */
-export type Route = { path: string; file: string; guessed?: true };
 
 const LARGEST = 1_000_000;
 const ROUTER =
@@ -93,7 +94,9 @@ export async function routesIn(
     const module = loadedIn(load);
     const name = module === undefined ? componentIn(component) : undefined;
     if (name) found.set(path, { path, name });
-    else if (module !== undefined) found.set(path, { path, module });
+    // `lazy` of a route wants the parts of a route, and that of React a default export.
+    else if (module !== undefined)
+      found.set(path, { path, module, from: "Component" });
   };
   /** Takes what one route says, and returns its address for those inside. */
   const take = (
@@ -209,16 +212,24 @@ export async function routesOf(
     if (size === undefined || size > LARGEST) continue;
     const from = slashes(relative(root, file));
     const source = await readFile(file, "utf8").catch(() => "");
-    for (const { path, name, module } of await routesIn(source, from)) {
+    for (const { path, name, module, from: exported } of await routesIn(
+      source,
+      from,
+    )) {
       const isOwn = () =>
         new RegExp(`\\b(?:function|const|class)\\s+${name}\\b`).test(source);
+      const file = module !== undefined && homes.at(from, module);
       const home =
         module !== undefined
-          ? homes.at(from, module)
-          : ((await homes.of(from, name!))?.path ??
-            (isOwn() ? from : undefined));
-      if (home?.endsWith(".tsx") && !routes.has(path))
-        routes.set(path, { path, file: home });
+          ? file && { path: file, name: exported ?? "default" }
+          : ((await homes.of(from, name!)) ??
+            (isOwn() ? { path: from, name: name! } : undefined));
+      if (home && home.path.endsWith(".tsx") && !routes.has(path))
+        routes.set(path, {
+          path,
+          file: home.path,
+          ...(home.name !== "default" && { name: home.name }),
+        });
     }
   }
   const known = new Set([...routes.values()].map((route) => route.file));
@@ -230,14 +241,25 @@ export async function routesOf(
   return [...routes.values()];
 }
 
+/** Reads the addresses again only after a file changed. Every frame asks when it opens a screen. */
+export class AppRoutes {
+  private known: Promise<Route[]> | undefined;
+  constructor(private read: () => Promise<Route[]>) {}
+  changed(file: string) {
+    if (/\.[jt]sx?$/.test(file)) this.known = undefined;
+  }
+  now() {
+    this.known ??= this.read().catch((e) => {
+      this.known = undefined;
+      throw e;
+    });
+    return this.known;
+  }
+}
+
 /** Answers with the addresses of the app. */
-export async function handleRoutes(
-  res: ServerResponse,
-  root: string,
-  project: Project,
-  screens: () => Promise<readonly string[]>,
-) {
-  const routes = await routesOf(root, project, await screens());
+export async function handleRoutes(res: ServerResponse, all: AppRoutes) {
+  const routes = await all.now();
   res
     .writeHead(200, {
       "content-type": "application/json",

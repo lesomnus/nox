@@ -71,6 +71,7 @@ import { speakerOf } from "./speaker";
 import { load, save } from "./persist";
 import { textTaken } from "./guard";
 import { tellOpen } from "./circle";
+import { isAddressHere } from "../client/place";
 import { componentNamed, viewOf, type Focus } from "./component";
 import { closable, isExpanded, type Alone } from "../frame/protocol";
 import {
@@ -279,6 +280,13 @@ export type StudioState = Focus & {
   previewStates: Readonly<Record<string, readonly PreviewState[]>>;
   /** The name of the one that is shown. Empty: only what the setup gives. Default: the first. */
   shownState?: string;
+  /** Where in the app the screen is, if somebody said so. A preview state can have another one. */
+  address?: string;
+  /** Pages are shown with what the app has around them, if its setup tells. */
+  shell: boolean;
+  /** What the frame says about both. */
+  place?: { path: string; route?: string };
+  hasShell?: boolean;
   /** The one of every frame, while they show several. */
   frameStates?: readonly string[];
   notice?: {
@@ -354,6 +362,8 @@ export type Wait = {
 export type PreviewState = {
   name: string;
   props: Readonly<Record<string, unknown>>;
+  /** Where in the app it is, such as `/assets?as=Mina`. */
+  address?: string;
 };
 /** Names what is on the canvas: a screen by its path, or a component of a file. */
 export const placeNow = (s: StudioState) =>
@@ -399,6 +409,8 @@ export function setState(patch: Partial<StudioState>) {
     patch.view ||
     patch.frameWidth ||
     "shownState" in patch ||
+    "address" in patch ||
+    patch.shell !== undefined ||
     "frameStates" in patch ||
     patch.rulers !== undefined ||
     "screenTheme" in patch ||
@@ -583,6 +595,7 @@ type SavedScreen = {
   frames: number[];
   frame: number;
   shownState: string;
+  address: string;
   frameStates: string[];
   selected: string;
   name: string;
@@ -590,17 +603,22 @@ type SavedScreen = {
 function persist(before: StudioState) {
   if (state.panels !== before.panels) save("panels", state.panels);
   if (state.split !== before.split) save("dock", { split: state.split });
-  const { rulers, screenTheme } = state;
-  if (rulers !== before.rulers || screenTheme !== before.screenTheme)
-    save("canvas", { rulers, screenTheme });
+  const { rulers, screenTheme, shell } = state;
+  if (
+    rulers !== before.rulers ||
+    screenTheme !== before.screenTheme ||
+    shell !== before.shell
+  )
+    save("canvas", { rulers, screenTheme, shell });
   const { view, viewReady, frameWidth, frames, frame, selected } = state;
-  const { shownState, frameStates } = state;
+  const { shownState, address, frameStates } = state;
   save("screen:" + placeNow(state), {
     view: viewReady ? view : undefined,
     frameWidth,
     frames,
     frame,
     shownState,
+    address,
     frameStates,
     selected,
     name: activeLayer(state)?.name,
@@ -1395,6 +1413,8 @@ function stateOf(model: Model, source: string, component?: string) {
     instance: 0,
     hovered: "",
     shownState: saved.shownState,
+    address: isAddressHere(saved.address ?? "") ? saved.address : undefined,
+    place: undefined,
     frameStates:
       several && saved.frameStates?.length === frames.length
         ? saved.frameStates
@@ -1473,6 +1493,16 @@ export function showsExport(shows: string | undefined) {
   });
 }
 
+/** Where the frame has the screen, which it finds out from the router and the setup of the app. */
+export function showsPlace(place: StudioState["place"], hasShell = false) {
+  if (
+    place?.path !== state.place?.path ||
+    place?.route !== state.place?.route ||
+    hasShell !== !!state.hasShell
+  )
+    setState({ place, hasShell });
+}
+
 /** Show a version of the screen that is about to be, or already is, on the canvas. */
 export function showScreen({ model: shown, source }: ScreenVersion) {
   plain = shown;
@@ -1486,7 +1516,11 @@ export function showScreen({ model: shown, source }: ScreenVersion) {
   const model = viewed(shown);
   const edit = session.getState();
   if (!state) {
-    const canvas = load<{ rulers: boolean; screenTheme: Theme }>("canvas");
+    const canvas = load<{
+      rulers: boolean;
+      screenTheme: Theme;
+      shell: boolean;
+    }>("canvas");
     state = {
       ...stateOf(model, source),
       trail: [],
@@ -1498,6 +1532,7 @@ export function showScreen({ model: shown, source }: ScreenVersion) {
       previewStates: {},
       mode: "design",
       rulers: canvas.rulers ?? true,
+      shell: canvas.shell === true,
       screenTheme: (["light", "dark"] as const).find(
         (theme) => theme === canvas.screenTheme,
       ),

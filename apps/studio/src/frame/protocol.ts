@@ -146,6 +146,10 @@ export type Snapshot = {
   component?: string;
   /** The export that the setup of the app shows for the file. */
   shows?: string;
+  /** Where in the app the screen is. */
+  place?: { path: string; route?: string };
+  /** The setup can show it with what the app has around its pages. */
+  hasShell?: boolean;
   /** The version of the screen that is shown. Empty before any version was loaded. */
   revision: string;
   /** The version rendered without an error. */
@@ -239,6 +243,10 @@ export type FrameState = {
   props?: Readonly<Record<string, unknown>>;
   /** The name of the preview state that they come from. */
   situation?: string;
+  /** Where in the app the screen is, if somebody said so. */
+  address?: string;
+  /** With what the app has around its pages, if the setup tells about it. */
+  shell?: boolean;
 };
 
 /** A property to try out, to see how far the element grows. */

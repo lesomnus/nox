@@ -1,5 +1,10 @@
 import { createElement, type ComponentType } from "react";
-import type { ScreenSetup, StudioSetup } from "../../package/index.mjs";
+import type {
+  ScreenPlace,
+  ScreenSetup,
+  StudioSetup,
+} from "../../package/index.mjs";
+import { exampleOf, paramsOf, routeFor, type Route } from "./place";
 
 let setup: StudioSetup = {};
 let broken: string | undefined;
@@ -16,6 +21,45 @@ export async function loadSetup(
   }
 }
 export const wrapper = () => setup.wrapper;
+
+let routes: readonly Route[] = [];
+/** Where the app shows the file that is open. */
+export const giveRoutes = (next: readonly Route[]) => void (routes = next);
+/** What somebody chose in Studio. */
+let wanted: { address?: string; shell?: boolean } = {};
+export const givePlace = (next: typeof wanted) => void (wanted = next);
+/** The route of the component that the file shows if nothing names one. */
+let usual: Route | undefined;
+
+const addressIn = (path: string) =>
+  wanted.address ??
+  (alone === undefined ? setup.screens?.[path]?.address : undefined);
+/** Where in the app the screen is. */
+export function placeOf(path: string): ScreenPlace {
+  const address = addressIn(path);
+  const route = address === undefined ? usual : routeFor(routes, address);
+  const at = address ?? (route ? exampleOf(route.path) : "/");
+  return {
+    path: at,
+    ...(route && { route: route.path }),
+    params: route ? paramsOf(route.path, at) : {},
+    shell: hasShell() && !!wanted.shell,
+  };
+}
+/** Whether the screen can be shown with what the app has around its pages. */
+export const hasShell = () => alone === undefined && !!setup.shell;
+/** What goes around the screen now, if the setup leaves that to Studio. */
+export const shellNow = () =>
+  hasShell() && wanted.shell && setup.shell !== true ? setup.shell : undefined;
+/** The export that the file shows, if that is not up to Studio. */
+export function exportOf(path: string): string | undefined {
+  if (alone !== undefined) return;
+  const address = addressIn(path);
+  const route = address === undefined ? undefined : routeFor(routes, address);
+  return route
+    ? (route.name ?? "default")
+    : (setup.screens?.[path]?.export ?? usual?.name);
+}
 let given: Readonly<Record<string, unknown>> | undefined;
 /** Values that somebody typed in Studio for the screen. They win over those of the setup. */
 export const giveProps = (props: typeof given) => void (given = props);
@@ -79,14 +123,25 @@ export function componentOf(
       return () => null;
     return isComponent(part) ? part : `${alone} is not in this file any more.`;
   }
-  const named = setupOf(path)?.export;
+  usual = undefined;
+  const named = exportOf(path);
+  const own = setupOf(path)?.export;
+  const routeOf = (component: unknown) =>
+    routes.find((r) => module[r.name ?? "default"] === component);
   if (named !== undefined) {
     const chosen = module[named];
-    return isComponent(chosen)
-      ? chosen
-      : `The setup shows ${named}, which this file does not export as a component.`;
+    // What a route needs besides its component is of no use here.
+    if (isComponent(chosen)) {
+      usual = routeOf(chosen);
+      return chosen;
+    }
+    if (named === own)
+      return `The setup shows ${named}, which this file does not export as a component.`;
   }
-  if (isComponent(module.default)) return module.default;
+  if (isComponent(module.default)) {
+    usual = routeOf(module.default);
+    return module.default;
+  }
   // Hooks and helpers are functions too, but only components start with a capital.
   const components = Object.entries(module).filter(
     ([name, value]) => /^[A-Z]/.test(name) && isComponent(value),
@@ -98,8 +153,13 @@ export function componentOf(
       .pop()!
       .replace(/\.tsx$/, ""),
   );
+  // A part of the page can come first, and only the page is at an address of the app.
   const [, first] =
-    components.find(([name]) => plain(name) === file) ?? components[0] ?? [];
+    components.find(([name]) => plain(name) === file) ??
+    components.find(([, component]) => routeOf(component)) ??
+    components[0] ??
+    [];
+  usual = first ? routeOf(first) : undefined;
   return first
     ? (first as ComponentType)
     : "This file exports no component to show.";

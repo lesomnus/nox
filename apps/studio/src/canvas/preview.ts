@@ -282,6 +282,8 @@ export function draw() {
       dropped,
       props: preview?.props,
       situation: preview?.name,
+      address: preview?.address ?? state.address,
+      shell: state.shell,
     });
   });
 }

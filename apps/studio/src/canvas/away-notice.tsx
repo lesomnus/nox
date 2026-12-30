@@ -2,7 +2,7 @@ import { Button } from "@lesomnus/nox";
 import { CloseIcon } from "@lesomnus/nox/icons/semantic";
 import { Glyph } from "../icons";
 import { routeFor, useRoutes } from "../state/routes";
-import { goToScreen } from "../state/screens";
+import { goToPlace } from "../state/screens";
 import { nameOf, setState, useStudio } from "../state/store";
 
 /** Tells where the app wanted to go, since following it would end the preview. */
@@ -24,14 +24,16 @@ export function AwayNotice() {
         <p>
           <code>{url}</code>
         </p>
-        {route && route.file !== file && (
+        {route && (
           <Button
             type="button"
             variant="outline"
             title={route.file}
-            onClick={() => void goToScreen(route.file)}
+            onClick={() => void goToPlace(route.file, url)}
           >
-            Open {nameOf(route.file).replace(/\.tsx$/, "")}
+            {route.file === file
+              ? "Show it here"
+              : `Open ${nameOf(route.file).replace(/\.tsx$/, "")}`}
           </Button>
         )}
         {outside && (

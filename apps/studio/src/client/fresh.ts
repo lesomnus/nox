@@ -1,3 +1,5 @@
+import type { Route } from "./place";
+
 /** Comes with every version of a screen, right before the update that brings it to the frames. */
 export const VERSION_EVENT = "nox:screen-version";
 /**
@@ -23,6 +25,12 @@ export const stylesNow = async (path: string): Promise<StyleNow[]> =>
 
 export const screenNow = async (path: string): Promise<ScreenNow> =>
   (await fetch(`/__nox/screen?path=${encodeURIComponent(path)}`)).json();
+
+/** Where the app shows a screen. */
+export const routesOfScreen = (path: string): Promise<Route[]> =>
+  fetch(`/__nox/screen?routes=${encodeURIComponent(path)}`)
+    .then((answer) => answer.json())
+    .catch(() => []);
 
 /** Whether something of a screen may stay in the page after another one took its place. */
 export const leavesTraces = async (path: string): Promise<boolean> => {
