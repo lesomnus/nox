@@ -139,7 +139,7 @@ export function conventionsOf(source: string) {
         ),
       ].map((m) => m[1]),
     );
-    return `Styles come from the CSS Module ${module} as \`${names}\`${used.size ? `, with the classes ${[...used].join(", ")}` : ""}. Read it with \`studio_read\` if a request is about them. To change it, ask with \`studio_request_scope\` unless it is named above. Only rules with a single class can be edited, not \`:hover\` or rules in \`@media\`, and none can be added. For something new, use properties of components.`;
+    return `Styles come from the CSS Module ${module} as \`${names}\`${used.size ? `, with the classes ${[...used].join(", ")}` : ""}. Read it with \`studio_read\` if a request is about them. To change it, ask with \`studio_request_scope\` unless it is named above. Only rules with a single class can be edited, at every width or directly in one \`@media\`, and not \`:hover\`. The command \`rule\` adds one, also in a query.`;
   });
   const classes = [...source.matchAll(/className="([^"]*)"/g)]
     .flatMap((m) => m[1].split(/\s+/))
