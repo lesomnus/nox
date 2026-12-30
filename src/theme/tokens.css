@@ -48,6 +48,7 @@
   --ui-shade-136: #888888;
   --ui-shade-140: #8c8c8c;
   --ui-shade-144: #909090;
+  --ui-shade-150: #969696;
   --ui-shade-160: #a0a0a0;
   --ui-shade-170: #aaaaaa;
   --ui-shade-181: #b5b5b5;
@@ -97,6 +98,7 @@
   --ui-shade-136: #777777;
   --ui-shade-140: #737373;
   --ui-shade-144: #6f6f6f;
+  --ui-shade-150: #696969;
   --ui-shade-160: #5f5f5f;
   --ui-shade-170: #555555;
   --ui-shade-181: #4a4a4a;
@@ -350,6 +352,11 @@
   --ui-control-inline-inset: 6px;
   --ui-form-control-background: var(--ui-shade-17);
   --ui-form-control-border: transparent;
+  /* The fill of a field and of an avatar is almost the color of the page. On a
+     surface, such as a Card or a Section, they stand out as they are. There the
+     surface empties --nox-field-line and --nox-avatar-line. */
+  --ui-form-control-outline: var(--ui-shade-115);
+  --ui-avatar-outline: var(--ui-shade-115);
   --ui-form-control-radius: 10px;
   --ui-form-control-padding-block: calc(3 * var(--ui-space));
   --ui-form-control-padding-inline: calc(3 * var(--ui-space));

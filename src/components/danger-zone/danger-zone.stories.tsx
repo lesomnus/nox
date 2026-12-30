@@ -36,7 +36,7 @@ export const Default: Story = {
             }
             action={
               <ConfirmButton
-                type="button"
+                danger
                 variant="outline"
                 confirmationLabel="Confirm: archive"
                 onConfirm={() => setArchived(true)}
@@ -49,7 +49,7 @@ export const Default: Story = {
             label="Delete this workspace"
             description="Its projects, files and comments are deleted with it. This cannot be undone."
             action={
-              <Button type="button" variant="outline" aria-haspopup="dialog">
+              <Button danger variant="outline" aria-haspopup="dialog">
                 Delete workspace…
               </Button>
             }
@@ -66,11 +66,7 @@ export const OneAction: Story = {
       <DangerZone title="Delete account" titleAs="h3">
         <DangerZoneRow
           label="Everything in it is deleted as well."
-          action={
-            <Button type="button" variant="outline">
-              Delete account
-            </Button>
-          }
+          action={<Button variant="outline">Delete account</Button>}
         />
       </DangerZone>
     </Frame>

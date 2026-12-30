@@ -430,8 +430,15 @@ test("reopening during exit cancels the pending close lifecycle", async ({
   page,
 }) => {
   const { drawer, launch } = await open(page, "default", "no-preference");
-  await drawer.getByRole("button", { name: "Done", exact: true }).click();
-  await launch.evaluate((node: HTMLButtonElement) => node.click());
+  // Both in the page, so that the exit cannot end between them on a slow machine.
+  const opener = await launch.elementHandle();
+  await drawer
+    .getByRole("button", { name: "Done", exact: true })
+    .evaluate(async (done: HTMLButtonElement, launch) => {
+      done.click();
+      await new Promise(requestAnimationFrame);
+      (launch as HTMLButtonElement).click();
+    }, opener);
   await expect(page.locator('[data-drawer="root"]')).toHaveAttribute(
     "data-closing",
     "false",

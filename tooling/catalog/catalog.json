@@ -1,9 +1,18 @@
 {
-  "version": "1.7.0",
+  "version": "1.8.0",
   "module": "@lesomnus/nox",
-  "spacing": { "xs": 1, "sm": 2, "md": 3, "lg": 4, "xl": 6 },
+  "spacing": {
+    "xs": 1,
+    "sm": 2,
+    "md": 3,
+    "lg": 4,
+    "xl": 6,
+    "2xl": 8,
+    "3xl": 12,
+    "4xl": 16
+  },
   "tokens": {
-    "space": ["xs", "sm", "md", "lg", "xl"],
+    "space": ["xs", "sm", "md", "lg", "xl", "2xl", "3xl", "4xl"],
     "color": [
       "text",
       "value",
@@ -28,7 +37,16 @@
     "iconSize": ["sm", "md", "lg"]
   },
   "sizes": {
-    "space": { "xs": 4, "sm": 8, "md": 12, "lg": 16, "xl": 24 },
+    "space": {
+      "xs": 4,
+      "sm": 8,
+      "md": 12,
+      "lg": 16,
+      "xl": 24,
+      "2xl": 32,
+      "3xl": 48,
+      "4xl": 64
+    },
     "radius": { "xs": 2, "sm": 4, "md": 6, "lg": 10, "xl": 12, "full": 9999 },
     "fontSize": { "xs": 11, "sm": 12, "md": 14, "lg": 15, "xl": 20, "2xl": 24 }
   },
@@ -479,6 +497,34 @@
           "css": true,
           "syntax": "border"
         },
+        {
+          "name": "borderTop",
+          "kind": "color",
+          "tokens": "color",
+          "css": true,
+          "syntax": "border"
+        },
+        {
+          "name": "borderRight",
+          "kind": "color",
+          "tokens": "color",
+          "css": true,
+          "syntax": "border"
+        },
+        {
+          "name": "borderBottom",
+          "kind": "color",
+          "tokens": "color",
+          "css": true,
+          "syntax": "border"
+        },
+        {
+          "name": "borderLeft",
+          "kind": "color",
+          "tokens": "color",
+          "css": true,
+          "syntax": "border"
+        },
         { "name": "color", "kind": "color", "tokens": "color", "css": true },
         {
           "name": "overflow",
@@ -507,6 +553,33 @@
           "name": "justifySelf",
           "kind": "choice",
           "options": ["start", "center", "end", "stretch"]
+        },
+        {
+          "name": "as",
+          "kind": "choice",
+          "options": [
+            "div",
+            "main",
+            "section",
+            "article",
+            "aside",
+            "header",
+            "footer",
+            "nav",
+            "form",
+            "ul",
+            "ol",
+            "li"
+          ],
+          "default": "div"
+        },
+        { "name": "sticky", "kind": "choice", "options": ["top", "bottom"] },
+        {
+          "name": "stickyOffset",
+          "kind": "space",
+          "unit": "px",
+          "tokens": "space",
+          "css": true
         },
         { "name": "data-nox-name", "kind": "text" }
       ],
@@ -641,6 +714,34 @@
           "css": true,
           "syntax": "border"
         },
+        {
+          "name": "borderTop",
+          "kind": "color",
+          "tokens": "color",
+          "css": true,
+          "syntax": "border"
+        },
+        {
+          "name": "borderRight",
+          "kind": "color",
+          "tokens": "color",
+          "css": true,
+          "syntax": "border"
+        },
+        {
+          "name": "borderBottom",
+          "kind": "color",
+          "tokens": "color",
+          "css": true,
+          "syntax": "border"
+        },
+        {
+          "name": "borderLeft",
+          "kind": "color",
+          "tokens": "color",
+          "css": true,
+          "syntax": "border"
+        },
         { "name": "color", "kind": "color", "tokens": "color", "css": true },
         {
           "name": "overflow",
@@ -669,6 +770,25 @@
           "name": "justifySelf",
           "kind": "choice",
           "options": ["start", "center", "end", "stretch"]
+        },
+        {
+          "name": "as",
+          "kind": "choice",
+          "options": [
+            "div",
+            "main",
+            "section",
+            "article",
+            "aside",
+            "header",
+            "footer",
+            "nav",
+            "form",
+            "ul",
+            "ol",
+            "li"
+          ],
+          "default": "div"
         },
         { "name": "data-nox-name", "kind": "text" }
       ],
@@ -780,6 +900,34 @@
           "css": true,
           "syntax": "border"
         },
+        {
+          "name": "borderTop",
+          "kind": "color",
+          "tokens": "color",
+          "css": true,
+          "syntax": "border"
+        },
+        {
+          "name": "borderRight",
+          "kind": "color",
+          "tokens": "color",
+          "css": true,
+          "syntax": "border"
+        },
+        {
+          "name": "borderBottom",
+          "kind": "color",
+          "tokens": "color",
+          "css": true,
+          "syntax": "border"
+        },
+        {
+          "name": "borderLeft",
+          "kind": "color",
+          "tokens": "color",
+          "css": true,
+          "syntax": "border"
+        },
         { "name": "color", "kind": "color", "tokens": "color", "css": true },
         {
           "name": "overflow",
@@ -808,6 +956,33 @@
           "name": "justifySelf",
           "kind": "choice",
           "options": ["start", "center", "end", "stretch"]
+        },
+        {
+          "name": "as",
+          "kind": "choice",
+          "options": [
+            "div",
+            "main",
+            "section",
+            "article",
+            "aside",
+            "header",
+            "footer",
+            "nav",
+            "form",
+            "ul",
+            "ol",
+            "li"
+          ],
+          "default": "div"
+        },
+        { "name": "sticky", "kind": "choice", "options": ["top", "bottom"] },
+        {
+          "name": "stickyOffset",
+          "kind": "space",
+          "unit": "px",
+          "tokens": "space",
+          "css": true
         },
         { "name": "data-nox-name", "kind": "text" }
       ],
@@ -1054,6 +1229,34 @@
           "css": true,
           "syntax": "border"
         },
+        {
+          "name": "borderTop",
+          "kind": "color",
+          "tokens": "color",
+          "css": true,
+          "syntax": "border"
+        },
+        {
+          "name": "borderRight",
+          "kind": "color",
+          "tokens": "color",
+          "css": true,
+          "syntax": "border"
+        },
+        {
+          "name": "borderBottom",
+          "kind": "color",
+          "tokens": "color",
+          "css": true,
+          "syntax": "border"
+        },
+        {
+          "name": "borderLeft",
+          "kind": "color",
+          "tokens": "color",
+          "css": true,
+          "syntax": "border"
+        },
         { "name": "color", "kind": "color", "tokens": "color", "css": true },
         {
           "name": "overflow",
@@ -1082,6 +1285,33 @@
           "name": "justifySelf",
           "kind": "choice",
           "options": ["start", "center", "end", "stretch"]
+        },
+        {
+          "name": "as",
+          "kind": "choice",
+          "options": [
+            "div",
+            "main",
+            "section",
+            "article",
+            "aside",
+            "header",
+            "footer",
+            "nav",
+            "form",
+            "ul",
+            "ol",
+            "li"
+          ],
+          "default": "div"
+        },
+        { "name": "sticky", "kind": "choice", "options": ["top", "bottom"] },
+        {
+          "name": "stickyOffset",
+          "kind": "space",
+          "unit": "px",
+          "tokens": "space",
+          "css": true
         },
         {
           "name": "below",
@@ -1240,6 +1470,34 @@
           "css": true,
           "syntax": "border"
         },
+        {
+          "name": "borderTop",
+          "kind": "color",
+          "tokens": "color",
+          "css": true,
+          "syntax": "border"
+        },
+        {
+          "name": "borderRight",
+          "kind": "color",
+          "tokens": "color",
+          "css": true,
+          "syntax": "border"
+        },
+        {
+          "name": "borderBottom",
+          "kind": "color",
+          "tokens": "color",
+          "css": true,
+          "syntax": "border"
+        },
+        {
+          "name": "borderLeft",
+          "kind": "color",
+          "tokens": "color",
+          "css": true,
+          "syntax": "border"
+        },
         { "name": "color", "kind": "color", "tokens": "color", "css": true },
         {
           "name": "overflow",
@@ -1268,6 +1526,33 @@
           "name": "justifySelf",
           "kind": "choice",
           "options": ["start", "center", "end", "stretch"]
+        },
+        {
+          "name": "as",
+          "kind": "choice",
+          "options": [
+            "div",
+            "main",
+            "section",
+            "article",
+            "aside",
+            "header",
+            "footer",
+            "nav",
+            "form",
+            "ul",
+            "ol",
+            "li"
+          ],
+          "default": "div"
+        },
+        { "name": "sticky", "kind": "choice", "options": ["top", "bottom"] },
+        {
+          "name": "stickyOffset",
+          "kind": "space",
+          "unit": "px",
+          "tokens": "space",
+          "css": true
         },
         { "name": "data-nox-name", "kind": "text" }
       ],
@@ -1542,6 +1827,34 @@
           "css": true,
           "syntax": "border"
         },
+        {
+          "name": "borderTop",
+          "kind": "color",
+          "tokens": "color",
+          "css": true,
+          "syntax": "border"
+        },
+        {
+          "name": "borderRight",
+          "kind": "color",
+          "tokens": "color",
+          "css": true,
+          "syntax": "border"
+        },
+        {
+          "name": "borderBottom",
+          "kind": "color",
+          "tokens": "color",
+          "css": true,
+          "syntax": "border"
+        },
+        {
+          "name": "borderLeft",
+          "kind": "color",
+          "tokens": "color",
+          "css": true,
+          "syntax": "border"
+        },
         { "name": "color", "kind": "color", "tokens": "color", "css": true },
         {
           "name": "overflow",
@@ -1570,6 +1883,33 @@
           "name": "justifySelf",
           "kind": "choice",
           "options": ["start", "center", "end", "stretch"]
+        },
+        {
+          "name": "as",
+          "kind": "choice",
+          "options": [
+            "div",
+            "main",
+            "section",
+            "article",
+            "aside",
+            "header",
+            "footer",
+            "nav",
+            "form",
+            "ul",
+            "ol",
+            "li"
+          ],
+          "default": "div"
+        },
+        { "name": "sticky", "kind": "choice", "options": ["top", "bottom"] },
+        {
+          "name": "stickyOffset",
+          "kind": "space",
+          "unit": "px",
+          "tokens": "space",
+          "css": true
         },
         {
           "name": "below",
@@ -1743,6 +2083,34 @@
           "css": true,
           "syntax": "border"
         },
+        {
+          "name": "borderTop",
+          "kind": "color",
+          "tokens": "color",
+          "css": true,
+          "syntax": "border"
+        },
+        {
+          "name": "borderRight",
+          "kind": "color",
+          "tokens": "color",
+          "css": true,
+          "syntax": "border"
+        },
+        {
+          "name": "borderBottom",
+          "kind": "color",
+          "tokens": "color",
+          "css": true,
+          "syntax": "border"
+        },
+        {
+          "name": "borderLeft",
+          "kind": "color",
+          "tokens": "color",
+          "css": true,
+          "syntax": "border"
+        },
         { "name": "color", "kind": "color", "tokens": "color", "css": true },
         {
           "name": "overflow",
@@ -1771,6 +2139,33 @@
           "name": "justifySelf",
           "kind": "choice",
           "options": ["start", "center", "end", "stretch"]
+        },
+        {
+          "name": "as",
+          "kind": "choice",
+          "options": [
+            "div",
+            "main",
+            "section",
+            "article",
+            "aside",
+            "header",
+            "footer",
+            "nav",
+            "form",
+            "ul",
+            "ol",
+            "li"
+          ],
+          "default": "div"
+        },
+        { "name": "sticky", "kind": "choice", "options": ["top", "bottom"] },
+        {
+          "name": "stickyOffset",
+          "kind": "space",
+          "unit": "px",
+          "tokens": "space",
+          "css": true
         },
         { "name": "data-nox-name", "kind": "text" }
       ],
@@ -1828,6 +2223,7 @@
             "confirm",
             "back",
             "more",
+            "menu",
             "filter",
             "search",
             "revoke",
@@ -1840,6 +2236,7 @@
             "check",
             "arrow-left",
             "ellipsis",
+            "hamburger",
             "funnel",
             "magnifying-glass",
             "ban",
@@ -2212,6 +2609,34 @@
           "css": true,
           "syntax": "border"
         },
+        {
+          "name": "borderTop",
+          "kind": "color",
+          "tokens": "color",
+          "css": true,
+          "syntax": "border"
+        },
+        {
+          "name": "borderRight",
+          "kind": "color",
+          "tokens": "color",
+          "css": true,
+          "syntax": "border"
+        },
+        {
+          "name": "borderBottom",
+          "kind": "color",
+          "tokens": "color",
+          "css": true,
+          "syntax": "border"
+        },
+        {
+          "name": "borderLeft",
+          "kind": "color",
+          "tokens": "color",
+          "css": true,
+          "syntax": "border"
+        },
         { "name": "color", "kind": "color", "tokens": "color", "css": true },
         {
           "name": "overflow",
@@ -2242,6 +2667,33 @@
           "options": ["start", "center", "end", "stretch"]
         },
         {
+          "name": "as",
+          "kind": "choice",
+          "options": [
+            "div",
+            "main",
+            "section",
+            "article",
+            "aside",
+            "header",
+            "footer",
+            "nav",
+            "form",
+            "ul",
+            "ol",
+            "li"
+          ],
+          "default": "div"
+        },
+        { "name": "sticky", "kind": "choice", "options": ["top", "bottom"] },
+        {
+          "name": "stickyOffset",
+          "kind": "space",
+          "unit": "px",
+          "tokens": "space",
+          "css": true
+        },
+        {
           "name": "gutter",
           "kind": "space",
           "unit": "px",
@@ -2269,6 +2721,8 @@
           "default": "default"
         },
         { "name": "disabled", "kind": "boolean", "default": false },
+        { "name": "danger", "kind": "boolean", "default": false },
+        { "name": "iconOnly", "kind": "boolean", "default": false },
         {
           "name": "type",
           "kind": "choice",
@@ -2490,6 +2944,7 @@
         { "name": "searchError", "kind": "text" },
         { "name": "dirty", "kind": "boolean", "default": false },
         { "name": "searchLoading", "kind": "boolean", "default": false },
+        { "name": "name", "kind": "text" },
         { "name": "data-nox-name", "kind": "text" },
         { "name": "header", "kind": "slot" },
         { "name": "footer", "kind": "slot" },
@@ -2573,6 +3028,8 @@
         "pressTarget",
         "rowAware",
         "decoration",
+        "danger",
+        "iconOnly",
         "variant",
         "loading",
         "effect"
@@ -2636,6 +3093,18 @@
         { "name": "fullWidth", "kind": "boolean", "default": false },
         { "name": "required", "kind": "boolean", "default": false },
         { "name": "dirty", "kind": "boolean", "default": false },
+        {
+          "name": "hint",
+          "kind": "text",
+          "slot": true,
+          "accepts": ["Text", "Icon", "Skeleton"]
+        },
+        {
+          "name": "error",
+          "kind": "text",
+          "slot": true,
+          "accepts": ["Text", "Icon", "Skeleton"]
+        },
         { "name": "minWidth", "kind": "number", "unit": "px", "css": true },
         { "name": "maxWidth", "kind": "number", "unit": "px", "css": true },
         { "name": "minHeight", "kind": "number", "unit": "px", "css": true },
@@ -2661,7 +3130,7 @@
         },
         { "name": "data-nox-name", "kind": "text" }
       ],
-      "slots": ["children"],
+      "slots": ["hint", "error", "children"],
       "bindings": { "dirty": { "type": "boolean" } },
       "events": {},
       "omitted": []
@@ -3014,6 +3483,8 @@
         "pressTarget",
         "rowAware",
         "decoration",
+        "danger",
+        "iconOnly",
         "effect",
         "loading",
         "name",
@@ -3654,6 +4125,8 @@
         "pressTarget",
         "rowAware",
         "decoration",
+        "danger",
+        "iconOnly",
         "type",
         "name",
         "value"
@@ -8602,7 +9075,7 @@
       "id": "nox.danger-zone",
       "name": "DangerZone",
       "template": "<{tag} title=\"Danger zone\" />",
-      "starter": "<DangerZoneRow\n  label=\"Delete this workspace\"\n  description=\"Its projects are deleted with it. This cannot be undone.\"\n  action={<Button type=\"button\" variant=\"outline\">Delete</Button>}\n/>",
+      "starter": "<DangerZoneRow\n  label=\"Delete this workspace\"\n  description=\"Its projects are deleted with it. This cannot be undone.\"\n  action={<Button type=\"button\" variant=\"outline\" danger>Delete</Button>}\n/>",
       "parents": [
         "Layer",
         "LayerItem",

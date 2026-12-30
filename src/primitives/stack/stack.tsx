@@ -1,4 +1,4 @@
-import { boxProps, type BoxProps } from "../box/box";
+import { boxProps, renderBox, type BoxProps } from "../box/box";
 import { LayoutStyle } from "../layout-props";
 import styles from "../layout.module.css";
 import { tokenValue, type Spacing } from "../tokens";
@@ -52,5 +52,5 @@ export function Stack({ below, ref, ...props }: StackProps) {
     .set(styles.columnGap, "column-gap", tokenValue("space", columnGap))
     .set(styles.align, "align", align)
     .set(styles.justify, "justify", justify);
-  return <div {...boxProps(box, layout)} ref={attach} />;
+  return renderBox({ ...boxProps(box, layout), ref: attach });
 }

@@ -93,6 +93,22 @@ export type Range = { start: number; end: number };
 export const isBlock = (source: string, { start, end }: Range) =>
   startsLine(source, start) && isBlank(afterOnLine(source, end));
 
+/**
+ * The `{""}` that is all an element has. That is what a text leaves that was emptied, and it says
+ * nothing, so what comes into the element takes its place.
+ */
+function emptiedIn(source: string, node: Pair): Range | undefined {
+  const start = ts.isJsxFragment(node)
+    ? node.openingFragment.end
+    : node.openingElement.end;
+  const inner = source.slice(start, closingOf(node).getStart());
+  const [, before, text, after] =
+    /^(\s*)(\{""\}|\{''\})(\s*)$/.exec(inner) ?? [];
+  const isGap = (space: string) => !space || space.includes("\n");
+  if (!text || !isGap(before) || !isGap(after)) return;
+  const at = start + before.length;
+  return { start: at, end: at + text.length };
+}
 export type Placement = {
   start: number;
   /** After `start` when the element had no closing tag. */
@@ -136,6 +152,18 @@ export function place(
       indent: block ? inner : indent,
       before: open + (block ? newline + inner : ""),
       after: `${block ? newline + indent : ""}</${parent.tagName.getText()}>`,
+    };
+  }
+  const emptied = emptiedIn(source, parent);
+  if (emptied) {
+    const indent = indentOf(source, emptied.start);
+    const inner = indent + style.step(indent);
+    const block = isBlock(source, outer) && !startsLine(source, emptied.start);
+    return {
+      ...emptied,
+      indent: block ? inner : indent,
+      before: block ? newline + inner : "",
+      after: block ? newline + indent : "",
     };
   }
   const next = index === undefined ? undefined : children[index];

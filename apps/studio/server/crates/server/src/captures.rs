@@ -60,6 +60,7 @@ fn short(names: &[String]) -> bool {
 fn is_picture(picture: &Picture) -> bool {
     picture.data.starts_with(PNG)
         && short(&picture.past)
+        && short(&picture.bottom)
         && short(&picture.broken)
         && short(&picture.over)
         && short(&picture.outdated)
@@ -130,7 +131,7 @@ impl Core {
         })?;
         capture.answer = Some(match (params.picture, params.layout, params.problem) {
             (None, Some(layout), None)
-                if [&layout.past, &layout.broken, &layout.over]
+                if [&layout.past, &layout.bottom, &layout.broken, &layout.over]
                     .into_iter()
                     .all(|l| short(l)) =>
             {

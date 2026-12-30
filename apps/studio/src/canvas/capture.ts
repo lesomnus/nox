@@ -50,8 +50,9 @@ const LATE =
   "The browser does not show the current version. The screen may have a problem, which studio_preview tells.";
 const names = (given: unknown) =>
   Array.isArray(given) ? given.map(String).slice(0, NAMES_MAX) : [];
-const problemsOf = ({ past, broken, over }: LayoutProblems) => ({
+const problemsOf = ({ past, bottom, broken, over }: LayoutProblems) => ({
   past: names(past),
+  bottom: names(bottom),
   broken: names(broken),
   over: names(over),
 });

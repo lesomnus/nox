@@ -38,7 +38,7 @@ import {
 } from "./fields";
 
 // Keep the first four in this order. Studio shows them in the catalog's order.
-const box = {
+const surface = {
   width: size,
   height: size,
   padding: sides,
@@ -51,10 +51,36 @@ const box = {
   paddingLeft: space,
   background,
   border,
+  borderTop: border,
+  borderRight: border,
+  borderBottom: border,
+  borderLeft: border,
   color,
   overflow: choice("visible", "hidden", "clip", "auto", "scroll"),
   ...bounds,
   ...placement,
+  as: {
+    ...choice(
+      "div",
+      "main",
+      "section",
+      "article",
+      "aside",
+      "header",
+      "footer",
+      "nav",
+      "form",
+      "ul",
+      "ol",
+      "li",
+    ),
+    default: "div",
+  },
+} as const;
+const box = {
+  ...surface,
+  sticky: choice("top", "bottom"),
+  stickyOffset: space,
 } as const;
 const any = { children: { accepts: "any" } } as const;
 const gaps = {
@@ -123,7 +149,7 @@ export const primitives = {
       },
       x: { ...pixels, default: 0, signed: true },
       y: { ...pixels, default: 0, signed: true },
-      ...box,
+      ...surface,
     },
     slots: any,
     parents: ["Layer"],
@@ -291,6 +317,7 @@ export const primitives = {
           "confirm",
           "back",
           "more",
+          "menu",
           "filter",
           "search",
           "revoke",
@@ -303,6 +330,7 @@ export const primitives = {
           "check",
           "arrow-left",
           "ellipsis",
+          "hamburger",
           "funnel",
           "magnifying-glass",
           "ban",

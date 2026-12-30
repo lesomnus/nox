@@ -1,17 +1,22 @@
-import { existsSync, unwatchFile, watchFile } from "node:fs";
+import { existsSync, readFileSync, unwatchFile, watchFile } from "node:fs";
 import { readFile, writeFile } from "node:fs/promises";
 import { createRequire } from "node:module";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { basename, dirname, join } from "node:path";
 import { loadConfigFromFile } from "vite";
 import type { StudioConfig } from "../package/index.mjs";
-import type { ConfigProblem } from "../src/client/config-problem";
+import {
+  placeIn,
+  whatCounts,
+  type ConfigProblem,
+} from "../src/client/config-problem";
 import {
   canAllow,
   type FrameNetwork,
   type NetworkAnswer,
   type NetworkRequest,
 } from "../src/client/network";
+import { unknownSettings } from "./config-keys";
 import type { Address, Log } from "./edit-server";
 import { formatted, readFormats } from "./format";
 import { frameNetwork, networkFrom } from "./network";
@@ -70,8 +75,42 @@ async function problemOf(file: string, error: Error): Promise<ConfigProblem> {
   };
 }
 
+const sentenceOf = (problem: ConfigProblem) =>
+  `${placeIn(problem)}: ${problem.message} ${whatCounts(problem)}`;
+/** What a configuration that can be read says in vain. The line is that of the first mistake. */
+function ignoredIn(
+  file: string,
+  config: StudioConfig,
+  more: string | undefined,
+): ConfigProblem | undefined {
+  const unknown = unknownSettings(config);
+  const messages = unknown.map(({ message }) => message);
+  if (more) messages.push(more);
+  if (!messages.length) return;
+  let source = "";
+  try {
+    source = readFileSync(file, "utf8");
+  } catch {
+    // It was there a moment ago.
+  }
+  const key = unknown[0]?.key ?? "setup";
+  const line = source
+    .split("\n")
+    .findIndex((text) =>
+      [...text.matchAll(/(?:^|[\s{,])(["']?)([\w$-]+)\1\s*:/g)].some(
+        ([, , name]) => name === key,
+      ),
+    );
+  return {
+    file: basename(file),
+    ...(line >= 0 && { line: line + 1 }),
+    message: messages.join(" "),
+    partly: true,
+  };
+}
+
 /** How often to look at the configuration. A file that is not there yet cannot be watched. */
-const LOOK_MS = 1000;
+export const LOOK_MS = 1000;
 
 /**
  * Where the code of the screens may go, while Studio runs. The configuration of the project says it
@@ -84,8 +123,11 @@ export class ScreenNetwork {
   private last: Promise<unknown> = Promise.resolve();
   private stop = () => {};
   private tell: () => void = () => {};
-  /** Hears of every configuration that could be read, also about what else it says. */
-  heard: (config: StudioConfig) => void = () => {};
+  /**
+   * Hears of every configuration that could be read, also about what else it says. Returns what is
+   * wrong with that.
+   */
+  heard: (config: StudioConfig) => string | undefined = () => undefined;
   private log: Log = { info: () => {}, error: () => {} };
   now: FrameNetwork;
 
@@ -93,7 +135,7 @@ export class ScreenNetwork {
     /** Where a configuration belongs that is not there yet. */
     private directory: string,
     private file: string | undefined,
-    config: Settings = {},
+    private config: StudioConfig = {},
     private variables: Partial<
       Record<"NOX_STUDIO_FRAME_NETWORK" | "NOX_STUDIO_FRAME_HOSTS", string>
     > = { ...process.env },
@@ -136,16 +178,13 @@ export class ScreenNetwork {
   follow(log: Log, tell: () => void) {
     this.log = log;
     this.tell = tell;
+    this.ignored(this.config, this.heard(this.config));
     const files = this.file
       ? [this.file]
       : EXTENSIONS.map((e) => join(this.directory, `${NAME}.${e}`));
-    const heard = () =>
-      void this.next(() =>
-        this.load().catch((e: Error) => this.refuse(e)),
-      ).catch(() => {});
     for (const file of files)
-      watchFile(file, { interval: LOOK_MS, persistent: false }, heard);
-    this.stop = () => files.forEach((file) => unwatchFile(file, heard));
+      watchFile(file, { interval: LOOK_MS, persistent: false }, this.again);
+    this.stop = () => files.forEach((file) => unwatchFile(file, this.again));
   }
   /** Ends once nothing reads or writes the file any more. */
   async close() {
@@ -162,6 +201,11 @@ export class ScreenNetwork {
     return result;
   }
 
+  /** Reads it again, because something that it names is there now or gone. */
+  readonly again = () =>
+    void this.next(() => this.load().catch((e: Error) => this.refuse(e))).catch(
+      () => {},
+    );
   /** Reads the file again. One that is broken leaves everything as it is, and opens nothing. */
   private async load() {
     const file = this.file ?? findConfig(this.directory);
@@ -174,8 +218,7 @@ export class ScreenNetwork {
       this.file = file;
       this.settings = config;
       this.now = network;
-      this.problem = undefined;
-      this.heard(config);
+      this.ignored(config, this.heard(config));
       if (JSON.stringify(this.about()) === before) return;
       this.log.info(
         `Network of the screens: ${[network.mode, ...network.hosts].join(" ")}`,
@@ -187,6 +230,13 @@ export class ScreenNetwork {
       );
       throw e;
     }
+  }
+  /** Keeps what a configuration that works says in vain, also for the terminal. */
+  private ignored(config: StudioConfig, more: string | undefined) {
+    const before = this.problem?.message;
+    this.problem = this.file ? ignoredIn(this.file, config, more) : undefined;
+    if (this.problem && this.problem.message !== before)
+      this.log.error(sentenceOf(this.problem));
   }
   /** Tells the person as well, who may not look at the terminal. */
   private async refuse(error: Error) {

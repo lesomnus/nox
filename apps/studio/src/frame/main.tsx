@@ -640,6 +640,13 @@ function receive(message: ToFrame) {
           .catch(({ message: problem }: Error) =>
             post({ type: "captured", key, revision: "", problem }),
           );
+      if (message.rules)
+        return void refreshStyles(() => file).then(() => {
+          settleScreen();
+          const revision = screen?.model.revision ?? "";
+          const without = unstyled(classes);
+          post({ type: "captured", key, revision, unstyled: without });
+        });
       let revision = "";
       if (open.length) {
         shown = open;

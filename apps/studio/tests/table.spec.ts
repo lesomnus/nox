@@ -65,6 +65,23 @@ for (const [name, table] of [
       await page.keyboard.press("Control+z");
       await studio.saved(source);
 
+      await choose(page, "Paris", "Select all cells of this column");
+      await expect(
+        page.locator('[role=treeitem][aria-selected="true"]'),
+      ).toHaveText([/Paris/, /Oslo/]);
+      // One that is among several keeps them, so another one comes first.
+      await layer(page, "City").click();
+      await choose(page, "Ada", "Select all cells of this row");
+      await expect(
+        page.locator('[role=treeitem][aria-selected="true"]'),
+      ).toHaveText([/Ada/, /Paris/]);
+      await layer(page, "City").click();
+      await choose(page, "Ada", "Select all cells");
+      await expect(
+        page.locator('[role=treeitem][aria-selected="true"]'),
+      ).toHaveCount(4);
+      await layer(page, "City").click();
+
       await choose(page, "Paris", "Add column before");
       await studio.saved(
         table(

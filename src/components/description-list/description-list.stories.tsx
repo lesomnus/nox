@@ -119,3 +119,14 @@ export const WeightedColumns: Story = {
     ],
   },
 };
+/** One column while the list is 320px wide or narrower. */
+export const Collapsed: Story = {
+  args: { columns: 2, collapseAt: 320 },
+  decorators: [
+    (Story) => (
+      <div data-frame="" style={{ width: 320 }}>
+        <Story />
+      </div>
+    ),
+  ],
+};

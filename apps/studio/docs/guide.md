@@ -164,6 +164,8 @@ Studio reads two kinds of files:
 
 It does not read Sass and Less.
 
+A class that nothing on the page has a rule for says **No rule for .card yet** under **Classes**. **Create .card in page.css** adds an empty one at the end of the style sheet that the screen imports, and its values can be set under **Style sheet** then.
+
 - **Used by 3 elements** means that a change applies to all of them. Studio counts them first, which can take a second or two. Until then nothing can be edited. To change one alone, set the value under **Appearance**.
 - **May be used through code** means that nobody can count them, because code puts the class together or passes it on, such as `styles[size]`. A developer can tell you more. Studio names the files.
 - The round handles in the corners and the areas of padding and gaps change the rule as well, if the value comes from it and not from the element. The badge at the pointer then names the class. If other elements have it too, Studio asks once before it saves.
@@ -188,7 +190,7 @@ It does not read Sass and Less.
 - **Group** — `Shift+A` or `Ctrl+G` puts a Stack around the selection. `Ctrl+Shift+G` takes it away again.
 - **Settings** — A Switch does not show its label. **Setting row** is a text with a Switch that has the same label, and when you change one of them, the other follows.
 - **Sections** — The theme decides about the space inside a Section. The Stack in it has a gap and a padding to change. The label of the Section follows its heading.
-- **Copy** — `Ctrl+D` duplicates. Copy and paste work between screens, too. Components of Nox and plain HTML with fixed values can also come from elsewhere, and other text becomes a text.
+- **Copy** — `Ctrl+D` duplicates. Copy and paste work between screens, too. Components of Nox and plain HTML with fixed values can also come from elsewhere, with links and with pictures of your own app, and other text becomes a text. What would load something from another site is refused, and the message names the element and the property.
 - **Delete** — `Del`.
 
 A right click on an element has all of this in a menu.
@@ -250,7 +252,7 @@ On a screen, a component of the app is one element, like an instance in Figma. Y
 
 To change the inside, open the component:
 
-1. Select it and press Enter, or choose **Edit component** in its properties or in the menu of a right click. If something was put into it, Enter selects that first.
+1. Select it and choose **Edit component** in its properties or in the menu of a right click. Enter opens it as well if this use has nothing of its own to go into. Otherwise it selects what was put into the component, or edits the text that this use gives it.
 2. The canvas shows the component alone, with the properties of the one you came from. The bar above it says how many places use it.
 3. Change it like a screen.
 4. Click the name of the screen in the bar, or press Esc until the bar is gone.
@@ -295,7 +297,8 @@ Undo puts the elements back and removes the new file, unless it is used elsewher
 A new Switch or Dialog does nothing yet, because the app has to remember whether it is on or open. Simple cases need no developer:
 
 - **Something that turns on and off** — Select it and choose **Add state** in its properties. The Close button in a Dialog then closes it. The state is called like the label and follows it when that changes.
-- **A button** — Choose under **Interaction** what happens **On click**: open a dialog of this screen, turn something on or off, or go to an address.
+- **A button** — Choose under **Interaction** what happens **On click**: open a dialog of this screen, turn something on or off, or go to an address. For an address, **Screen** lists the screens of the app and fills it in.
+- **A link** — Choose **Make it a link** in the menu of a right click on a text. For a part of it, press Enter to edit the text, select the words and press `Ctrl+K` or the button above them.
 
 A copy of something with a state gets a state of its own, so that the two do not change together. If they should, choose the same one for both under **State**. **Issues** lists controls that share a state until you say **Keep it shared**.
 
@@ -303,7 +306,7 @@ Studio first shows the code that it would add. **Apply** writes it, and `Ctrl+Z`
 
 ## Try the screen
 
-`P` starts **Preview**, where the screen works as in the app. You can click, type and use the keyboard. `Ctrl+E` goes back to Design. It works everywhere, while `V` belongs to the app once you have clicked in it.
+`P` starts **Preview**, where the screen works as in the app. You can click, type and use the keyboard. `Ctrl+E` goes back to Design. It works everywhere, while `V` belongs to the app once you have clicked in it. If the app goes to the address of another screen, **Open** in the notice shows that one, so you can click through several.
 
 To use the app for a moment without leaving Design, hold `Ctrl` and `Alt` and click.
 
@@ -364,7 +367,7 @@ While **Compare widths** is on, a group **Does not fit at a width** lists words 
 
 A color that is equal to one of the theme looks the same now. As a token it also follows light and dark, so look at the other theme once.
 
-![The list of what is untidy on a screen, with the two ways to tidy up](images/tidy.png)
+![The list of what is untidy on a screen, with a button for each row and the ways to tidy up all of them](images/tidy.png)
 
 ## Take something back
 

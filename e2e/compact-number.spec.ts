@@ -121,6 +121,10 @@ for (const theme of ["dark", "light"] as const) {
     const placeholder = await number.evaluate(
       (node) => getComputedStyle(node).color,
     );
+    // Only the test moves the animations, so that none ends before it is measured.
+    await page.addStyleTag({
+      content: "* { animation-play-state: paused !important; }",
+    });
     await page.clock.install();
     const now = await page.evaluate(() => Date.now());
     await page.clock.pauseAt(new Date(now + 50));
@@ -272,6 +276,10 @@ for (const steps of [1, 4]) {
     );
     const number = page.locator('[data-mode="integer"]');
     await expect(number).toHaveText("0");
+    // Only the test moves the animations, so that none ends before it is measured.
+    await page.addStyleTag({
+      content: "* { animation-play-state: paused !important; }",
+    });
     await page.clock.install();
     const now = await page.evaluate(() => Date.now());
     await page.clock.pauseAt(new Date(now + 50));

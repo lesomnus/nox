@@ -10,6 +10,9 @@ export const themeTokens = {
     md: "calc(var(--ui-space, 4px) * 3)",
     lg: "calc(var(--ui-space, 4px) * 4)",
     xl: "calc(var(--ui-space, 4px) * 6)",
+    "2xl": "calc(var(--ui-space, 4px) * 8)",
+    "3xl": "calc(var(--ui-space, 4px) * 12)",
+    "4xl": "calc(var(--ui-space, 4px) * 16)",
   },
   color: {
     text: "var(--ui-shade-237)",
@@ -80,7 +83,16 @@ export function tokenValue(
 }
 
 /** Multiples of `--ui-space` for each spacing token. */
-export const spacing = { xs: 1, sm: 2, md: 3, lg: 4, xl: 6 } as const;
+export const spacing = {
+  xs: 1,
+  sm: 2,
+  md: 3,
+  lg: 4,
+  xl: 6,
+  "2xl": 8,
+  "3xl": 12,
+  "4xl": 16,
+} as const;
 
 /** Resolve a spacing prop to a CSS value. */
 export function space(value?: Spacing) {

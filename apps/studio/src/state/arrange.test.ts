@@ -10,6 +10,7 @@ import {
   shiftCommands,
   stepCommands,
   textPlaces,
+  withSpaces,
   wrapCommands,
 } from "./arrange";
 import { outermost } from "./tree";
@@ -154,4 +155,39 @@ describe("elements among the words of a paragraph", () => {
           }
       }
     }, 60_000);
+});
+
+describe("a link that comes into a text", () => {
+  const page = (one: string, two: string) =>
+    `export default () => (\n  <main>\n    <p>${one}</p>\n    <p>${two}</p>\n  </main>\n);\n`;
+  const link = '<a href="#x">link</a>';
+  for (const [text, index, next] of [
+    ["One", undefined, `One ${link}`],
+    ["One", 0, `${link} One`],
+    ["One ", undefined, `One ${link}`],
+    ["One (", undefined, `One (${link}`],
+    [", and more", 0, `${link}, and more`],
+    ["One <b>two</b> three", 0, `${link} One <b>two</b> three`],
+    ["One <b>two</b> three", undefined, `One <b>two</b> three ${link}`],
+    ["One <b>two</b>three", 2, `One <b>two</b>${link} three`],
+  ] as const)
+    it(`stands apart from its words: ${text} at ${index}`, () => {
+      const source = page(link, text);
+      const { layers } = inspect(source).model;
+      const [, to] = layers.filter((l) => l.name === "p");
+      const { id } = layers.find((l) => l.name === "a")!;
+      const commands = withSpaces(
+        layers,
+        moveCommands(layers, [id], { parent: to.id, index }),
+      );
+      const flat = (text: string) =>
+        text
+          .replaceAll('{" "}', " ")
+          .replace(/\{"([^"]*)"\}/g, "$1")
+          .replace(/\s+/g, " ")
+          .replace(/(<p>) | (?=<\/p>)/g, "$1");
+      expect(flat(applyBatch(source, commands).source)).toContain(
+        `<p>${next}</p>`,
+      );
+    });
 });

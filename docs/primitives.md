@@ -106,9 +106,9 @@ The model of the layout:
 6. **`below` changes the layout when the element itself is narrow.** It does not
    look at the screen.
 7. **`Text` is for every text.** `as` is the HTML element, `variant` the look.
-8. **Containers always render a `div`.** Only Text has `as`. Give them a `role`, or
-   put a native element around them. See [Accessibility](#accessibility).
-9. **What no prop covers goes into `style`**, such as `position: "sticky"`.
+8. **Containers render a `div`.** Give one another meaning with `as`, such as
+   `as="main"`. See [Accessibility](#accessibility).
+9. **What no prop covers goes into `style`**, such as `scrollMarginBlock`.
 
 ## Which component
 
@@ -120,7 +120,7 @@ The usual ones. The [component index](components.md) has all of them, and
 | A button                                            | `Button` with `variant` `default`, `solid`, `outline` or `toolbar`                  |
 | Commands behind a "more" button                     | `ActionMenu`                                                                        |
 | A labelled input, textarea or select                | [`FormField`](form.md) around the native element                                    |
-| A menu to choose a value                            | `ValueMenu`. A native `select` in FormField if a form sends the value               |
+| A menu to choose a value                            | `ValueMenu`, with `name` if a form sends the value                                  |
 | On and off                                          | [`SwitchField`](control-field.md), also in a form. `Switch` without a visible label |
 | Consent, or several of a few                        | [`CheckboxField`](control-field.md)                                                 |
 | A question before a deletion                        | [`Dialog`](dialog.md), or `ConfirmButton` for something small                       |
@@ -190,11 +190,11 @@ export function Controls({ remove }: { remove: () => void }) {
         <RelativeTime value="2026-01-01T09:00:00Z" />
       </Stack>
       <Stack direction="row" wrap justify="end" gap="sm">
-        <Button type="button" aria-label="Edit">
+        <Button type="button" iconOnly aria-label="Edit">
           <Icon name="edit" />
         </Button>
-        <Button type="button" variant="outline" onClick={remove}>
-          <Text color="danger">Delete</Text>
+        <Button type="button" variant="outline" danger onClick={remove}>
+          Delete
         </Button>
         <Button type="submit" variant="solid">
           Save
@@ -413,11 +413,9 @@ export default function PeoplePage() {
 ### A form page
 
 Two columns that stack, a hint and an error, and actions that stay in sight.
-FormField has no prop for a hint: put a Text below it and connect it. The look of a
-control does not change with `aria-invalid`, so the message has to say it. The label of
-a field starts 10px from the edge of the control, which is
-`--ui-form-control-radius`. Text beside it uses the same, and
-[SwitchField](control-field.md) does so by itself.
+`hint` and `error` of FormField are read with the control, and `error` marks it as
+invalid. The label of a field starts 10px from the edge of the control, which is
+`--ui-form-control-radius`. [SwitchField](control-field.md) starts there as well.
 
 ```tsx
 import {
@@ -459,27 +457,19 @@ export default function ContactPage() {
             </Text>
           </Stack>
           <Stack gap="md" padding="md" radius="lg" background="surface">
-            <Stack gap="xs">
-              <FormField label="Email" required>
-                <input
-                  type="email"
-                  required
-                  value={email}
-                  onChange={(event) => setEmail(event.target.value)}
-                  aria-invalid={invalid || undefined}
-                  aria-describedby="email-hint"
-                />
-              </FormField>
-              <Stack paddingX={inset}>
-                <Text
-                  id="email-hint"
-                  size="sm"
-                  color={invalid ? "danger" : "muted"}
-                >
-                  {invalid ? "Enter a full address." : "Used to sign in."}
-                </Text>
-              </Stack>
-            </Stack>
+            <FormField
+              label="Email"
+              required
+              hint="Used to sign in."
+              error={invalid && "Enter a full address."}
+            >
+              <input
+                type="email"
+                required
+                value={email}
+                onChange={(event) => setEmail(event.target.value)}
+              />
+            </FormField>
             <SwitchField
               label="Product news"
               description="About once a month."
@@ -489,10 +479,7 @@ export default function ContactPage() {
           </Stack>
         </Grid>
       </Container>
-      <Stack
-        background="canvas"
-        style={{ position: "sticky", bottom: 0, zIndex: 1 }}
-      >
+      <Stack background="canvas" sticky="bottom">
         <Divider decorative />
         <Container maxWidth={960} paddingY="sm">
           <Stack direction="row" justify="end" gap="sm">
@@ -541,14 +528,10 @@ const events = ["Uploaded a new version", "Changed the status", "Commented"];
 export default function ClipPage({ src }: { src: string }) {
   return (
     <>
-      <Box
-        role="banner"
-        background="canvas"
-        style={{ position: "sticky", top: 0, zIndex: 1 }}
-      >
+      <Box as="header" background="canvas" sticky="top">
         <Container maxWidth={1120} paddingY="sm">
           <Stack direction="row" align="center" gap="sm">
-            <Button type="button" aria-label="Back">
+            <Button type="button" iconOnly aria-label="Back">
               <Icon name="back" />
             </Button>
             <Text as="h1" variant="heading" width="fill" truncate>
@@ -587,7 +570,12 @@ export default function ClipPage({ src }: { src: string }) {
                 <Badge tone="info">In review</Badge>
               </LayerItem>
               <LayerItem anchor="center">
-                <Button type="button" variant="solid" aria-label="Play">
+                <Button
+                  type="button"
+                  variant="solid"
+                  iconOnly
+                  aria-label="Play"
+                >
                   <Icon name="play" size="lg" />
                 </Button>
               </LayerItem>
@@ -637,18 +625,15 @@ export default function ClipPage({ src }: { src: string }) {
 }
 ```
 
-- **Facts in columns that stack.** `columns` of DescriptionList stays the same at
-  every width. For two columns that become one, set the tracks yourself:
-  `style={{ gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, max(240px, 40%)), 1fr))" }}`.
+- **Facts in columns that stack.** `<DescriptionList columns={2} collapseAt={480}>`
+  has one column while it is 480px wide or narrower.
 - **Scrolling.** The page scrolls by itself. For a part of it, give a Stack a
-  `height` and put a [ScrollArea](scroll-area.md) into it. A `height` in the
-  `style` of the ScrollArea has no effect inside a Stack. Its handle is 8px outside
+  `height` and put a [ScrollArea](scroll-area.md) into it, or give the ScrollArea a
+  `height` in its `style`. Its handle is 8px outside
   of it, in the padding of the Stack. It paints its background as `surface`. On
   another one set `--ui-scroll-area-background` in its `style`.
-- **Sticky** needs a background, a `zIndex`, and no ancestor with `overflow`. It
-  stays only as long as its parent is on the screen, so put it directly into the
-  page. `zIndex: 1` is enough, because Layer and ScrollArea keep their layers
-  inside.
+- **`sticky`** needs a background, and no ancestor with `overflow`. It stays only as
+  long as its parent is on the screen, so put it directly into the page.
 - **A drawer instead of stacking** needs a media query. See
   [When to use CSS](#when-to-use-css-instead).
 
@@ -831,6 +816,35 @@ type LayoutItemProps = {
 };
 ```
 
+`BoxProps` adds these to the sizing props and the surface props, for every container:
+
+```ts
+type BoxProps = {
+  as?: BoxElement; // default "div"
+  sticky?: "top" | "bottom"; // stays at this edge while its parent is in view
+  stickyOffset?: Spacing; // distance kept from that edge
+};
+type BoxElement =
+  | "div"
+  | "main"
+  | "section"
+  | "article"
+  | "aside"
+  | "header"
+  | "footer"
+  | "nav"
+  | "form"
+  | "ul"
+  | "ol"
+  | "li";
+```
+
+`sticky` works in the nearest ancestor that scrolls. An ancestor with
+`overflow="hidden"` counts as one, so use `"clip"` there. Give the element a
+`background`, because content scrolls under it. In a row or a Grid it also needs
+`alignSelf="start"`: a stretched one is as tall as its parent and has no way to go.
+LayerItem has no `sticky`, because it already has a place.
+
 ### Surface props
 
 ```ts
@@ -845,13 +859,17 @@ type SurfaceProps = {
   radius?: RadiusValue;
   background?: ColorValue; // a token or any CSS background
   border?: ColorValue; // a token draws a 1px line, or any CSS border
+  borderTop?: ColorValue; // one side, overrides border
+  borderRight?: ColorValue;
+  borderBottom?: ColorValue;
+  borderLeft?: ColorValue;
   color?: ColorValue; // text color, inherited by the content
   overflow?: CSSProperties["overflow"];
 };
 ```
 
-`border` draws all four sides. For a line on one side put a
-`<Divider decorative />` there.
+`border` draws all four sides, and `borderBottom="line"` one. For a line between two
+children use a `<Divider decorative />`.
 
 ### Stack
 
@@ -1005,7 +1023,9 @@ type IconName =
   | "erase"
   | "filter"
   | "funnel"
+  | "hamburger"
   | "magnifying-glass"
+  | "menu"
   | "more"
   | "pause"
   | "pencil"
@@ -1064,10 +1084,11 @@ theme. Prefer a name to a number: names follow the theme.
 | `md`  | 12px                             | 6px      | 0.875rem    | 16px        |
 | `lg`  | 16px                             | 10px     | 0.9375rem   | 20px        |
 | `xl`  | 24px                             | 12px     | 1.25rem     |             |
-| `2xl` |                                  |          | 1.5rem      |             |
+| `2xl` | 32px                             |          | 1.5rem      |             |
+| `3xl` | 48px                             |          |             |             |
+| `4xl` | 64px                             |          |             |             |
 
 `radius` also has `full` for pills and circles. Text `font` is `sans` or `mono`.
-There is no larger space than `xl`. Use a number, such as `gap={32}`.
 
 | Color         | Dark      | Light     | For                                             |
 | ------------- | --------- | --------- | ----------------------------------------------- |
@@ -1088,7 +1109,11 @@ There is no larger space than `xl`. Use a number, such as `gap={32}`.
 | `line`        | `#303030` | `#cfcfcf` | Borders and dividers                            |
 | `line-strong` | `#484848` | `#b7b7b7` | Borders that have to be seen                    |
 
-**Put fields on `surface`.** On `canvas` a FormField has no visible edge.
+`field` is almost the color of `canvas`, so a FormField or an Avatar that is directly
+on the page gets an outline. On a Card, a Section, a Dialog and a container with
+`background="surface"` or `"raised"` it has none. Another background of your own does
+not count: set `--ui-form-control-outline` and `--ui-avatar-outline` to
+`transparent` there if the outline is too much.
 
 `themeTokens` has the CSS of each name as plain data, for a value in `style`:
 `themeTokens.color.surface`. Its groups are `space` `color` `radius` `fontSize`
@@ -1168,6 +1193,10 @@ export function Names({ name }: { name: string }) {
   `align="center"` the text is as wide as its content, so add `maxWidth="100%"`.
 - Text breaks a word that is longer than its line, so an email address or a path
   can break anywhere. Use `truncate` for these and put the full value in `title`.
+- In a tight row this also breaks an ordinary word: every Text shrinks, down to a few
+  letters. Say which one keeps its words, with `shrink={0}` for a short label, or
+  `minWidth="min-content"` for a longer one that may wrap between words. Or let the
+  row `wrap`.
 
 ### Wrapping rows
 
@@ -1194,11 +1223,9 @@ export const Filters = () => (
 
 Children that keep their size, such as buttons and tags, only need `wrap`.
 
-**FormField is different.** Its `minWidth` has no effect, and its padding of 10px on
-each side comes on top of a size. In a row that wraps write `grow={1} basis={220}`,
-which takes 240px. In a plain row write `width="fill"`. In a column or a Grid leave
-the width out: the field fills by itself, and with `width="fill"` it is 20px too
-wide.
+FormField takes the same props with the same meaning. `width={200}` is the width of
+the control, and `width="fill" minWidth={220}` makes fields wrap. In a column or a
+Grid leave the width out: the field fills by itself.
 
 ## Responsive layouts
 
@@ -1225,8 +1252,11 @@ export const Responsive = () => (
 
 - **Only Stack and Grid have `below`**, and it takes only the props of
   `StackLayout` and `GridLayout` in the [reference](#reference): direction,
-  columns, gaps, alignment and `wrap`. It cannot change padding, a width, a text
-  size or whether something is visible.
+  columns, gaps, alignment and `wrap`. It cannot change a width or a text size.
+- **It cannot change padding or hide the element either**, because it measures the
+  width inside the padding. Less padding would make that width larger again, so the
+  rule would switch itself on and off, and a hidden element has no width that could
+  bring it back. Use a [media query](#when-to-use-css-instead) for both.
 - **It measures the element, not the screen.** A width of 640 inside a Container
   is reached on a screen of about 696px, because the gutters are not part of it.
   A main column beside a 320px sidebar is narrow on a wide screen, which is what
@@ -1326,15 +1356,14 @@ Layout props never reorder the DOM. Order children the way they should be read
 and reached by keyboard. A Divider is a semantic separator. Add `decorative` when
 a line has no meaning. Divider's `vertical` belongs in a row.
 
-Containers render a `div`. There are two ways to give one a meaning:
+Containers render a `div`. There are two ways to give one a meaning, and both keep the
+layout props and the `ref` on the same element:
 
-- **A native element around it**, for parts of a page: `<main>`, `<nav>`, `<form>`.
-  It is a plain block and has no layout props, so do not put it between a Stack and
-  a child that has `width="fill"`.
-- **A `role` on the primitive**, for components that others place and size:
-  `role="list"` with `role="listitem"`, `role="group"` or `role="region"` with
-  `aria-labelledby`, `role="banner"`, `role="complementary"`. The layout props,
-  the `ref` and the role are then on the same element.
+- **`as`** for the parts of a page and lists: `as="main"`, `as="nav"`, `as="header"`,
+  `as="form"`, `as="ul"` with `as="li"` in it. Lists have no markers and no padding,
+  and keep their role in every browser. A `ref` and event handlers have the types
+  of a `div`. For `action` or `noValidate` use a native `<form>` around the primitive.
+- **`role`** for what has no element: `role="group"` with `aria-labelledby`.
 
 Use one `h1` per page and give your components a `titleAs` prop for the level.
 
@@ -1378,16 +1407,16 @@ Seen in screens that coding agents built with this package:
 | ------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------- |
 | `SettingsSection`, `ToggleRow`, `MemberRow` or `StatCard` made for one page, without being asked | Write them inline, with `SwitchField`, `ListItem` and `Stat`. See the [rules](#rules-for-coding-agents) |
 | Nothing said about a part that Nox does not have, such as breadcrumbs                            | Name it in the answer                                                                                   |
-| Fields directly on the page, which nobody could see                                              | Put fields on `background="surface"`. `field` and `canvas` are almost the same color                    |
+| A Stack with `maxWidth` that became as narrow as its text                                        | Its parent centers it, so it hugs. Add `width="fill"` next to `maxWidth`                                |
+| Short words broken in the middle in a tight row                                                  | `shrink={0}` or `minWidth="min-content"` for that Text. See [Sizing](#long-text-in-a-row)               |
 | An email address broken in the middle of a word on a phone                                       | `truncate` and `title`. Do not use `lines` for a value without spaces                                   |
 | A status or a button that left the name 90px on a phone                                          | Give the row `below` with `direction: "column"`, or make the end part shorter                           |
 | "Stack below 640px" that happened at 696px of the screen                                         | `below` measures the element. Subtract the gutters, or use a media query for a screen size              |
 | A breakpoint so small that it never applied                                                      | Compute the narrowest width: 320px of screen minus the gutters is 296px                                 |
 | Two sizes of text for no reason: 16px controls beside 14px text                                  | Set `size` for all text of a component, or leave it out                                                 |
 | `fontFamily` in `style` of the page                                                              | Not needed. The stylesheet sets the font on `html`                                                      |
-| `width="fill"` on a FormField in a column, or `minWidth` on one                                  | FormField treats sizes differently. See [Wrapping rows](#wrapping-rows)                                 |
 | Truncated text that is as wide as its content                                                    | The parent has `align="start"`, or a hugging Stack is around it. See [Sizing](#long-text-in-a-row)      |
-| A button that submits the form by accident                                                       | Button has no default `type`. Write `type="button"`                                                     |
+| A button that does not submit the form                                                           | Button has `type="button"` by default. Write `type="submit"`                                            |
 
 ## When you are asked for a component
 
@@ -1474,49 +1503,24 @@ export function Panel({ title, children, ...props }: PanelProps) {
 
 ### A form row
 
-FormField labels a native control that is its only child. It has no prop for a
-hint, so the row adds one and connects it. The label starts 10px from the edge of
-the control, which is `--ui-form-control-radius`. Text beside it uses the same.
+FormField labels a native control that is its only child, and connects `hint` and
+`error` with it. The label starts 10px from the edge of the control, which is
+`--ui-form-control-radius`. Text beside it uses the same.
 
 ```tsx
-import { FormField, Stack, Text, type StackProps } from "@lesomnus/nox";
-import {
-  useId,
-  type ComponentPropsWithRef,
-  type ReactNode,
-  type Ref,
-} from "react";
+import { FormField, type FormFieldProps } from "@lesomnus/nox";
+import type { ComponentPropsWithRef, Ref } from "react";
 
-const inset = "var(--ui-form-control-radius)";
-
-export type TextRowProps = Omit<StackProps, "children"> & {
-  label: string;
-  hint?: ReactNode;
-  error?: ReactNode;
+export type TextRowProps = Omit<FormFieldProps, "children"> & {
   /** For the input. The other props and `ref` belong to the row. */
   input?: ComponentPropsWithRef<"input"> & { ref?: Ref<HTMLInputElement> };
 };
 
-export function TextRow({ label, hint, error, input, ...props }: TextRowProps) {
-  const id = useId();
-  const note = error ?? hint;
+export function TextRow({ input, ...props }: TextRowProps) {
   return (
-    <Stack gap="xs" {...props}>
-      <FormField label={label} required={input?.required}>
-        <input
-          {...input}
-          aria-invalid={error != null || undefined}
-          aria-describedby={note != null ? id : undefined}
-        />
-      </FormField>
-      {note != null && (
-        <Stack paddingX={inset}>
-          <Text id={id} size="sm" color={error != null ? "danger" : "muted"}>
-            {note}
-          </Text>
-        </Stack>
-      )}
-    </Stack>
+    <FormField required={input?.required} {...props}>
+      <input {...input} />
+    </FormField>
   );
 }
 ```

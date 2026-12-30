@@ -1,3 +1,4 @@
+import { basename, dirname } from "node:path";
 import { expect, profile, test } from "./studio";
 
 // React logs what the screen throws.
@@ -47,6 +48,65 @@ test("a screen that throws leaves Studio running", async ({ studio, page }) => {
   await expect(
     studio.screen().getByText("Lin Park", { exact: true }),
   ).toBeVisible();
+});
+
+test.describe("a flow through several screens", () => {
+  test.use({
+    source: `export default function Home() {
+  return (
+    <main>
+      <a href="/orders">See orders</a>
+      <button type="button">Go</button>
+    </main>
+  );
+}
+`,
+    files: {
+      "orders.tsx": `export default function Orders() {
+  return <main>All orders</main>;
+}
+`,
+    },
+  });
+  // The files of a test are in a hidden folder, where no project has its screens.
+  test.beforeEach(({ studio, page }) => {
+    const file = `apps/studio/${basename(dirname(studio.file))}/orders.tsx`;
+    return page.route(/__nox\/routes/, (route) =>
+      route.fulfill({ json: [{ path: "/orders", file }] }),
+    );
+  });
+  test("goes on where the app goes to", async ({ studio, page }) => {
+    await page.keyboard.press("p");
+    const link = studio.screen().getByRole("link", { name: "See orders" });
+    const { x, y } = await studio.center(link);
+    await page.mouse.click(x, y);
+    const notice = page.locator(".away-notice");
+    await expect(notice).toContainText("/orders");
+    await notice.getByRole("button", { name: "Open orders" }).click();
+    await expect(studio.screen().locator("body")).toContainText("All orders");
+    await expect(page.getByRole("radio", { name: "Preview" })).toBeChecked();
+    await expect(notice).toHaveCount(0);
+  });
+  test("starts with a click that somebody picks a screen for", async ({
+    studio,
+    page,
+  }) => {
+    await studio.layers().filter({ hasText: "Go" }).click();
+    await page.getByRole("combobox", { name: "On click" }).click();
+    await page.getByRole("option", { name: "Go to a page…" }).click();
+    await page.getByRole("combobox", { name: "Screen to go to" }).click();
+    await page.getByRole("option", { name: /^orders/ }).click();
+    const address = page.getByRole("textbox", { name: "Address" });
+    await expect(address).toHaveValue("/orders");
+    await address.press("Enter");
+    await page
+      .getByRole("group", { name: "Code to add" })
+      .getByRole("button", { name: "Apply" })
+      .click();
+    await expect
+      .poll(studio.read)
+      .toContain('onClick={() => window.location.assign("/orders")}');
+  });
 });
 
 const strict = (

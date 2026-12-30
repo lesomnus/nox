@@ -1,15 +1,18 @@
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Button, ValueMenu } from "@lesomnus/nox";
 import type { Layer } from "../../../../tooling/catalog";
 import type { OutlineSymbol } from "../client";
 import { CodeReview } from "../code/code-review";
 import { showCode } from "../code/reveal";
+import { useRoutes } from "../state/routes";
 import {
   getSession,
   getState,
   isStill,
   layersOf,
+  nameOf,
   runCode,
+  setProps,
   setState,
   useStudio,
 } from "../state/store";
@@ -183,6 +186,7 @@ function useOutline() {
 
 function Interactions({ layer, events }: { layer: Layer; events: string[] }) {
   const symbols = useOutline();
+  const href = layer.fields.find((f) => f.name === "href");
   return (
     <section className="inspector-section" aria-label="Interaction">
       <h3>Interaction</h3>
@@ -190,9 +194,17 @@ function Interactions({ layer, events }: { layer: Layer; events: string[] }) {
         <Interaction key={event} {...{ layer, event, symbols }} />
       ))}
       {isLink(layer) && (
-        <p className="inspector-hint">
-          A click also goes to the address in <code>href</code>.
-        </p>
+        <>
+          <p className="inspector-hint">
+            A click also goes to the address in <code>href</code>.
+          </p>
+          {typeof href?.value === "string" && !href.locked && (
+            <ScreenMenu
+              path={href.value}
+              choose={(path) => void setProps(layer.id, { href: path })}
+            />
+          )}
+        </>
       )}
     </section>
   );
@@ -309,6 +321,36 @@ function Interaction({
   );
 }
 
+/** The screens of the app, for an address that nobody has to know. */
+function ScreenMenu({
+  path,
+  choose,
+}: {
+  path: string;
+  choose: (path: string) => void;
+}) {
+  const routes = useRoutes(true);
+  if (!routes?.length) return null;
+  const isKnown = routes.some((r) => r.path === path);
+  return (
+    <Row label="Screen">
+      <ValueMenu
+        label="Screen to go to"
+        variant="compact"
+        value={isKnown ? path : ""}
+        display={isKnown ? undefined : "Choose…"}
+        options={routes.map(({ path, file }) => ({
+          value: path,
+          label: nameOf(file).replace(/\.tsx$/, ""),
+          description: path,
+          searchText: `${file} ${path}`,
+        }))}
+        choose={choose}
+      />
+    </Row>
+  );
+}
+
 function Address({
   href,
   onSubmit,
@@ -320,6 +362,7 @@ function Address({
   const [typed, setText] = useState<string>();
   const text = typed ?? href;
   const [problem, setProblem] = useState<string>();
+  const input = useRef<HTMLInputElement>(null);
   const submit = (event: FormEvent) => {
     event.preventDefault();
     const next = text.trim();
@@ -331,8 +374,17 @@ function Address({
   };
   return (
     <form onSubmit={submit} className="address">
+      <ScreenMenu
+        path={text}
+        choose={(path) => {
+          setText(path);
+          setProblem(undefined);
+          input.current?.focus();
+        }}
+      />
       <Row label="Address">
         <input
+          ref={input}
           type="text"
           aria-label="Address"
           aria-invalid={!!problem || undefined}

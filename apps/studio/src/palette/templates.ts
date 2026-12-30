@@ -39,11 +39,11 @@ export const templates: readonly Template[] = [
     label: "Form",
     description: "Labeled fields and actions",
     glyph: "Form",
-    jsx: `<Stack gap="lg" padding="lg" maxWidth={640}>
+    jsx: `<Stack as="form" gap="lg" padding="lg" maxWidth={640}>
   <Text variant="title" as="h1">
     New project
   </Text>
-  <Form>
+  <Form as="fieldset">
     <FormField label="Name">
       <input name="name" />
     </FormField>
@@ -58,7 +58,7 @@ export const templates: readonly Template[] = [
     <Button type="button" variant="outline">
       Cancel
     </Button>
-    <Button type="button" variant="solid">
+    <Button type="submit" variant="solid">
       Save
     </Button>
   </Stack>
@@ -71,14 +71,14 @@ export const templates: readonly Template[] = [
     glyph: "Table",
     jsx: `<Stack gap="lg" padding="lg">
   <Stack direction="row" align="center" gap="sm">
-    <Text variant="title" as="h1" width="fill">
+    <Text id="projects" variant="title" as="h1" width="fill">
       Projects
     </Text>
     <Button type="button" variant="solid">
       Add project
     </Button>
   </Stack>
-  <Table aria-label="Projects">
+  <Table aria-labelledby="projects">
     <TableHeader>
       <TableRow>
         <TableHead>Name</TableHead>
@@ -136,12 +136,16 @@ const plain: Readonly<Record<string, Partial<Template>>> = {
     jsx: `<main>
   <h1>New project</h1>
   <p>
-    <label>Name</label>
-    <input aria-label="Name" name="name" />
+    <label>
+      Name
+      <input name="name" />
+    </label>
   </p>
   <p>
-    <label>Email</label>
-    <input aria-label="Email" name="email" type="email" />
+    <label>
+      Email
+      <input name="email" type="email" />
+    </label>
   </p>
   <button type="button">Save</button>
 </main>`,

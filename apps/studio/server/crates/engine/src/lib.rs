@@ -4,6 +4,7 @@
 //! `apps/studio/src/source` implements the same behavior in TypeScript. Both satisfy
 //! `apps/studio/fixtures/engine/cases.json`.
 
+mod address;
 mod attribute;
 mod catalog;
 mod circle;

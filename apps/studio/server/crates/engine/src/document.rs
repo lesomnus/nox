@@ -1992,6 +1992,19 @@ impl<'a> Document<'a> {
         }
     }
 
+    /// Puts tags around characters of a text in the element that starts at `node`.
+    pub(crate) fn wrap_text(
+        &self,
+        node: usize,
+        name: &str,
+        characters: (usize, Option<usize>),
+        tags: (&str, &str),
+    ) -> Result<Change, EditError> {
+        let element = self.parsed.element_at(node).ok_or(EditError::UnknownNode)?;
+        let element = &self.parsed.elements[element];
+        Content::read(&self.source, &self.parsed, element).wrap(name, characters, tags)
+    }
+
     fn placement(&self, parent: &Element, index: Option<usize>) -> Result<Placement, EditError> {
         let spots = spots(&self.source, parent);
         if index.is_some_and(|index| index > spots.len()) {
@@ -2768,7 +2781,7 @@ impl<'a> Document<'a> {
         if let Some(source) = source {
             let given = Snippet::read(source, self.catalog)?;
             if given.roots != [component] {
-                return Err(EditError::InvalidSnippet);
+                return Err(EditError::InvalidSnippet(None));
             }
             // The import is known already.
             snippet = self.printed(&given, element.range.start, "", &mut Vec::new())?;

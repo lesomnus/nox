@@ -16,17 +16,37 @@ Changes to `@lesomnus/nox`, the component library. The format follows [Keep a Ch
 - `Switch`, `SegmentedControl`, `ValueMenu`, `IconValueMenu`, `PrefixValueMenu`, `SplitLayout` and `ResourceTable` pass `ref`, `className` and native attributes on to their element.
 - `FormField` takes the sizing properties of the primitives. `width="fill"` lets fields share a row.
 - The type `SwitchProps`.
-- `@lesomnus/nox/catalog.json` describes the components for editors such as Nox Studio. Version 1.7.0 of it adds the parts above and an arrangement of figures, and calls the arrangement “Badge” “Pill” now. Version 1.6.0 adds `SectionColumn`, `Avatar`, `PageTransition`, the properties `columns`, `collapseAt` and `reverseOnCollapse` of `SectionGroup`, and an arrangement of sections in two columns. Version 1.5.0 adds the handlers of every component with their signatures, the values that an app supplies, and the attributes that code can write. Version 1.4.0 adds `Comment`, `CommentActions`, `CommentReactions`, `ReactionPicker`, `CommentThread`, `CommentDateDivider`, `Mention`, `CommentComposer` and `CommentFormatToolbar`, the category Discussion and an arrangement with that name.
+- `FormField`: `hint` and `error` show a text below the control and describe it for a screen reader. `error` also marks the control as invalid.
+- `Button` and `ButtonAnchor`: `danger` for an action that deletes, and `iconOnly` for a square with one icon.
+- **Primitives** — `as` chooses the HTML element of a container, `borderTop`, `borderRight`, `borderBottom` and `borderLeft` draw one side, and `sticky` with `stickyOffset` keeps an element at an edge. The spaces `2xl` (32px), `3xl` (48px) and `4xl` (64px).
+- `ValueMenu`, `IconValueMenu` and `PrefixValueMenu`: `name` submits the value with a form.
+- `DateTime`: `showTime={false}` shows the date alone.
+- `DescriptionList` and `DescriptionListRoot`: `collapseAt` gives one column when the list is narrow.
+- `ScrollArea`: `ref`.
+- `HamburgerIcon`, its semantic name `MenuIcon`, and the names `menu` and `hamburger` for `Icon`.
+- The tokens `--ui-form-control-outline`, `--ui-avatar-outline` and `--ui-shade-150`.
+- `@lesomnus/nox/catalog.json` describes the components for editors such as Nox Studio. Version 1.8.0 of it adds the properties above, the icons and the spaces. Version 1.7.0 adds Badge, Stat, EmptyState, PageHeader, SwitchField, CheckboxField, DangerZone, MediaCard, List and Alert, an arrangement of figures, and calls the arrangement “Badge” “Pill” now. Version 1.6.0 adds `SectionColumn`, `Avatar`, `PageTransition`, the properties `columns`, `collapseAt` and `reverseOnCollapse` of `SectionGroup`, and an arrangement of sections in two columns. Version 1.5.0 adds the handlers of every component with their signatures, the values that an app supplies, and the attributes that code can write. Version 1.4.0 adds `Comment`, `CommentActions`, `CommentReactions`, `ReactionPicker`, `CommentThread`, `CommentDateDivider`, `Mention`, `CommentComposer` and `CommentFormatToolbar`, the category Discussion and an arrangement with that name.
 - **Guides for apps and coding agents** — [Layout primitives](docs/primitives.md) has page layouts, every property and token value, and sizing rules. The [component index](docs/components.md) lists every component by what you need, and what Nox does not have. `llms.txt` in the package points to them. A test compiles the samples and compares both guides with the exports.
 - A list of the public API, `tooling/api/surface.txt`, which a test compares with the code.
 
 ### Changed
 
-- `FormField` labels an `input`, `textarea` or `select` that is its only child, without `htmlFor`. It renders a `label` instead of a `span` and gives the control an `id` if it has none. A control with `aria-label` or `aria-labelledby` stays as it was.
+- **Breaking:** `Button` has `type="button"` by default, and so have the components made of it, such as `ConfirmButton` and `BorderTrailButton`. Before, a button without a `type` submitted the form around it. **Migration:** add `type="submit"` to the button that submits. Without one, Enter in a form with several fields does not submit it either.
+- Form controls and `Avatar` have a 1px outline when they are directly on the page, where their fill was almost the color of the page. Inside a Card, MediaCard, Section, DangerZone, Dialog, menu or a container with `background="surface"` or `"raised"` they look as before. Set `--ui-form-control-outline` or `--ui-avatar-outline` to `transparent` for the old look.
+- A control with `aria-invalid` has a border in the color of an error, in `FormField`, `Checkbox` and `ValueMenu`.
+- `FormField` labels an `input`, `textarea`, `select`, `Checkbox` or `ValueMenu` that is its only child, without `htmlFor`. It renders a `label` instead of a `span` and gives the control an `id` if it has none. A control with `aria-label` or `aria-labelledby` stays as it was.
 - `ScrollArea` puts its vertical handle 8px outside the edge and gives the content the full width. Before, the handle was inside and took 14px. The area no longer clips what is outside its viewport, and its viewport and fades follow the corners of the area. Leave room beside it, or set a positive `scrollbarOffset` in a container that clips. See [ScrollArea](docs/scroll-area.md#scrollbar-offset). This also shows in:
   - `CardStack`, `Card` and the resource pages: scrolled content is up to 14px wider. `CardStack` keeps its handle inside.
   - `Table` and `SectionScrollArea`: the handle is 16px further to the right. Their content keeps its size.
   - `NavigationPanel`: the handle stays inside, and the viewport of the body has the round corners of the panel at the top.
 - The tokens behind it have other values: `--ui-scroll-area-content-inset` is `0px` instead of `14px`, and `--ui-scroll-area-rail-offset` is `calc(-8px - var(--ui-scroll-area-hit-size) / 2)` instead of `calc(-1 * var(--ui-space))`.
 
-The layout primitives changed no exports, defaults or styles of existing components.
+### Fixed
+
+- `FormField`: `minWidth` works, and `width`, `height` and the other sizes include the padding. `width={200}` is 200px and not 220px.
+- `ValueMenu` in a `FormField` outside `Form` is as high as an input. It was 3px higher.
+- `ScrollArea` keeps a fixed `height` in `style` when it is in a column, such as a Stack.
+- `Section` keeps its heading and rows together at the top when something stretches it.
+- `Progress` keeps its height in a grid cell or a row that is taller.
+- A disabled `FileChip` is muted. Its color was a token that did not exist.
+- `ActionMenu`: an arrow key pressed while the menu still opens no longer leaves its rows 2px to the left.

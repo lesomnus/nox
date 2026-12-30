@@ -185,3 +185,24 @@ it("a side of the padding has a property and a class of its own", () => {
   expect(output).toContain("--nox-padding-bottom:0px");
   expect(output).not.toContain("--nox-padding-top");
 });
+
+describe("the element of a container", () => {
+  it("is the one of as, and a list keeps its role", () => {
+    expect(html(<Box as="main" />)).toMatch(/^<main /);
+    expect(html(<Stack as="ul" />)).toMatch(/^<ul role="list"/);
+    expect(html(<Grid as="section" />)).toMatch(/^<section /);
+    expect(html(<Container as="footer" />)).toMatch(/^<footer /);
+    expect(html(<Stack />)).toMatch(/^<div /);
+  });
+});
+it("draws one side of a border and sticks to an edge", () => {
+  const output = html(
+    <Box borderBottom="line" sticky="top" stickyOffset="3xl" />,
+  );
+  expect(output).toMatch(/--nox-border-bottom:1px solid/);
+  expect(output).toMatch(/class="[^"]*stickyTop/);
+  expect(output).toContain(
+    "--nox-sticky-offset:calc(var(--ui-space, 4px) * 12)",
+  );
+  expect(output).not.toMatch(/ (sticky|borderBottom)=/i);
+});

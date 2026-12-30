@@ -60,7 +60,11 @@ export const Parts: Story = {
             </nav>
           }
           leading={
-            <ButtonAnchor href="#projects" aria-label="Back to projects">
+            <ButtonAnchor
+              href="#projects"
+              iconOnly
+              aria-label="Back to projects"
+            >
               <Icon name="back" />
             </ButtonAnchor>
           }

@@ -73,13 +73,14 @@ describe("the reference of docs/primitives.md", () => {
 
   const sizing = props("LayoutItemProps");
   const box = props("BoxProps");
-  const surfaceProps = box.filter((line) => !sizing.includes(line));
+  const surfaceProps = props("SurfaceProps");
   const without = (name: string, ...known: string[][]) =>
     props(name).filter((line) => !known.flat().includes(line));
 
   it.each([
     ["LayoutItemProps", () => sizing],
     ["SurfaceProps", () => surfaceProps],
+    ["BoxProps", () => without("BoxProps", sizing, surfaceProps)],
     ["StackLayout", () => props("StackLayout")],
     ["StackProps", () => without("StackProps", box, props("StackLayout"))],
     ["GridLayout", () => props("GridLayout")],
@@ -97,7 +98,7 @@ describe("the reference of docs/primitives.md", () => {
   });
 
   it("lists nothing else, and Layer and Spacer have no props", () => {
-    expect(listed.size).toBe(14);
+    expect(listed.size).toBe(15);
     expect(surface).toContain("component Layer(BoxProps)");
     expect(
       block("component Spacer").filter((l) => !l.startsWith("...")),
@@ -107,7 +108,13 @@ describe("the reference of docs/primitives.md", () => {
   it("spells the shared types like the source", () => {
     expect([...aliases.keys()].sort()).toEqual(
       [
-        ...["BelowRules<T>", "ColorValue", "FontSizeValue", "GridTracks"],
+        ...[
+          "BelowRules<T>",
+          "BoxElement",
+          "ColorValue",
+          "FontSizeValue",
+          "GridTracks",
+        ],
         ...["IconName", "LayerAnchor", "RadiusValue", "SelfAlignment"],
         ...["Size", "Spacing"],
       ].sort(),

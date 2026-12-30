@@ -23,12 +23,15 @@ export type DateTimeProps = Omit<HTMLAttributes<HTMLTimeElement>, "children"> &
     /** Custom fallback for missing or invalid values. */
     empty?: ReactNode;
     showOffset?: boolean;
+    /** Set false for the date alone, which also leaves out the offset. */
+    showTime?: boolean;
   };
 
 export function DateTime({
   value,
   empty,
   showOffset = true,
+  showTime = true,
   className = "",
   motion = "none",
   direction,
@@ -46,13 +49,18 @@ export function DateTime({
     value == null ? undefined : value instanceof Date ? value : new Date(value);
   const validDate = date && Number.isFinite(date.getTime()) ? date : undefined;
   if (!validDate && empty !== undefined) return <>{empty}</>;
-  const text = validDate
-    ? showOffset
-      ? formatOffsetDateTime(validDate)
-      : formatLocalDateTime(validDate)
-    : showOffset
-      ? "0000-00-00T00:00:00+00:00"
-      : "0000-00-00T00:00:00";
+  const local = validDate && formatLocalDateTime(validDate);
+  const text = !showTime
+    ? local
+      ? local.slice(0, local.indexOf("T"))
+      : "0000-00-00"
+    : validDate
+      ? showOffset
+        ? formatOffsetDateTime(validDate)
+        : formatLocalDateTime(validDate)
+      : showOffset
+        ? "0000-00-00T00:00:00+00:00"
+        : "0000-00-00T00:00:00";
   const content = validDate ? (
     <AnimatedText
       value={text}
@@ -106,7 +114,7 @@ export function DateTime({
     <time
       {...props}
       className={`${styles.time} ${className}`}
-      dateTime={validDate.toISOString()}
+      dateTime={showTime ? validDate.toISOString() : text}
     >
       {content}
     </time>

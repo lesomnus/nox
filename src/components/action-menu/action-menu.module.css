@@ -6,7 +6,9 @@
   width: var(--ui-action-menu-width);
   max-width: calc(100vw - 16px - var(--action-menu-scrollbar-outset, 0px));
   max-height: 50dvh;
-  overflow: hidden;
+  /* Not hidden, which a script can scroll: a row that is scrolled into view while
+     the content still slides in would move everything by a few pixels for good. */
+  overflow: clip;
 }
 .action_menu_popup[data-scrollbar-offset] {
   overflow: visible;

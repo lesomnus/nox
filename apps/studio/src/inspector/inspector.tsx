@@ -1,5 +1,5 @@
 import { Advice } from "./advice";
-import { memo, useMemo, useState } from "react";
+import { Fragment, memo, useMemo, useState } from "react";
 import { ActionMenu, Button, ScrollArea } from "@lesomnus/nox";
 import { AddIcon, MoreIcon } from "@lesomnus/nox/icons/semantic";
 import { nameAttribute, type Layer } from "../../../../tooling/catalog";
@@ -54,7 +54,7 @@ import { MixedContent } from "./content";
 import { Editable, Field, NumberField, usePreviewCleanup } from "./fields";
 import { hasSides, isPadding, Padding } from "./padding";
 import { isStyled, paddingProps } from "../state/padding";
-import { StyleSheets } from "./sheet";
+import { BareClasses, StyleSheets } from "./sheet";
 import { Tidy } from "./tidy";
 import {
   isRare,
@@ -457,17 +457,21 @@ function Properties({
               {visible
                 .filter((f) => !offsets.includes(f) && f.name !== "below")
                 .map((f) => (
-                  <Field
-                    key={f.name}
-                    layer={layer}
-                    field={f}
-                    measured={measured[f.name]}
-                    inherited={
-                      name === "Typography" || name === "Appearance"
-                        ? inheritedFor(inherited, f.name)
-                        : inheritedFor(laidOut, f.name) || undefined
-                    }
-                  />
+                  <Fragment key={f.name}>
+                    <Field
+                      layer={layer}
+                      field={f}
+                      measured={measured[f.name]}
+                      inherited={
+                        name === "Typography" || name === "Appearance"
+                          ? inheritedFor(inherited, f.name)
+                          : inheritedFor(laidOut, f.name) || undefined
+                      }
+                    />
+                    {f.name === "className" && !several && (
+                      <BareClasses layer={chosen[0]} />
+                    )}
+                  </Fragment>
                 ))}
               {offsets.length > 0 && (
                 <div className="field-pair">

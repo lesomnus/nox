@@ -3,6 +3,7 @@ import { positionSelectedMenu } from "./position-selected-menu";
 import styles from "./value-menu.module.css";
 import dialogStyles from "../dialog-surface/dialog-surface.module.css";
 import {
+  useContext,
   useEffect,
   useId,
   useLayoutEffect,
@@ -14,6 +15,7 @@ import {
   type ReactNode,
   type CSSProperties,
 } from "react";
+import { FormControlContext } from "../form/form-control-context";
 import { MenuSurface } from "../menu-surface/menu-surface";
 import {
   MenuFrame,
@@ -91,12 +93,15 @@ export function ValueMenu({
   menuClassName = "",
   ref,
   className = "",
+  name,
   ...props
 }: Omit<
   ComponentPropsWithRef<"div">,
   "children" | "onChange" | "onKeyDown" | "onBlur"
 > & {
   label: string;
+  /** Submit the value with the form around the menu under this name. */
+  name?: string;
   /** Always visible above/below the value rows, regardless of opening direction. */
   header?: ReactNode;
   footer?: ReactNode;
@@ -145,6 +150,7 @@ export function ValueMenu({
   menuClassName?: string;
 }) {
   const { t } = useUI();
+  const field = useContext(FormControlContext);
   const offset = Number.isFinite(scrollbarOffset) ? scrollbarOffset : undefined;
   const Row = variant === "section" ? SectionMenuItem : MenuItem;
   const hasHeader = hasMenuRegion(header);
@@ -528,7 +534,17 @@ export function ValueMenu({
           close();
       }}
     >
+      {name !== undefined && (
+        <input type="hidden" name={name} value={value} disabled={disabled} />
+      )}
       <Row
+        id={field?.id}
+        aria-describedby={
+          [props["aria-describedby"], field?.describedBy]
+            .filter(Boolean)
+            .join(" ") || undefined
+        }
+        aria-invalid={props["aria-invalid"] ?? (field?.invalid || undefined)}
         type="button"
         data-nox-focus-ring={variant === "compact" ? "inset" : ""}
         className="setting-trigger"
@@ -591,166 +607,171 @@ export function ValueMenu({
           tabIndex={-1}
           aria-label={t("{label} choices", { label })}
         >
-          <MenuFrame header={header} footer={footer}>
-            {searchable ? (
-              <div className="setting-current setting-search-row">
-                <MenuIcon icon={valueIcon} />
-                <input
-                  ref={search}
-                  className="setting-search"
-                  aria-label={t("Search {label}", { label })}
-                  role="combobox"
-                  aria-expanded="true"
-                  aria-autocomplete="list"
-                  aria-controls={`${id}-results`}
-                  value={query}
-                  placeholder={text}
-                  readOnly={action.pending}
-                  onChange={(e) => {
-                    changeQuery(e.target.value);
-                    setQueryEdited(true);
-                  }}
-                />
-                {searchLoading !== undefined && (
-                  <>
-                    <span
-                      className={styles.searchSpinner}
-                      data-search-loading={searchLoading}
-                      aria-hidden="true"
-                    />
-                    <span className={styles.searchAnnouncement} role="status">
-                      {searchLoading ? t("Loading…") : null}
-                    </span>
-                  </>
-                )}
-              </div>
-            ) : !alignItem ? (
-              <Row
-                type="button"
-                className="setting-current"
-                icon={valueIcon}
-                trailing={selected?.trailing}
-                data-option-value={value}
-                data-muted={!!isMuted}
-                tabIndex={-1}
-                disabled={selected?.disabled || action.pending}
-                onClick={() => close(true)}
+          {/* A menu in the header or the footer is not the control of the field. */}
+          <FormControlContext.Provider value={undefined}>
+            <MenuFrame header={header} footer={footer}>
+              {searchable ? (
+                <div className="setting-current setting-search-row">
+                  <MenuIcon icon={valueIcon} />
+                  <input
+                    ref={search}
+                    className="setting-search"
+                    aria-label={t("Search {label}", { label })}
+                    role="combobox"
+                    aria-expanded="true"
+                    aria-autocomplete="list"
+                    aria-controls={`${id}-results`}
+                    value={query}
+                    placeholder={text}
+                    readOnly={action.pending}
+                    onChange={(e) => {
+                      changeQuery(e.target.value);
+                      setQueryEdited(true);
+                    }}
+                  />
+                  {searchLoading !== undefined && (
+                    <>
+                      <span
+                        className={styles.searchSpinner}
+                        data-search-loading={searchLoading}
+                        aria-hidden="true"
+                      />
+                      <span className={styles.searchAnnouncement} role="status">
+                        {searchLoading ? t("Loading…") : null}
+                      </span>
+                    </>
+                  )}
+                </div>
+              ) : !alignItem ? (
+                <Row
+                  type="button"
+                  className="setting-current"
+                  icon={valueIcon}
+                  trailing={selected?.trailing}
+                  data-option-value={value}
+                  data-muted={!!isMuted}
+                  tabIndex={-1}
+                  disabled={selected?.disabled || action.pending}
+                  onClick={() => close(true)}
+                >
+                  <ValueLabel
+                    option={currentOption}
+                    query=""
+                    className="meta-value"
+                    renderLabel={renderLabel}
+                  />
+                </Row>
+              ) : null}
+              <div
+                className={`${styles.choices} ${alignItem ? "" : dialogStyles.entrance}`}
               >
-                <ValueLabel
-                  option={currentOption}
-                  query=""
-                  className="meta-value"
-                  renderLabel={renderLabel}
-                />
-              </Row>
-            ) : null}
-            <div
-              className={`${styles.choices} ${alignItem ? "" : dialogStyles.entrance}`}
-            >
-              {!alignItem && <MenuDivider className="setting-divider" />}
-              <MenuScrollArea
-                viewportClassName="setting-options"
-                scrollbarSide={scrollbarSide}
-                scrollbarOffset={offset}
-                scrollbarLabel={t("Scroll {label} choices", { label })}
-                id={`${id}-results`}
-                role="listbox"
-                aria-label={t("{label} choices", { label })}
-                aria-busy={searchLoading || undefined}
-              >
-                {((searchError && !searchLoading) ||
-                  ((searchable || alignItem) && options.length === 0)) && (
-                  <p
-                    className={styles.emptyState}
-                    role={searchLoading ? undefined : "status"}
-                    aria-hidden={searchLoading || undefined}
-                  >
-                    {searchLoading ? null : searchError || t("No matches")}
-                  </p>
-                )}
-                {visibleSections.map((section, sectionIndex) => (
-                  <Fragment key={section.index}>
-                    {sectionIndex > 0 && (
-                      <MenuDivider className="setting-divider" />
-                    )}
-                    <div
-                      role="group"
-                      className={
-                        optionColumns > 1 ? styles.optionGrid : undefined
-                      }
-                      style={
-                        optionColumns > 1
-                          ? ({
-                              "--value-option-columns": optionColumns,
-                            } as CSSProperties)
-                          : undefined
-                      }
-                      aria-labelledby={
-                        section.label
-                          ? `${id}-group-${section.index}`
-                          : undefined
-                      }
+                {!alignItem && <MenuDivider className="setting-divider" />}
+                <MenuScrollArea
+                  viewportClassName="setting-options"
+                  scrollbarSide={scrollbarSide}
+                  scrollbarOffset={offset}
+                  scrollbarLabel={t("Scroll {label} choices", { label })}
+                  id={`${id}-results`}
+                  role="listbox"
+                  aria-label={t("{label} choices", { label })}
+                  aria-busy={searchLoading || undefined}
+                >
+                  {((searchError && !searchLoading) ||
+                    ((searchable || alignItem) && options.length === 0)) && (
+                    <p
+                      className={styles.emptyState}
+                      role={searchLoading ? undefined : "status"}
+                      aria-hidden={searchLoading || undefined}
                     >
-                      {section.label && (
-                        <MenuGroupLabel
-                          id={`${id}-group-${section.index}`}
-                          icon={section.icon}
-                        >
-                          {section.label}
-                        </MenuGroupLabel>
+                      {searchLoading ? null : searchError || t("No matches")}
+                    </p>
+                  )}
+                  {visibleSections.map((section, sectionIndex) => (
+                    <Fragment key={section.index}>
+                      {sectionIndex > 0 && (
+                        <MenuDivider className="setting-divider" />
                       )}
-                      {section.items.map((choice, itemIndex) => (
-                        <Fragment key={choice.value}>
-                          {choice.separatorBefore && itemIndex > 0 && (
-                            <MenuDivider className="setting-divider" />
-                          )}
-                          <Row
-                            data-option-value={choice.value}
-                            type="button"
-                            role="option"
-                            tabIndex={-1}
-                            aria-selected={choice.value === value}
-                            aria-label={renderLabel ? choice.label : undefined}
-                            aria-description={
-                              renderLabel ? choice.description : undefined
-                            }
-                            disabled={
-                              choice.disabled ||
-                              (action.pending &&
-                                action.activeKey !== choice.value)
-                            }
-                            loading={
-                              action.pending &&
-                              action.activeKey === choice.value
-                            }
-                            title={choice.label}
-                            icon={choice.icon}
-                            trailing={choice.trailing}
-                            data-muted={!!choice.muted}
-                            onClick={(event) => {
-                              if (choice.value === value) close(true);
-                              else
-                                action.invoke(
-                                  () => choose(choice.value),
-                                  event.currentTarget,
-                                  choice.value,
-                                );
-                            }}
+                      <div
+                        role="group"
+                        className={
+                          optionColumns > 1 ? styles.optionGrid : undefined
+                        }
+                        style={
+                          optionColumns > 1
+                            ? ({
+                                "--value-option-columns": optionColumns,
+                              } as CSSProperties)
+                            : undefined
+                        }
+                        aria-labelledby={
+                          section.label
+                            ? `${id}-group-${section.index}`
+                            : undefined
+                        }
+                      >
+                        {section.label && (
+                          <MenuGroupLabel
+                            id={`${id}-group-${section.index}`}
+                            icon={section.icon}
                           >
-                            <ValueLabel
-                              option={choice}
-                              query={searchable && queryEdited ? query : ""}
-                              renderLabel={renderLabel}
-                            />
-                          </Row>
-                        </Fragment>
-                      ))}
-                    </div>
-                  </Fragment>
-                ))}
-              </MenuScrollArea>
-            </div>
-          </MenuFrame>
+                            {section.label}
+                          </MenuGroupLabel>
+                        )}
+                        {section.items.map((choice, itemIndex) => (
+                          <Fragment key={choice.value}>
+                            {choice.separatorBefore && itemIndex > 0 && (
+                              <MenuDivider className="setting-divider" />
+                            )}
+                            <Row
+                              data-option-value={choice.value}
+                              type="button"
+                              role="option"
+                              tabIndex={-1}
+                              aria-selected={choice.value === value}
+                              aria-label={
+                                renderLabel ? choice.label : undefined
+                              }
+                              aria-description={
+                                renderLabel ? choice.description : undefined
+                              }
+                              disabled={
+                                choice.disabled ||
+                                (action.pending &&
+                                  action.activeKey !== choice.value)
+                              }
+                              loading={
+                                action.pending &&
+                                action.activeKey === choice.value
+                              }
+                              title={choice.label}
+                              icon={choice.icon}
+                              trailing={choice.trailing}
+                              data-muted={!!choice.muted}
+                              onClick={(event) => {
+                                if (choice.value === value) close(true);
+                                else
+                                  action.invoke(
+                                    () => choose(choice.value),
+                                    event.currentTarget,
+                                    choice.value,
+                                  );
+                              }}
+                            >
+                              <ValueLabel
+                                option={choice}
+                                query={searchable && queryEdited ? query : ""}
+                                renderLabel={renderLabel}
+                              />
+                            </Row>
+                          </Fragment>
+                        ))}
+                      </div>
+                    </Fragment>
+                  ))}
+                </MenuScrollArea>
+              </div>
+            </MenuFrame>
+          </FormControlContext.Provider>
           {action.feedback}
         </MenuSurface>
       )}

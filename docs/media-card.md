@@ -10,6 +10,11 @@ A picture or a video with a title, for a gallery or a grid of records.
     title={clip.name}
     metadata="12 min"
     topStart={<Badge tone="info">In review</Badge>}
+    center={
+      <Button iconOnly variant="solid" aria-label="Play" onClick={play}>
+        <Icon name="play" />
+      </Button>
+    }
   />
 </Grid>
 ```

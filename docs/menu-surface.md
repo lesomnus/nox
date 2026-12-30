@@ -95,6 +95,10 @@ it is outside the listbox, so the choice appears only once among accessible
 options. Reselecting the same value closes the popup without calling `choose`.
 PrefixValueMenu and its IconValueMenu compatibility wrapper forward the flag.
 
+`name` submits the value of a ValueMenu with the form around it, through a hidden
+input. A disabled menu is not submitted, as with a native control. The browser does not
+validate it, so check a required choice in the app.
+
 Searchable ValueMenus open with an empty, focused input. The current display
 label appears as muted placeholder text; it is not inserted into or selected in
 the search field. Choices remain unfiltered until typing, and each reopening

@@ -6,6 +6,9 @@ import type {
   WireModel,
 } from "../../../../tooling/catalog";
 
+/** Gives a style sheet another text. Only a person may send it. */
+export type ReplaceSheet = { type: "replace_sheet"; code: string };
+
 /** A catalog command that edits the source. Undo and redo are operations of the server. */
 export type { EditCommand, NodeCommand };
 /** A command of `apps/studio/server/crates/engine/CODE_API.md` that writes code. */
@@ -62,9 +65,17 @@ export type CodeCommand =
       href?: string;
     }
   | { type: "insert_jsx"; id: string; code: string; index?: number }
+  /** Puts an element around a text, or around the characters from `start` to `end`. */
+  | {
+      type: "wrap_text";
+      id: string;
+      name: string;
+      start?: number;
+      end?: number;
+      code: string;
+    }
   | { type: "replace_range"; range: string; code: string }
-  /** The whole text of a style sheet. Only a person may send it. */
-  | { type: "replace_sheet"; code: string };
+  | ReplaceSheet;
 /** A single command of either kind. */
 export type AnyCommand = NodeCommand | CodeCommand;
 export type Edit = { document: string; revision: string } & (
@@ -323,6 +334,8 @@ export type HistoryEntry = {
   by: Author;
   at: number;
   undone: boolean;
+  /** Set while it is undone. What was undone last has the highest number, and is redone first. */
+  undoneAs: number | null;
   /** What an AI session wrote into it that a person agreed to by name. */
   acknowledged: Capability[];
   documents: {
@@ -388,6 +401,8 @@ export type CaptureRequested = {
 type Problems = {
   /** They go on past the right edge of the frame, where they are cut off. */
   past?: string[];
+  /** They go on past the bottom of a page that does not scroll. */
+  bottom?: string[];
   /** A word goes on in the next line. */
   broken?: string[];
   /** They are larger than the room in the layer around them. */
@@ -802,6 +817,11 @@ export type Operations = {
       /** There is nothing to check with. */
       unavailable?: boolean;
     };
+    result: None;
+  };
+  /** Counts the steps of `documents` as steps of `document`. */
+  "history.follow": {
+    params: { document: string; documents: string[] };
     result: None;
   };
   "history.undo": Travel;

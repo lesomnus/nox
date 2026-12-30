@@ -10,6 +10,10 @@
   padding-inline: var(--ui-form-control-radius);
   row-gap: var(--ui-space);
 }
+/* A size of a field is its outer size, as for a primitive. */
+.sized {
+  box-sizing: border-box;
+}
 .field[data-full-width] {
   grid-column: 1 / -1;
 }
@@ -24,7 +28,14 @@
   transform: translateY(-0.2em);
   color: var(--ui-form-required-color);
 }
+/* The height of a line of a native input beside it, whose line height can be normal. */
+@property --nox-form-line {
+  syntax: "<length>";
+  inherits: true;
+  initial-value: 0px;
+}
 .control {
+  --nox-form-line: 1lh;
   align-items: center;
   color: var(--ui-shade-237);
 }
@@ -66,7 +77,23 @@
   ),
 .control > :global(.value-menu) :global(.setting-trigger) {
   border-radius: var(--ui-form-control-radius);
-  --ui-control-shadow: inset 0 0 0 1px var(--ui-form-control-border);
+  /* prettier-ignore */
+  --ui-control-shadow: inset 0 0 0 1px var(--ui-form-control-border)
+    var(--nox-field-line,, inset 0 0 0 1px var(--ui-form-control-outline));
+}
+.control
+  > :is(input, textarea, select)[aria-invalid]:not([aria-invalid="false"]) {
+  --ui-form-control-border: var(--ui-action-error-color);
+}
+.message {
+  margin-top: var(--ui-control-inset);
+  font-size: var(--ui-setting-description-font-size);
+  line-height: 1.4;
+  color: var(--ui-muted);
+  overflow-wrap: break-word;
+}
+.message[data-error] {
+  color: var(--ui-action-error-color);
 }
 .control > textarea {
   resize: vertical;
@@ -82,7 +109,9 @@
   /* Center the menu's fixed text line in the same frame as native inputs. */
   --value-padding-block: max(
     0px,
-    calc(var(--ui-form-control-padding-block) - (20px - 1.5em) / 2)
+    calc(
+      var(--ui-form-control-padding-block) - (20px - var(--nox-form-line)) / 2
+    )
   );
   --value-padding-inline: var(--ui-form-control-padding-inline);
   flex: none;

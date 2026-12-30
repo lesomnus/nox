@@ -3,6 +3,9 @@
   box-sizing: border-box;
 }
 .floating_card {
+  /* Fields and avatars have an outline on the page only. See theme/tokens.css. */
+  --nox-field-line: ;
+  --nox-avatar-line: none;
   position: relative;
   width: 100%;
   max-height: var(--card-max-height, 460px);

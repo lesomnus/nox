@@ -4,8 +4,9 @@ A bounded scroll viewport with native wheel/touch scrolling, a centered growing
 rail, capped handles, hover/focus/drag visibility and background-colored edge
 fades. It needs no application styles, router or provider. Supply a bounded
 height, or put it in a flex parent whose height is constrained. In a flex
-parent, such as a Stack, it takes the space that is left. Its own `height` has no
-effect there, so set the height on the parent: `<Stack height={320}>`.
+parent, such as a Stack, it takes the space that is left, unless `style` has a
+`height` in pixels or another fixed unit: `style={{ height: 320 }}`. In a column
+such a height wins over the free space. A percentage does not.
 
 ```tsx
 import { ScrollArea } from "@lesomnus/nox";
@@ -101,7 +102,7 @@ of fractional native offsets counts as the edge for fades and boundary handling.
 
 The area paints its own background, which is `surface` by default. Override
 `--ui-scroll-area-background` to match the containing surface and fades, for
-example with `themeTokens.color.canvas` in `style`. `viewportRef` is the only ref.
+example with `themeTokens.color.canvas` in `style`. `ref` is the element around the viewport and its scrollbars.
 Backdrop blur applies only inside the thin translucent rail line through
 `--ui-scroll-area-rail-blur`. The wider pointer target stays invisible;
 there is no surrounding blur surface. The foreground handle stays sharp.

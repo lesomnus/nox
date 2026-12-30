@@ -915,3 +915,59 @@ fn a_design_command_tells_an_unknown_component_from_one_without_a_place() {
     assert!(message.contains("no component called Buton"), "{message}");
     assert!(message.contains("Button"), "{message}");
 }
+
+fn wrapped(content: &str, name: &str, start: usize, end: Option<usize>) -> String {
+    let page = |content: &str| {
+        format!("export function Page() {{\n  return (\n    <p>{content}</p>\n  );\n}}\n")
+    };
+    let wrap = command(CodeAction::WrapText {
+        id: "h0".into(),
+        name: name.into(),
+        start: Some(start),
+        end,
+        code: r##"<a href="#"></a>"##.into(),
+    });
+    match edit_batch(&page(content), FILE, &may_write_jsx(), &[wrap]) {
+        Ok(edited) => {
+            let (_, rest) = edited.source.split_once("<p>").unwrap();
+            rest.split_once("</p>").unwrap().0.into()
+        }
+        Err(e) => e.error.code().into(),
+    }
+}
+
+#[test]
+fn a_text_gets_an_element_around_it() {
+    let all = |content| wrapped(content, "content", 0, None);
+    assert_eq!(all("Ada"), r##"<a href="#">Ada</a>"##);
+    assert_eq!(all("R&amp;D"), r##"<a href="#">R&amp;D</a>"##);
+    assert_eq!(all("{\"a < b\"}"), r##"<a href="#">{"a < b"}</a>"##);
+    let part = |content, start, end| wrapped(content, "content", start, Some(end));
+    assert_eq!(
+        part("See the docs now", 4, 12),
+        r##"See <a href="#">the docs</a> now"##
+    );
+    // Spaces at the ends are not part of a link.
+    assert_eq!(
+        part("See the docs now", 3, 13),
+        r##"See <a href="#">the docs</a> now"##
+    );
+    assert_eq!(part("a &amp; b", 2, 3), r##"a <a href="#">&amp;</a> b"##);
+    assert_eq!(
+        part("{\"See docs now\"}", 4, 8),
+        r##"{"See "}<a href="#">docs</a>{" now"}"##
+    );
+    // A line break next to a tag is no space.
+    assert_eq!(
+        part("\n      See\n      docs\n      now\n    ", 4, 8),
+        "\n      See{\" \"}\n      <a href=\"#\">docs</a>{\" \"}\n      now\n    "
+    );
+    assert_eq!(
+        wrapped("One <b>two</b> three", "content.2", 1, Some(6)),
+        r##"One <b>two</b> <a href="#">three</a>"##
+    );
+    for (start, end) in [(3, 4), (4, 4), (0, 99)] {
+        assert_eq!(part("See docs", start, end), "invalid_value");
+    }
+    assert_eq!(all("{name}"), "locked_property");
+}

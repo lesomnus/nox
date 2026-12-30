@@ -537,6 +537,8 @@ export class EditSession {
   seen: (revision: string) => Model | undefined = () => undefined;
 
   private sheets = new Set<string>();
+  /** The run of the edit server that knows them. */
+  private followed: string | undefined;
 
   private constructor(
     readonly client: StudioClient,
@@ -1935,9 +1937,22 @@ export class EditSession {
    * uses, whose changes show on the same screen.
    */
   follow(documents: readonly string[]) {
-    if (documents.every((d) => this.sheets.has(d))) return;
+    const { client, document } = this;
+    const isNew = documents.some((d) => !this.sheets.has(d));
     for (const document of documents) this.sheets.add(document);
-    this.sync();
+    const epoch = client.state?.epoch;
+    if (this.sheets.size && (isNew || this.followed !== epoch)) {
+      this.followed = epoch;
+      // Before the next edit, which ends what could be redone in any of them.
+      this.queue = this.queue.then(async () => {
+        const params = { document, documents: [...this.sheets] };
+        await client.call("history.follow", params).catch(() => {
+          // The next time asks again.
+          this.followed = undefined;
+        });
+      });
+    }
+    if (isNew) this.sync();
   }
 
   /**
@@ -2016,11 +2031,12 @@ export class EditSession {
   /** The next step in this document, and the one in other files that it has to wait for. */
   private steps(op: "undo" | "redo") {
     const { client, document, sheets } = this;
-    // The step that goes first is at the front, for undo the latest.
+    // The step that goes first is at the front: for undo the latest, for redo what was undone last.
     const own = client.state!.history.entries.filter(
       (e) => e.owner === client.session && e.undone === (op === "redo"),
     );
     if (op === "undo") own.reverse();
+    else own.sort((a, b) => (b.undoneAs ?? 0) - (a.undoneAs ?? 0));
     // What was changed in a file that came with a step builds on it.
     const files = (e: HistoryEntry) => [
       ...e.documents.map((d) => d.path),

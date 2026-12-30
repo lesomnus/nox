@@ -8,6 +8,7 @@ export {
   CheckIcon as ConfirmIcon,
   ArrowLeftIcon as BackIcon,
   EllipsisIcon as MoreIcon,
+  HamburgerIcon as MenuIcon,
   FunnelIcon as FilterIcon,
   MagnifyingGlassIcon as SearchIcon,
   BanIcon as RevokeIcon,

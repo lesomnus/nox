@@ -18,6 +18,7 @@ import { titleOf } from "../state/component";
 import { hiddenBy } from "./conditional";
 import { fits, isInline } from "../state/nesting";
 import {
+  hover,
   current,
   dragShown,
   getState,
@@ -43,6 +44,7 @@ import {
   contains,
   dom,
   FRAME_GAP,
+  frameStart,
   frameStarts,
   holderIn,
   nodeOf,
@@ -866,10 +868,11 @@ function badgeSide(id: string, box: Rect, zoom: number) {
   return box.height > 3 * size.height ? "inside" : "below";
 }
 
+type LayoutMark = { node: FrameNode; all: LayoutProblem[] };
 /** What does not fit or breaks, in the frame where it does. */
 function LayoutMarks() {
   const problems = useLayoutProblems();
-  const marks = new Map<string, { node: FrameNode; all: LayoutProblem[] }>();
+  const marks = new Map<string, LayoutMark>();
   for (const problem of problems) {
     const { frame, copies, layers } = problem;
     const nodes = nodesOf(layers[0], frame);
@@ -882,31 +885,85 @@ function LayoutMarks() {
       else marks.set(key, { node, all: [problem] });
     }
   }
-  return [...marks].map(([key, { node, all }]) => {
+  const frames = [...new Set([...marks.values()].map((m) => m.node.frame))];
+  return (
+    <>
+      {[...marks].map(([key, { node }]) => (
+        <Placed
+          key={key}
+          on={node}
+          area={() => withinFrame(rectOf(node), node.frame)}
+          className="layout-mark"
+        />
+      ))}
+      {frames.map((frame) => (
+        <LayoutNotes
+          key={frame}
+          frame={frame}
+          marks={[...marks].filter(([, { node }]) => node.frame === frame)}
+        />
+      ))}
+    </>
+  );
+}
+/**
+ * The buttons of these marks. They stand beside the frame, next to their layers, because around a
+ * layer there are others whose text they would cover.
+ */
+function LayoutNotes({
+  frame,
+  marks,
+}: {
+  frame: number;
+  marks: readonly (readonly [string, LayoutMark])[];
+}) {
+  const view = useStudio((s) => s.view);
+  const buttons = useRef(new Map<string, HTMLElement>());
+  useFollow(
+    () => {
+      const { x, y, zoom } = view;
+      const left = x + frameStart(frame) * zoom - NOTE - 2;
+      const places = marks
+        .map(([key, { node }]) => ({ key, top: y + rectOf(node).y * zoom }))
+        .sort((a, b) => a.top - b.top);
+      let free = -Infinity;
+      for (const { key, top } of places) {
+        // Those of layers in one line, or in each other, stand below each other.
+        const at = Math.max(top, free);
+        free = at + NOTE + 1;
+        const button = buttons.current.get(key);
+        if (button) put(button, { x: left, y: at, width: NOTE, height: NOTE });
+      }
+    },
+    marks.map(([, { node }]) => node),
+  );
+  return marks.map(([key, { node, all }]) => {
     const text = all.map((p) => p.message).join(" ");
     return (
-      <Placed
+      <button
         key={key}
-        on={node}
-        area={() => withinFrame(rectOf(node), node.frame)}
-        className="layout-mark"
+        ref={(button) => {
+          if (button) buttons.current.set(key, button);
+          else buttons.current.delete(key);
+        }}
+        type="button"
+        className="layout-note"
+        aria-label={text}
+        title={text}
+        onPointerEnter={() => node.id && hover(node.id)}
+        onPointerLeave={() => hover("")}
+        onPointerDown={(e) => e.stopPropagation()}
+        onClick={() => {
+          showProblem(all[0]);
+          setPanel("bottom", { open: true, tab: "issues" });
+        }}
       >
-        <button
-          type="button"
-          aria-label={text}
-          title={text}
-          onPointerDown={(e) => e.stopPropagation()}
-          onClick={() => {
-            showProblem(all[0]);
-            setPanel("bottom", { open: true, tab: "issues" });
-          }}
-        >
-          <Glyph name="alert" size={12} />
-        </button>
-      </Placed>
+        <Glyph name="alert" size={12} />
+      </button>
     );
   });
 }
+const NOTE = 16;
 
 /** The same elements in the other frames. */
 function Echoes() {

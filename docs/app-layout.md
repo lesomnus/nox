@@ -93,6 +93,12 @@ own the corners between sections. DetailPage owns the scroll viewport.
 </DetailPage>
 ```
 
+## Small screens
+
+AppShell keeps the navigation beside the content at every width. On a phone, hide it
+with a media query and put the same content into a `Drawer` behind a button with a menu
+icon. [An app shell](primitives.md#an-app-shell) is a complete page that does this.
+
 ## Layout responsibilities
 
 | Nox supplies                                                | The app supplies                                            |

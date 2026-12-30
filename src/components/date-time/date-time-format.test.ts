@@ -1,3 +1,6 @@
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { DateTime } from "./date-time";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   formatOffsetDateTime,
@@ -59,4 +62,12 @@ describe("compact relative times", () => {
       "yesterday",
     );
   });
+});
+
+it("shows the local date alone", () => {
+  const output = renderToStaticMarkup(
+    createElement(DateTime, { value: new Date(2026, 9, 20), showTime: false }),
+  );
+  expect(output).toMatch(/datetime="2026-10-20"/i);
+  expect(output.replace(/<[^>]*>/g, "")).toBe("2026-10-20");
 });

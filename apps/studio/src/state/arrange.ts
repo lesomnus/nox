@@ -75,6 +75,55 @@ export function moveCommands(
   });
 }
 
+/** Elements that are words of a text, which a space keeps apart from the others. */
+const words = new Set(
+  "a abbr b cite code em i kbd mark q s small span strong time u".split(" "),
+);
+/**
+ * Commands that move layers, with the spaces that somebody would type around one that comes from
+ * another text. Among the texts that it is in, the engine keeps those that are there.
+ */
+export function withSpaces(
+  layers: Layers,
+  commands: NodeCommand[],
+): NodeCommand[] {
+  const [move, ...others] = commands;
+  if (move?.type !== "reparent" || others.length || move.slot) return commands;
+  const layer = byId(layers, move.id);
+  const parent = byId(layers, move.parent);
+  if (!layer?.html || !words.has(layer.name) || !parent) return commands;
+  if (parentOf(layers, move.id) === parent) return commands;
+  const count = childrenOf(layers, parent.id).length;
+  const places = textPlaces(layers, parent);
+  const index = move.index ?? count + places.length;
+  const textAt = (at: number) => {
+    if (!places.includes(at)) return;
+    for (const { name, value, place } of parent.fields) {
+      const own = count ? /^content\.(\d+)$/.exec(name)?.[1] : undefined;
+      const isIt = count
+        ? own !== undefined && (place ?? Number(own)) === at
+        : name === "content";
+      if (!isIt || typeof value !== "string") continue;
+      // The layer is one of the parts by then.
+      const number = Number(own ?? 0) + (at < index ? 0 : 1);
+      return { name: `content.${number}`, value };
+    }
+  };
+  const [before, after] = [textAt(index - 1), textAt(index)];
+  const set = (name: string, value: string): NodeCommand => {
+    return { type: "set", id: parent.id, name, value };
+  };
+  return [
+    move,
+    ...(before && /[^\s([{“‘«/]$/.test(before.value)
+      ? [set(before.name, `${before.value} `)]
+      : []),
+    ...(after && /^[^\s.,;:!?)\]}”’»/…]/.test(after.value)
+      ? [set(after.name, ` ${after.value}`)]
+      : []),
+  ];
+}
+
 /**
  * Copies elements to a place. The copy stays where the element was and the element itself moves,
  * so its ID, the selection and a drag follow the copy the designer is looking at.

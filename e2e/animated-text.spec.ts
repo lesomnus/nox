@@ -538,7 +538,8 @@ test("rapid changes replace old transitions without stale cleanup", async ({
 test("time rollovers follow the whole timestamp in both directions", async ({
   page,
 }) => {
-  await page.goto(story("rollover"));
+  // Long enough to be seen on a slow machine.
+  await page.goto(story("rollover", "duration:10000"));
   const elapsed = page.locator(".elapsed-time").locator(display);
   await page.getByRole("button", { name: "Next second" }).click();
   await expect(elapsed).toHaveAttribute("aria-label", "00:01:00");

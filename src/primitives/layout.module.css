@@ -12,6 +12,11 @@
 :where(.row) > .box {
   min-width: auto;
 }
+:where(ul, ol).box {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
 .stack {
   display: flex;
 }
@@ -133,14 +138,49 @@
 .background {
   background: var(--nox-background);
 }
+/* What theme/tokens.css says about --ui-form-control-outline. */
+.onSurface {
+  --nox-field-line: ;
+  --nox-avatar-line: none;
+}
+.onCanvas {
+  --nox-field-line: initial;
+  --nox-avatar-line: initial;
+}
 .border {
   border: var(--nox-border);
+}
+/* After the shorthand, so that a side wins. */
+.borderTop {
+  border-top: var(--nox-border-top);
+}
+.borderRight {
+  border-right: var(--nox-border-right);
+}
+.borderBottom {
+  border-bottom: var(--nox-border-bottom);
+}
+.borderLeft {
+  border-left: var(--nox-border-left);
 }
 .overflow {
   overflow: var(--nox-overflow);
 }
 .color {
   color: var(--nox-color);
+}
+
+/* Over the content that scrolls below, whose layers stay inside of it. */
+.stickyTop,
+.stickyBottom {
+  position: sticky;
+  z-index: 1;
+}
+.stickyTop {
+  top: var(--nox-sticky-offset, 0px);
+}
+.stickyBottom {
+  bottom: var(--nox-sticky-offset, 0px);
 }
 
 /* Shared sizing props. Fixed and hug sizes describe the element itself. */

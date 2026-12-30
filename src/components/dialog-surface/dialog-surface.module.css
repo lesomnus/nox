@@ -37,6 +37,9 @@
   border-radius: var(--ui-dialog-radius);
 }
 .surface {
+  /* Fields and avatars have an outline on the page only. See theme/tokens.css. */
+  --nox-field-line: ;
+  --nox-avatar-line: none;
   position: relative;
   z-index: 1;
   width: 100%;

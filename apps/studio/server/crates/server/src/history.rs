@@ -15,7 +15,7 @@ use crate::engine_api::{Action, ChangeSummary, Command, Extraction, guarded};
 use crate::error::{Code, Failure, Outcome};
 use crate::kept::{Loaded, State};
 use crate::merge::{hunks, merge, parts};
-use crate::protocol::{ChangedFile, HistoryRead, HistoryStep, NewFile, SessionKind};
+use crate::protocol::{ChangedFile, HistoryFollow, HistoryRead, HistoryStep, NewFile, SessionKind};
 use crate::sessions::hashed;
 use crate::studio::{Actor, Core};
 use crate::workspace::revision;
@@ -133,6 +133,7 @@ impl Entry {
             "by": { "kind": self.actor.kind, "label": self.actor.label },
             "at": self.at,
             "undone": self.undone.is_some(),
+            "undoneAs": self.undone,
             "created": self.created.as_ref().map(|file| &file.path),
             "acknowledged": self.acknowledged,
             "documents": self.files.iter().map(|f| json!({
@@ -144,6 +145,9 @@ impl Entry {
     }
 }
 
+/// By session and document, the other documents whose steps count as steps of that one.
+pub type Views = BTreeMap<String, BTreeMap<String, BTreeSet<String>>>;
+
 #[derive(Default)]
 pub struct History {
     /// Oldest first, including undone entries.
@@ -153,7 +157,11 @@ pub struct History {
     versions: u64,
     /// What a save outside Studio ended, as clients see it, so that they can tell. Oldest first.
     lost: VecDeque<Value>,
+    views: Views,
 }
+
+/// How many documents a session can follow with one, and with how many. Screens have a few.
+const VIEW_LIMIT: usize = 200;
 
 /// How many of the lost entries are kept.
 const LOST_LIMIT: usize = 20;
@@ -181,11 +189,17 @@ impl History {
 
     /// The entry that undo or redo takes when `owner` does not name one.
     fn next(&self, direction: Direction, document: Option<&str>, owner: &str) -> Option<&Entry> {
+        let seen = document.map(|document| {
+            let with = (self.views.get(owner)).and_then(|views| views.get(document));
+            let mut seen = with.cloned().unwrap_or_default();
+            seen.insert(document.to_owned());
+            seen
+        });
         let mut entries = self
             .entries
             .iter()
             .filter(|e| e.owner == owner)
-            .filter(|e| document.is_none_or(|d| e.files.iter().any(|f| f.document == d)));
+            .filter(|e| seen.as_ref().is_none_or(|seen| e.touches(seen)));
         match direction {
             Direction::Undo => entries.rfind(|e| e.undone.is_none()),
             Direction::Redo => entries
@@ -223,8 +237,21 @@ impl History {
         labels.into_iter().collect()
     }
 
+    /// These documents, and all that the session sees in one history with one of them.
+    fn seen_with(&self, owner: &str, documents: BTreeSet<String>) -> BTreeSet<String> {
+        let mut all = documents.clone();
+        for (document, with) in self.views.get(owner).into_iter().flatten() {
+            if documents.contains(document) || !with.is_disjoint(&documents) {
+                all.insert(document.clone());
+                all.extend(with.iter().cloned());
+            }
+        }
+        all
+    }
+
     /// Adds an entry. Undone entries of its owner that can no longer be redone go away: those that
-    /// share a file with it, and later ones that built on those.
+    /// share a file with it or are in the same history for the owner, and later ones that built on
+    /// those.
     fn record(&mut self, mut entry: Entry, max_entries: usize, max_bytes: usize) {
         if entry.id == 0 {
             self.issued += 1;
@@ -232,7 +259,8 @@ impl History {
         }
         self.versions += 1;
         entry.version = self.versions;
-        self.drop_undone(entry.reach(), Some(&entry.owner));
+        let over = self.seen_with(&entry.owner, entry.reach());
+        self.drop_undone(over, Some(&entry.owner));
         self.entries.push_back(entry);
         let mut bytes: usize = self.entries.iter().map(Entry::bytes).sum();
         while self.entries.len() > 1 && (self.entries.len() > max_entries || bytes > max_bytes) {
@@ -351,6 +379,26 @@ impl Core {
         }
     }
 
+    /// The session sees the steps of these documents as steps of the first one from now on.
+    pub(crate) fn follow(&mut self, actor: &Actor, params: HistoryFollow) -> Outcome<Value> {
+        if actor.kind != SessionKind::Human {
+            let message = "Only a human session has steps to follow.";
+            return Err(Failure::new(Code::Forbidden, message));
+        }
+        for document in params.documents.iter().chain([&params.document]) {
+            self.document(document)?;
+        }
+        let views = self.history.views.entry(actor.id.clone()).or_default();
+        let is_full = views.len() >= VIEW_LIMIT && !views.contains_key(&params.document);
+        if is_full || params.documents.len() > VIEW_LIMIT {
+            let message = "A session cannot follow that many documents.";
+            return Err(Failure::new(Code::InvalidRequest, message));
+        }
+        views.insert(params.document, params.documents);
+        self.keep_history();
+        Ok(json!({}))
+    }
+
     pub(crate) fn forget_history(&mut self, document: &str) {
         if self.history.forget(document) {
             self.announce_history();
@@ -374,6 +422,8 @@ impl Core {
                 self.owners.insert(id.to_owned(), hashed(&session.key));
             }
         }
+        let (sessions, known) = (&self.sessions, &self.owners);
+        (self.history.views).retain(|id, _| known.contains_key(id) || sessions.get(id).is_some());
         let documents: BTreeSet<_> = (self.history.entries.iter())
             .flat_map(|e| e.files.iter().map(|f| &f.document))
             .collect();
@@ -385,6 +435,7 @@ impl Core {
                 .filter_map(|id| Some((id.clone(), self.documents.get(id)?.revision.clone())))
                 .collect(),
             owners: self.owners.clone(),
+            views: self.history.views.clone(),
         };
         let lost = self.history.lost.iter().cloned().collect();
         self.kept.save(self.history.entries.iter(), lost, state);
@@ -400,6 +451,7 @@ impl Core {
         self.sessions.skip(state.sessions);
         self.owners = state.owners;
         self.history.issued = state.issued;
+        self.history.views = state.views;
         self.history.lost = lost.into();
         let mut files = BTreeMap::new();
         for mut entry in entries {

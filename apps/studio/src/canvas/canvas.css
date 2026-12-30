@@ -426,7 +426,7 @@
 .overlay > :is(.hover, .measured, .distance) {
   z-index: var(--z-hover);
 }
-.overlay > :is(.agent-mark, .agent-gone, .layout-mark) {
+.overlay > :is(.agent-mark, .agent-gone, .layout-mark, .layout-note) {
   z-index: var(--z-mark);
 }
 .overlay
@@ -470,15 +470,9 @@
   outline: 1.5px dashed var(--studio-warning);
   outline-offset: 1px;
 }
-/* On the other side than the button of a change. */
-.overlay .layout-mark button {
-  position: absolute;
-  bottom: calc(100% + 3px);
-  left: 0;
+.overlay > .layout-note {
   display: grid;
   place-items: center;
-  width: 16px;
-  height: 16px;
   border-radius: 4px;
   background: var(--studio-frame);
   color: var(--studio-warning);
@@ -947,6 +941,10 @@
   background: var(--studio-panel);
   pointer-events: auto;
   cursor: default;
+}
+.text-lost[data-tools] {
+  padding: 4px;
+  border-color: var(--studio-line);
 }
 .text-lost p {
   margin: 0 4px 0 0;
