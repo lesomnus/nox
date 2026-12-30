@@ -32,6 +32,11 @@ const KEYS: Record<keyof StudioConfig, Kind> = {
     is: isText,
   },
   frameHosts: { takes: "a list of hosts in quotes", is: areTexts },
+  crossOriginIsolation: {
+    takes: 'true, false, "require-corp" or "credentialless"',
+    // Another text is refused at the start.
+    is: (value) => isText(value) || typeof value === "boolean",
+  },
   tailwind: {
     takes: "true or false",
     is: (value) => typeof value === "boolean",

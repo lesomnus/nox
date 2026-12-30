@@ -31,6 +31,8 @@ import { PreviewStates } from "./preview-states";
 import { PAGE, Prebuilt } from "./prebuilt";
 import { isOwnPage, PREFIX, proxyRequest, proxyUpgrade } from "./proxy";
 import { trace } from "./trace";
+import { isolationOf } from "./isolation";
+import type { StudioConfig } from "../package/index.mjs";
 import { DENIED, expectReadable } from "./reading";
 import {
   filesOf,
@@ -67,6 +69,8 @@ export type StudioOptions = {
   executionPolicy?: ExecutionPolicy;
   /** Where the code of the screens may go. Default: only to this server. */
   network?: ScreenNetwork;
+  /** Default: as the headers of the server say. */
+  isolation?: StudioConfig["crossOriginIsolation"];
   /** The screens are those of this repository, and import the Nox of this repository. */
   ownNox?: boolean;
 };
@@ -138,6 +142,7 @@ export function noxStudio({
   app,
   executionPolicy,
   network = new ScreenNetwork(workspace, undefined, {}, {}),
+  isolation,
   ownNox,
 }: StudioOptions): Plugin[] {
   let files: WorkingFiles | undefined;
@@ -359,6 +364,7 @@ export function noxStudio({
             vite,
             screens.latest ?? "",
             network.now,
+            isolationOf(isolation, vite.config.server.headers),
             req,
             res,
             next,

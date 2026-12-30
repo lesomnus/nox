@@ -79,6 +79,8 @@ const Frame = memo(function Frame({
         // Without permission to replace this page or to open others. It has another origin than
         // Studio, so its own origin gives it nothing of Studio's.
         sandbox="allow-scripts allow-same-origin allow-forms allow-modals allow-downloads allow-pointer-lock"
+        // Only for an app that asks for it. See `vite/isolation.ts`.
+        allow="cross-origin-isolated"
         inert={inert}
         style={{ width, height: viewport }}
       />

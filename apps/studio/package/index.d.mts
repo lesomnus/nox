@@ -13,7 +13,8 @@ export type StudioConfig = {
   setup?: string;
   /**
    * The Vite configuration of the app: the path of its file, or the configuration itself. Studio
-   * uses the plugins, aliases, styles, variables and proxies, and nothing about ports or builds.
+   * uses the plugins, aliases, styles, variables, workers and proxies, and nothing about ports or
+   * builds. Of the headers it takes those for `crossOriginIsolation`.
    * Default: `vite.config.*` next to this file.
    */
   vite?: string | UserConfig | false;
@@ -30,6 +31,12 @@ export type StudioConfig = {
   frameNetwork?: "open" | "listed" | "same-origin";
   /** Such as `api.example.com`, `*.example.com` or `localhost:8080`. Only for `listed`. */
   frameHosts?: readonly string[];
+  /**
+   * Cuts Studio and its screens off from other sites, as browsers want it for `SharedArrayBuffer`
+   * and threads in WebAssembly. `true` means `require-corp`. Default: what `server.headers` of the
+   * Vite configuration say, with `Cross-Origin-Opener-Policy` and `Cross-Origin-Embedder-Policy`.
+   */
+  crossOriginIsolation?: boolean | "require-corp" | "credentialless";
   /**
    * Experimental. Reads and writes the classes of Tailwind 4 instead of styles. The environment
    * variable `NOX_STUDIO_TAILWIND`, `1` or `0`, wins. Default: `false`.

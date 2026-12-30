@@ -83,7 +83,7 @@ export class App {
     "node_modules/@lesomnus/nox-studio/apps/studio/package/cli.mjs",
   );
   /** Starts Studio and returns its address. */
-  async start(server: string) {
+  async start(server: string, env: Record<string, string> = {}) {
     const child = spawn("node", [this.cli, "--port", "0"], {
       cwd: this.root,
       env: {
@@ -91,6 +91,7 @@ export class App {
         NOX_STUDIO_SERVER: server,
         NOX_STUDIO_AGENT: "scripted",
         NOX_STUDIO_STATE_DIR: "",
+        ...env,
       },
       stdio: ["ignore", "pipe", "pipe"],
     });
