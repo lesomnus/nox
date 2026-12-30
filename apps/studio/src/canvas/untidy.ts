@@ -1,4 +1,10 @@
-import { useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
+import {
+  useDeferredValue,
+  useEffect,
+  useMemo,
+  useState,
+  useSyncExternalStore,
+} from "react";
 import {
   themeTokens,
   type ThemeTokenKind,
@@ -10,7 +16,7 @@ import {
   useSheetFiles,
   useSheets,
 } from "../state/sheets";
-import { useStudio } from "../state/store";
+import { getSession, useStudio } from "../state/store";
 import {
   findingsIn,
   findUntidy,
@@ -85,6 +91,18 @@ const overridden = ({ layers, revision }: Model) =>
     .join();
 const hasStyle = ({ opening }: Layer) => /\sstyle=/.test(opening);
 
+let lastAround: { of?: object; model?: Model; key: string } = { key: "" };
+/** Both for a measurement, which is asked for much more often than it changes. */
+function aroundKey(model: Model) {
+  const of = dom.link?.mirror?.snapshot;
+  if (of !== lastAround.of || model !== lastAround.model)
+    lastAround = {
+      ...{ of, model },
+      key: `${surroundings(model)} ${overridden(model)}`,
+    };
+  return lastAround.key;
+}
+
 type Shown = Pick<Model, "file" | "layers" | "components"> & {
   revision?: string;
 };
@@ -129,40 +147,93 @@ function useDrawn({ revision }: Model) {
   }, [drawn, revision]);
   return drawn || late === revision;
 }
-// Properties and the box for a request ask the same at the same time.
-let known: { model?: Model; key: string; found: readonly Finding[] } = {
-  key: "",
-  found: none,
+type Known = {
+  model: Model;
+  /** Everything else that the findings depend on. */
+  key: string;
+  found: readonly Finding[];
 };
-function allOf(model: Model, source: string, key: string) {
-  if (known.model !== model || known.key !== key)
+/**
+ * What was found in the last version that the frame had as well. Until it has the next one, this
+ * stays: an old file with a new frame, or the other way around, has findings that neither has.
+ * Properties and the box for a request ask the same at the same time.
+ */
+let known: Known | undefined;
+function knownOf(model: Model, source: string, key: string) {
+  if (known?.model !== model || known.key !== key)
     known = { model, key, found: untidyIn(model, source) };
-  return known.found;
+  return known;
 }
+
+/** Findings that somebody applied, until there is a version without them. */
+type Applied = { at: string; keys: readonly string[]; saved: boolean };
+let applied: readonly Applied[] = [];
+const listeners = new Set<() => void>();
+const onApplied = (notify: () => void) => {
+  listeners.add(notify);
+  return () => void listeners.delete(notify);
+};
+function setApplied(next: readonly Applied[]) {
+  applied = next;
+  for (const notify of listeners) notify();
+}
+const keyOf = ({ kind, layers, property, has }: Finding, ids = layers) =>
+  JSON.stringify([kind, ids, property, has]);
+/** Takes findings of a version off the list at once, and back onto it if that is not saved. */
+export async function whileApplied(
+  findings: readonly Finding[],
+  at: string,
+  saving: Promise<boolean>,
+) {
+  const one = { at, keys: findings.map((f) => keyOf(f)), saved: false };
+  setApplied([...applied, one]);
+  const done = await saving.catch(() => false);
+  setApplied(
+    applied.flatMap((a) =>
+      a !== one ? [a] : done ? [Object.assign(one, { saved: true })] : [],
+    ),
+  );
+  return done;
+}
+/** Which of them a version still has although they are applied. */
+function stillIn({ model, found }: Known, { at, keys }: Applied) {
+  const session = getSession();
+  const all = new Set(keys);
+  return found.filter((f) => {
+    if (at === model.revision) return all.has(keyOf(f));
+    // An edit can give the layers other names.
+    const ids = f.layers.map(
+      (id) => session.resolve(id, model.revision, at) ?? id,
+    );
+    return all.has(keyOf(f, ids));
+  });
+}
+/** Whether a version can tell that an edit is in it. */
+const isOver = ({ model }: Known, { saved }: Applied) =>
+  saved && getSession().getState().revision === model.revision;
+function withoutApplied(now: Known) {
+  const gone = new Set(
+    applied.filter((a) => !isOver(now, a)).flatMap((a) => stillIn(now, a)),
+  );
+  return gone.size ? now.found.filter((f) => !gone.has(f)) : now.found;
+}
+
 /** The same for the screen as it is now, following every edit. */
 export const useUntidy = (selection: readonly string[]) =>
   useUntidyNow(selection).findings;
+const noLayers: readonly Layer[] = [];
 /** With the version that the findings are about, which can be the one before for a moment. */
 export function useUntidyNow(selection: readonly string[]): {
   findings: readonly Finding[];
+  layers: readonly Layer[];
   revision: string;
 } {
   // Counting can wait while something is dragged.
-  const newest = {
-    model: useDeferredValue(useStudio((s) => s.model)),
-    source: useDeferredValue(useStudio((s) => s.source)),
-  };
-  // What is found before the frame has a version is not all of it, or too much. That would show
-  // for a moment, and everything would be read twice.
-  const drawn = useDrawn(newest.model);
-  const before = useRef(newest);
-  if (drawn || before.current.model.file !== newest.model.file)
-    before.current = newest;
-  const { model, source } = before.current;
+  const model = useDeferredValue(useStudio((s) => s.model));
+  const source = useDeferredValue(useStudio((s) => s.source));
+  const drawn = useDrawn(model);
   const tokens = useMeasured(tokenKey);
-  const around = useMeasured(
-    () => `${surroundings(model)} ${overridden(model)}`,
-  );
+  const around = useMeasured(() => aroundKey(model));
   // The style sheets that a `style` could repeat.
   const paths = useMemo(
     () => [
@@ -178,18 +249,25 @@ export function useUntidyNow(selection: readonly string[]): {
   const opened = useSheets(paths);
   const files = useSheetFiles(paths.map((p) => opened[p]?.document ?? ""));
   const sheets = files.map((f) => f?.revision).join(" ");
-  const all = useMemo(
-    () =>
-      tokens
-        ? allOf(model, source, `${tokens} ${around} ${sheets}\n${source}`)
-        : none,
-    [model, source, tokens, around, sheets],
-  );
+  const pending = useSyncExternalStore(onApplied, () => applied);
+  const now =
+    drawn && tokens
+      ? knownOf(model, source, `${tokens} ${around} ${sheets}\n${source}`)
+      : known?.model.file === model.file
+        ? known
+        : undefined;
+  useEffect(() => {
+    if (now && applied.some((a) => isOver(now, a)))
+      setApplied(applied.filter((a) => !isOver(now, a)));
+  }, [now, pending]);
   return useMemo(
     () => ({
-      findings: findingsIn(all, model.layers, selection),
-      revision: model.revision,
+      findings: now
+        ? findingsIn(withoutApplied(now), now.model.layers, selection)
+        : none,
+      layers: now?.model.layers ?? noLayers,
+      revision: now?.model.revision ?? "",
     }),
-    [all, model, selection],
+    [now, pending, selection],
   );
 }

@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import type { Page } from "@playwright/test";
 import { expect, test } from "./studio";
 
@@ -128,5 +129,107 @@ test.describe("Tidy by keyboard on a large screen", () => {
       await expect(
         page.locator('[role="treeitem"][aria-selected="true"]'),
       ).toHaveCount(0);
+    });
+});
+
+/** What somebody typed in without a look at the tokens: rows of four layers. */
+const rough = (count: number) => {
+  const one = (all: readonly number[], i: number) => all[i % all.length];
+  const row = (i: number) => `      <Stack
+        direction="row"
+        gap={${one([8, 9, 10, 13], i)}}
+        padding={${one([12, 11, 16, 15], i)}}
+        align="center"
+        radius={${one([8, 7, 6, 12], i)}}
+      >
+        <Text weight="semibold" style={{ fontSize: ${one([14, 15, 16, 13], i)} }}>
+          Order ${i}
+        </Text>
+        <Text color="muted">Pending ${i}</Text>
+        <Button type="button">Open ${i}</Button>
+      </Stack>
+`;
+  return `import { Button, Stack, Text } from "@lesomnus/nox";
+
+export default function Rough() {
+  return (
+    <Stack gap="md" padding={24}>
+${Array.from({ length: count }, (_, i) => row(i)).join("")}    </Stack>
+  );
+}
+`;
+};
+test.describe("Tidy on 500 layers with rough values", () => {
+  test.use({ source: rough(125) });
+  for (const pause of [0, 900])
+    test(`counts down at once with ${pause} ms between the edits`, async ({
+      studio,
+      page,
+    }) => {
+      const { region, toggle } = tidy(page);
+      await expect(toggle).toBeVisible();
+      await toggle.click();
+      const apply = region.getByRole("button", { name: /^Apply to / });
+      await expect(apply.nth(3)).toBeVisible();
+      // Every count that a frame of the page shows, and how long a click took to change it.
+      await page.evaluate(() => {
+        const seen = { counts: [] as number[], took: [] as number[] };
+        let pressed = 0;
+        addEventListener("click", () => (pressed = performance.now()), true);
+        const look = () => {
+          const text = document.querySelector(".tidy-toggle")?.textContent;
+          const count = Number(text?.replace(/\D/g, ""));
+          if (seen.counts.at(-1) !== count) {
+            seen.counts.push(count);
+            if (pressed) seen.took.push(performance.now() - pressed);
+            pressed = 0;
+          }
+          requestAnimationFrame(look);
+        };
+        look();
+        Object.assign(window, { seen });
+      });
+      const seen = () =>
+        page.evaluate(
+          () =>
+            (
+              window as unknown as {
+                seen: { counts: number[]; took: number[] };
+              }
+            ).seen,
+        );
+      const [start] = (await seen()).counts;
+      for (let i = 1; i <= 10; i++) {
+        await apply.nth(3).evaluate((button: HTMLElement) => button.click());
+        await expect
+          .poll(async () => Math.min(...(await seen()).counts))
+          .toBeLessThanOrEqual(start - i);
+        await page.waitForTimeout(pause);
+      }
+      // All ten are in the file once nothing changes it any more.
+      const state = page.locator(".save-state");
+      await expect
+        .poll(async () => {
+          const text = createHash("sha256").update(studio.read()).digest("hex");
+          const names = ["data-saved", "data-shown"];
+          const all = names.map((name) => state.getAttribute(name));
+          const busy = await state.getAttribute("data-busy");
+          return (
+            busy === "false" &&
+            (await Promise.all(all)).every((r) => r === text)
+          );
+        })
+        .toBe(true);
+      await page.waitForTimeout(2000);
+      const { counts, took } = await seen();
+      const said = `${counts} after ${took.map(Math.round)} ms`;
+      test.info().annotations.push({ type: "counts", description: said });
+      // Most of them, as other programs use the machine too.
+      expect(took.sort((a, b) => a - b)[4], said).toBeLessThan(200);
+      expect(counts).toEqual([...counts].sort((a, b) => b - a));
+      expect(counts.at(-1)).toBeLessThanOrEqual(start - 10);
+      // What is left is what a new look at the file finds.
+      await page.reload();
+      await expect(toggle).toHaveText(`Tidy · ${counts.at(-1)}`);
     });
 });
