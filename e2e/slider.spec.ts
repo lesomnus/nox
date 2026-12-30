@@ -179,3 +179,17 @@ test("disabled preset labels cannot change the setting", async ({ page }) => {
   }
   await expect(root.getByRole("slider")).toHaveValue("4");
 });
+
+test("the custom value of a setting slider shows its focus", async ({
+  page,
+}) => {
+  await page.goto(
+    "/iframe.html?id=components-settingslider--custom-value&viewMode=story",
+  );
+  const field = page.getByRole("spinbutton").first();
+  const ring = () => field.evaluate((node) => getComputedStyle(node).boxShadow);
+  const before = await ring();
+  await field.focus();
+  await expect.poll(ring).toContain("0px 0px 0px 3px");
+  expect(before).not.toContain("0px 0px 0px 3px");
+});
