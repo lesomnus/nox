@@ -310,12 +310,12 @@ test("the fields of a flex container and of a grid show with it", async ({
   await layer(studio, "section").click();
   const layout = studio.page.getByRole("region", { name: "Layout" });
   await expect(layout.getByText("Justify content")).toHaveCount(0);
-  await layout.getByRole("combobox", { name: "display" }).click();
+  await layout.getByRole("combobox", { name: "Display", exact: true }).click();
   await studio.page.getByRole("option", { name: "flex", exact: true }).click();
   for (const name of ["Flex direction", "Align items", "Justify content"])
     await expect(layout.getByText(name)).toBeVisible();
   await expect(studio.field("gap")).toBeVisible();
-  await layout.getByRole("combobox", { name: "display" }).click();
+  await layout.getByRole("combobox", { name: "Display", exact: true }).click();
   await studio.page.getByRole("option", { name: "grid", exact: true }).click();
   await expect(layout.getByText("Grid template columns")).toBeVisible();
   await expect(layout.getByText("Flex direction")).toHaveCount(0);
