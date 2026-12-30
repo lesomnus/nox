@@ -757,6 +757,37 @@ describe.skipIf(process.env.NOX_SKIP_STUDIO_SERVER)("edit session", () => {
     );
   });
 
+  it("does not send an edit again whose answer came before the connection was lost", async () => {
+    const sockets: WebSocket[] = [];
+    let deaf = false;
+    class Deaf extends WebSocket {
+      constructor(url: string, protocols: string[]) {
+        super(url, protocols);
+        sockets.push(this);
+      }
+      set onmessage(hear: (e: MessageEvent) => void) {
+        super.onmessage = (e) => {
+          if (!deaf) hear(e);
+        };
+      }
+    }
+    vi.stubGlobal("WebSocket", Deaf);
+    const edit = await open().finally(() => vi.unstubAllGlobals());
+    let left: unknown;
+    edit.client.listen(() => {
+      if (edit.client.status !== "ready") left ??= edit.unsent();
+    });
+    deaf = true;
+    const saving = edit.set("n0", "gap", 20);
+    await until(() => read().includes("gap={20}"));
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    deaf = false;
+    sockets.at(-1)!.close();
+    await saving;
+    expect(left).toEqual([]);
+    expect(edit.getState().source).toContain("gap={20}");
+  });
+
   it("lets go of a file that was saved outside before it heard of that", async () => {
     const other = await open();
     // Hears of everything later than its requests are answered, as on a slow machine.

@@ -474,7 +474,7 @@ export class EditSession {
   /** The edits that somebody confirmed and that are not saved, and whether the server was away. */
   private confirmed = new Map<
     Pending,
-    { summary?: string; late: boolean; said?: Said[] }
+    { summary?: string; late: boolean; saved?: boolean; said?: Said[] }
   >();
   private missed: Missed = { saved: 0, edits: [] };
   private cancelled: Cancelled[] = [];
@@ -547,7 +547,8 @@ export class EditSession {
   ) {
     this.stop = client.listen((message) => {
       if (message.type === "status" && message.status !== "ready")
-        for (const edit of this.confirmed.values()) edit.late = true;
+        // The answer to one that is saved can be here before the event.
+        for (const edit of this.confirmed.values()) edit.late ||= !edit.saved;
       this.heard(message);
     });
   }
@@ -684,6 +685,7 @@ export class EditSession {
     const edit = {
       summary,
       said,
+      saved: false,
       late: !!said || this.client.status !== "ready",
     };
     this.confirmed.set(pending, edit);
@@ -716,10 +718,15 @@ export class EditSession {
       : [{ what: summary ?? "A change" }];
     return { base, commands, summary, said };
   }
+  /** The server has answered that it saved this. Doing it again could undo what came after. */
+  private isSaved(pending: Pending) {
+    const edit = this.confirmed.get(pending);
+    if (edit) edit.saved = true;
+  }
   /** The confirmed edits that wait because the server was away. */
   unsent(): UnsentEdit[] {
     return [...this.confirmed]
-      .filter(([, { late }]) => late)
+      .filter(([, { late, saved }]) => late && !saved)
       .map(([pending, edit]) => this.unsentOf(pending, edit));
   }
 
@@ -1493,6 +1500,7 @@ export class EditSession {
         // The answers above are on the screen.
         shown: true,
       });
+      this.isSaved(pending);
       this.left.delete(file.revision);
       await client.reached(done.seq);
       return { revision: file.revision, nodes: file.nodes };
@@ -1793,6 +1801,7 @@ export class EditSession {
                 ...(create && { create }),
               }),
         );
+        if (!open) this.isSaved(pending);
         const own = done.files.filter((f) => f.document === document);
         this.meant(own[0].revision);
         await this.take(
