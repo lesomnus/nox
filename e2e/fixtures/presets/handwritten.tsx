@@ -53,6 +53,7 @@ import {
   SectionLayout,
   SectionScrollArea,
   SegmentedControl,
+  SettingSection,
   Skeleton,
   SplitLayout,
   Switch,
@@ -886,6 +887,18 @@ export const handwritten: Record<string, () => ReactNode> = {
       <SwitchField label="Setting" checked={false} onChange={nothing} />
       <CheckboxField label="Option" />
     </div>
+  ),
+  "setting section": () => (
+    <>
+      <SettingSection title="Contact" description="How we reach you.">
+        <FormField label="Email">
+          <input type="email" />
+        </FormField>
+      </SettingSection>
+      <SettingSection title="Contact" description="How we reach you.">
+        <SwitchField label="Setting" checked={false} onChange={nothing} />
+      </SettingSection>
+    </>
   ),
   "danger zone": () => (
     <>
