@@ -163,6 +163,8 @@ export type TextEdit = {
   id: string;
   field: string;
   instance: number;
+  /** Which of the places that show the text it is on, if there are several. */
+  nth?: number;
   /** The text in the file when the edit started. */
   value: string;
   /** The step in the history that added the layer. The first text is a part of it. */
@@ -2654,14 +2656,13 @@ const textIn = (model: Model, id: string, name: string) => {
 export function startText(
   id: string,
   field: string,
-  draft?: string,
-  added?: string,
+  more: Pick<TextEdit, "draft" | "added" | "nth"> = {},
 ) {
   const value = textIn(state.model, id, field);
   if (value === undefined) return;
   const { instance } = state;
   setState({
-    editing: { key: ++editors, id, field, instance, value, draft, added },
+    editing: { key: ++editors, id, field, instance, value, ...more },
   });
 }
 /** The name that is being typed belongs to the same layer in another version of the file. */

@@ -85,6 +85,15 @@ impl Snippet {
         // The names of the components that elements are in, and what is directly in one of HTML.
         let mut parents: HashMap<usize, &str> = HashMap::new();
         let mut inside = HashSet::new();
+        // What the labels name, wherever they are.
+        let source = self.source.clone();
+        let labels: HashSet<String> = (elements.iter())
+            .filter(|element| is_plain(element) && element.name.of(&source) == "label")
+            .filter_map(|element| id_in(element, "htmlFor", &source))
+            .collect();
+        let is_labelled = |element: &Element| {
+            id_in(element, "id", &source).is_some_and(|id| labels.contains(&id))
+        };
         let mut end = self.inner.start;
         for element in elements {
             let at = element.range.start;
@@ -96,7 +105,9 @@ impl Snippet {
             }
             let tag = element.name.of(&self.source);
             let html = catalog.html(Some(tag)).filter(|_| is_plain(element));
-            if inside.contains(&at) || is_root && html.is_some() && !CONTROLS.contains(&tag) {
+            if inside.contains(&at)
+                || is_root && html.is_some() && (!CONTROLS.contains(&tag) || is_labelled(element))
+            {
                 if names.contains_key(&at) {
                     let only = "is in an element of HTML, which only takes others";
                     return because(format!("{tag} {only}"));
@@ -388,6 +399,23 @@ const CONTROLS: [&str; 2] = ["input", "textarea"];
 const CONTROL_TYPES: [&str; 9] = [
     "date", "email", "number", "password", "search", "tel", "text", "time", "url",
 ];
+
+/// The text of an attribute that a label and its control share.
+fn id_in(element: &Element, wanted: &str, source: &str) -> Option<String> {
+    let value = element
+        .attributes
+        .iter()
+        .find_map(|attribute| match attribute {
+            Attribute::Named { name, value, .. } if name == wanted => {
+                literal(source, value.as_ref())
+            }
+            _ => None,
+        })?;
+    match value {
+        Value::Text(text) if !text.is_empty() => Some(text),
+        _ => None,
+    }
+}
 
 fn control_takes(tag: &str, name: &str, value: &Value) -> bool {
     match (name, value) {

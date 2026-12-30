@@ -153,6 +153,31 @@ test("a class without a rule says so, and gets one in the style sheet of the scr
   expect(studio.read()).toContain('className="zestful"');
 });
 
+test("several elements get one rule for the class that they share", async ({
+  studio,
+  page,
+}) => {
+  await select(studio, "One");
+  await studio
+    .layers()
+    .filter({ hasText: "Base" })
+    .first()
+    .click({ modifiers: ["ControlOrMeta"] });
+  const classes = page.getByRole("textbox", { name: "Classes" });
+  await classes.fill("zestful");
+  await classes.press("Enter");
+  await expect
+    .poll(() => studio.read().match(/className="zestful"/g)?.length)
+    .toBe(2);
+  const create = page.getByRole("button", { name: "Create .zestful in" });
+  await expect(create).toHaveCount(1);
+  await create.click();
+  await expect.poll(() => read(studio)).toBe(`${css}\n.zestful {\n}\n`);
+  await expect(create).toHaveCount(0);
+  await studio.button("Undo").click();
+  await expect.poll(() => read(studio)).toBe(css);
+});
+
 test("a rule that is written later shows without a reload", async ({
   studio,
   page,

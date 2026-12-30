@@ -1,3 +1,4 @@
+import type { Property } from "../../../../tooling/catalog";
 import {
   consented,
   getState,
@@ -14,8 +15,9 @@ import {
 } from "../state/store";
 import { selectChildren } from "../state/actions";
 import { editComponent } from "../state/screens";
+import { goToField } from "../inspector/go-to-field";
 import { parentOf, pathTo } from "../state/tree";
-import { isContent, runsOf } from "../state/runs";
+import { isContent, isRun, runsOf } from "../state/runs";
 import {
   artAt,
   dom,
@@ -114,14 +116,14 @@ export function hoverAt(press: Press, deep = false) {
 export function enterFrame(press: Press) {
   setFrame(dom.arts.indexOf(artAt(press)));
 }
-/** The text under the pointer that a designer can type into, however deep it is. */
+/** A text on the canvas that a designer double-clicked, however deep it is. */
 function textUnder(press: Press) {
   for (const node of hitPath(press).reverse()) {
     const { id, instance } = identify(node);
     // The inside of a component is not on the screen's own list of layers.
     if (id !== node.id) continue;
-    const field = textFieldAt(press, node, id, true);
-    if (field) return { node, id, instance };
+    const found = textAt(press, node, id, true);
+    if (found) return { node, id, instance };
   }
 }
 /** Goes one level deeper, or right to a text. */
@@ -137,8 +139,11 @@ export function drillInto(press: Press) {
   }
   // Nothing is nested deeper. Literal text can be edited in place.
   const text = ([id]: readonly string[]) => {
-    const field = textFieldAt(press, node, id);
-    if (field) editText(id, field);
+    const found = textAt(press, node, id);
+    if (!found) return;
+    if (found.unclear) void goToField(id, found.name);
+    else if (!isStill(getState()))
+      startText(id, found.name, { nth: found.nth });
   };
   const layer = layerById(state, id);
   const shared = layer?.fields.some((f) => isContent(f.name) && f.unlock);
@@ -147,55 +152,126 @@ export function drillInto(press: Press) {
   else text([id]);
 }
 
-const texts = ["content", "label", "title", "placeholder", "alt"];
-/** Text properties of a layer that a designer can type into on the canvas. */
-export function textFields(id: string) {
-  const fields = layerById(getState(), id)?.fields ?? [];
-  const names = texts.flatMap((name) =>
-    name === "content"
-      ? fields.flatMap((f) => (isContent(f.name) ? f.name : []))
-      : name,
+/** What text is called in most components. What of it leads is what Enter edits. */
+const first = ["label", "title"];
+/** Texts that stand for something else, or for nothing yet. */
+const last = ["placeholder", "alt"];
+/** Text that nobody reads, such as an address or the ID of another element. */
+const unread =
+  /^(?:id|key|to|href|src)$|(?:Id|Href|Src|Url|ClassName)$|^class|-/;
+const isSame = (one: unknown, other: string) =>
+  String(one).trim() === other.trim();
+const typed = (field: Property) =>
+  field.kind === "text" && !field.locked && typeof field.value === "string";
+/**
+ * Text properties of a layer that a designer can type into on the canvas, the most important first.
+ * Those with a name of their own count if the canvas shows them, for Nox and the app alike.
+ */
+export function textFields(id: string): Property[] {
+  const layer = layerById(getState(), id);
+  if (!layer) return [];
+  const fields = layer.fields.filter(typed);
+  const named = (names: readonly string[]) =>
+    names.flatMap(
+      (name) => fields.find((f) => f.name === name && f.value) ?? [],
+    );
+  const contents = fields.filter(
+    (f) => isContent(f.name) && (f.value || f.name === "content"),
   );
-  return names.flatMap((name) => {
-    const field = fields.find((f) => f.name === name && f.kind === "text");
-    const typed = field?.value || (name === "content" && field?.value === "");
-    return field && !field.locked && typed !== false ? [field] : [];
-  });
+  const known = [...contents, ...named(first), ...named(last)];
+  const others = layer.html
+    ? []
+    : fields.filter((f) => !known.includes(f) && !unread.test(f.name));
+  const { selected, instance } = getState();
+  const node = others.length
+    ? nodeOf(id, id === selected ? instance : 0)
+    : undefined;
+  const spots = node ? spotsOf(node) : [];
+  const shown = others.filter(
+    (f) => String(f.value).trim() && spots.some((s) => isSame(f.value, s.text)),
+  );
+  return [...contents, ...named(first), ...shown, ...named(last)];
 }
-/** The property whose text is under the pointer, or the first one that can be seen. */
-function textFieldAt(
+
+/** A text on the canvas, as one of those that its element shows. */
+type Spot = { node: FrameNode; index: number; text: string };
+/** The texts of a layer, without those of the layers inside it. */
+function spotsOf(owner: FrameNode): Spot[] {
+  const layer = layerAt(owner);
+  return [...owner.inside()].flatMap((node) =>
+    layerAt(node) === layer
+      ? node.texts.map((text, index) => ({ node, index, text }))
+      : [],
+  );
+}
+/** One of the places that show a text of a layer, which can show it several times. */
+export const spotOf = (owner: FrameNode, text: string, nth = 0) => {
+  const spots = spotsOf(owner).filter((s) => isSame(text, s.text));
+  return spots[nth] ?? spots[0];
+};
+/** The place of a text, which can be a part of what its element shows. */
+export function rectOfSpot({ node, index }: Spot): Rect {
+  // One that is alone is edited in all of its element.
+  const alone = !node.children.length && node.texts.length === 1;
+  const spot = alone ? undefined : node.spots[index];
+  return spot
+    ? { ...spot, x: rectOf(node).x + spot.x - node.box.x }
+    : rectOf(node);
+}
+type Found = {
+  name: string;
+  /** Which of the places that show it. */
+  nth?: number;
+  /** The pointer does not tell which text is meant, so somebody has to choose it by its name. */
+  unclear?: true;
+};
+/** The property whose text is under the pointer. */
+function textAt(
   press: Press,
   node: FrameNode,
   id: string,
   /** Not one beside the pointer. */
   exact = false,
-) {
+): Found | undefined {
   const fields = textFields(id);
-  const shown = fields.filter((f) => textNode(node, String(f.value)));
+  const spots = spotsOf(node);
   const point = pointIn(press);
-  const hit = shown.find((f) =>
-    inside(
-      rectOfText(textNode(node, String(f.value))!, String(f.value)),
-      point,
-    ),
+  const size = ({ width, height }: Rect) => width * height;
+  const hits = (of: readonly Spot[], place: (spot: Spot) => Rect) =>
+    of
+      .map((spot) => ({ spot, text: spot.text, rect: place(spot) }))
+      .filter(({ rect }) => inside(rect, point))
+      .sort((a, b) => size(a.rect) - size(b.rect))[0];
+  // An icon beside a text belongs to it.
+  const alone = spots.filter((s) => s.node.texts.length === 1);
+  const under =
+    hits(spots, rectOfSpot) ??
+    (exact ? undefined : hits(alone, (s) => rectOf(s.node)));
+  if (under) {
+    const { text } = under;
+    const [field, other] = fields.filter((f) => isSame(f.value, text));
+    if (field) {
+      const nth = spots.filter((s) => isSame(text, s.text)).indexOf(under.spot);
+      return { name: field.name, nth, ...(other && { unclear: true }) };
+    }
+  }
+  if (exact) return;
+  const shown = fields.filter((f) =>
+    spots.some((s) => isSame(f.value, s.text)),
   );
-  if (exact) return hit?.name;
-  return (hit ?? shown[0] ?? fields.find((f) => f.name === "content"))?.name;
-}
-/** The element that shows a text, which can be the component itself. */
-export function textNode(node: FrameNode, text: string) {
-  for (const inner of node.inside())
-    if (inner.texts.some((own) => own.trim() === text.trim())) return inner;
-}
-/** The place of a text, which can be a part of what its element shows. */
-export function rectOfText(node: FrameNode, text: string): Rect {
-  const at = node.texts.findIndex((own) => own.trim() === text.trim());
-  // One that is alone is edited in all of its element.
-  const alone = !node.children.length && node.texts.length === 1;
-  const spot = alone ? undefined : node.spots[at];
-  return spot
-    ? { ...spot, x: rectOf(node).x + spot.x - node.box.x }
-    : rectOf(node);
+  if (under && shown.length) {
+    // Code gives it this text, or it is a part of the component itself.
+    const locked = (layerById(getState(), id)?.fields ?? []).filter(
+      (f) => isContent(f.name) && f.locked,
+    );
+    // Among others it has a name of its own, and `content` is all of them.
+    const code = locked.find((f) => isRun(f.name)) ?? locked[0];
+    return { name: (code ?? shown[0]).name, unclear: true };
+  }
+  if (shown.length > 1 && !shown.every((f) => isContent(f.name)))
+    return { name: shown[0].name, unclear: true };
+  const only = shown[0] ?? fields.find((f) => f.name === "content");
+  return only && { name: only.name };
 }
 /** Whether the canvas still draws an older version than Layers shows. */
 const isBehind = () => dom.link?.mirror?.revision !== getState().model.revision;
@@ -208,8 +284,9 @@ export function enterSelection() {
   const { selected: id, instance } = getState();
   if (!id) return;
   const type = async ([id]: readonly string[]) => {
-    const [field] = textFields(id);
-    if (!field) return void editComponent(id);
+    const { fields = [] } = layerById(getState(), id) ?? {};
+    if (!fields.some((f) => typed(f) && !unread.test(f.name)))
+      return void editComponent(id);
     // The canvas shows what was just added a moment later than Layers.
     if (isBehind()) {
       const { pick } = getState();
@@ -217,6 +294,8 @@ export function enterSelection() {
       if (getState().pick !== pick) return;
       id = getState().selected;
     }
+    const [field] = textFields(id);
+    if (!field) return void editComponent(id);
     // Nobody could see what they type.
     if (!nodeOf(id, instance)) return notify("This text is not on the canvas.");
     reveal(id);

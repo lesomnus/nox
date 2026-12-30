@@ -367,13 +367,11 @@ function selectCells(cells: readonly Cell[], lead: Cell | undefined) {
     .filter((id) => id !== lead?.layer.id && !isLockedLayer(id));
   selectAll(lead ? [...ids, lead.layer.id] : ids);
 }
-/** The cells of a column, without those of a header, which look different. */
-export const cellsOfColumn = ({ rows, row }: Table, at: Cell) =>
-  rows
-    .filter((r) => isHeader(r.section) === isHeader(row?.section))
-    .flatMap((r) =>
-      r.cells.filter((c) => c.start < at.end && at.start < c.end),
-    );
+/** The cells of a column, with the one of the header. */
+const cellsOfColumn = ({ rows }: Table, at: Cell) =>
+  rows.flatMap((r) =>
+    r.cells.filter((c) => c.start < at.end && at.start < c.end),
+  );
 /** All cells of a section, or of the body for the table itself. */
 const cellsOfSection = ({ rows, section }: Table) =>
   rows
