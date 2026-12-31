@@ -1,4 +1,7 @@
 {
+  "--nox-dialog-exit": "",
+  "--nox-glass": "",
+  "--nox-glass-fill": "",
   "--ui-action-error-background": "color-mix( in srgb, color-mix(in srgb, #fcfcfc 84%, #9c3737) 62%, transparent )",
   "--ui-action-error-blur": "24px",
   "--ui-action-error-border": "color-mix( in srgb, #9c3737 40%, transparent )",
@@ -137,6 +140,7 @@
   "--ui-hover": "#e6e6e6",
   "--ui-icon-size": "20px",
   "--ui-icon-size-small": "14px",
+  "--ui-info-color": "#33629f",
   "--ui-link-button-border": "#cfcfcf",
   "--ui-link-button-color": "#5f5f5f",
   "--ui-link-button-height": "32px",
@@ -154,7 +158,9 @@
   "--ui-menu-selected-background": "#cfcfcf",
   "--ui-menu-shortcut-character-width": "8px",
   "--ui-menu-viewport-inset": "8px",
+  "--ui-modal-enter-duration": "",
   "--ui-muted": "#5f5f5f",
+  "--ui-page-sheet-duration": "",
   "--ui-pin-input-error-color": "#db7070",
   "--ui-pin-input-gap": "4px",
   "--ui-pin-input-radius": "calc(1.5 * 4px)",
@@ -282,5 +288,6 @@
   "--ui-text-separator": "#777777",
   "--ui-text-value": "#333333",
   "--ui-toggle-button-border": "#8c8c8c",
-  "--ui-toolbar-button-width": "48px"
+  "--ui-toolbar-button-width": "48px",
+  "--ui-warning-color": "#83590e"
 }
