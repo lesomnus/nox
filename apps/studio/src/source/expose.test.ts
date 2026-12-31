@@ -326,6 +326,7 @@ describe("a value of an element that becomes a property", () => {
       "Form.method",
       "LinkButton.detail",
       "LinkButton.inactive",
+      "LinkButton.plain",
       "Section.disabled",
     ]);
     expect(problems(files)).toEqual([]);
