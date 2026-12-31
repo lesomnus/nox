@@ -23,10 +23,11 @@ export function Badge({
   children,
   ...props
 }: BadgeProps) {
+  const marked = filled(icon) || dot;
   return (
     <span
       {...props}
-      className={`${styles.badge} ${toneClass(tone)} ${className}`}
+      className={`${styles.badge} ${toneClass(tone)} ${marked ? "" : `${styles.plain} ${styles.label}`} ${className}`}
       data-size={size}
       data-tone={tone}
     >
@@ -37,7 +38,7 @@ export function Badge({
       ) : (
         dot && <span className={styles.dot} aria-hidden="true" />
       )}
-      <span className={styles.label}>{children}</span>
+      {marked ? <span className={styles.label}>{children}</span> : children}
     </span>
   );
 }

@@ -1,4 +1,5 @@
 import { useRef } from "react";
+import { useUI } from "../../providers/ui-provider";
 import styles from "./resize-handle.module.css";
 
 /** Resize one neighboring pane without changing or remounting its content. */
@@ -9,7 +10,7 @@ export function ResizeHandle({
   max,
   onChange,
   onReset,
-  label = "Resize panes",
+  label,
   className = "",
 }: {
   axis?: "horizontal" | "vertical";
@@ -21,6 +22,7 @@ export function ResizeHandle({
   label?: string;
   className?: string;
 }) {
+  const { t } = useUI();
   const origin = useRef({ position: 0, value: 0 });
   const horizontal = axis === "horizontal";
   const change = (next: number) => onChange(Math.max(min, Math.min(max, next)));
@@ -30,7 +32,7 @@ export function ResizeHandle({
       data-axis={axis}
       role="separator"
       tabIndex={0}
-      aria-label={label}
+      aria-label={label ?? t("Resize panes")}
       aria-orientation={horizontal ? "vertical" : "horizontal"}
       aria-valuemin={Math.round(min)}
       aria-valuemax={Math.round(max)}

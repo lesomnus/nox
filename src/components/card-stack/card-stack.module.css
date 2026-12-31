@@ -36,8 +36,8 @@
     var(--ui-card-stack-border-color);
   border-radius: var(--ui-card-stack-radius);
   background: var(--ui-card-stack-background);
-  -webkit-backdrop-filter: blur(var(--ui-card-stack-blur));
-  backdrop-filter: blur(var(--ui-card-stack-blur));
+  -webkit-backdrop-filter: var(--nox-glass, blur(var(--ui-card-stack-blur)));
+  backdrop-filter: var(--nox-glass, blur(var(--ui-card-stack-blur)));
 }
 .backClip {
   position: absolute;

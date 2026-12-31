@@ -70,7 +70,7 @@ To arrange the parts of a navigation panel yourself: `NavigationPanelRoot`
 | A smaller button, beside a heading or in a row      | `Button size="compact"`                                 | [Variants](button-variants.md)              |
 | A larger button, for a finger                       | `Button size="large"`. Inputs are as high already       | [Variants](button-variants.md)              |
 | A button that is a link                             | `ButtonAnchor`                                          | [ButtonAnchor](button-anchor.md)            |
-| A link in text or in a table                        | `LinkButton`                                            | [LinkButton](link-button.md)                |
+| A link in text (`variant="text"`) or in a table     | `LinkButton`                                            | [LinkButton](link-button.md)                |
 | A link to a record, with a second line and an arrow | `ResourceLink`                                          | [App layout](app-layout.md)                 |
 | A button that copies                                | `CopyButton`                                            | [Record details](resource-components.md)    |
 | An outline that moves, for something in progress    | `BorderTrailButton`                                     | [BorderTrailButton](border-trail-button.md) |
@@ -200,7 +200,8 @@ Only when somebody asks for it. `AnimatedText` `AnimatedCompactNumber`
 ## Around the app
 
 `ThemeProvider` sets light, dark or the theme of the system ([Themes](theme.md)).
-`UIProvider` has the language and the texts inside of components.
+`UIProvider` has the [effects](effects.md), the language, the time zone and the texts inside of components
+([Translation](../README.md#translation)).
 
 ## What Nox does not have
 

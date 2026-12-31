@@ -195,3 +195,7 @@
     background-position: 50% 0;
   }
 }
+:global(:root[data-nox-effects]) .activity {
+  animation: none;
+  background-position: 50% 0;
+}

@@ -1,6 +1,6 @@
 import type { ComponentPropsWithRef, ReactNode } from "react";
-import { ButtonAnchor, type ButtonAnchorProps } from "../button/button";
-import styles from "./link-button.module.css";
+import type { ButtonAnchorProps } from "../button/button";
+import { LinkButtonBase } from "./link-button-base";
 
 type LinkProps = ComponentPropsWithRef<"a"> & {
   /** Trailing decoration; pass null to hide the default arrow. */
@@ -19,81 +19,17 @@ export type TableLinkButtonProps = LinkProps &
     detail?: ReactNode;
     /** Mute the surface without disabling navigation. */
     inactive?: boolean;
+    /** No surface until the pointer is on the link, for a table with one in every row. */
+    plain?: boolean;
   };
 
 export type LinkButtonProps =
-  | (LinkProps & { variant?: "inline" })
+  | (LinkProps & {
+      /** inline has an outline as high as a button. text is part of the text around it. */
+      variant?: "inline" | "text";
+    })
   | TableLinkButtonProps;
 
-const arrow = (
-  <svg
-    viewBox="0 0 24 24"
-    fill="none"
-    stroke="currentColor"
-    strokeWidth="1.6"
-    strokeLinecap="round"
-    strokeLinejoin="round"
-  >
-    <path d="M7 17 17 7M7 7h10v10" />
-  </svg>
-);
-
 export function LinkButton(props: LinkButtonProps) {
-  const trailing = props.trailing === undefined ? arrow : props.trailing;
-  const decoration = trailing != null && (
-    <span className={styles.trailing} aria-hidden="true">
-      {trailing}
-    </span>
-  );
-  if (props.variant === "table") {
-    const {
-      variant,
-      trailing,
-      icon,
-      leading,
-      detail,
-      inactive,
-      pressTarget,
-      children,
-      className = "",
-      ...anchor
-    } = props;
-    const hasIcon = icon != null && typeof icon !== "boolean";
-    const pressLabel = hasIcon && pressTarget === undefined;
-    return (
-      <ButtonAnchor
-        {...anchor}
-        pressTarget={pressLabel ? `.${styles.identity}` : pressTarget}
-        className={`${styles.tableLink} ${className}`}
-        data-table-link=""
-        data-inactive={inactive || undefined}
-        data-link-label-press={pressLabel || undefined}
-      >
-        {leading}
-        {hasIcon && <span className={styles.icon}>{icon}</span>}
-        <span className={styles.identity}>
-          <span className={styles.title}>{children}</span>
-          {detail != null && <span className={styles.detail}>{detail}</span>}
-        </span>
-        {decoration}
-      </ButtonAnchor>
-    );
-  }
-  const {
-    variant,
-    trailing: _trailing,
-    children,
-    className = "",
-    ...anchor
-  } = props;
-  return (
-    <a
-      data-nox-focus-ring=""
-      {...anchor}
-      className={`${styles.link} ${className}`}
-    >
-      <span className={styles.label}>{children}</span>
-      {decoration}
-    </a>
-  );
+  return <LinkButtonBase {...props} />;
 }

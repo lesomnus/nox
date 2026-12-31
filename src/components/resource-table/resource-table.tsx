@@ -4,10 +4,10 @@ import {
   type ComponentPropsWithRef,
   type ReactNode,
 } from "react";
-import {
-  LinkButton,
-  type TableLinkButtonProps,
-} from "../link-button/link-button";
+import { useBelow, useMergedRef } from "../../primitives/use-below";
+import { useUI } from "../../providers/ui-provider";
+import type { TableLinkButtonProps } from "../link-button/link-button";
+import { LinkButtonBase } from "../link-button/link-button-base";
 import { Button } from "../button/button";
 import { Skeleton } from "../skeleton/skeleton";
 import {
@@ -20,52 +20,38 @@ import {
   TableScrollArea,
   TableSection,
 } from "../table/table";
+import { Alert } from "../alert/alert";
 import styles from "./resource-table.module.css";
 
 export type ResourceLinkProps = Omit<
   TableLinkButtonProps,
   "variant" | "href"
 > & {
-  href: string;
+  /** Without it, and with `onClick`, it is a button, such as one that opens a dialog. */
+  href?: string;
   direction?: "right" | "up-right";
 };
 
 export function ResourceLink({
   direction = "right",
-  trailing,
   detail,
   children,
   ...props
 }: ResourceLinkProps) {
-  const arrow =
-    direction === "right" ? (
-      <svg
-        width="16"
-        height="16"
-        viewBox="0 0 24 24"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="1.6"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-        aria-hidden="true"
-      >
-        <path d="M5 12h14m-6-6 6 6-6 6" />
-      </svg>
-    ) : undefined;
   return (
-    <LinkButton
+    <LinkButtonBase
       {...props}
       variant="table"
-      trailing={trailing === undefined ? arrow : trailing}
+      arrow={direction}
+      button={props.href === undefined && props.onClick !== undefined}
       detail={
         detail == null ? undefined : (
           <span className={styles.subtitle}>{detail}</span>
         )
       }
     >
-      <span className={styles.name}>{children}</span>
-    </LinkButton>
+      {children}
+    </LinkButtonBase>
   );
 }
 
@@ -75,7 +61,35 @@ export type ResourceColumn = {
   /** Pixel width, or minimum width for a flexible column. */
   width: number;
   grow?: boolean;
+  /**
+   * What becomes of the column in the narrow layout, see collapseAt. The first
+   * line of a row has the primary cells, the lines below it the secondary ones.
+   * Without a value the first column is primary and the others are secondary.
+   */
+  narrow?: "primary" | "secondary" | "hidden";
 };
+
+/** The numbers of the columns with a role, for the selectors in the style sheet. */
+const numbers = (
+  columns: readonly ResourceColumn[],
+  role: ResourceColumn["narrow"],
+) =>
+  columns
+    .flatMap((column, index) =>
+      (column.narrow ?? (index ? "secondary" : "primary")) === role
+        ? index + 1
+        : [],
+    )
+    .join(" ");
+
+/** What each primary cell takes of the first line. The style sheet reads it by number. */
+const shares = (columns: readonly ResourceColumn[]) =>
+  Object.fromEntries(
+    columns.map(({ grow, width }, index) => [
+      `--nox-column-${index + 1}`,
+      grow || columns.length === 1 ? "1 1 0px" : `0 1 ${width}px`,
+    ]),
+  );
 
 type TableStatus = {
   pending?: boolean;
@@ -91,6 +105,11 @@ export type ResourceTableProps = Omit<
   TableStatus & {
     label: string;
     columns: readonly ResourceColumn[];
+    /**
+     * Rows become list items while the table is this wide in CSS pixels or
+     * narrower. Without it the table scrolls sideways.
+     */
+    collapseAt?: number;
     /** Native TableRow elements. Keep control of selection and row actions. */
     children?: ReactNode;
   };
@@ -98,27 +117,43 @@ export type ResourceTableProps = Omit<
 export function ResourceTable({
   label,
   columns,
+  collapseAt,
   children,
   pending,
   empty,
   error,
   onRetry,
   onMore,
+  ref,
   ...props
 }: ResourceTableProps) {
+  const [section, attach] = useMergedRef(ref);
+  const { narrow = false } = useBelow<{ narrow: boolean }>(
+    collapseAt === undefined
+      ? undefined
+      : { width: collapseAt + 0.01, narrow: true },
+    section,
+  );
   const minimum = columns.reduce((sum, column) => sum + column.width, 0);
   const flexible = columns.filter((c) => c.grow).length;
   return (
-    <TableSection {...props} fillHeight aria-label={label}>
+    <TableSection {...props} ref={attach} fillHeight aria-label={label}>
       <TableScrollArea scrollbarLabel={label} className={styles.scroll}>
         <Table
           aria-label={label}
           aria-busy={pending}
-          style={{
-            tableLayout: "fixed",
-            minWidth: minimum,
-            width: flexible ? "100%" : minimum,
-          }}
+          className={narrow ? styles.narrow : undefined}
+          data-secondary={narrow ? numbers(columns, "secondary") : undefined}
+          data-hidden={narrow ? numbers(columns, "hidden") : undefined}
+          style={
+            narrow
+              ? shares(columns)
+              : {
+                  tableLayout: "fixed",
+                  minWidth: minimum,
+                  width: flexible ? "100%" : minimum,
+                }
+          }
         >
           <colgroup>
             {columns.map((c) => (
@@ -167,6 +202,7 @@ export function ResourceTableStatus({
 }: TableStatus & {
   colSpan: number;
 }) {
+  const { t } = useUI();
   if (pending)
     return (
       <>
@@ -183,25 +219,30 @@ export function ResourceTableStatus({
     );
   const message =
     error != null ? (
-      <div role="alert">
+      <Alert
+        tone="danger"
+        actions={onRetry && <Button onClick={onRetry}>{t("Retry")}</Button>}
+      >
         {error}
-        {onRetry && <Button onClick={onRetry}>Retry</Button>}
-      </div>
+      </Alert>
     ) : onMore ? (
       <NextPage onMore={onMore} />
     ) : (
       empty
     );
   return message == null ? null : (
-    <TableRow>
+    <TableRow data-status-row="">
       <TableCell colSpan={colSpan}>
-        <div className={styles.notice}>{message}</div>
+        <div className={error != null ? styles.error : styles.notice}>
+          {message}
+        </div>
       </TableCell>
     </TableRow>
   );
 }
 
 function NextPage({ onMore }: { onMore: () => void }) {
+  const { t } = useUI();
   const button = useRef<HTMLButtonElement>(null);
   useEffect(() => {
     if (!button.current || typeof IntersectionObserver === "undefined") return;
@@ -222,7 +263,7 @@ function NextPage({ onMore }: { onMore: () => void }) {
   }, [onMore]);
   return (
     <Button ref={button} onClick={onMore}>
-      Load more
+      {t("Load more")}
     </Button>
   );
 }

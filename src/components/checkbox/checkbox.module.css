@@ -29,11 +29,6 @@
   color: var(--ui-shade-16);
   pointer-events: none;
 }
-.box svg {
-  display: block;
-  width: 100%;
-  height: 100%;
-}
 .indicator {
   width: var(--ui-checkbox-size);
   height: var(--ui-checkbox-size);
@@ -42,20 +37,64 @@
   width: 100%;
   height: 100%;
 }
-.check,
-.mixed {
-  visibility: hidden;
-}
 .input:is(:checked, :indeterminate) + .box,
 .box:is([data-checked], [data-indeterminate]) {
   background: var(--ui-shade-237);
   border-color: var(--ui-shade-237);
 }
-.input:checked:not(:indeterminate) + .box .check,
-.input:indeterminate + .box .mixed,
-.box[data-checked]:not([data-indeterminate]) .check,
-.box[data-indeterminate] .mixed {
-  visibility: visible;
+/* The marks are clipped shapes and not SVG elements, because a table has a
+   checkbox in every row. They are strokes with round ends, 1.6 wide in a box
+   of 18: "m4.5 9 3 3 6-6" and "M5 9h8". */
+.input:is(:checked, :indeterminate) + .box::before,
+.box:is([data-checked], [data-indeterminate])::before {
+  content: "";
+  display: block;
+  width: 100%;
+  height: 100%;
+  background: currentColor;
+  clip-path: polygon(
+    28.1% 46.9%,
+    41.7% 60.4%,
+    71.9% 30.2%,
+    74.3% 28.9%,
+    77% 29.4%,
+    79% 31.3%,
+    79.4% 34%,
+    78.1% 36.5%,
+    44.8% 69.8%,
+    43.7% 70.6%,
+    42.4% 71.1%,
+    41% 71.1%,
+    39.6% 70.6%,
+    38.5% 69.8%,
+    21.9% 53.1%,
+    20.6% 50.7%,
+    21% 48%,
+    23% 46%,
+    25.7% 45.6%
+  );
+}
+.input:indeterminate + .box::before,
+.box[data-indeterminate]::before {
+  clip-path: polygon(
+    27.8% 45.6%,
+    72.2% 45.6%,
+    74.8% 46.4%,
+    76.4% 48.6%,
+    76.4% 51.4%,
+    74.8% 53.6%,
+    72.2% 54.4%,
+    27.8% 54.4%,
+    25.2% 53.6%,
+    23.6% 51.4%,
+    23.6% 48.6%,
+    25.2% 46.4%
+  );
+}
+@media (forced-colors: active) {
+  .box::before {
+    background: CanvasText;
+  }
 }
 .input[aria-invalid]:not([aria-invalid="false"], :checked, :indeterminate)
   + .box {

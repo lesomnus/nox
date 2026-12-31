@@ -175,6 +175,7 @@ type AnimatedDurationDisplayProps
   rounding?: "floor" | "ceil"
   shouldAnimate?: (element: HTMLElement) => boolean
   spatialDelay?: boolean
+  units?: readonly [ string, string, string ]
 component AnimatedText(AnimatedTextProps)
   default animateInitial = false
   default characterDelay = 0
@@ -478,7 +479,6 @@ component ButtonContent
   children: ReactNode
   iconOnly?: boolean
   pressTarget?: string
-  default iconOnly = false
 type ButtonEffectOptions
   centerMotion?: InkSparkleCenterMotion
   color?: readonly [ number, number, number, number ]
@@ -679,7 +679,6 @@ type CardProps
   ...HTMLAttributes
 component CardStack(CardStackProps<T>)
   default classNames = {}
-  default scrollbarLabel = "Card content"
   default visibleCount = 3
 type CardStackItemState
   active: boolean
@@ -866,6 +865,7 @@ component CommentDateDivider(CommentDateDividerProps)
 type CommentDateDividerProps
   locale?: string
   previous?: Timestamp
+  timeZone?: string
   value: Timestamp
   ...AriaAttributes
   ...Attributes
@@ -1173,12 +1173,15 @@ type DateTimeProps
   empty?: ReactNode
   flipCharacters?: string
   flipEasing?: TextFlipEasing
+  format?: Intl.DateTimeFormatOptions
+  locale?: string
   maxFlipSteps?: number
   maxSlideSteps?: number
   motion?: TextMotion
   shouldAnimate?: (element: HTMLElement) => boolean
   showOffset?: boolean
   showTime?: boolean
+  timeZone?: string
   value?: Date | number | string | null
   ...AriaAttributes
   ...DOMAttributes without children
@@ -1194,13 +1197,10 @@ component DescriptionListAnnotation
   ...HTMLAttributes
   ...RefAttributes
   default error = false
-component DescriptionListDetails
-  ...AriaAttributes
-  ...Attributes
-  ...DOMAttributes
-  ...HTMLAttributes
-  ...RefAttributes
+component DescriptionListDetails(DescriptionListDetailsProps)
+  default mono = false
 type DescriptionListDetailsProps
+  mono?: boolean
   ...AriaAttributes
   ...Attributes
   ...DOMAttributes
@@ -1235,8 +1235,9 @@ type DescriptionListRow
   description?: string
   fullWidth?: boolean
   id?: string
-  label: string
+  label: ReactNode
   labelDetail?: ReactNode
+  mono?: boolean
   value?: ReactNode
 type DescriptionListRowProps
   fullWidth?: boolean
@@ -1394,6 +1395,7 @@ type DrawerSide = "left" | "right" | "top" | "bottom"
 component DurationDisplay(DurationDisplayProps)
   default motion = "none"
   default rounding = "floor"
+  default units = english
 type DurationDisplayProps
   animateInitial?: boolean
   characterDelay?: TextCharacterDelay
@@ -1408,6 +1410,7 @@ type DurationDisplayProps
   motion?: TextMotion
   rounding?: "floor" | "ceil"
   shouldAnimate?: (element: HTMLElement) => boolean
+  units?: readonly [ string, string, string ]
 component EditableValue
   display?: (value: string) => ReactNode
   formatError?: (error: unknown) => string
@@ -1417,6 +1420,8 @@ component EditableValue
   validate?: (value: string) => string | undefined
   value: string
   default monospace = false
+type EffectsLevel = "full" | "reduced" | "off"
+type EffectsPreference = EffectsLevel | "auto"
 component ElapsedTime(ElapsedTimeProps)
   default motion = "none"
 type ElapsedTimeProps
@@ -1453,7 +1458,7 @@ component FieldLabel(FieldLabelProps)
 type FieldLabelProps
   description?: string
   helpPlacement?: PopoverPosition
-  label: string
+  label: ReactNode
 component FileChip(FileChipProps)
   default as = "span"
   default loading = false
@@ -1944,8 +1949,8 @@ type LinkButtonProps
   ...DOMAttributes
   ...HTMLAttributes
   ...RefAttributes
-  | { detail?: ReactNode; effect?: "sparkle" | "none"; effectOptions?: ButtonEffectOptions; icon?: ReactNode; inactive?: boolean; leading?: ReactNode; pressTarget?: string; rowAware?: boolean; variant: "table" }
-  | { variant?: "inline" }
+  | { detail?: ReactNode; effect?: "sparkle" | "none"; effectOptions?: ButtonEffectOptions; icon?: ReactNode; inactive?: boolean; leading?: ReactNode; plain?: boolean; pressTarget?: string; rowAware?: boolean; variant: "table" }
+  | { variant?: "inline" | "text" }
 component LiquidGauge(LiquidGaugeProps)
   default classNames = {}
 type LiquidGaugeProps
@@ -2614,11 +2619,11 @@ component ResizeHandle
   onReset?: () => void
   value: number
   default axis = "horizontal"
-  default label = "Resize panes"
 type ResourceColumn
   grow?: boolean
   header: ReactNode
   key: string
+  narrow?: "primary" | "secondary" | "hidden"
   width: number
 component ResourceLink(ResourceLinkProps)
   default direction = "right"
@@ -2627,10 +2632,11 @@ type ResourceLinkProps
   direction?: "right" | "up-right"
   effect?: "sparkle" | "none"
   effectOptions?: ButtonEffectOptions
-  href: string
+  href?: string
   icon?: ReactNode
   inactive?: boolean
   leading?: ReactNode
+  plain?: boolean
   pressTarget?: string
   rowAware?: boolean
   trailing?: ReactNode
@@ -2650,6 +2656,7 @@ type ResourcePageProps
 component ResourceTable(ResourceTableProps)
 type ResourceTableProps
   children?: ReactNode
+  collapseAt?: number
   columns: readonly ResourceColumn[]
   empty?: ReactNode
   error?: ReactNode
@@ -2693,8 +2700,6 @@ component ScrollArea(ScrollAreaProps)
   default classNames = {}
   default contentClassName = ""
   default horizontalScrollbar = false
-  default horizontalScrollbarLabel = "Scroll horizontally"
-  default scrollbarLabel = "Scroll"
   default scrollbarSide = "right"
   default viewportClassName = ""
   default wheelBehavior = "native"
@@ -3073,8 +3078,6 @@ component Spacer
   ...RefAttributes
 type Spacing = number | ThemeToken<"space"> | Css
 component SplitLayout(SplitLayoutProps)
-  default junctionLabel = "Resize both axes"
-  default separatorLabel = "Resize panes"
 type SplitLayoutProps
   junctionLabel?: string
   node: SplitNode
@@ -3455,6 +3458,7 @@ type TableLinkButtonProps
   icon?: ReactNode
   inactive?: boolean
   leading?: ReactNode
+  plain?: boolean
   pressTarget?: string
   rowAware?: boolean
   trailing?: ReactNode
@@ -3719,10 +3723,12 @@ type TreeProps
   ...DOMAttributes without onChange
   ...HTMLAttributes without defaultValue
   ...RefAttributes
-type UIMessage = "Show comment actions" | "Comment actions" | "Hide replies" | "1 reply" | "{count} replies" | "React" | "React with {reaction}" | "Scroll reactions" | "Formatting" | "Daily activity" | "Activity intensity" | "Less" | "More" | "Search" | "Search options" | "Search results" | "Close search" | "Result {current} of {count}" | "Image preview" | "Drag to move the image when zoomed in." | "Loading image…" | "The image could not be loaded." | "Image zoom" | "Choose date" | "Calendar for {label}" | "Previous month" | "Next month" | "Today" | "Filter by {label}" | "Clear" | "Apply" | "Clear date" | "Done" | "{count} selected" | "Choose a start date" | "Choose an end date" | "This selection is unavailable." | "Search {label}" | "Scroll {label} choices" | "Scroll {label}" | "No matches" | "Recently selected" | "Loading…" | "Could not load choices" | "Clear {label}" | "Cancel" | "Confirm" | "Working…" | "Action failed" | "Dismiss error" | "Dismiss" | "Increase" | "Decrease" | "Notifications" | "Pages" | "Previous" | "Next" | "Page {page}" | "Page {page} of {count}" | "Breadcrumb" | "Choose file" | "Choose files" | "No file chosen" | "or drop it here" | "or drop them here" | "This kind of file is not accepted." | "Action failed. Please try again." | "Retry" | "Edit {label}" | "{label} choices" | "Inherited: {value}" | "Reset to inherited value" | "{label} custom value" | "Terminal {number}" | "Terminal tabs" | "Close {name}" | "New terminal" | "Hide terminal" | "Workspace terminal" | "Resize terminal" | "Resize panes" | "Reconnect" | "Copied" | "Copy" | "Remove tag {tag}" | "About {label}" | "Copy failed" | "Clipboard access failed. Use the terminal context menu to copy."
+type UIMessage = "Show comment actions" | "Comment actions" | "Hide replies" | "1 reply" | "{count} replies" | "React" | "React with {reaction}" | "Scroll reactions" | "Formatting" | "Daily activity" | "Activity intensity" | "Less" | "More" | "Search" | "Search options" | "Search results" | "Close search" | "Result {current} of {count}" | "Image preview" | "Drag to move the image when zoomed in." | "Loading image…" | "The image could not be loaded." | "Image zoom" | "Choose date" | "Calendar for {label}" | "Previous month" | "Next month" | "Today" | "Filter by {label}" | "Clear" | "Apply" | "Clear date" | "Done" | "{count} selected" | "Choose a start date" | "Choose an end date" | "This selection is unavailable." | "Search {label}" | "Scroll {label} choices" | "Scroll {label}" | "No matches" | "Recently selected" | "Loading…" | "Could not load choices" | "Clear {label}" | "Cancel" | "Confirm" | "Working…" | "Action failed" | "Dismiss error" | "Dismiss" | "Increase" | "Decrease" | "Notifications" | "Pages" | "Previous" | "Next" | "Page {page}" | "Page {page} of {count}" | "Breadcrumb" | "Choose file" | "Choose files" | "No file chosen" | "or drop it here" | "or drop them here" | "This kind of file is not accepted." | "Action failed. Please try again." | "Retry" | "Load more" | "Scroll" | "Scroll horizontally" | "Card content" | "Resize both axes" | "Remaining" | "Date unavailable" | "Invalid date" | "Duration unavailable" | "{count} milliseconds" | "Color field" | "Hue" | "Opacity" | "Saturation" | "Brightness" | "Use Left and Right for saturation, Up and Down for brightness. Hold Shift for larger steps. Home selects white; End selects black." | "Loading comparison…" | "{label}: before" | "{label}: after" | "Edit {label}" | "{label} choices" | "Inherited: {value}" | "Reset to inherited value" | "{label} custom value" | "Terminal {number}" | "Terminal tabs" | "Close {name}" | "New terminal" | "Hide terminal" | "Workspace terminal" | "Resize terminal" | "Resize panes" | "Reconnect" | "Copied" | "Copy" | "Remove tag {tag}" | "About {label}" | "Copy failed" | "Clipboard access failed. Use the terminal context menu to copy."
 component UIProvider
   children: ReactNode
+  effects?: EffectsPreference
   locale?: string
+  timeZone?: string
   translate?: UITranslate
   default translate = english
 type UITranslate = (message: UIMessage, values?: Record<string, string | number>) => string
@@ -3858,8 +3864,8 @@ function fileChipText(label: string, prefix = FILE_CHIP_PREFIX): string
 function focusedDialogTrigger(): DialogTriggerOrigin | undefined
 function formatCompactNumber(value: number, mode?: "compact" | "integer"): FormattedNumber
 function formatDurationParts(durationMs: number | undefined, rounding: "floor" | "ceil" = "floor"): string[]
-function formatLocalDateTime(date: Date): string
-function formatOffsetDateTime(date: Date): string
+function formatLocalDateTime(date: Date, timeZone?: string): string
+function formatOffsetDateTime(date: Date, timeZone?: string): string
 function formatRelativeDateTime(date: Date, locale: string, now = Date.now(), { compact = false }: RelativeTimeFormatOptions = {}): string
 function liquidEmptyContour(remaining: number | undefined): string
 const localStorageThemeStorage: ThemeStorage
@@ -3932,7 +3938,7 @@ function useRecentChoices(historyKey?: string): RecentChoices
 function useShake(): { shake: (targets: ShakeTargets, options?: ShakeOptions) => void; cancel: () => void; }
 function useTheme(): ThemeContextValue
 function useToast(): Toast
-function useUI(): { t: UITranslate; locale?: string | undefined; }
+function useUI(): { t: UITranslate; locale?: string | undefined; timeZone?: string | undefined; }
 function useValueMotion({ enabled = true, spatialDelay = true, characterJitter = 90, motion = "slide", animateInitial = true, duration = 600, maxSlideSteps = 4, characterDelay, shouldAnimate, direction, maxFlipSteps, flipEasing, flipCharacters, }: ValueMotionOptions = {}): TextMotionOptions
 function withPointerBurst(motion: StippleMotion, options: StipplePointerBurstOptions = {}): StippleMotion
 function workMotion(t: number, context: StippleMotionContext): readonly StippleMetaball[]
@@ -4166,6 +4172,10 @@ type ButtonAppearance
   rowAware?: boolean
   size?: "default" | "compact" | "large"
   variant?: "default" | "solid" | "outline" | "toolbar"
+type ButtonContentProps
+  children: ReactNode
+  iconOnly?: boolean
+  pressTarget?: string
 type CommonProps
   disabled?: boolean
   label: string
@@ -4293,6 +4303,9 @@ type WithSeconds
 
 ## Custom properties of ./styles.css
 
+--nox-dialog-exit
+--nox-glass
+--nox-glass-fill
 --ui-accent-background
 --ui-accent-color
 --ui-action-error-background
@@ -4447,7 +4460,9 @@ type WithSeconds
 --ui-menu-viewport-inset
 --ui-meter-bar-height
 --ui-meter-rail-color
+--ui-modal-enter-duration
 --ui-muted
+--ui-page-sheet-duration
 --ui-pin-input-error-color
 --ui-pin-input-gap
 --ui-pin-input-radius

@@ -143,3 +143,9 @@
     display: none;
   }
 }
+:global(:root[data-nox-effects]) :is(.segment, .clip) {
+  animation: none;
+}
+:global(:root[data-nox-effects]) .sheen {
+  display: none;
+}

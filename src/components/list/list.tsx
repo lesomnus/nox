@@ -70,9 +70,9 @@ export type ListItemProps = Omit<
   "title" | "value" | "children" | "onClick"
 > &
   PressTargetProps & {
-    /** The name of the row. It is also the name of its link or button. */
+    /** The name of the row, and of its link or button. It has no other link inside. */
     title: ReactNode;
-    /** A second line. */
+    /** A second line. A link in it works on its own, also if the row is one. */
     description?: ReactNode;
     /** Before the text, such as an Avatar or an icon. */
     leading?: ReactNode;
@@ -339,8 +339,12 @@ export function ListItem({
       data-truncate={truncate || undefined}
     >
       {option && choice.multiple && <CheckboxIndicator checked={selected} />}
-      {filled(leading) && <div className={styles.leading}>{leading}</div>}
-      <div className={styles.content}>
+      {filled(leading) && (
+        <div className={styles.leading} data-press-surface="">
+          {leading}
+        </div>
+      )}
+      <div className={styles.content} data-press-surface="">
         <div className={styles.text}>
           <div
             className={styles.title}

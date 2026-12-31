@@ -409,6 +409,8 @@ export function ValueMenu({
     // ScrollArea handles its own scrollbar keyboard navigation.
     if (e.defaultPrevented) return;
     if (e.key === "Escape") {
+      // Without a menu the key belongs to what is around, such as a Dialog.
+      if (!open) return;
       e.preventDefault();
       close(true);
       return;

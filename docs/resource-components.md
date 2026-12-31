@@ -33,9 +33,23 @@ containers while keeping the original text origin and baseline.
 `DateTime` hides the offset with `showOffset={false}`. `showTime={false}` leaves the
 local date alone, such as `2026-10-20`, also in the `datetime` attribute. It accepts a `Date`, epoch milliseconds, or a date string. It displays the
 viewer's local calendar time and numeric UTC offset for that instant, including
-daylight-saving changes. Separators are muted. A native `time` element retains
+daylight-saving changes. `timeZone="Asia/Seoul"` shows it in that zone instead, and
+`timeZone` of `UIProvider` does so for a whole app, which also gives a server and the
+browser the same text. An unknown zone throws a `RangeError`. Separators are muted. A native `time` element retains
 the UTC instant in `datetime`; absent or invalid values use `empty`.
 API timestamp objects belong in the consuming application's adapter.
+
+`format` writes the date as the language of the reader does, with the options of
+`Intl.DateTimeFormat`. The language is `locale`, or the one of `UIProvider`. It replaces the
+fixed form, so `showTime` and `showOffset` do nothing then, and a missing date is a dash:
+
+```tsx
+<DateTime
+  value={asset.acquired}
+  format={{ dateStyle: "medium" }}
+  locale="ko" // 2025. 1. 30.
+/>
+```
 
 `FieldLabel` adds an optional help icon to a label. Its description uses a
 portaled `Popover`, available on hover or keyboard focus and dismissed with
@@ -43,7 +57,9 @@ Escape. Help labels can be translated through `UIProvider`.
 
 `DescriptionList` renders rows as a semantic `dl` with consistent label and value
 typography. Each row has `label`, `value`, optional `description` and optional
-stable `id`. Values can contain controls, dates, identifiers or arbitrary React
+stable `id`. A label can be an element. Give such a row an `id` if rows can move.
+Text is in the text font. Set `mono` on a row, or on `DescriptionListDetails`, for an
+identifier or code. Values can contain controls, dates, identifiers or arbitrary React
 content. Missing values use `empty`; numeric zero remains visible. `columns` is
 1, 2, 3 or a list of weights. With `collapseAt={480}` the list has one column while it
 is 480px wide or narrower. Without it the columns stay.

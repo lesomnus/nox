@@ -15,6 +15,7 @@ import {
 } from "react";
 import styles from "./scroll-area.module.css";
 import { WheelScroller } from "./wheel-scroller";
+import { useUI } from "../../providers/ui-provider";
 import { useMergedRef } from "../../primitives/use-below";
 const clamp = (value: number, min: number, max: number) =>
   Math.max(min, Math.min(max, value));
@@ -74,13 +75,13 @@ export function ScrollArea({
   children,
   ref,
   viewportRef,
-  scrollbarLabel = "Scroll",
+  scrollbarLabel: verticalLabel,
   scrollbarOffset,
   scrollbarSide = "right",
   horizontalScrollbar = false,
   wheelBehavior = "native",
   wheelSmoothing = 70,
-  horizontalScrollbarLabel = "Scroll horizontally",
+  horizontalScrollbarLabel: horizontalLabel,
   className = "",
   classNames = {},
   viewportClassName = "",
@@ -91,6 +92,9 @@ export function ScrollArea({
   onPointerLeave,
   ...props
 }: ScrollAreaProps) {
+  const { t } = useUI();
+  const scrollbarLabel = verticalLabel ?? t("Scroll");
+  const horizontalScrollbarLabel = horizontalLabel ?? t("Scroll horizontally");
   const offset = Number.isFinite(scrollbarOffset) ? scrollbarOffset : undefined;
   const slot = (name: ScrollAreaSlot) =>
     `${styles[name]} ${classNames[name] ?? ""}`;
@@ -260,6 +264,8 @@ export function ScrollArea({
     const time = performance.now();
     const delta = el.scrollTop - sample.top;
     if (delta) {
+      for (const fade of [topFade.current, bottomFade.current])
+        if (fade && !fade.dataset.scrolled) fade.dataset.scrolled = "true";
       sample.strength = clamp(
         delta / clamp(time - sample.time, 16, 48) / 1.5,
         -1,

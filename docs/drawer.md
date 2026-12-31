@@ -111,7 +111,7 @@ the frame request `onClose`; `dismissible={false}` disables both. Content action
 remain host-owned. Provide `aria-label` or `aria-labelledby` on Drawer and a label
 for any close button. Native dialog provides modal semantics; keyboard focus
 stays inside. `initialFocus` chooses an element ref; otherwise native dialog
-focuses its first control. On exit, focus returns to the opener unless
+focuses its first control. When it starts to close, focus returns to the opener unless
 `restoreFocus={false}`. `onClosed` fires after exit or visible unmount, once per
 visible lifecycle. StrictMode effect replay does not report a completed close.
 

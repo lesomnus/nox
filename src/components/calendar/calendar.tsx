@@ -98,7 +98,7 @@ function useCalendarModel(options: CalendarRootProps) {
     max,
     isDateDisabled,
     getDateInfo,
-    locale = "en-US",
+    locale: preferredLocale,
     weekStartsOn = 0,
     clearable = true,
     disabled = false,
@@ -111,7 +111,8 @@ function useCalendarModel(options: CalendarRootProps) {
     onClear,
     onDone,
   } = options;
-  const { t } = useUI();
+  const { t, locale: appLocale, timeZone } = useUI();
+  const locale = preferredLocale ?? appLocale ?? "en-US";
   const unavailable = disabled || readOnly;
   const controlled = value !== undefined;
   const [internal, setInternal] = useState(() =>
@@ -123,7 +124,7 @@ function useCalendarModel(options: CalendarRootProps) {
   );
   const lower = validDate(min),
     upper = validDate(max);
-  const today = localToday();
+  const today = localToday(new Date(), timeZone);
   const initialDate = boundDate(
     validDate(defaultMonth) ?? selectionStart(selected) ?? today,
     lower,

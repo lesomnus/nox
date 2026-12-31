@@ -1,5 +1,9 @@
 .fields {
   align-items: start;
+  font-family: var(--ui-font-sans);
+}
+.mono {
+  font-family: var(--ui-font-mono);
 }
 .controls {
   align-items: stretch;

@@ -198,7 +198,8 @@
   );
   --ui-action-error-background: color-mix(
     in srgb,
-    color-mix(in srgb, var(--ui-shade-16) 84%, var(--ui-action-error-color)) 62%,
+    color-mix(in srgb, var(--ui-shade-16) 84%, var(--ui-action-error-color))
+      var(--nox-glass-fill, 62%),
     transparent
   );
   --ui-action-error-blur: var(--ui-dropdown-blur);
@@ -318,7 +319,7 @@
   --ui-dialog-enter-offset: calc(2 * var(--ui-space));
   --ui-dialog-background: color-mix(
     in srgb,
-    var(--ui-shade-16) 68%,
+    var(--ui-shade-16) var(--nox-glass-fill, 68%),
     transparent
   );
   --ui-dialog-backdrop: color-mix(in srgb, var(--ui-shade-0) 65%, transparent);
@@ -398,4 +399,21 @@
   --ui-split-click-tolerance: 4px;
   --ui-confirm-button-background: #3b1b1b;
   --ui-confirm-button-color: #f1dada;
+}
+
+/* Less to draw, see UIProvider. The attribute is on the root element while an
+   app asks for it, or while the processor draws the page. Glass is an even
+   surface then, because a blur draws everything below it once more. */
+:root[data-nox-effects] {
+  --nox-glass: none;
+  --nox-glass-fill: 100%;
+  --ui-dropdown-background: var(--ui-shade-20);
+  /* A surface is there at once, as with reduced motion. */
+  --ui-dialog-enter-duration: 0ms;
+  --ui-button-background-duration: 0ms;
+  --ui-dialog-exit-duration: 0ms;
+  --nox-dialog-exit: 0ms;
+  --ui-modal-enter-duration: 0ms;
+  --ui-menu-reveal-duration: 0ms;
+  --ui-page-sheet-duration: 0ms;
 }

@@ -7,6 +7,7 @@ import {
 import { MoreIcon } from "../../icons/semantic";
 import { useUI } from "../../providers/ui-provider";
 import { Button } from "../button/button";
+import { formatLocalDateTime } from "../date-time/date-time-format";
 import styles from "./comment.module.css";
 
 export type CommentProps = ComponentPropsWithRef<"article"> & {
@@ -196,21 +197,26 @@ export type CommentDateDividerProps = Omit<
   /** Omit to always show the date. Otherwise only a change of local day produces a divider. */
   previous?: Timestamp;
   locale?: string;
+  /** The zone whose days count. Defaults to the one of UIProvider, then the browser. */
+  timeZone?: string;
 };
 export function CommentDateDivider({
   value,
   previous,
   locale,
+  timeZone,
   children,
   className = "",
   ...props
 }: CommentDateDividerProps) {
   const ui = useUI();
+  const zone = timeZone ?? ui.timeZone;
   const date = new Date(value);
+  const before = previous === undefined ? undefined : new Date(previous);
+  const day = (time: Date) => formatLocalDateTime(time, zone).split("T")[0];
   if (
     !Number.isFinite(date.getTime()) ||
-    (previous !== undefined &&
-      date.toDateString() === new Date(previous).toDateString())
+    (before && Number.isFinite(before.getTime()) && day(date) === day(before))
   )
     return null;
   return (
@@ -225,6 +231,7 @@ export function CommentDateDivider({
           year: "numeric",
           month: "short",
           day: "numeric",
+          timeZone: zone,
         })}
     </time>
   );

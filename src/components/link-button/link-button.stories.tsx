@@ -36,6 +36,21 @@ export const NewTab: Story = {
   },
 };
 
+/** As part of a sentence, a breadcrumb or a value. */
+export const InText: Story = {
+  args: { variant: "text", children: "Head office" },
+  render: (args) => (
+    <p style={{ width: 220, lineHeight: 1.5 }}>
+      The laptop is in <LinkButton {...args} /> since May, and its owner is{" "}
+      <LinkButton {...args}>a person with a long name</LinkButton>.
+    </p>
+  ),
+};
+/** The arrow alone, with a name. */
+export const OnlyArrow: Story = {
+  args: { children: undefined, "aria-label": "Show the account" },
+};
+
 export const TableIcon: Story = {
   args: {
     variant: "table",
@@ -52,8 +67,9 @@ export const TableIcon: Story = {
 };
 
 export const TableRows: Story = {
-  render: function SessionLinks() {
+  render: function SessionLinks(args) {
     const [selected, setSelected] = useState<string[]>([]);
+    const plain = "plain" in args && args.plain;
     return (
       <Table aria-label="Sessions">
         <TableHeader>
@@ -86,6 +102,7 @@ export const TableRows: Story = {
               <TableCell>
                 <LinkButton
                   variant="table"
+                  plain={plain}
                   detail={alias}
                   inactive={state === "Stopped"}
                   href={`#${alias}`}
@@ -100,4 +117,9 @@ export const TableRows: Story = {
       </Table>
     );
   },
+};
+/** The surface of a link shows while the pointer is on it. */
+export const PlainTableRows: Story = {
+  ...TableRows,
+  args: { variant: "table", plain: true },
 };

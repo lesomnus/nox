@@ -158,3 +158,135 @@ test("standalone toolbar preserves its own dimensions", async ({ page }) => {
   await expect(bar).toHaveCSS("padding-inline-start", "6px");
   await expect(bar).not.toHaveAttribute("data-centered");
 });
+
+test("rows are list items in a narrow place, and a table again in a wide one", async ({
+  page,
+}) => {
+  await open(page, "narrow");
+  const frame = page.locator("[data-frame]");
+  const resize = (width: number) =>
+    frame.evaluate((node, value) => {
+      (node as HTMLElement).style.width = `${value}px`;
+    }, width);
+  const viewport = frame.locator("[data-scroll-area=viewport]");
+  const row = page.getByRole("row").filter({ hasText: "NB-103" });
+  const top = (text: string) =>
+    row
+      .getByText(text)
+      .first()
+      .evaluate((node) => node.getBoundingClientRect().top);
+  for (const width of [280, 360, 560]) {
+    await resize(width);
+    await expect(
+      page.getByRole("columnheader", { name: "Name" }),
+    ).toBeVisible();
+    await expect(page.getByRole("columnheader", { name: "Tag" })).toBeHidden();
+    expect(
+      await viewport.evaluate((node) => node.scrollWidth - node.clientWidth),
+      `${width}px`,
+    ).toBe(0);
+    // The state is beside the name, and the tag below it.
+    const [name, state, tag] = [
+      await top("A laptop"),
+      await top("In use"),
+      await top("NB-103"),
+    ];
+    expect(Math.abs(name - state)).toBeLessThan(12);
+    expect(tag).toBeGreaterThan(name + 16);
+    await expect(row.getByText("id-3")).toBeHidden();
+  }
+  // It is still a table for a screen reader.
+  await expect(page.getByRole("table", { name: "Assets" })).toBeVisible();
+  await expect(row.getByRole("cell")).toHaveCount(6);
+  // Changing the arrangement keeps the elements and the focus.
+  const link = row.getByRole("link");
+  await link.focus();
+  await resize(561);
+  await expect(page.getByRole("columnheader", { name: "Tag" })).toBeVisible();
+  await expect(row.getByText("id-3")).toBeVisible();
+  await expect(link).toBeFocused();
+  expect(Math.abs((await top("NB-103")) - (await top("In use")))).toBeLessThan(
+    16,
+  );
+});
+
+test("rows are as high while they load, so that a press meets its row", async ({
+  page,
+}) => {
+  const rows = async (story: string, row: string) => {
+    await open(page, story);
+    await expect(page.locator(row).first()).toBeVisible();
+    return page
+      .locator(row)
+      .evaluateAll((nodes) =>
+        nodes
+          .slice(0, 4)
+          .map((node) => Math.round(node.getBoundingClientRect().top)),
+      );
+  };
+  const loaded = "tbody [data-table-row]:not([data-status-row])";
+  expect(await rows("loading", "[data-skeleton-row]")).toEqual(
+    await rows("list", loaded),
+  );
+  expect(await rows("narrow-loading", "[data-skeleton-row]")).toEqual(
+    await rows("narrow", loaded),
+  );
+});
+
+test("a long list has no size observer for each of its links", async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    const observe = ResizeObserver.prototype.observe;
+    const seen = window as unknown as { links: number };
+    seen.links = 0;
+    ResizeObserver.prototype.observe = function (target, options) {
+      if (target.closest("a")) seen.links++;
+      observe.call(this, target, options);
+    };
+  });
+  await open(page, "list");
+  await expect(page.getByText("Project 40", { exact: true })).toBeAttached();
+  expect(
+    await page.evaluate(() => (window as unknown as { links: number }).links),
+  ).toBe(0);
+  // A press still shrinks a long label by 4px, and not by a share of it.
+  const link = page.getByRole("link").first();
+  const content = link.locator(".button-content");
+  const width = (await content.boundingBox())!.width;
+  await link.hover();
+  await page.mouse.down();
+  try {
+    await expect
+      .poll(async () => (await content.boundingBox())!.width)
+      .toBeCloseTo(width - 4, 1);
+  } finally {
+    await page.mouse.move(0, 0);
+    await page.mouse.up();
+  }
+});
+
+test("the texts of a table can be in another language", async ({ page }) => {
+  await open(page, "translated");
+  await expect(page.getByRole("button", { name: "다시 시도" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "더 보기" })).toBeVisible();
+});
+
+test("a failed table is an alert that can be tried again", async ({ page }) => {
+  await open(page, "failed");
+  const alert = page.getByRole("alert");
+  await expect(alert).toHaveAttribute("data-tone", "danger");
+  await expect(alert).toContainText("The assets could not be loaded.");
+  await alert.getByRole("button", { name: "Retry" }).click();
+  await expect(page.getByText("Tries: 1")).toBeVisible();
+});
+
+test("the name of a row can open a dialog", async ({ page }) => {
+  await open(page, "dialog-rows");
+  const name = page.getByRole("button", { name: "Room 1" });
+  await expect(name).not.toHaveAttribute("data-arrow");
+  await name.press("Enter");
+  await expect(page.getByRole("dialog", { name: "Room 1" })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(name).toBeFocused();
+});

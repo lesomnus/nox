@@ -1,3 +1,4 @@
+import { formatLocalDateTime } from "../date-time/date-time-format";
 /** Calendar arithmetic uses UTC; values are date-only, never instants. */
 export function readDate(value: string | null | undefined): Date | undefined {
   if (!value || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return;
@@ -23,8 +24,8 @@ export function dateValue(date: Date): string | null {
 export const validDate = (value: string | null | undefined) =>
   readDate(value) ? value! : null;
 export const monthOf = (value: string) => `${value.slice(0, 7)}-01`;
-export function localToday(now = new Date()) {
-  return `${String(now.getFullYear()).padStart(4, "0")}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
+export function localToday(now = new Date(), timeZone?: string) {
+  return formatLocalDateTime(now, timeZone).slice(0, 10);
 }
 export function addDays(value: string, count: number): string | null {
   const date = readDate(value);

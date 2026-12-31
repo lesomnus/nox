@@ -51,8 +51,8 @@
   pointer-events: none;
   border-radius: inherit;
   background: var(--ui-reveal-panel-background, var(--ui-dropdown-background));
-  -webkit-backdrop-filter: blur(var(--ui-dropdown-blur));
-  backdrop-filter: blur(var(--ui-dropdown-blur));
+  -webkit-backdrop-filter: var(--nox-glass, blur(var(--ui-dropdown-blur)));
+  backdrop-filter: var(--nox-glass, blur(var(--ui-dropdown-blur)));
 }
 
 .content {

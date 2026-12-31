@@ -8,12 +8,12 @@ default-src 'self'
 
 This is enough for the default style sheet, the primitives and most components. Nox runs no code from text, loads nothing from another site and adds no `<style>` elements.
 
-| You use                                                                        | Add                                                                                                                                                              |
-| ------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| [`FileChip`](file-chip.md), [`Skeleton`](skeleton.md) or the [grain](grain.md) | `img-src 'self' data:`, for small pictures in the style sheet                                                                                                    |
-| [`ImageViewer`](image-viewer.md) with a file of the person                     | `img-src 'self' blob:`                                                                                                                                           |
-| `@lesomnus/nox/editor`                                                         | `style-src 'self' 'unsafe-inline'`, because Monaco adds style elements. Its workers are files of your build, so `worker-src 'self'` is enough                    |
-| HTML that a server renders                                                     | `style-src-attr 'unsafe-inline'`, because the elements then have `style` attributes. In the browser, React sets these values from code, which no policy is about |
+| You use                                                                             | Add                                                                                                                                                              |
+| ----------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [`FileChip`](file-chip.md), [`SkeletonGroup`](skeleton.md) or the [grain](grain.md) | `img-src 'self' data:`, for small pictures in the style sheet                                                                                                    |
+| [`ImageViewer`](image-viewer.md) with a file of the person                          | `img-src 'self' blob:`                                                                                                                                           |
+| `@lesomnus/nox/editor`                                                              | `style-src 'self' 'unsafe-inline'`, because Monaco adds style elements. Its workers are files of your build, so `worker-src 'self'` is enough                    |
+| HTML that a server renders                                                          | `style-src-attr 'unsafe-inline'`, because the elements then have `style` attributes. In the browser, React sets these values from code, which no policy is about |
 
 If your build puts small files into the code as `data:` addresses, the policy has to allow that as well. Vite does so for files below 4 kB. The fonts of Nox are larger.
 

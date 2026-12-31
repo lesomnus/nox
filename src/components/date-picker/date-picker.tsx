@@ -75,7 +75,7 @@ export function DatePicker(options: DatePickerProps) {
     max,
     isDateDisabled,
     getDateInfo,
-    locale = "en-US",
+    locale: preferredLocale,
     formatDate: customFormatDate,
     weekStartsOn = 0,
     placeholder,
@@ -91,7 +91,8 @@ export function DatePicker(options: DatePickerProps) {
     onKeyDown,
     ...props
   } = options;
-  const { t } = useUI();
+  const { t, locale: appLocale } = useUI();
+  const locale = preferredLocale ?? appLocale ?? "en-US";
   const unavailable =
     disabled ||
     readOnly ||

@@ -283,3 +283,34 @@ test("DescriptionList has one column at or below collapseAt", async ({
   });
   await expect.poll(lefts).toBe(2);
 });
+
+test("values of a DescriptionList are in the text font unless they ask", async ({
+  page,
+}) => {
+  await page.goto(
+    "/iframe.html?id=components-descriptionlist--labels-and-fonts&viewMode=story",
+  );
+  const font = (text: string) =>
+    page.getByText(text).evaluate((el) => getComputedStyle(el).fontFamily);
+  expect(await font("Head office")).toMatch(/^"?Geist(?! Mono)/);
+  expect(await font("SN31000000")).toMatch(/Geist Mono/);
+  await page.getByRole("img", { name: "About Place today" }).hover();
+  await expect(page.getByText("Where it was seen last.")).toBeVisible();
+});
+
+test("dates follow the zone and the language of the app", async ({ page }) => {
+  await page.goto(
+    "/iframe.html?id=components-datetime--time-zone&viewMode=story",
+  );
+  await expect(page.locator("time")).toHaveText([
+    "2026-10-20T11:38:19+09:00",
+    "2026-10-19T22:38:19-04:00",
+  ]);
+  await page.goto(
+    "/iframe.html?id=components-datetime--localized&viewMode=story",
+  );
+  await expect(page.locator("time")).toHaveText([
+    "2026. 10. 20. 오전 11:38",
+    "20 Oct 2026, 11:38",
+  ]);
+});

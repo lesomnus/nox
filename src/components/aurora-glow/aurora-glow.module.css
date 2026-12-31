@@ -183,3 +183,6 @@
     animation: none;
   }
 }
+:global(:root[data-nox-effects]) .root[data-running] .orbit {
+  animation: none;
+}

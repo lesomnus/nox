@@ -2814,10 +2814,11 @@
         {
           "name": "variant",
           "kind": "choice",
-          "options": ["inline", "table"],
+          "options": ["inline", "text", "table"],
           "default": "inline"
         },
         { "name": "inactive", "kind": "boolean", "default": false },
+        { "name": "plain", "kind": "boolean", "default": false },
         {
           "name": "detail",
           "kind": "text",
@@ -3835,6 +3836,7 @@
         { "name": "empty", "kind": "text", "slot": true },
         { "name": "error", "kind": "text", "slot": true },
         { "name": "pending", "kind": "boolean", "default": false },
+        { "name": "collapseAt", "kind": "number", "unit": "px" },
         { "name": "data-nox-name", "kind": "text" }
       ],
       "slots": ["children", "empty", "error"],
@@ -3855,7 +3857,7 @@
       "text": true,
       "interactive": true,
       "fields": [
-        { "name": "href", "kind": "text", "required": true },
+        { "name": "href", "kind": "text" },
         {
           "name": "direction",
           "kind": "choice",
@@ -3864,6 +3866,7 @@
           "look": true
         },
         { "name": "inactive", "kind": "boolean", "default": false },
+        { "name": "plain", "kind": "boolean", "default": false },
         {
           "name": "detail",
           "kind": "text",
@@ -4232,6 +4235,7 @@
         { "name": "value", "kind": "text", "required": true },
         { "name": "previous", "kind": "text" },
         { "name": "locale", "kind": "text" },
+        { "name": "timeZone", "kind": "text" },
         { "name": "data-nox-name", "kind": "text" }
       ],
       "slots": ["children"],

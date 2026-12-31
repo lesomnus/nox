@@ -5,6 +5,7 @@ import {
   Badge,
   Button,
   Icon,
+  LinkButton,
   List,
   ListItem,
   RelativeTime,
@@ -95,6 +96,38 @@ export const Links: Story = {
               }
             />
           ))}
+        </List>
+        <Text role="status">{log}</Text>
+      </Frame>
+    );
+  },
+};
+
+/** A link in the second line and a button at the end work on their own. */
+export const ControlsInside: Story = {
+  render: function ControlsInside({ width }) {
+    const [log, setLog] = useState("");
+    return (
+      <Frame width={width}>
+        <List aria-label="Reservations" dividers>
+          <ListItem
+            title="Meeting room 3"
+            onClick={() => setLog("open")}
+            description={
+              <>
+                Reserved by{" "}
+                <LinkButton
+                  variant="text"
+                  href="#lin"
+                  onClick={() => setLog("person")}
+                >
+                  Lin Wu
+                </LinkButton>
+              </>
+            }
+            metadata="Tomorrow, 9:00"
+            trailing={<Button onClick={() => setLog("cancel")}>Cancel</Button>}
+          />
         </List>
         <Text role="status">{log}</Text>
       </Frame>

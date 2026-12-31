@@ -1,4 +1,5 @@
-import { expect, test } from "@playwright/test";
+import { expect } from "@playwright/test";
+import { test } from "./sparkle-gl";
 import { holdTimers } from "./held-timers";
 
 test("pending transitions retain the confirmed state and block repeat input", async ({
@@ -29,12 +30,15 @@ test("pending transitions retain the confirmed state and block repeat input", as
   await expect(control).not.toHaveAttribute("aria-busy");
   await expect(control.locator("canvas")).toHaveCount(0);
   await expect
-    .poll(() =>
-      page.evaluate(
-        () =>
-          (window as typeof window & { deletedInkPrograms: number })
-            .deletedInkPrograms,
-      ),
+    .poll(
+      () =>
+        page.evaluate(
+          () =>
+            (window as typeof window & { deletedInkPrograms: number })
+              .deletedInkPrograms,
+        ),
+      // The context stays a while for the next ink.
+      { timeout: 10_000 },
     )
     .toBeGreaterThan(0);
   await control.press("Space");

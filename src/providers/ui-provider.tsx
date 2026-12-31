@@ -1,4 +1,17 @@
-import { createContext, useContext, useMemo, type ReactNode } from "react";
+import {
+  createContext,
+  useContext,
+  useLayoutEffect,
+  useMemo,
+  type ReactNode,
+} from "react";
+import {
+  detectEffects,
+  requestEffects,
+  type EffectsPreference,
+} from "../effects/effects-store";
+
+export type { EffectsLevel, EffectsPreference } from "../effects/effects-store";
 
 export type UIMessage =
   | "Show comment actions"
@@ -69,6 +82,25 @@ export type UIMessage =
   | "This kind of file is not accepted."
   | "Action failed. Please try again."
   | "Retry"
+  | "Load more"
+  | "Scroll"
+  | "Scroll horizontally"
+  | "Card content"
+  | "Resize both axes"
+  | "Remaining"
+  | "Date unavailable"
+  | "Invalid date"
+  | "Duration unavailable"
+  | "{count} milliseconds"
+  | "Color field"
+  | "Hue"
+  | "Opacity"
+  | "Saturation"
+  | "Brightness"
+  | "Use Left and Right for saturation, Up and Down for brightness. Hold Shift for larger steps. Home selects white; End selects black."
+  | "Loading comparison…"
+  | "{label}: before"
+  | "{label}: after"
   | "Edit {label}"
   | "{label} choices"
   | "Inherited: {value}"
@@ -95,21 +127,42 @@ export type UITranslate = (
 ) => string;
 const english: UITranslate = (message, values = {}) =>
   message.replace(/\{(\w+)\}/g, (match, key) => String(values[key] ?? match));
-const UIContext = createContext<{ t: UITranslate; locale?: string }>({
-  t: english,
-});
+const UIContext = createContext<{
+  t: UITranslate;
+  locale?: string;
+  timeZone?: string;
+}>({ t: english });
 
 // Optional: components work with English defaults without a provider or app store.
 export function UIProvider({
   translate = english,
   locale,
+  timeZone,
+  effects,
   children,
 }: {
   translate?: UITranslate;
   locale?: string;
+  /** An IANA name such as "Asia/Seoul". Without it dates are in the zone of the browser. */
+  timeZone?: string;
+  /**
+   * How much Nox draws in the whole document. "reduced" has no ink on a press, no
+   * blur behind a surface, no endless decoration and no opening and closing motion.
+   * "off" has no feedback in motion either, such as a button that shrinks. Without it, or with "auto", it
+   * is "full", or "reduced" without a graphics card.
+   */
+  effects?: EffectsPreference;
   children: ReactNode;
 }) {
-  const value = useMemo(() => ({ t: translate, locale }), [translate, locale]);
+  const value = useMemo(
+    () => ({ t: translate, locale, timeZone }),
+    [translate, locale, timeZone],
+  );
+  useLayoutEffect(() => {
+    const release = effects && requestEffects(effects);
+    detectEffects();
+    return release;
+  }, [effects]);
   return <UIContext.Provider value={value}>{children}</UIContext.Provider>;
 }
 export function useUI() {

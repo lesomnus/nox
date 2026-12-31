@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { DateTime } from "@lesomnus/nox";
+import { DateTime, UIProvider } from "@lesomnus/nox";
 import { useEffect, useState } from "react";
 const meta = {
   title: "Components/DateTime",
@@ -50,3 +50,27 @@ export const Flipping: Story = {
   render: (args) => <LiveDate {...args} />,
 };
 export const DateOnly: Story = { args: { showTime: false } };
+/** The zone of the app, wherever the browser is. */
+export const TimeZone: Story = {
+  render: (args) => (
+    <UIProvider timeZone="Asia/Seoul">
+      <div style={{ display: "grid", gap: 8 }}>
+        <DateTime {...args} />
+        <DateTime {...args} timeZone="America/New_York" />
+      </div>
+    </UIProvider>
+  ),
+};
+/** As the language writes a date, in place of the ISO form. */
+export const Localized: Story = {
+  args: { format: { dateStyle: "medium", timeStyle: "short" } },
+  render: (args) => (
+    <UIProvider timeZone="Asia/Seoul" locale="ko">
+      <div style={{ display: "grid", gap: 8 }}>
+        <DateTime {...args} />
+        <DateTime {...args} locale="en-GB" />
+        <DateTime {...args} value={null} />
+      </div>
+    </UIProvider>
+  ),
+};

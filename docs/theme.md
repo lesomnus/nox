@@ -131,7 +131,8 @@ writes already requested may finish after unmount, but disconnected reads are
 ignored and no React subscriber remains.
 
 Monaco and other non-CSS renderers can consume useTheme().theme explicitly.
-UIProvider remains the separate localization provider.
+UIProvider remains the separate localization provider. Its `effects` chooses how much Nox draws,
+see [Effects](effects.md).
 
 See **Providers/ThemeProvider** for default localStorage, custom in-memory storage,
 asynchronous storage and cleanup examples.

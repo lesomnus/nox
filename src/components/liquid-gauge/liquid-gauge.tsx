@@ -1,4 +1,5 @@
 import type { CSSProperties, HTMLAttributes, ReactNode } from "react";
+import { useUI } from "../../providers/ui-provider";
 import { LIQUID_GAUGE_VIEWBOX, liquidEmptyContour } from "./liquid-gauge-model";
 import styles from "./liquid-gauge.module.css";
 export { LIQUID_GAUGE_VIEWBOX, liquidEmptyContour } from "./liquid-gauge-model";
@@ -20,6 +21,7 @@ export function LiquidGauge({
   style,
   ...props
 }: LiquidGaugeProps) {
+  const { t } = useUI();
   const percent =
     value === undefined || !Number.isFinite(value)
       ? undefined
@@ -53,7 +55,7 @@ export function LiquidGauge({
       <span
         className={`${styles.value} ${classNames.value ?? ""}`}
         role={percent === undefined ? "img" : "meter"}
-        aria-label={props["aria-label"] ?? "Remaining"}
+        aria-label={props["aria-label"] ?? t("Remaining")}
         aria-valuemin={percent === undefined ? undefined : 0}
         aria-valuemax={percent === undefined ? undefined : 100}
         aria-valuenow={percent}
