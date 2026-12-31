@@ -35,7 +35,10 @@ For a number in a known range where the exact one does not matter use a `Slider`
 
 These are the inputs of the browser with its own calendar, in the look of the other
 fields. The value is `"2026-03-09"`, `"14:30"` or `"2026-03-09T14:30"`, and empty until
-it is complete. The browser shows it in the language of the person. A `DateTimeField`
+it is complete. How it looks in the field, such as `03/09/2026, 02:30 PM`, is up to the
+browser and **its** language, not to the `locale` of the `UIProvider` or to `lang`, and
+nothing can change that. Do not expect it to look like the same moment in a `DateTime`
+elsewhere on the page. Where that matters use a [`DatePicker`](date-picker.md). A `DateTimeField`
 has no time zone: the app decides which one is meant.
 
 `min` and `max` are written like the value. `step` is in seconds, such as `1800` for

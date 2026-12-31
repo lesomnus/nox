@@ -23,6 +23,7 @@ Rules for coding agents:
 - [Button variants](docs/button-variants.md) and [loading](docs/button-loading.md)
 - [Menus](docs/menu-surface.md): ActionMenu and ValueMenu, with [CheckboxMenu and RadioMenu](docs/choice-menus.md)
 - [SwitchField and CheckboxField](docs/control-field.md): a control with its label and description
+- [Tree](docs/tree.md): records in records
 - [Number, date, time and file fields](docs/input-fields.md): NumberField, DateField, TimeField, DateTimeField, FileField
 - [Switch](docs/switch.md), [DatePicker](docs/date-picker.md), [SearchChoice](docs/search-choice.md), [PinInput](docs/pin-input.md)
 

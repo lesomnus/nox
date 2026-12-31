@@ -135,6 +135,7 @@ The usual ones. The [component index](components.md) has all of them, and
 | Records in rows                                      | [`List`, `ListItem`](list.md)                                                            |
 | Records in columns                                   | `ResourceTable` in [an app layout](app-layout.md), or [`Table`](table.md)                |
 | Pages of records                                     | [`Pagination`](pagination.md)                                                            |
+| Records in records                                   | [`Tree`, `TreeItem`](tree.md)                                                            |
 | Label and value pairs                                | `DescriptionList`                                                                        |
 | A person                                             | `Avatar`                                                                                 |
 | A status                                             | [`Badge`](badge.md)                                                                      |

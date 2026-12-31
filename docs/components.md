@@ -68,6 +68,7 @@ To arrange the parts of a navigation panel yourself: `NavigationPanelRoot`
 | A button that asks again before it acts             | `ConfirmButton`: the second press confirms              | [Variants](button-variants.md)              |
 | A button that stays pressed                         | `ToggleButton`                                          | [Variants](button-variants.md)              |
 | A smaller button, beside a heading or in a row      | `Button size="compact"`                                 | [Variants](button-variants.md)              |
+| A larger button, for a finger                       | `Button size="large"`. Inputs are as high already       | [Variants](button-variants.md)              |
 | A button that is a link                             | `ButtonAnchor`                                          | [ButtonAnchor](button-anchor.md)            |
 | A link in text or in a table                        | `LinkButton`                                            | [LinkButton](link-button.md)                |
 | A link to a record, with a second line and an arrow | `ResourceLink`                                          | [App layout](app-layout.md)                 |
@@ -140,6 +141,7 @@ menu are `MenuItem` `MenuItemAnchor` `MenuItemLabel` `MenuIcon` `MenuGroupLabel`
 | A number with its name and how it changed, also as a link   | `Stat`, with `variant="tile"` for a surface                                                                                                      | [Stat](stat.md)                          |
 | The state of a record in a word                             | `Badge`                                                                                                                                          | [Badge](badge.md)                        |
 | How much of a known amount is used, such as storage         | `Meter`                                                                                                                                          | [Meter](meter.md)                        |
+| Records in records, such as rooms in buildings              | `Tree`, `TreeItem`                                                                                                                               | [Tree](tree.md)                          |
 | Amounts next to each other, such as records per type        | `BarList`                                                                                                                                        | [Meter](meter.md)                        |
 | Any other table                                             | `Table` with `TableHeader` `TableBody` `TableFooter` `TableRow` `TableHead` `TableCell` `TableCaption`, in a `TableSection` or `TableScrollArea` | [Table](table.md)                        |
 | A filter in the head of a column                            | `TableColumnFilter`, or `TableFilterButton` with `TableColumnFilterDialog`                                                                       | [Table](table.md)                        |

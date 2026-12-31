@@ -31,6 +31,7 @@ Existing components kept their exports and properties. The primitives changed no
 | `ResourceTable`                                 | Attributes of a `section`, `ref` and `className`                                              |
 | `FormField`                                     | The sizing properties of the primitives, such as `width="fill"`, and `hint` and `error`       |
 | `Button`, `ButtonAnchor`                        | `danger`, `iconOnly` and `size`                                                               |
+| `Dialog`                                        | `width`                                                                                       |
 | `ValueMenu`                                     | `emptyMessage`                                                                                |
 | `SearchChoice`                                  | `hint`, `error` and `search.hint`                                                             |
 | `DateTime`                                      | `showTime`                                                                                    |
@@ -54,7 +55,7 @@ These exports are new. Use them, but expect that a name, a property or a default
 
 <!-- provisional -->
 
-These components are as new, with their prop types and the type `Tone`: `Alert` `Badge` `BarList` `Breadcrumb` `Breadcrumbs` `CheckboxField` `DangerZone` `DangerZoneRow` `DateField` `DateTimeField` `EmptyState` `FileField` `List` `ListItem` `MediaCard` `Meter` `NumberField` `PageHeader` `Pagination` `SettingSection` `Stat` `SwitchField` `TimeField` `ToastProvider`. So are `useToast` with its types, and `IconFrame` in `@lesomnus/nox/icons`.
+These components are as new, with their prop types and the type `Tone`: `Alert` `Badge` `BarList` `Breadcrumb` `Breadcrumbs` `CheckboxField` `DangerZone` `DangerZoneRow` `DateField` `DateTimeField` `EmptyState` `FileField` `List` `ListItem` `MediaCard` `Meter` `NumberField` `PageHeader` `Pagination` `SettingSection` `Stat` `SwitchField` `TimeField` `ToastProvider` `Tree` `TreeItem`. So are `useToast` with its types, and `IconFrame` in `@lesomnus/nox/icons`.
 
 Padding per side (`paddingTop` and the others) belongs to the same group, as part of `BoxProps`. So do `as`, `sticky` and the borders per side, and the sizing properties of `FormField`.
 
