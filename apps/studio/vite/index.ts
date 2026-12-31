@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import { existsSync, realpathSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { join, relative, resolve, sep } from "node:path";
+import type { Parent } from "../src/client/place";
 import { fileURLToPath } from "node:url";
 import {
   normalizePath,
@@ -39,6 +40,8 @@ import {
   hasTraces,
   loadedBy,
   loaderCode,
+  ownCode,
+  ownModule,
   plainSheets,
   stylesOf,
   versionsOfStyles,
@@ -291,6 +294,8 @@ export function noxStudio({
     },
     async load(id) {
       const path = loadedBy(id);
+      const part = await ownCode(id);
+      if (part !== undefined) return part;
       if (path === undefined) expectReadable(this.environment.config, id);
       if (path !== undefined) return loaderCode(root, path, files!.idOf(path));
       await files?.openModule(id);
@@ -440,8 +445,20 @@ export function noxStudio({
           resolve(workspace),
           infoOf(app).project,
           (await screens.offered()).filter((path) => !setup?.is(path)),
+          setup?.now &&
+            relative(resolve(workspace), setup.now).split(sep).join("/"),
         ),
       );
+      /** Where Vite has what the app puts around a screen. */
+      const parentsOf = async (path: string) =>
+        (await routes.now().catch(() => []))
+          .filter((r) => r.file === path)
+          .flatMap((r) => r.parents ?? [])
+          .map((p) => moduleOfParent(p));
+      const moduleOfParent = ({ file, name, own }: Parent) => {
+        const id = files.idOf(file);
+        return own ? ownModule(id, name) : id;
+      };
       vite.watcher.on("all", (_, file) => routes.changed(file));
       const states = new PreviewStates(
         resolve(stateDir ?? join(workspace, ".nox-studio")),
@@ -500,7 +517,17 @@ export function noxStudio({
         const placed = searchParams.get("routes");
         if (placed !== null) {
           const all = await routes.now().catch(() => []);
-          const own = all.filter((r) => r.file === placed && !r.guessed);
+          const own = all
+            .filter((r) => r.file === placed && !r.guessed)
+            .map((r) => ({
+              ...r,
+              parents: r.parents?.map((parent) => ({
+                ...parent,
+                url:
+                  urlOf(root, files.idOf(parent.file)) +
+                  (parent.own ? ownModule("", parent.name) : ""),
+              })),
+            }));
           return void res
             .writeHead(200, { "content-type": "application/json" })
             .end(JSON.stringify(own));
@@ -508,7 +535,12 @@ export function noxStudio({
         const left = searchParams.get("left");
         const path = searchParams.get("path") ?? left ?? screens.latest ?? "";
         const frame = parts.ofFrame("start.ts");
-        const ids = [frame, setupId(), files.screenIdOf(path)];
+        const ids = [
+          frame,
+          setupId(),
+          ...(await parentsOf(path)),
+          files.screenIdOf(path),
+        ];
         res.writeHead(200, { "content-type": "application/json" }).end(
           JSON.stringify({
             path,

@@ -302,7 +302,7 @@ async function asPart(
   const answer = await fetch(`/__nox/component?${query}`, {
     signal: AbortSignal.timeout(USES_MS),
   });
-  const { uses }: { uses: Use[] } = answer.ok
+  const { uses, screen }: { uses: Use[]; screen?: true } = answer.ok
     ? await answer.json()
     : { uses: [] };
   const [use] = uses;
@@ -314,6 +314,8 @@ async function asPart(
     ? (state.model.layers.find((l) => l.id === state.selected && isUse(l)) ??
       state.model.layers.find(isUse))
     : undefined;
+  // Somebody said that it is a screen, which has examples then. A page on the canvas has more.
+  if (screen && !seen) return;
   const elsewhere = seen
     ? undefined
     : here

@@ -287,6 +287,8 @@ export type StudioState = Focus & {
   /** What the frame says about both. */
   place?: { path: string; route?: string };
   hasShell?: boolean;
+  /** Which properties the screen got when it threw, if it is known. */
+  given?: readonly string[];
   /** The one of every frame, while they show several. */
   frameStates?: readonly string[];
   notice?: {
@@ -1415,6 +1417,7 @@ function stateOf(model: Model, source: string, component?: string) {
     shownState: saved.shownState,
     address: isAddressHere(saved.address ?? "") ? saved.address : undefined,
     place: undefined,
+    given: undefined,
     frameStates:
       several && saved.frameStates?.length === frames.length
         ? saved.frameStates

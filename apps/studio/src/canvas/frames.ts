@@ -52,6 +52,7 @@ function adopt(link: FrameLink, version: ScreenVersion | undefined) {
   if (version && revision !== model.revision) showScreen(version);
   // One that fails may miss what is around it in the app.
   if (revision) askAround(getState().model.file);
+  if (works && getState().given) setState({ given: undefined });
   if (!works) return void rendered.delete(link);
   if (rendered.get(link) === revision) return;
   rendered.set(link, revision);
@@ -224,7 +225,8 @@ export const linkEvents: LinkEvents = {
     framesMeasured();
   },
   moved,
-  failed(link, revision, message) {
+  failed(link, revision, message, given) {
+    if (link.index === getState().frame) setState({ given });
     if (ahead && drawsScreen()) {
       // It will not get any further, so what it shows counts.
       ahead = undefined;

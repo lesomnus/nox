@@ -80,7 +80,9 @@ export function Place() {
       />
       {hasShell && (
         <div className="place-shell">
-          <span>With the app around it</span>
+          <span aria-hidden onClick={() => setState({ shell: !shell })}>
+            With the app around it
+          </span>
           <Switch
             label="With the app around it"
             checked={shell}

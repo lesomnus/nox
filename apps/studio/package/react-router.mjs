@@ -12,10 +12,55 @@ import {
   createPath,
   matchPath,
   RouterProvider,
+  UNSAFE_RouteContext as RouteContext,
   useBlocker,
 } from "react-router";
 
 const Shown = createContext(null);
+/** The routes of the app are around the page already. */
+const Whole = createContext(false);
+
+/** What the hooks of the page belong to. */
+const Own = createContext(null);
+
+/** Something with an `Outlet`, and what that shows. */
+function WithOutlet({ outlet, children }) {
+  const route = useContext(RouteContext);
+  const own = useContext(Own) ?? route;
+  return createElement(
+    Own.Provider,
+    { value: own },
+    createElement(
+      RouteContext.Provider,
+      { value: { ...route, outlet } },
+      children,
+    ),
+  );
+}
+/** The page. An `Outlet` in it is not the one that shows the page. */
+function Page({ children }) {
+  const own = useContext(Own);
+  return own
+    ? createElement(RouteContext.Provider, { value: own }, children)
+    : children;
+}
+/** What the app has around a page besides its shell, such as a guard. Studio finds it in the routes. */
+function Parents({ parents, children }) {
+  const page = createElement(Page, null, children);
+  if (useContext(Whole)) return page;
+  return parents.reduceRight(
+    (inside, { component, holds }) =>
+      holds
+        ? createElement(component, null, inside)
+        : createElement(
+            WithOutlet,
+            { outlet: inside },
+            createElement(component),
+          ),
+    page,
+  );
+}
+globalThis.__noxRouter = { Parents, WithOutlet };
 
 /** Tells Studio where the app wants to go, which then offers that page. */
 function leaveFor(address) {
@@ -77,16 +122,19 @@ function silent(route) {
   };
 }
 
-function routesFor(place, routes) {
+function routesFor(place, way) {
   const pattern = place.route ?? "*";
   const element = createElement(Screen, { route: pattern });
-  const way = place.route && routes && wayTo(routes, place.route);
   if (!way) return [{ path: pattern, element }];
   const [screen, ...around] = [...way].reverse();
+  // The outermost one that draws something is the shell. Guards are further inside.
+  const shell = way
+    .slice(0, -1)
+    .find((r) => r.element || r.Component || r.lazy);
   return [
     around.reduce(
       (inside, layout) => ({
-        ...(place.shell ? layout : silent(layout)),
+        ...(place.shell || layout !== shell ? layout : silent(layout)),
         children: [inside],
       }),
       { ...silent(screen), element },
@@ -96,13 +144,18 @@ function routesFor(place, routes) {
 
 export function ScreenRouter({ place, routes, children }) {
   // The setup starts anew at another place.
-  const [router] = useState(() =>
-    createBrowserRouter(routesFor(place, routes)),
+  const [way] = useState(
+    () => (place.route && routes && wayTo(routes, place.route)) || undefined,
   );
+  const [router] = useState(() => createBrowserRouter(routesFor(place, way)));
   useEffect(() => () => router.dispose(), [router]);
   return createElement(
     Shown.Provider,
     { value: children },
-    createElement(RouterProvider, { router }),
+    createElement(
+      Whole.Provider,
+      { value: !!way },
+      createElement(RouterProvider, { router }),
+    ),
   );
 }

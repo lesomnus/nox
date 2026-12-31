@@ -12,3 +12,13 @@ it("names what several windows ran into once", () => {
   // The same list, or every look at the state would render again.
   expect(different(all)).toBe(different(all));
 });
+it("leaves out that a screen throws in another window", () => {
+  const thrown = { stage: "render" as const, message: "No." };
+  const broken = { stage: "transform" as const, message: "No module." };
+  expect(
+    different([
+      { ...thrown, elsewhere: true },
+      { ...broken, elsewhere: true },
+    ]),
+  ).toEqual([{ ...broken, elsewhere: true }]);
+});

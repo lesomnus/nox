@@ -76,7 +76,15 @@ export type Request = {
   viteAlias?: unknown;
 };
 /** What a screen takes, as its types say. */
-export type ScreenProp = { name: string; type: string; optional: boolean };
+export type ScreenProp = {
+  name: string;
+  type: string;
+  optional: boolean;
+  /** A function, which JSON does not have. */
+  handler?: true;
+  /** A value that the type takes, to begin with. */
+  sample?: unknown;
+};
 export type Found = {
   project: AppProject;
   screenProps: Record<string, ScreenProp[]>;

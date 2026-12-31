@@ -440,8 +440,18 @@ it("says what a screen takes, and keeps the answer until a file changes", async 
   const { found: first } = scanned;
   await keepFound(cache, request, scanned);
   expect(first.screenProps["src/screens/home.tsx"]).toEqual([
-    { name: "user", type: "{ name: string; }", optional: false },
-    { name: "note", type: "string | undefined", optional: true },
+    {
+      name: "user",
+      type: "{ name: string; }",
+      optional: false,
+      sample: { name: "Name" },
+    },
+    {
+      name: "note",
+      type: "string | undefined",
+      optional: true,
+      sample: "Note",
+    },
   ]);
   expect(await readFound(cache, request)).toMatchObject({
     found: first,

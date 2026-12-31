@@ -47,7 +47,12 @@ export type LinkEvents = {
   measured(link: FrameLink, version: ScreenVersion | undefined): void;
   /** A drag moved elements that something is drawn on. */
   moved(link: FrameLink): void;
-  failed(link: FrameLink, revision: string, message: string): void;
+  failed(
+    link: FrameLink,
+    revision: string,
+    message: string,
+    given?: readonly string[],
+  ): void;
   heard(link: FrameLink, message: Heard): void;
   /** The frame got another height. */
   resized(): void;
@@ -354,6 +359,7 @@ export class FrameLink {
           this,
           String(message.revision),
           String(message.message),
+          Array.isArray(message.given) ? message.given.map(String) : undefined,
         );
       case "focus":
         this.typing = message.typing;

@@ -1,4 +1,5 @@
 import { Advice } from "./advice";
+import { PageView } from "./page-view";
 import { Place } from "./place";
 import { Fragment, memo, useMemo, useState } from "react";
 import { ActionMenu, Button, ScrollArea } from "@lesomnus/nox";
@@ -137,6 +138,7 @@ function ScreenProperties() {
           {layers.length} {layers.length === 1 ? "layer" : "layers"}
         </small>
       </header>
+      <PageView />
       <Tidy selection={nothing} />
       <section className="inspector-section" aria-label="Frame">
         <h3>Frame width</h3>

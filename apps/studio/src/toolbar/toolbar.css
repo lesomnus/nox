@@ -555,3 +555,6 @@
   display: flex;
   gap: 8px;
 }
+.states-copy {
+  margin-right: auto;
+}

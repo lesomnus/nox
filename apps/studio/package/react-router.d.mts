@@ -11,9 +11,12 @@ export function ScreenRouter(props: {
   /** What the wrapper gets. */
   place: ScreenPlace;
   /**
-   * The route objects of the app. The page then has its loader and action, and those of the layouts
-   * around it, which draw something only if `place.shell` is on. Without them it has a route with
-   * the same address and nothing else. For elements, use `createRoutesFromElements`.
+   * The route objects of the app. The page then has its loader and action, and all the routes around
+   * it. The outermost one that draws something is the shell, and does so only if `place.shell` is on.
+   *
+   * Without them the page has a route with the same address. What the app has around it, such as
+   * a guard or a layout, Studio finds in the code of its router, as long as it needs no properties
+   * and the setup does not import it.
    */
   routes?: readonly RouteObject[];
   children: ReactNode;

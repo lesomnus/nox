@@ -35,9 +35,13 @@ import {
 } from "../client/screen";
 import {
   exportOf,
+  examplesOf,
+  giveHandlers,
   givePlace,
   giveProps,
   giveRoutes,
+  loadParents,
+  setupOf,
   hasShell,
   loadSetup,
   placeOf,
@@ -160,6 +164,9 @@ const host: ScreenHost = {
     rendered = false;
     failures++;
     const path = file;
+    const own = setupOf(file);
+    const given =
+      alone || own?.render ? undefined : Object.keys(own?.props ?? {});
     const run = evaluated()?.count;
     // The next version can be there before the reason of this one is.
     const over = () => !revision && evaluated()?.count !== run;
@@ -173,7 +180,9 @@ const host: ScreenHost = {
         ),
     ]).then(
       ([message, revision]) =>
-        path === file && !over() && post({ type: "failed", revision, message }),
+        path === file &&
+        !over() &&
+        post({ type: "failed", revision, message, given }),
     );
     touch();
   },
@@ -609,6 +618,7 @@ function receive(message: ToFrame) {
       const { component } = state;
       const shownBefore = exportOf(file);
       givePlace({ address: state.address, shell: state.shell });
+      giveHandlers(state.handlers);
       const another =
         state.file !== file ||
         component?.key !== alone?.key ||
@@ -618,12 +628,14 @@ function receive(message: ToFrame) {
       const changed =
         another ||
         situationOf(before) !== situationOf(state) ||
+        JSON.stringify(before?.handlers) !== JSON.stringify(state.handlers) ||
         JSON.stringify(before?.props) !== JSON.stringify(state.props);
       if (changed)
         giveProps(
           (given = component
             ? {
                 ...(unpack(component.sample) as object),
+                ...(component.whole && examplesOf(state.file)),
                 ...propsOf(component.key),
                 ...state.props,
               }
@@ -870,6 +882,8 @@ async function open(path: string) {
   showAlone(alone?.name);
   follower?.pause();
   const [routes] = await Promise.all([routesOfScreen(path), prepared]);
+  if (latest !== own) return;
+  await loadParents(routes);
   if (latest !== own) return;
   giveRoutes(routes);
   traces.begin();

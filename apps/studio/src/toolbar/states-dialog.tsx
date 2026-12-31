@@ -17,6 +17,7 @@ import {
 import {
   getState,
   nameOf,
+  notify,
   placeNow,
   setState,
   shownPreview,
@@ -63,7 +64,7 @@ export function StatesDialog() {
   const field = useRef<HTMLTextAreaElement>(null);
   const wanted = component ? [] : (appInfo().screenProps?.[file] ?? []);
   // Something to fill in, rather than an empty field.
-  const needed = wanted.filter((p) => !p.optional);
+  const needed = wanted.filter((p) => !p.optional && !p.handler);
   const start = written(
     component
       ? Object.fromEntries(
@@ -72,7 +73,9 @@ export function StatesDialog() {
             ([, value]) => typeof value !== "object",
           ),
         )
-      : Object.fromEntries(needed.map(({ name }) => [name, null])),
+      : Object.fromEntries(
+          needed.map(({ name, sample = null }) => [name, sample]),
+        ),
   );
   useEffect(() => {
     if (!open) return;
@@ -95,6 +98,17 @@ export function StatesDialog() {
     setProblem(undefined);
   };
   const close = () => setState({ dialog: undefined });
+  async function copyForSetup() {
+    const props = parse(draft?.text ?? "");
+    if (typeof props === "string") return setProblem(props);
+    const own = JSON.stringify({ props }, null, 2);
+    await navigator.clipboard
+      .writeText(`${JSON.stringify(file)}: ${own},\n`)
+      .then(
+        () => notify("Copied. Paste it into screens in the setup module."),
+        () => setProblem("The browser does not let Studio copy."),
+      );
+  }
   async function submit() {
     const states: PreviewState[] = [];
     for (const [i, { name, text, address = "" }] of drafts.entries()) {
@@ -231,6 +245,16 @@ export function StatesDialog() {
         {problem && <p role="alert">{problem}</p>}
       </DialogBody>
       <DialogFooter>
+        {!component && (
+          <Button
+            type="button"
+            className="states-copy"
+            title="For everybody who works on the app. Paste it into screens in the setup module."
+            onClick={() => void copyForSetup()}
+          >
+            Copy for the setup
+          </Button>
+        )}
         <Button type="button" onClick={close}>
           Cancel
         </Button>

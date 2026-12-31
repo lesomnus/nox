@@ -1,4 +1,4 @@
-import { createElement, type ComponentType } from "react";
+import { createElement, type ComponentType, type ReactNode } from "react";
 import type {
   ScreenPlace,
   ScreenSetup,
@@ -22,12 +22,60 @@ export async function loadSetup(
 }
 export const wrapper = () => setup.wrapper;
 
+/** What the app has around a page, ready to render. */
+export type Around = { component: ComponentType<any>; holds?: boolean };
+/** What the helper for a router does with it. See `package/react-router.mjs`. */
+type Helper = {
+  Parents: ComponentType<{ parents: readonly Around[]; children: ReactNode }>;
+  WithOutlet: ComponentType<{ outlet: ReactNode; children: ReactNode }>;
+};
+declare global {
+  var __noxRouter: Helper | undefined;
+}
+export const routerHelper = () => globalThis.__noxRouter;
+const loadedParents = new Map<string, ComponentType<any>>();
+/** Loads what is around these pages. One that does not load is left out, and the console says so. */
+export async function loadParents(next: readonly Route[]) {
+  // Without the helper nobody could render them, and the setup may do that by itself.
+  if (!routerHelper()) return;
+  await Promise.all(
+    next
+      .flatMap((r) => r.parents ?? [])
+      .map(async ({ url, name, own }) => {
+        if (!url) return;
+        try {
+          const module = await import(/* @vite-ignore */ url);
+          const component = module[own ? "__noxOwn" : name];
+          if (isComponent(component)) loadedParents.set(url + name, component);
+        } catch (e) {
+          console.warn(`Studio shows the page without ${name}:`, e);
+        }
+      }),
+  );
+}
+/** What the app has around the page that is open. */
+export function parentsNow(path: string): Around[] {
+  if (alone !== undefined) return [];
+  const address = addressIn(path);
+  const route = address === undefined ? usual : routeFor(routes, address);
+  return (route?.parents ?? []).flatMap(({ url, name, holds }) => {
+    const component = loadedParents.get(`${url}${name}`);
+    return component ? { component, holds } : [];
+  });
+}
+
 let routes: readonly Route[] = [];
 /** Where the app shows the file that is open. */
 export const giveRoutes = (next: readonly Route[]) => void (routes = next);
 /** What somebody chose in Studio. */
 let wanted: { address?: string; shell?: boolean } = {};
-export const givePlace = (next: typeof wanted) => void (wanted = next);
+export function givePlace(next: typeof wanted) {
+  wanted = next;
+  owned = true;
+}
+let owned = false;
+/** The page is a frame of Studio, whose address is that of the screen. Others keep their own. */
+export const ownsAddress = () => owned;
 /** The route of the component that the file shows if nothing names one. */
 let usual: Route | undefined;
 
@@ -61,12 +109,25 @@ export function exportOf(path: string): string | undefined {
     : (setup.screens?.[path]?.export ?? usual?.name);
 }
 let given: Readonly<Record<string, unknown>> | undefined;
+let handlers: Readonly<Record<string, unknown>> | undefined;
+/** Functions that do nothing, for a screen that cannot do without them. */
+export function giveHandlers(names: readonly string[] | undefined) {
+  if (names?.join() === Object.keys(handlers ?? {}).join()) return;
+  handlers = names?.length
+    ? Object.fromEntries(names.map((name) => [name, () => {}]))
+    : undefined;
+}
+/** The examples that the setup has for a file. */
+export const examplesOf = (path: string) => setup.screens?.[path]?.props;
 /** Values that somebody typed in Studio for the screen. They win over those of the setup. */
 export const giveProps = (props: typeof given) => void (given = props);
 export function setupOf(path: string): ScreenSetup | undefined {
   if (alone !== undefined) return given && { props: given };
   const own = setup.screens?.[path];
-  return given ? { ...own, props: { ...own?.props, ...given } } : own;
+  const usual = own?.render ? undefined : handlers;
+  return given || usual
+    ? { ...own, props: { ...usual, ...own?.props, ...given } }
+    : own;
 }
 
 let alone: string | undefined;

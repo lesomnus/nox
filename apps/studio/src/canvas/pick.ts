@@ -14,6 +14,7 @@ import {
   type Rect,
 } from "../state/store";
 import { selectChildren } from "../state/actions";
+import { viewOfPage } from "../state/lead";
 import { editComponent } from "../state/screens";
 import { goToField } from "../inspector/go-to-field";
 import { parentOf, pathTo } from "../state/tree";
@@ -133,14 +134,21 @@ export function drillInto(press: Press) {
   if (!node) return;
   const { id, instance } = identify(node);
   const state = getState();
+  // The view of a page is as large as the page. Around it there is at most a fragment, and to choose
+  // the view first would take a second double click.
+  const isPage = viewOfPage(state.model)?.id === id;
   if (id !== state.selected) {
     select(id, instance);
-    if (!direct) return;
+    if (!direct && !isPage) return;
   }
   // Nothing is nested deeper. Literal text can be edited in place.
   const text = ([id]: readonly string[]) => {
-    const found = textAt(press, node, id);
-    if (!found) return;
+    // Only a text right there. The next one can be far away.
+    const found = textAt(press, node, id, isPage);
+    if (!found) {
+      if (isPage) void editComponent(id);
+      return;
+    }
     if (found.unclear) void goToField(id, found.name);
     else if (!isStill(getState()))
       startText(id, found.name, { nth: found.nth });

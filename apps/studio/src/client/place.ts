@@ -6,6 +6,20 @@ export type Route = {
   name?: string;
   /** Only the name of the file says so. */
   guessed?: true;
+  /** What the app has around the page, such as a guard, the outermost first. */
+  parents?: readonly Parent[];
+};
+/** A component around a page that needs no properties, so that Studio can render it. */
+export type Parent = {
+  file: string;
+  /** Its export, or its name in the file. */
+  name: string;
+  /** The file keeps it to itself. */
+  own?: true;
+  /** The page is its child, and not in an `Outlet`. */
+  holds?: true;
+  /** Where Vite serves it, for the frame. */
+  url?: string;
 };
 
 const partsOf = (path: string) =>
