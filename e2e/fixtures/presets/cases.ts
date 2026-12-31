@@ -256,6 +256,19 @@ export const cases: Record<string, string> = {
   "setting section":
     use("SettingSection") + use("SettingSection", use("SwitchField")),
   "danger zone": use("DangerZone") + use("DangerZone", use("DangerZoneRow")),
+  pagination: use("Pagination"),
+  breadcrumbs:
+    use("Breadcrumbs") + use("Breadcrumbs", use("Breadcrumb").repeat(2)),
+  meter: use("Meter"),
+  "bar list": use("BarList"),
+  "input fields": use(
+    "column",
+    use("NumberField") +
+      use("DateField") +
+      use("TimeField") +
+      use("DateTimeField") +
+      use("FileField"),
+  ),
   "split layout": `<div style={{ height: 80 }}>${use("SplitLayout")}</div>`,
 };
 

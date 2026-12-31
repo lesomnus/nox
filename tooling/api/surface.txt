@@ -112,7 +112,7 @@ type AlertProps
   icon?: ReactNode
   onDismiss?: () => void
   title?: ReactNode
-  tone?: Exclude<Tone, "neutral">
+  tone?: Tone
   ...AriaAttributes
   ...Attributes
   ...DOMAttributes
@@ -320,6 +320,24 @@ type BadgedIconProps
   ...AriaAttributes
   ...DOMAttributes
   ...HTMLAttributes
+component BarList(BarListProps)
+type BarListItem
+  key?: string
+  label: ReactNode
+  onClick?: (event: MouseEvent<HTMLElement>) => void
+  tone?: Tone
+  value: number
+  valueText?: ReactNode
+  ...AnchorHTMLAttributes without download, hrefLang, media, ping, referrerPolicy, type
+  ...HTMLAttributes without about, accessKey, autoCapitalize, autoCorrect, autoFocus, autoSave, className, color, content, contentEditable, contextMenu, datatype, defaultChecked, defaultValue, dir, draggable, enterKeyHint, exportparts, hidden, id, inert, inlist, inputMode, is, itemID, itemProp, itemRef, itemScope, itemType, lang, nonce, part, popover, popoverTarget, popoverTargetAction, prefix, property, radioGroup, resource, results, rev, role, security, slot, spellCheck, style, suppressContentEditableWarning, suppressHydrationWarning, tabIndex, title, translate, typeof, unselectable, vocab
+type BarListProps
+  items: readonly BarListItem[]
+  max?: number
+  ...AriaAttributes
+  ...Attributes
+  ...DOMAttributes without children
+  ...HTMLAttributes
+  ...RefAttributes
 type Below<T>
   width: number
 type BelowRules<T> = Below<T> | readonly Below<T>[]
@@ -345,6 +363,7 @@ type BorderTrailButtonProps
   segmentLength?: number
   segments?: number | readonly BorderTrailSegment[]
   sheen?: boolean | BorderTrailSheen
+  size?: "default" | "compact"
   variant?: "default" | "solid" | "outline" | "toolbar"
   ...AriaAttributes
   ...ButtonHTMLAttributes
@@ -402,12 +421,29 @@ type BoxProps
   ...DOMAttributes
   ...HTMLAttributes
   ...RefAttributes
+component Breadcrumb(BreadcrumbProps)
+type BreadcrumbProps
+  children?: ReactNode
+  ...AnchorHTMLAttributes without download, hrefLang, media, ping, referrerPolicy, type
+  ...AriaAttributes
+  ...Attributes
+  ...DOMAttributes
+  ...HTMLAttributes
+  ...LiHTMLAttributes
+  ...RefAttributes
+component Breadcrumbs
+  ...AriaAttributes
+  ...Attributes
+  ...DOMAttributes
+  ...HTMLAttributes
+  ...RefAttributes
 component Button(ButtonProps)
   default danger = false
   default effect = "sparkle"
   default iconOnly = false
   default loading = false
   default minLoadingDuration = 150
+  default size = "default"
   default type = "button"
   default variant = "default"
 component ButtonAnchor
@@ -417,6 +453,7 @@ component ButtonAnchor
   iconOnly?: boolean
   pressTarget?: string
   rowAware?: boolean
+  size?: "default" | "compact"
   variant?: "default" | "solid" | "outline" | "toolbar"
   ...AnchorHTMLAttributes
   ...AriaAttributes
@@ -431,6 +468,7 @@ type ButtonAnchorProps
   iconOnly?: boolean
   pressTarget?: string
   rowAware?: boolean
+  size?: "default" | "compact"
   variant?: "default" | "solid" | "outline" | "toolbar"
   ...AnchorHTMLAttributes
   ...AriaAttributes
@@ -458,6 +496,7 @@ type ButtonProps
   pressTarget?: string
   ref?: Ref<HTMLButtonElement>
   rowAware?: boolean
+  size?: "default" | "compact"
   variant?: "default" | "solid" | "outline" | "toolbar"
   ...AriaAttributes
   ...ButtonHTMLAttributes
@@ -475,6 +514,7 @@ type CalendarActionProps
   pressTarget?: string
   ref?: Ref<HTMLButtonElement>
   rowAware?: boolean
+  size?: "default" | "compact"
   variant?: "default" | "solid" | "outline" | "toolbar"
   ...AriaAttributes
   ...ButtonHTMLAttributes
@@ -550,6 +590,7 @@ type CalendarNavigationProps
   pressTarget?: string
   ref?: Ref<HTMLButtonElement>
   rowAware?: boolean
+  size?: "default" | "compact"
   variant?: "default" | "solid" | "outline" | "toolbar"
   ...AriaAttributes
   ...ButtonHTMLAttributes
@@ -907,6 +948,7 @@ component ConfirmButton
   pressTarget?: string
   ref?: Ref<HTMLButtonElement>
   rowAware?: boolean
+  size?: "default" | "compact"
   variant?: "default" | "solid" | "outline" | "toolbar"
   ...AriaAttributes
   ...ButtonHTMLAttributes
@@ -968,6 +1010,7 @@ type CopyButtonProps
   onCopyError?: (error: unknown) => void
   ref?: Ref<HTMLButtonElement>
   rowAware?: boolean
+  size?: "default" | "compact"
   value: string
   variant?: "default" | "solid" | "outline" | "toolbar"
   ...AriaAttributes
@@ -996,6 +1039,38 @@ type DangerZoneRowProps
   ...Attributes
   ...DOMAttributes without children
   ...HTMLAttributes
+  ...RefAttributes
+component DateField(DateFieldProps)
+type DateFieldProps
+  alignSelf?: SelfAlignment
+  basis?: Spacing
+  controlRef?: Ref<HTMLInputElement>
+  defaultValue?: string
+  dirty?: boolean
+  error?: ReactNode
+  fullWidth?: boolean
+  grow?: number
+  height?: Size
+  hint?: ReactNode
+  justifySelf?: Exclude<SelfAlignment, "baseline">
+  label: string
+  max?: string
+  maxHeight?: CSSProperties["maxHeight"]
+  maxWidth?: CSSProperties["maxWidth"]
+  min?: string
+  minHeight?: CSSProperties["minHeight"]
+  minWidth?: CSSProperties["minWidth"]
+  onChange?: ChangeEventHandler<HTMLInputElement>
+  onValueChange?: (value: string) => void
+  required?: boolean
+  shrink?: number
+  value?: string
+  width?: Size
+  ...AriaAttributes
+  ...Attributes
+  ...DOMAttributes without children
+  ...HTMLAttributes
+  ...InputHTMLAttributes without accept, alt, capture, checked, formAction, formEncType, formMethod, formNoValidate, formTarget, list, maxLength, minLength, multiple, pattern, placeholder, size, src, step, type
   ...RefAttributes
 component DatePicker(DatePickerProps)
 type DatePickerDateInfo
@@ -1030,6 +1105,7 @@ type DatePickerProps
   readOnly?: boolean
   ref?: Ref<HTMLButtonElement>
   rowAware?: boolean
+  size?: "default" | "compact"
   variant?: "default" | "solid" | "outline" | "toolbar"
   weekStartsOn?: 0 | 1 | 2 | 3 | 4 | 5 | 6
   ...AriaAttributes
@@ -1056,6 +1132,39 @@ component DateTime(DateTimeProps)
   default motion = "none"
   default showOffset = true
   default showTime = true
+component DateTimeField(DateTimeFieldProps)
+type DateTimeFieldProps
+  alignSelf?: SelfAlignment
+  basis?: Spacing
+  controlRef?: Ref<HTMLInputElement>
+  defaultValue?: string
+  dirty?: boolean
+  error?: ReactNode
+  fullWidth?: boolean
+  grow?: number
+  height?: Size
+  hint?: ReactNode
+  justifySelf?: Exclude<SelfAlignment, "baseline">
+  label: string
+  max?: string
+  maxHeight?: CSSProperties["maxHeight"]
+  maxWidth?: CSSProperties["maxWidth"]
+  min?: string
+  minHeight?: CSSProperties["minHeight"]
+  minWidth?: CSSProperties["minWidth"]
+  onChange?: ChangeEventHandler<HTMLInputElement>
+  onValueChange?: (value: string) => void
+  required?: boolean
+  shrink?: number
+  step?: number
+  value?: string
+  width?: Size
+  ...AriaAttributes
+  ...Attributes
+  ...DOMAttributes without children
+  ...HTMLAttributes
+  ...InputHTMLAttributes without accept, alt, capture, checked, formAction, formEncType, formMethod, formNoValidate, formTarget, list, maxLength, minLength, multiple, pattern, placeholder, size, src, type
+  ...RefAttributes
 type DateTimeProps
   animateInitial?: boolean
   characterDelay?: TextCharacterDelay
@@ -1365,6 +1474,39 @@ type FileChipProps
   | { as: "a"; ...AnchorHTMLAttributes }
   | { as: "button"; ...ButtonHTMLAttributes }
   | { as?: "span" }
+component FileField(FileFieldProps)
+  default dropArea = false
+  default multiple = false
+type FileFieldProps
+  alignSelf?: SelfAlignment
+  basis?: Spacing
+  chooseLabel?: string
+  controlRef?: Ref<HTMLInputElement>
+  dirty?: boolean
+  dropArea?: boolean
+  error?: ReactNode
+  files?: readonly File[]
+  fullWidth?: boolean
+  grow?: number
+  height?: Size
+  hint?: ReactNode
+  justifySelf?: Exclude<SelfAlignment, "baseline">
+  label: string
+  maxHeight?: CSSProperties["maxHeight"]
+  maxWidth?: CSSProperties["maxWidth"]
+  minHeight?: CSSProperties["minHeight"]
+  minWidth?: CSSProperties["minWidth"]
+  multiple?: boolean
+  onFilesChange?: (files: File[]) => void
+  required?: boolean
+  shrink?: number
+  width?: Size
+  ...AriaAttributes
+  ...Attributes
+  ...DOMAttributes without children, onChange
+  ...HTMLAttributes without defaultValue
+  ...InputHTMLAttributes without alt, autoComplete, checked, formAction, formEncType, formMethod, formNoValidate, formTarget, list, max, maxLength, min, minLength, onChange, pattern, placeholder, readOnly, size, src, step, type, value
+  ...RefAttributes
 component FindBar(FindBarProps)
   default motion = false
 component FindBarAction
@@ -1378,6 +1520,7 @@ component FindBarAction
   pressTarget?: string
   ref?: Ref<HTMLButtonElement>
   rowAware?: boolean
+  size?: "default" | "compact"
   variant?: "default" | "solid" | "outline" | "toolbar"
   ...AriaAttributes
   ...ButtonHTMLAttributes
@@ -1429,6 +1572,7 @@ component FindBarResult
   pressTarget?: string
   ref?: Ref<HTMLButtonElement>
   rowAware?: boolean
+  size?: "default" | "compact"
   variant?: "default" | "solid" | "outline" | "toolbar"
   ...AriaAttributes
   ...ButtonHTMLAttributes
@@ -1597,7 +1741,7 @@ type GridProps
 type GridTracks = number | string | readonly (number | string)[]
 component Icon(IconProps)
   default size = "md"
-type IconName = "add" | "arrow-left" | "back" | "ban" | "cancel" | "check" | "close" | "confirm" | "edit" | "ellipsis" | "enable" | "erase" | "filter" | "funnel" | "hamburger" | "magnifying-glass" | "menu" | "more" | "pause" | "pencil" | "play" | "plus" | "revoke" | "search" | "suspend" | "trash" | "x"
+type IconName = "add" | "archive" | "arrow-left" | "arrow-up-right" | "arrows-left-right" | "asset" | "back" | "ban" | "bell" | "box" | "building" | "calendar" | "cancel" | "chart" | "check" | "chevron-left" | "chevron-right" | "clipboard-check" | "close" | "confirm" | "contrast" | "count" | "dashboard" | "dot" | "edit" | "ellipsis" | "enable" | "erase" | "external" | "file" | "filter" | "funnel" | "hamburger" | "label" | "link" | "magnifying-glass" | "menu" | "more" | "notification" | "pause" | "pencil" | "people" | "person" | "place" | "play" | "plus" | "purchase" | "receipt" | "report" | "revoke" | "scan" | "search" | "settings" | "sliders" | "stock" | "suspend" | "tag" | "theme" | "tiles" | "transfer" | "trash" | "user" | "users" | "work" | "wrench" | "x"
 type IconProps
   color?: ColorValue
   label?: string
@@ -1620,6 +1764,7 @@ type IconValueMenuProps
   disabled?: boolean
   disabledReason?: string
   display?: string
+  emptyMessage?: string
   filterOptions?: boolean
   footer?: ReactNode
   groups?: ValueOptionGroup[]
@@ -1812,6 +1957,7 @@ type LiquidGaugeProps
   ...HTMLAttributes
 component List(ListProps)
   default dividers = false
+  default pending = false
   default size = "default"
 component ListDetailPages
   detail: ReactNode
@@ -1846,6 +1992,10 @@ type ListItemProps
 component ListPage(ResourcePageProps)
 type ListProps
   dividers?: boolean
+  empty?: ReactNode
+  error?: ReactNode
+  onRetry?: () => void
+  pending?: boolean
   size?: "default" | "compact"
   ...AriaAttributes
   ...Attributes
@@ -1928,6 +2078,7 @@ component MenuItemAnchor
   iconOnly?: boolean
   pressTarget?: string
   rowAware?: boolean
+  size?: "default" | "compact"
   trailing?: ReactNode
   variant?: "default" | "solid" | "outline" | "toolbar"
   ...AnchorHTMLAttributes
@@ -1944,6 +2095,7 @@ type MenuItemAnchorProps
   iconOnly?: boolean
   pressTarget?: string
   rowAware?: boolean
+  size?: "default" | "compact"
   trailing?: ReactNode
   variant?: "default" | "solid" | "outline" | "toolbar"
   ...AnchorHTMLAttributes
@@ -1968,6 +2120,7 @@ type MenuItemProps
   pressTarget?: string
   ref?: Ref<HTMLButtonElement>
   rowAware?: boolean
+  size?: "default" | "compact"
   trailing?: ReactNode
   variant?: "default" | "solid" | "outline" | "toolbar"
   ...AriaAttributes
@@ -1985,6 +2138,21 @@ type MenuSurfaceProps
   ...AriaAttributes
   ...Attributes
   ...DOMAttributes
+  ...HTMLAttributes
+  ...RefAttributes
+component Meter(MeterProps)
+  default max = 100
+  default tone = "neutral"
+type MeterProps
+  description?: ReactNode
+  label: ReactNode
+  max?: number
+  tone?: Tone
+  value: number
+  valueText?: string
+  ...AriaAttributes
+  ...Attributes
+  ...DOMAttributes without children
   ...HTMLAttributes
   ...RefAttributes
 component NavigationPanel(NavigationPanelProps)
@@ -2091,6 +2259,40 @@ type NavigationPanelTitleProps
   ...DOMAttributes
   ...HTMLAttributes
   ...RefAttributes
+component NumberField(NumberFieldProps)
+  default stepper = false
+type NumberFieldProps
+  alignSelf?: SelfAlignment
+  basis?: Spacing
+  controlRef?: Ref<HTMLInputElement>
+  defaultValue?: string | number
+  dirty?: boolean
+  error?: ReactNode
+  fullWidth?: boolean
+  grow?: number
+  height?: Size
+  hint?: ReactNode
+  justifySelf?: Exclude<SelfAlignment, "baseline">
+  label: string
+  maxHeight?: CSSProperties["maxHeight"]
+  maxWidth?: CSSProperties["maxWidth"]
+  minHeight?: CSSProperties["minHeight"]
+  minWidth?: CSSProperties["minWidth"]
+  onChange?: ChangeEventHandler<HTMLInputElement>
+  onValueChange?: (value: string) => void
+  required?: boolean
+  shrink?: number
+  step?: number | "any"
+  stepper?: boolean
+  unit?: ReactNode
+  value?: string | number
+  width?: Size
+  ...AriaAttributes
+  ...Attributes
+  ...DOMAttributes without children
+  ...HTMLAttributes
+  ...InputHTMLAttributes without accept, alt, capture, checked, formAction, formEncType, formMethod, formNoValidate, formTarget, list, maxLength, minLength, multiple, pattern, size, src, type
+  ...RefAttributes
 component PageHeader(PageHeaderProps)
   default collapseAt = 480
   default titleAs = "h1"
@@ -2155,6 +2357,23 @@ type PageTransitionProps
   ...DOMAttributes
   ...HTMLAttributes
   ...RefAttributes
+component Pagination(PaginationProps)
+  default disabled = false
+  default numbers = false
+type PaginationProps
+  disabled?: boolean
+  hasNext?: boolean
+  nextLabel?: ReactNode
+  numbers?: boolean
+  onPageChange: (page: number) => void
+  page: number
+  pages?: number
+  previousLabel?: ReactNode
+  ...AriaAttributes
+  ...Attributes
+  ...DOMAttributes without children, onChange
+  ...HTMLAttributes
+  ...RefAttributes
 component PanelItem
   danger?: boolean
   decoration?: ReactNode
@@ -2166,6 +2385,7 @@ component PanelItem
   pressTarget?: string
   ref?: Ref<HTMLButtonElement>
   rowAware?: boolean
+  size?: "default" | "compact"
   variant?: "default" | "solid" | "outline" | "toolbar"
   ...AriaAttributes
   ...ButtonHTMLAttributes
@@ -2178,6 +2398,7 @@ component PanelItemAnchor
   iconOnly?: boolean
   pressTarget?: string
   rowAware?: boolean
+  size?: "default" | "compact"
   variant?: "default" | "solid" | "outline" | "toolbar"
   ...AnchorHTMLAttributes
   ...AriaAttributes
@@ -2248,6 +2469,7 @@ type PrefixValueMenuProps
   disabled?: boolean
   disabledReason?: string
   display?: string
+  emptyMessage?: string
   filterOptions?: boolean
   footer?: ReactNode
   groups?: ValueOptionGroup[]
@@ -2358,6 +2580,7 @@ type ReactionPickerProps
   pressTarget?: string
   ref?: Ref<HTMLButtonElement>
   rowAware?: boolean
+  size?: "default" | "compact"
   variant?: "default" | "solid" | "outline" | "toolbar"
   ...AriaAttributes
   ...ButtonHTMLAttributes
@@ -2540,6 +2763,8 @@ type SearchChoiceListProps<T extends ValueOption = ValueOption>
   unavailable?: string | undefined
 type SearchChoiceProps
   disabled?: boolean
+  error?: ReactNode
+  hint?: ReactNode
   history?: RecentChoices
   historyKey?: string
   label: string
@@ -2549,7 +2774,7 @@ type SearchChoiceProps
   options: readonly ValueOption[]
   placeholder: string
   required?: boolean
-  search?: { results: readonly ValueOption[]; onQueryChange(query: string): void; }
+  search?: { results: readonly ValueOption[]; onQueryChange(query: string): void; hint?: string; }
   unavailable?: boolean
   value: string
 component Section(SectionProps)
@@ -2565,6 +2790,7 @@ type SectionButtonProps
   pressTarget?: string
   ref?: Ref<HTMLButtonElement>
   rowAware?: boolean
+  size?: "default" | "compact"
   ...AriaAttributes
   ...ButtonHTMLAttributes
   ...DOMAttributes
@@ -2617,7 +2843,7 @@ type SectionProps
   ...AriaAttributes
   ...DOMAttributes
   ...HTMLAttributes
-  | { as: "button"; danger?: boolean; decoration?: ReactNode; effect?: "sparkle" | "none"; effectOptions?: ButtonEffectOptions; iconOnly?: boolean; loading?: boolean; minLoadingDuration?: number; pressTarget?: string; ref?: Ref<HTMLButtonElement>; rowAware?: boolean; ...ButtonHTMLAttributes }
+  | { as: "button"; danger?: boolean; decoration?: ReactNode; effect?: "sparkle" | "none"; effectOptions?: ButtonEffectOptions; iconOnly?: boolean; loading?: boolean; minLoadingDuration?: number; pressTarget?: string; ref?: Ref<HTMLButtonElement>; rowAware?: boolean; size?: "default" | "compact"; ...ButtonHTMLAttributes }
   | { as?: "section"; ...Attributes; ...RefAttributes }
 component SectionScrollArea(ScrollAreaProps)
 type SectionSurfaceProps
@@ -2920,16 +3146,20 @@ type StackProps
 component Stat(StatProps)
   default pending = false
   default tone = "neutral"
+  default variant = "plain"
 type StatProps
   delta?: ReactNode
   description?: ReactNode
   direction?: "up" | "down"
   label: ReactNode
+  onClick?: (event: MouseEvent<HTMLElement>) => void
   pending?: boolean
   tone?: Tone
   trailing?: ReactNode
   unit?: ReactNode
   value?: ReactNode
+  variant?: "plain" | "tile"
+  ...AnchorHTMLAttributes without download, hrefLang, media, ping, referrerPolicy, type
   ...AriaAttributes
   ...Attributes
   ...DOMAttributes without children
@@ -3171,6 +3401,7 @@ type TableFilterButtonProps
   pressTarget?: string
   ref?: Ref<HTMLButtonElement>
   rowAware?: boolean
+  size?: "default" | "compact"
   variant?: "default" | "solid" | "outline" | "toolbar"
   ...AriaAttributes without aria-pressed
   ...ButtonHTMLAttributes
@@ -3381,6 +3612,53 @@ type ThemeStorage
   write: write(preference: ThemePreference): void | Promise<void>;
 type ThemeToken<K extends ThemeTokenKind> = keyof (typeof themeTokens)[K]
 type ThemeTokenKind = "color" | "font" | "fontSize" | "iconSize" | "radius" | "space"
+component TimeField(TimeFieldProps)
+type TimeFieldProps
+  alignSelf?: SelfAlignment
+  basis?: Spacing
+  controlRef?: Ref<HTMLInputElement>
+  defaultValue?: string
+  dirty?: boolean
+  error?: ReactNode
+  fullWidth?: boolean
+  grow?: number
+  height?: Size
+  hint?: ReactNode
+  justifySelf?: Exclude<SelfAlignment, "baseline">
+  label: string
+  max?: string
+  maxHeight?: CSSProperties["maxHeight"]
+  maxWidth?: CSSProperties["maxWidth"]
+  min?: string
+  minHeight?: CSSProperties["minHeight"]
+  minWidth?: CSSProperties["minWidth"]
+  onChange?: ChangeEventHandler<HTMLInputElement>
+  onValueChange?: (value: string) => void
+  required?: boolean
+  shrink?: number
+  step?: number
+  value?: string
+  width?: Size
+  ...AriaAttributes
+  ...Attributes
+  ...DOMAttributes without children
+  ...HTMLAttributes
+  ...InputHTMLAttributes without accept, alt, capture, checked, formAction, formEncType, formMethod, formNoValidate, formTarget, list, maxLength, minLength, multiple, pattern, placeholder, size, src, type
+  ...RefAttributes
+type Toast = { (message: ReactNode, options?: ToastOptions): string; dismiss: (id?: string) => void; }
+type ToastOptions
+  action?: { label: string; onClick: () => void; }
+  duration?: number
+  id?: string
+  title?: ReactNode
+  tone?: Tone
+component ToastProvider(ToastProviderProps)
+  default limit = 4
+  default placement = "bottom-end"
+type ToastProviderProps
+  children?: ReactNode
+  limit?: number
+  placement?: "bottom-end" | "bottom" | "top-end" | "top"
 component ToggleButton(ToggleButtonProps)
   default defaultPressed = false
   default type = "button"
@@ -3400,13 +3678,14 @@ type ToggleButtonProps
   pressed?: boolean
   ref?: Ref<HTMLButtonElement>
   rowAware?: boolean
+  size?: "default" | "compact"
   variant?: Exclude<ButtonProps["variant"], "outline">
   ...AriaAttributes without aria-pressed
   ...ButtonHTMLAttributes
   ...DOMAttributes
   ...HTMLAttributes
 type Tone = "neutral" | "info" | "success" | "warning" | "danger"
-type UIMessage = "Show comment actions" | "Comment actions" | "Hide replies" | "1 reply" | "{count} replies" | "React" | "React with {reaction}" | "Scroll reactions" | "Formatting" | "Daily activity" | "Activity intensity" | "Less" | "More" | "Search" | "Search options" | "Search results" | "Close search" | "Result {current} of {count}" | "Image preview" | "Drag to move the image when zoomed in." | "Loading image…" | "The image could not be loaded." | "Image zoom" | "Choose date" | "Calendar for {label}" | "Previous month" | "Next month" | "Today" | "Filter by {label}" | "Clear" | "Apply" | "Clear date" | "Done" | "{count} selected" | "Choose a start date" | "Choose an end date" | "This selection is unavailable." | "Search {label}" | "Scroll {label} choices" | "Scroll {label}" | "No matches" | "Recently selected" | "Loading…" | "Could not load choices" | "Clear {label}" | "Cancel" | "Confirm" | "Working…" | "Action failed" | "Dismiss error" | "Dismiss" | "Increase" | "Decrease" | "Action failed. Please try again." | "Retry" | "Edit {label}" | "{label} choices" | "Inherited: {value}" | "Reset to inherited value" | "{label} custom value" | "Terminal {number}" | "Terminal tabs" | "Close {name}" | "New terminal" | "Hide terminal" | "Workspace terminal" | "Resize terminal" | "Resize panes" | "Reconnect" | "Copied" | "Copy" | "Remove tag {tag}" | "About {label}" | "Copy failed" | "Clipboard access failed. Use the terminal context menu to copy."
+type UIMessage = "Show comment actions" | "Comment actions" | "Hide replies" | "1 reply" | "{count} replies" | "React" | "React with {reaction}" | "Scroll reactions" | "Formatting" | "Daily activity" | "Activity intensity" | "Less" | "More" | "Search" | "Search options" | "Search results" | "Close search" | "Result {current} of {count}" | "Image preview" | "Drag to move the image when zoomed in." | "Loading image…" | "The image could not be loaded." | "Image zoom" | "Choose date" | "Calendar for {label}" | "Previous month" | "Next month" | "Today" | "Filter by {label}" | "Clear" | "Apply" | "Clear date" | "Done" | "{count} selected" | "Choose a start date" | "Choose an end date" | "This selection is unavailable." | "Search {label}" | "Scroll {label} choices" | "Scroll {label}" | "No matches" | "Recently selected" | "Loading…" | "Could not load choices" | "Clear {label}" | "Cancel" | "Confirm" | "Working…" | "Action failed" | "Dismiss error" | "Dismiss" | "Increase" | "Decrease" | "Notifications" | "Pages" | "Previous" | "Next" | "Page {page}" | "Page {page} of {count}" | "Breadcrumb" | "Choose file" | "Choose files" | "No file chosen" | "or drop it here" | "or drop them here" | "This kind of file is not accepted." | "Action failed. Please try again." | "Retry" | "Edit {label}" | "{label} choices" | "Inherited: {value}" | "Reset to inherited value" | "{label} custom value" | "Terminal {number}" | "Terminal tabs" | "Close {name}" | "New terminal" | "Hide terminal" | "Workspace terminal" | "Resize terminal" | "Resize panes" | "Reconnect" | "Copied" | "Copy" | "Remove tag {tag}" | "About {label}" | "Copy failed" | "Clipboard access failed. Use the terminal context menu to copy."
 component UIProvider
   children: ReactNode
   locale?: string
@@ -3422,6 +3701,7 @@ component ValueMenu
   disabled?: boolean
   disabledReason?: string
   display?: string
+  emptyMessage?: string
   filterOptions?: boolean
   footer?: ReactNode
   groups?: ValueOptionGroup[]
@@ -3471,6 +3751,7 @@ type ValueMenuProps
   disabled?: boolean
   disabledReason?: string
   display?: string
+  emptyMessage?: string
   filterOptions?: boolean
   footer?: ReactNode
   groups?: ValueOptionGroup[]
@@ -3616,6 +3897,7 @@ function useRangeSelection<Key extends string | number>(options: RangeSelectionO
 function useRecentChoices(historyKey?: string): RecentChoices
 function useShake(): { shake: (targets: ShakeTargets, options?: ShakeOptions) => void; cancel: () => void; }
 function useTheme(): ThemeContextValue
+function useToast(): Toast
 function useUI(): { t: UITranslate; locale?: string | undefined; }
 function useValueMotion({ enabled = true, spatialDelay = true, characterJitter = 90, motion = "slide", animateInitial = true, duration = 600, maxSlideSteps = 4, characterDelay, shouldAnimate, direction, maxFlipSteps, flipEasing, flipCharacters, }: ValueMotionOptions = {}): TextMotionOptions
 function withPointerBurst(motion: StippleMotion, options: StipplePointerBurstOptions = {}): StippleMotion
@@ -3747,12 +4029,34 @@ const palettes.warm.attr: "#a48b79"
 
 ## ./icons
 
+component ArchiveIcon(IconProps)
 component ArrowLeftIcon(IconProps)
+component ArrowUpRightIcon(IconProps)
+component ArrowsLeftRightIcon(IconProps)
 component BanIcon(IconProps)
+component BellIcon(IconProps)
+component BoxIcon(IconProps)
+component BuildingIcon(IconProps)
+component CalendarIcon(IconProps)
+component ChartIcon(IconProps)
 component CheckIcon(IconProps)
+component ChevronLeftIcon(IconProps)
+component ChevronRightIcon(IconProps)
+component ClipboardCheckIcon(IconProps)
+component ContrastIcon(IconProps)
+component DotIcon(IconProps)
 component EllipsisIcon(IconProps)
+component FileIcon(IconProps)
 component FunnelIcon(IconProps)
 component HamburgerIcon(IconProps)
+component IconFrame
+  size?: number | string
+  ...AriaAttributes
+  ...Attributes
+  ...DOMAttributes
+  ...RefAttributes
+  ...SVGAttributes
+  default size = 16
 type IconProps
   size?: number | string
   ...AriaAttributes
@@ -3760,24 +4064,37 @@ type IconProps
   ...DOMAttributes without children
   ...RefAttributes
   ...SVGAttributes
+component LinkIcon(IconProps)
 component MagnifyingGlassIcon(IconProps)
 component PauseIcon(IconProps)
 component PencilIcon(IconProps)
 component PlayIcon(IconProps)
 component PlusIcon(IconProps)
+component ReceiptIcon(IconProps)
+component ScanIcon(IconProps)
+component SlidersIcon(IconProps)
+component TagIcon(IconProps)
+component TilesIcon(IconProps)
 component TrashIcon(IconProps)
+component UserIcon(IconProps)
+component UsersIcon(IconProps)
+component WrenchIcon(IconProps)
 component XIcon(IconProps)
 
 ## ./icons/semantic
 
 component AddIcon(IconProps)
+component AssetIcon(IconProps)
 component BackIcon(IconProps)
 component CancelIcon(IconProps)
 component CloseIcon(IconProps)
 component ConfirmIcon(IconProps)
+component CountIcon(IconProps)
+component DashboardIcon(IconProps)
 component EditIcon(IconProps)
 component EnableIcon(IconProps)
 component EraseIcon(IconProps)
+component ExternalIcon(IconProps)
 component FilterIcon(IconProps)
 type IconProps
   size?: number | string
@@ -3786,11 +4103,23 @@ type IconProps
   ...DOMAttributes without children
   ...RefAttributes
   ...SVGAttributes
+component LabelIcon(IconProps)
 component MenuIcon(IconProps)
 component MoreIcon(IconProps)
+component NotificationIcon(IconProps)
+component PeopleIcon(IconProps)
+component PersonIcon(IconProps)
+component PlaceIcon(IconProps)
+component PurchaseIcon(IconProps)
+component ReportIcon(IconProps)
 component RevokeIcon(IconProps)
 component SearchIcon(IconProps)
+component SettingsIcon(IconProps)
+component StockIcon(IconProps)
 component SuspendIcon(IconProps)
+component ThemeIcon(IconProps)
+component TransferIcon(IconProps)
+component WorkIcon(IconProps)
 
 ## Types that are used but not exported
 
@@ -3801,6 +4130,7 @@ type ButtonAppearance
   iconOnly?: boolean
   pressTarget?: string
   rowAware?: boolean
+  size?: "default" | "compact"
   variant?: "default" | "solid" | "outline" | "toolbar"
 type CommonProps
   disabled?: boolean
@@ -3814,6 +4144,29 @@ type DatePickerSelectionProps
   | { defaultValue?: DatePickerRange | null; getSelectionDates?: DatePickerSelectionResolver; mode: "range"; onChange?: (value: DatePickerRange | null) => unknown; value?: DatePickerRange | null }
   | { defaultValue?: readonly string[]; getSelectionDates?: DatePickerSelectionResolver; mode: "multiple"; onChange?: (value: string[]) => unknown; value?: readonly string[] }
   | { defaultValue?: string | null; getSelectionDates?: never; mode?: "single"; onChange?: (value: string | null) => unknown; value?: string | null }
+type FieldPart
+  alignSelf?: SelfAlignment
+  basis?: Spacing
+  dirty?: boolean
+  error?: ReactNode
+  fullWidth?: boolean
+  grow?: number
+  height?: Size
+  hint?: ReactNode
+  justifySelf?: Exclude<SelfAlignment, "baseline">
+  label: string
+  maxHeight?: CSSProperties["maxHeight"]
+  maxWidth?: CSSProperties["maxWidth"]
+  minHeight?: CSSProperties["minHeight"]
+  minWidth?: CSSProperties["minWidth"]
+  required?: boolean
+  shrink?: number
+  width?: Size
+  ...AriaAttributes
+  ...Attributes
+  ...DOMAttributes without children, onChange
+  ...HTMLAttributes without autoFocus, defaultValue
+  ...RefAttributes
 type FieldProps
   description?: ReactNode
   disabled?: boolean
@@ -3827,6 +4180,10 @@ type FormattedNumber
   digits: string
   leading: string
   unit: string
+type InputPart
+  controlRef?: Ref<HTMLInputElement>
+  ...HTMLAttributes without about, accessKey, autoCapitalize, autoCorrect, autoSave, className, color, content, contentEditable, contextMenu, datatype, defaultChecked, dir, draggable, enterKeyHint, exportparts, hidden, id, inert, inlist, inputMode, is, itemID, itemProp, itemRef, itemScope, itemType, lang, nonce, part, popover, popoverTarget, popoverTargetAction, prefix, property, radioGroup, rel, resource, results, rev, role, security, slot, spellCheck, style, suppressContentEditableWarning, suppressHydrationWarning, tabIndex, title, translate, typeof, unselectable, vocab
+  ...InputHTMLAttributes without accept, alt, capture, checked, formAction, formEncType, formMethod, formNoValidate, formTarget, height, maxLength, minLength, multiple, onChange, pattern, required, size, src, type, width
 type LinkProps
   trailing?: ReactNode
   ...AnchorHTMLAttributes
@@ -3838,6 +4195,13 @@ type LinkProps
 type Location
   href: string
   state: unknown
+type NativeInput
+  ...AriaAttributes
+  ...Attributes
+  ...DOMAttributes
+  ...HTMLAttributes
+  ...InputHTMLAttributes
+  ...RefAttributes
 type PressTargetProps
   disabled?: boolean
   onClick?: (event: MouseEvent<HTMLElement>) => void
@@ -3890,9 +4254,13 @@ type ThemeSnapshot
   ready: boolean
   saving: boolean
 type Timestamp = Date | string | number
+type WithSeconds
+  step?: number
 
 ## Custom properties of ./styles.css
 
+--ui-accent-background
+--ui-accent-color
 --ui-action-error-background
 --ui-action-error-blur
 --ui-action-error-border
@@ -4043,6 +4411,8 @@ type Timestamp = Date | string | number
 --ui-menu-selected-background
 --ui-menu-shortcut-character-width
 --ui-menu-viewport-inset
+--ui-meter-bar-height
+--ui-meter-rail-color
 --ui-muted
 --ui-pin-input-error-color
 --ui-pin-input-gap
@@ -4170,6 +4540,10 @@ type Timestamp = Date | string | number
 --ui-text-motion-easing
 --ui-text-separator
 --ui-text-value
+--ui-toast-background
+--ui-toast-inset
+--ui-toast-shadow
+--ui-toast-width
 --ui-toggle-button-border
 --ui-toolbar-button-width
 --ui-warning-color

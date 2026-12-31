@@ -158,6 +158,7 @@ const elementSlots = [
   "CommentComposer.suggestions",
   "Badge.icon",
   "Stat.trailing",
+  "List.empty",
   "EmptyState.icon",
   "EmptyState.actions",
   "Alert.icon",

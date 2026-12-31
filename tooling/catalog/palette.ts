@@ -130,6 +130,18 @@ export const presets = {
   SettingSection: element('title="Contact" description="How we reach you."'),
   DangerZone: element('title="Danger zone"'),
   DangerZoneRow: empty('label="Delete this workspace"'),
+  Pagination: empty("page={1} pages={3} onPageChange={() => {}}"),
+  Breadcrumbs: element(),
+  Breadcrumb: element('href="#"', "Page"),
+  Meter: empty('label="Storage" value={42} valueText="42 of 100 GB"'),
+  BarList: empty(
+    'aria-label="Assets by type" items={[{ label: "Laptop", value: 24 }, { label: "Monitor", value: 16 }, { label: "Phone", value: 5 }]}',
+  ),
+  NumberField: empty('label="Quantity"'),
+  DateField: empty('label="Date"'),
+  TimeField: empty('label="Time"'),
+  DateTimeField: empty('label="Date and time"'),
+  FileField: empty('label="File"'),
 } satisfies Record<Name, Snippet>;
 
 /**
@@ -191,6 +203,8 @@ export const starters: Partial<Record<Name, string>> = {
   List: `<ListItem title="Mina" description="mina@example.com" />
 <ListItem title="Alex" description="alex@example.com" />
 <ListItem title="Noor" description="noor@example.com" />`,
+  Breadcrumbs: `<Breadcrumb href="#">Projects</Breadcrumb>
+<Breadcrumb href="#">Website</Breadcrumb>`,
   SettingSection: `<FormField label="Email">
   <input type="email" />
 </FormField>`,

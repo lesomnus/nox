@@ -1,5 +1,5 @@
 {
-  "version": "1.9.0",
+  "version": "1.10.0",
   "module": "@lesomnus/nox",
   "spacing": {
     "xs": 1,
@@ -2241,7 +2241,46 @@
             "magnifying-glass",
             "ban",
             "pause",
-            "play"
+            "play",
+            "external",
+            "transfer",
+            "dashboard",
+            "asset",
+            "place",
+            "stock",
+            "count",
+            "work",
+            "purchase",
+            "report",
+            "person",
+            "people",
+            "settings",
+            "notification",
+            "label",
+            "theme",
+            "chevron-left",
+            "chevron-right",
+            "arrow-up-right",
+            "arrows-left-right",
+            "tiles",
+            "box",
+            "building",
+            "calendar",
+            "archive",
+            "clipboard-check",
+            "wrench",
+            "receipt",
+            "chart",
+            "user",
+            "users",
+            "sliders",
+            "scan",
+            "bell",
+            "link",
+            "file",
+            "tag",
+            "contrast",
+            "dot"
           ],
           "required": true
         },
@@ -2721,6 +2760,12 @@
           "default": "default"
         },
         { "name": "disabled", "kind": "boolean", "default": false },
+        {
+          "name": "size",
+          "kind": "choice",
+          "options": ["default", "compact"],
+          "default": "default"
+        },
         { "name": "danger", "kind": "boolean", "default": false, "look": true },
         {
           "name": "iconOnly",
@@ -2952,6 +2997,7 @@
         { "name": "filterOptions", "kind": "boolean", "default": true },
         { "name": "value", "kind": "text", "required": true },
         { "name": "searchError", "kind": "text" },
+        { "name": "emptyMessage", "kind": "text" },
         { "name": "dirty", "kind": "boolean", "default": false },
         { "name": "searchLoading", "kind": "boolean", "default": false },
         { "name": "name", "kind": "text" },
@@ -3040,6 +3086,7 @@
         "decoration",
         "danger",
         "iconOnly",
+        "size",
         "variant",
         "loading",
         "effect"
@@ -3495,6 +3542,7 @@
         "decoration",
         "danger",
         "iconOnly",
+        "size",
         "effect",
         "loading",
         "name",
@@ -4138,6 +4186,7 @@
         "decoration",
         "danger",
         "iconOnly",
+        "size",
         "type",
         "name",
         "value"
@@ -4357,6 +4406,15 @@
           "accepts": ["Text", "Icon", "Skeleton"]
         },
         { "name": "pending", "kind": "boolean", "default": false },
+        {
+          "name": "variant",
+          "kind": "choice",
+          "options": ["plain", "tile"],
+          "default": "plain",
+          "look": true
+        },
+        { "name": "href", "kind": "text" },
+        { "name": "target", "kind": "text" },
         { "name": "data-nox-name", "kind": "text" },
         { "name": "trailing", "kind": "slot" }
       ],
@@ -4365,8 +4423,10 @@
         "value": { "type": "ReactNode" },
         "pending": { "type": "boolean" }
       },
-      "events": {},
-      "omitted": []
+      "events": {
+        "onClick": { "signature": "(event: MouseEvent) => unknown" }
+      },
+      "omitted": ["rel"]
     },
     {
       "name": "EmptyState",
@@ -4412,7 +4472,7 @@
         {
           "name": "tone",
           "kind": "choice",
-          "options": ["info", "success", "warning", "danger"],
+          "options": ["neutral", "info", "success", "warning", "danger"],
           "default": "info"
         },
         {
@@ -4449,13 +4509,27 @@
           "default": false,
           "look": true
         },
+        { "name": "pending", "kind": "boolean", "default": false },
+        { "name": "empty", "kind": "text", "slot": true },
+        {
+          "name": "error",
+          "kind": "text",
+          "slot": true,
+          "accepts": ["Text", "Icon", "Skeleton"]
+        },
         { "name": "aria-label", "kind": "text" },
         { "name": "aria-labelledby", "kind": "text" },
         { "name": "data-nox-name", "kind": "text" }
       ],
-      "slots": ["children"],
-      "bindings": {},
-      "events": { "onValueChange": { "signature": "(value) => void" } },
+      "slots": ["children", "empty", "error"],
+      "bindings": {
+        "pending": { "type": "boolean" },
+        "error": { "type": "ReactNode" }
+      },
+      "events": {
+        "onValueChange": { "signature": "(value) => void" },
+        "onRetry": { "signature": "() => void" }
+      },
       "omitted": ["selection", "value"]
     },
     {
@@ -4779,6 +4853,580 @@
       "bindings": {},
       "events": {},
       "omitted": []
+    },
+    {
+      "name": "Pagination",
+      "container": false,
+      "open": false,
+      "text": false,
+      "interactive": true,
+      "fields": [
+        {
+          "name": "page",
+          "kind": "number",
+          "unit": "count",
+          "min": 1,
+          "required": true
+        },
+        { "name": "pages", "kind": "number", "unit": "count", "min": 1 },
+        { "name": "hasNext", "kind": "boolean", "default": false },
+        {
+          "name": "numbers",
+          "kind": "boolean",
+          "default": false,
+          "look": true
+        },
+        { "name": "disabled", "kind": "boolean", "default": false },
+        {
+          "name": "previousLabel",
+          "kind": "text",
+          "slot": true,
+          "accepts": ["Text", "Icon", "Skeleton"]
+        },
+        {
+          "name": "nextLabel",
+          "kind": "text",
+          "slot": true,
+          "accepts": ["Text", "Icon", "Skeleton"]
+        },
+        { "name": "aria-label", "kind": "text" },
+        { "name": "aria-labelledby", "kind": "text" },
+        { "name": "data-nox-name", "kind": "text" }
+      ],
+      "slots": ["previousLabel", "nextLabel"],
+      "bindings": {
+        "page": { "type": "number", "required": true },
+        "pages": { "type": "number" },
+        "hasNext": { "type": "boolean" }
+      },
+      "events": {
+        "onPageChange": {
+          "signature": "(page: number) => void",
+          "required": true
+        }
+      },
+      "omitted": []
+    },
+    {
+      "name": "Breadcrumbs",
+      "container": true,
+      "open": false,
+      "text": false,
+      "fields": [
+        { "name": "aria-label", "kind": "text" },
+        { "name": "aria-labelledby", "kind": "text" },
+        { "name": "data-nox-name", "kind": "text" }
+      ],
+      "slots": ["children"],
+      "bindings": {},
+      "events": {},
+      "omitted": []
+    },
+    {
+      "name": "Breadcrumb",
+      "container": true,
+      "open": false,
+      "text": true,
+      "parents": ["Breadcrumbs"],
+      "fields": [
+        { "name": "href", "kind": "text" },
+        { "name": "target", "kind": "text" },
+        { "name": "data-nox-name", "kind": "text" }
+      ],
+      "slots": ["children"],
+      "bindings": {},
+      "events": {
+        "onClick": { "signature": "(event: MouseEvent) => unknown" }
+      },
+      "omitted": ["rel", "value"]
+    },
+    {
+      "name": "Meter",
+      "container": false,
+      "open": false,
+      "text": false,
+      "fields": [
+        {
+          "name": "label",
+          "kind": "text",
+          "slot": true,
+          "required": true,
+          "accepts": ["Text", "Icon", "Skeleton"]
+        },
+        {
+          "name": "value",
+          "kind": "number",
+          "unit": "ratio",
+          "required": true
+        },
+        { "name": "max", "kind": "number", "unit": "ratio", "default": 100 },
+        { "name": "valueText", "kind": "text" },
+        {
+          "name": "tone",
+          "kind": "choice",
+          "options": ["neutral", "info", "success", "warning", "danger"],
+          "default": "neutral"
+        },
+        {
+          "name": "description",
+          "kind": "text",
+          "slot": true,
+          "accepts": ["Text", "Icon", "Skeleton"]
+        },
+        { "name": "data-nox-name", "kind": "text" }
+      ],
+      "slots": ["label", "description"],
+      "bindings": { "value": { "type": "number", "required": true } },
+      "events": {},
+      "omitted": []
+    },
+    {
+      "name": "BarList",
+      "container": false,
+      "open": false,
+      "text": false,
+      "fields": [
+        {
+          "name": "items",
+          "kind": "list",
+          "item": {
+            "kind": "object",
+            "fields": {
+              "label": { "kind": "text", "required": true },
+              "value": { "kind": "number", "unit": "ratio", "required": true },
+              "valueText": { "kind": "text" },
+              "tone": {
+                "kind": "choice",
+                "options": ["neutral", "info", "success", "warning", "danger"],
+                "default": "neutral"
+              },
+              "href": { "kind": "text" }
+            }
+          },
+          "required": true
+        },
+        { "name": "max", "kind": "number", "unit": "ratio" },
+        { "name": "aria-label", "kind": "text" },
+        { "name": "aria-labelledby", "kind": "text" },
+        { "name": "data-nox-name", "kind": "text" }
+      ],
+      "slots": [],
+      "bindings": { "items": { "type": "BarListItem[]", "required": true } },
+      "events": {},
+      "omitted": []
+    },
+    {
+      "name": "NumberField",
+      "container": false,
+      "open": false,
+      "text": false,
+      "controls": true,
+      "fields": [
+        { "name": "label", "kind": "text", "required": true },
+        {
+          "name": "hint",
+          "kind": "text",
+          "slot": true,
+          "accepts": ["Text", "Icon", "Skeleton"]
+        },
+        {
+          "name": "error",
+          "kind": "text",
+          "slot": true,
+          "accepts": ["Text", "Icon", "Skeleton"]
+        },
+        { "name": "required", "kind": "boolean", "default": false },
+        { "name": "disabled", "kind": "boolean", "default": false },
+        { "name": "dirty", "kind": "boolean", "default": false },
+        { "name": "fullWidth", "kind": "boolean", "default": false },
+        { "name": "name", "kind": "text" },
+        {
+          "name": "width",
+          "kind": "number",
+          "unit": "px",
+          "css": true,
+          "keywords": ["fill", "hug"]
+        },
+        {
+          "name": "height",
+          "kind": "number",
+          "unit": "px",
+          "css": true,
+          "keywords": ["fill", "hug"]
+        },
+        { "name": "minWidth", "kind": "number", "unit": "px", "css": true },
+        { "name": "maxWidth", "kind": "number", "unit": "px", "css": true },
+        { "name": "minHeight", "kind": "number", "unit": "px", "css": true },
+        { "name": "maxHeight", "kind": "number", "unit": "px", "css": true },
+        { "name": "grow", "kind": "number", "unit": "ratio" },
+        { "name": "shrink", "kind": "number", "unit": "ratio" },
+        {
+          "name": "basis",
+          "kind": "space",
+          "unit": "px",
+          "tokens": "space",
+          "css": true
+        },
+        {
+          "name": "alignSelf",
+          "kind": "choice",
+          "options": ["start", "center", "end", "stretch", "baseline"]
+        },
+        {
+          "name": "justifySelf",
+          "kind": "choice",
+          "options": ["start", "center", "end", "stretch"]
+        },
+        { "name": "min", "kind": "number", "unit": "ratio", "signed": true },
+        { "name": "max", "kind": "number", "unit": "ratio", "signed": true },
+        { "name": "step", "kind": "number", "unit": "ratio", "default": 1 },
+        {
+          "name": "unit",
+          "kind": "text",
+          "slot": true,
+          "accepts": ["Text", "Icon", "Skeleton"]
+        },
+        {
+          "name": "stepper",
+          "kind": "boolean",
+          "default": false,
+          "look": true
+        },
+        { "name": "readOnly", "kind": "boolean", "default": false },
+        { "name": "placeholder", "kind": "text" },
+        { "name": "defaultValue", "kind": "text" },
+        { "name": "data-nox-name", "kind": "text" }
+      ],
+      "slots": ["hint", "error", "unit"],
+      "bindings": {
+        "value": { "type": "string" },
+        "controlRef": { "type": "Ref<HTMLInputElement>" }
+      },
+      "events": {
+        "onValueChange": { "signature": "(value: string) => void" },
+        "onChange": { "signature": "(event: ChangeEvent) => void" }
+      },
+      "omitted": ["form", "autoComplete", "autoFocus", "value"]
+    },
+    {
+      "name": "DateField",
+      "container": false,
+      "open": false,
+      "text": false,
+      "controls": true,
+      "fields": [
+        { "name": "label", "kind": "text", "required": true },
+        {
+          "name": "hint",
+          "kind": "text",
+          "slot": true,
+          "accepts": ["Text", "Icon", "Skeleton"]
+        },
+        {
+          "name": "error",
+          "kind": "text",
+          "slot": true,
+          "accepts": ["Text", "Icon", "Skeleton"]
+        },
+        { "name": "required", "kind": "boolean", "default": false },
+        { "name": "disabled", "kind": "boolean", "default": false },
+        { "name": "dirty", "kind": "boolean", "default": false },
+        { "name": "fullWidth", "kind": "boolean", "default": false },
+        { "name": "name", "kind": "text" },
+        {
+          "name": "width",
+          "kind": "number",
+          "unit": "px",
+          "css": true,
+          "keywords": ["fill", "hug"]
+        },
+        {
+          "name": "height",
+          "kind": "number",
+          "unit": "px",
+          "css": true,
+          "keywords": ["fill", "hug"]
+        },
+        { "name": "minWidth", "kind": "number", "unit": "px", "css": true },
+        { "name": "maxWidth", "kind": "number", "unit": "px", "css": true },
+        { "name": "minHeight", "kind": "number", "unit": "px", "css": true },
+        { "name": "maxHeight", "kind": "number", "unit": "px", "css": true },
+        { "name": "grow", "kind": "number", "unit": "ratio" },
+        { "name": "shrink", "kind": "number", "unit": "ratio" },
+        {
+          "name": "basis",
+          "kind": "space",
+          "unit": "px",
+          "tokens": "space",
+          "css": true
+        },
+        {
+          "name": "alignSelf",
+          "kind": "choice",
+          "options": ["start", "center", "end", "stretch", "baseline"]
+        },
+        {
+          "name": "justifySelf",
+          "kind": "choice",
+          "options": ["start", "center", "end", "stretch"]
+        },
+        { "name": "min", "kind": "text" },
+        { "name": "max", "kind": "text" },
+        { "name": "readOnly", "kind": "boolean", "default": false },
+        { "name": "defaultValue", "kind": "text" },
+        { "name": "data-nox-name", "kind": "text" }
+      ],
+      "slots": ["hint", "error"],
+      "bindings": {
+        "value": { "type": "string" },
+        "controlRef": { "type": "Ref<HTMLInputElement>" }
+      },
+      "events": {
+        "onValueChange": { "signature": "(value: string) => void" },
+        "onChange": { "signature": "(event: ChangeEvent) => void" }
+      },
+      "omitted": ["form", "autoComplete", "autoFocus", "value"]
+    },
+    {
+      "name": "TimeField",
+      "container": false,
+      "open": false,
+      "text": false,
+      "controls": true,
+      "fields": [
+        { "name": "label", "kind": "text", "required": true },
+        {
+          "name": "hint",
+          "kind": "text",
+          "slot": true,
+          "accepts": ["Text", "Icon", "Skeleton"]
+        },
+        {
+          "name": "error",
+          "kind": "text",
+          "slot": true,
+          "accepts": ["Text", "Icon", "Skeleton"]
+        },
+        { "name": "required", "kind": "boolean", "default": false },
+        { "name": "disabled", "kind": "boolean", "default": false },
+        { "name": "dirty", "kind": "boolean", "default": false },
+        { "name": "fullWidth", "kind": "boolean", "default": false },
+        { "name": "name", "kind": "text" },
+        {
+          "name": "width",
+          "kind": "number",
+          "unit": "px",
+          "css": true,
+          "keywords": ["fill", "hug"]
+        },
+        {
+          "name": "height",
+          "kind": "number",
+          "unit": "px",
+          "css": true,
+          "keywords": ["fill", "hug"]
+        },
+        { "name": "minWidth", "kind": "number", "unit": "px", "css": true },
+        { "name": "maxWidth", "kind": "number", "unit": "px", "css": true },
+        { "name": "minHeight", "kind": "number", "unit": "px", "css": true },
+        { "name": "maxHeight", "kind": "number", "unit": "px", "css": true },
+        { "name": "grow", "kind": "number", "unit": "ratio" },
+        { "name": "shrink", "kind": "number", "unit": "ratio" },
+        {
+          "name": "basis",
+          "kind": "space",
+          "unit": "px",
+          "tokens": "space",
+          "css": true
+        },
+        {
+          "name": "alignSelf",
+          "kind": "choice",
+          "options": ["start", "center", "end", "stretch", "baseline"]
+        },
+        {
+          "name": "justifySelf",
+          "kind": "choice",
+          "options": ["start", "center", "end", "stretch"]
+        },
+        { "name": "min", "kind": "text" },
+        { "name": "max", "kind": "text" },
+        { "name": "step", "kind": "number", "unit": "count", "min": 1 },
+        { "name": "readOnly", "kind": "boolean", "default": false },
+        { "name": "defaultValue", "kind": "text" },
+        { "name": "data-nox-name", "kind": "text" }
+      ],
+      "slots": ["hint", "error"],
+      "bindings": {
+        "value": { "type": "string" },
+        "controlRef": { "type": "Ref<HTMLInputElement>" }
+      },
+      "events": {
+        "onValueChange": { "signature": "(value: string) => void" },
+        "onChange": { "signature": "(event: ChangeEvent) => void" }
+      },
+      "omitted": ["form", "autoComplete", "autoFocus", "value"]
+    },
+    {
+      "name": "DateTimeField",
+      "container": false,
+      "open": false,
+      "text": false,
+      "controls": true,
+      "fields": [
+        { "name": "label", "kind": "text", "required": true },
+        {
+          "name": "hint",
+          "kind": "text",
+          "slot": true,
+          "accepts": ["Text", "Icon", "Skeleton"]
+        },
+        {
+          "name": "error",
+          "kind": "text",
+          "slot": true,
+          "accepts": ["Text", "Icon", "Skeleton"]
+        },
+        { "name": "required", "kind": "boolean", "default": false },
+        { "name": "disabled", "kind": "boolean", "default": false },
+        { "name": "dirty", "kind": "boolean", "default": false },
+        { "name": "fullWidth", "kind": "boolean", "default": false },
+        { "name": "name", "kind": "text" },
+        {
+          "name": "width",
+          "kind": "number",
+          "unit": "px",
+          "css": true,
+          "keywords": ["fill", "hug"]
+        },
+        {
+          "name": "height",
+          "kind": "number",
+          "unit": "px",
+          "css": true,
+          "keywords": ["fill", "hug"]
+        },
+        { "name": "minWidth", "kind": "number", "unit": "px", "css": true },
+        { "name": "maxWidth", "kind": "number", "unit": "px", "css": true },
+        { "name": "minHeight", "kind": "number", "unit": "px", "css": true },
+        { "name": "maxHeight", "kind": "number", "unit": "px", "css": true },
+        { "name": "grow", "kind": "number", "unit": "ratio" },
+        { "name": "shrink", "kind": "number", "unit": "ratio" },
+        {
+          "name": "basis",
+          "kind": "space",
+          "unit": "px",
+          "tokens": "space",
+          "css": true
+        },
+        {
+          "name": "alignSelf",
+          "kind": "choice",
+          "options": ["start", "center", "end", "stretch", "baseline"]
+        },
+        {
+          "name": "justifySelf",
+          "kind": "choice",
+          "options": ["start", "center", "end", "stretch"]
+        },
+        { "name": "min", "kind": "text" },
+        { "name": "max", "kind": "text" },
+        { "name": "step", "kind": "number", "unit": "count", "min": 1 },
+        { "name": "readOnly", "kind": "boolean", "default": false },
+        { "name": "defaultValue", "kind": "text" },
+        { "name": "data-nox-name", "kind": "text" }
+      ],
+      "slots": ["hint", "error"],
+      "bindings": {
+        "value": { "type": "string" },
+        "controlRef": { "type": "Ref<HTMLInputElement>" }
+      },
+      "events": {
+        "onValueChange": { "signature": "(value: string) => void" },
+        "onChange": { "signature": "(event: ChangeEvent) => void" }
+      },
+      "omitted": ["form", "autoComplete", "autoFocus", "value"]
+    },
+    {
+      "name": "FileField",
+      "container": false,
+      "open": false,
+      "text": false,
+      "controls": true,
+      "fields": [
+        { "name": "label", "kind": "text", "required": true },
+        {
+          "name": "hint",
+          "kind": "text",
+          "slot": true,
+          "accepts": ["Text", "Icon", "Skeleton"]
+        },
+        {
+          "name": "error",
+          "kind": "text",
+          "slot": true,
+          "accepts": ["Text", "Icon", "Skeleton"]
+        },
+        { "name": "required", "kind": "boolean", "default": false },
+        { "name": "disabled", "kind": "boolean", "default": false },
+        { "name": "dirty", "kind": "boolean", "default": false },
+        { "name": "fullWidth", "kind": "boolean", "default": false },
+        { "name": "name", "kind": "text" },
+        {
+          "name": "width",
+          "kind": "number",
+          "unit": "px",
+          "css": true,
+          "keywords": ["fill", "hug"]
+        },
+        {
+          "name": "height",
+          "kind": "number",
+          "unit": "px",
+          "css": true,
+          "keywords": ["fill", "hug"]
+        },
+        { "name": "minWidth", "kind": "number", "unit": "px", "css": true },
+        { "name": "maxWidth", "kind": "number", "unit": "px", "css": true },
+        { "name": "minHeight", "kind": "number", "unit": "px", "css": true },
+        { "name": "maxHeight", "kind": "number", "unit": "px", "css": true },
+        { "name": "grow", "kind": "number", "unit": "ratio" },
+        { "name": "shrink", "kind": "number", "unit": "ratio" },
+        {
+          "name": "basis",
+          "kind": "space",
+          "unit": "px",
+          "tokens": "space",
+          "css": true
+        },
+        {
+          "name": "alignSelf",
+          "kind": "choice",
+          "options": ["start", "center", "end", "stretch", "baseline"]
+        },
+        {
+          "name": "justifySelf",
+          "kind": "choice",
+          "options": ["start", "center", "end", "stretch"]
+        },
+        { "name": "accept", "kind": "text" },
+        { "name": "multiple", "kind": "boolean", "default": false },
+        {
+          "name": "dropArea",
+          "kind": "boolean",
+          "default": false,
+          "look": true
+        },
+        { "name": "chooseLabel", "kind": "text" },
+        { "name": "data-nox-name", "kind": "text" }
+      ],
+      "slots": ["hint", "error"],
+      "bindings": {
+        "files": { "type": "File[]" },
+        "controlRef": { "type": "Ref<HTMLInputElement>" }
+      },
+      "events": { "onFilesChange": { "signature": "(files: File[]) => void" } },
+      "omitted": ["form", "autoFocus", "capture"]
     }
   ],
   "html": {
@@ -6267,7 +6915,8 @@
         "Badge",
         "Alert",
         "SettingSection",
-        "DangerZone"
+        "DangerZone",
+        "Breadcrumb"
       ]
     },
     {
@@ -6398,7 +7047,8 @@
         "Badge",
         "Alert",
         "SettingSection",
-        "DangerZone"
+        "DangerZone",
+        "Breadcrumb"
       ]
     },
     {
@@ -6449,7 +7099,8 @@
         "Badge",
         "Alert",
         "SettingSection",
-        "DangerZone"
+        "DangerZone",
+        "Breadcrumb"
       ]
     },
     {
@@ -7020,7 +7671,8 @@
         "Badge",
         "Alert",
         "SettingSection",
-        "DangerZone"
+        "DangerZone",
+        "Breadcrumb"
       ]
     },
     {
@@ -7159,7 +7811,8 @@
         "Badge",
         "Alert",
         "SettingSection",
-        "DangerZone"
+        "DangerZone",
+        "Breadcrumb"
       ]
     },
     {
@@ -8435,7 +9088,8 @@
         "Badge",
         "Alert",
         "SettingSection",
-        "DangerZone"
+        "DangerZone",
+        "Breadcrumb"
       ]
     },
     {
@@ -9299,6 +9953,356 @@
       "template": "<{tag} label=\"Delete this workspace\" />",
       "parents": ["DangerZone"],
       "bound": true
+    },
+    {
+      "id": "nox.pagination",
+      "name": "Pagination",
+      "template": "<{tag} page={1} pages={3} onPageChange={() => {}} />",
+      "parents": [
+        "Layer",
+        "LayerItem",
+        "AspectRatio",
+        "Stack",
+        "Box",
+        "Grid",
+        "GridItem",
+        "Container",
+        "Form",
+        "Dialog",
+        "DialogHeader",
+        "DialogBody",
+        "DialogFooter",
+        "Drawer",
+        "AppShell",
+        "PageToolbar",
+        "ListPage",
+        "DetailPage",
+        "SectionLayout",
+        "Section",
+        "SectionScrollArea",
+        "TableHead",
+        "TableCell",
+        "ScrollArea",
+        "PageTransition",
+        "Comment",
+        "CommentActions",
+        "CommentThread",
+        "Alert",
+        "SettingSection",
+        "DangerZone"
+      ]
+    },
+    {
+      "id": "nox.breadcrumbs",
+      "name": "Breadcrumbs",
+      "template": "<{tag} />",
+      "starter": "<Breadcrumb href=\"#\">Projects</Breadcrumb>\n<Breadcrumb href=\"#\">Website</Breadcrumb>",
+      "parents": [
+        "Layer",
+        "LayerItem",
+        "AspectRatio",
+        "Stack",
+        "Box",
+        "Grid",
+        "GridItem",
+        "Container",
+        "Form",
+        "Dialog",
+        "DialogHeader",
+        "DialogBody",
+        "DialogFooter",
+        "Drawer",
+        "AppShell",
+        "PageToolbar",
+        "ListPage",
+        "DetailPage",
+        "SectionLayout",
+        "Section",
+        "SectionScrollArea",
+        "TableHead",
+        "TableCell",
+        "ScrollArea",
+        "PageTransition",
+        "Comment",
+        "CommentActions",
+        "CommentThread",
+        "Alert",
+        "SettingSection",
+        "DangerZone"
+      ]
+    },
+    {
+      "id": "nox.breadcrumb",
+      "name": "Breadcrumb",
+      "template": "<{tag} href=\"#\">Page</{tag}>",
+      "parents": ["Breadcrumbs"],
+      "bound": true
+    },
+    {
+      "id": "nox.meter",
+      "name": "Meter",
+      "template": "<{tag} label=\"Storage\" value={42} valueText=\"42 of 100 GB\" />",
+      "parents": [
+        "Layer",
+        "LayerItem",
+        "AspectRatio",
+        "Stack",
+        "Box",
+        "Grid",
+        "GridItem",
+        "Container",
+        "Form",
+        "Dialog",
+        "DialogHeader",
+        "DialogBody",
+        "DialogFooter",
+        "Drawer",
+        "AppShell",
+        "PageToolbar",
+        "ListPage",
+        "DetailPage",
+        "SectionLayout",
+        "Section",
+        "SectionScrollArea",
+        "TableHead",
+        "TableCell",
+        "ScrollArea",
+        "PageTransition",
+        "Comment",
+        "CommentActions",
+        "CommentThread",
+        "Alert",
+        "SettingSection",
+        "DangerZone"
+      ]
+    },
+    {
+      "id": "nox.bar-list",
+      "name": "BarList",
+      "template": "<{tag} aria-label=\"Assets by type\" items={[{ label: \"Laptop\", value: 24 }, { label: \"Monitor\", value: 16 }, { label: \"Phone\", value: 5 }]} />",
+      "parents": [
+        "Layer",
+        "LayerItem",
+        "AspectRatio",
+        "Stack",
+        "Box",
+        "Grid",
+        "GridItem",
+        "Container",
+        "Form",
+        "Dialog",
+        "DialogHeader",
+        "DialogBody",
+        "DialogFooter",
+        "Drawer",
+        "AppShell",
+        "PageToolbar",
+        "ListPage",
+        "DetailPage",
+        "SectionLayout",
+        "Section",
+        "SectionScrollArea",
+        "TableHead",
+        "TableCell",
+        "ScrollArea",
+        "PageTransition",
+        "Comment",
+        "CommentActions",
+        "CommentThread",
+        "Alert",
+        "SettingSection",
+        "DangerZone"
+      ]
+    },
+    {
+      "id": "nox.number-field",
+      "name": "NumberField",
+      "template": "<{tag} label=\"Quantity\" />",
+      "parents": [
+        "Layer",
+        "LayerItem",
+        "AspectRatio",
+        "Stack",
+        "Box",
+        "Grid",
+        "GridItem",
+        "Container",
+        "Form",
+        "Dialog",
+        "DialogHeader",
+        "DialogBody",
+        "DialogFooter",
+        "Drawer",
+        "AppShell",
+        "PageToolbar",
+        "ListPage",
+        "DetailPage",
+        "SectionLayout",
+        "Section",
+        "SectionScrollArea",
+        "TableHead",
+        "TableCell",
+        "ScrollArea",
+        "PageTransition",
+        "Comment",
+        "CommentActions",
+        "CommentThread",
+        "Alert",
+        "SettingSection",
+        "DangerZone"
+      ]
+    },
+    {
+      "id": "nox.date-field",
+      "name": "DateField",
+      "template": "<{tag} label=\"Date\" />",
+      "parents": [
+        "Layer",
+        "LayerItem",
+        "AspectRatio",
+        "Stack",
+        "Box",
+        "Grid",
+        "GridItem",
+        "Container",
+        "Form",
+        "Dialog",
+        "DialogHeader",
+        "DialogBody",
+        "DialogFooter",
+        "Drawer",
+        "AppShell",
+        "PageToolbar",
+        "ListPage",
+        "DetailPage",
+        "SectionLayout",
+        "Section",
+        "SectionScrollArea",
+        "TableHead",
+        "TableCell",
+        "ScrollArea",
+        "PageTransition",
+        "Comment",
+        "CommentActions",
+        "CommentThread",
+        "Alert",
+        "SettingSection",
+        "DangerZone"
+      ]
+    },
+    {
+      "id": "nox.time-field",
+      "name": "TimeField",
+      "template": "<{tag} label=\"Time\" />",
+      "parents": [
+        "Layer",
+        "LayerItem",
+        "AspectRatio",
+        "Stack",
+        "Box",
+        "Grid",
+        "GridItem",
+        "Container",
+        "Form",
+        "Dialog",
+        "DialogHeader",
+        "DialogBody",
+        "DialogFooter",
+        "Drawer",
+        "AppShell",
+        "PageToolbar",
+        "ListPage",
+        "DetailPage",
+        "SectionLayout",
+        "Section",
+        "SectionScrollArea",
+        "TableHead",
+        "TableCell",
+        "ScrollArea",
+        "PageTransition",
+        "Comment",
+        "CommentActions",
+        "CommentThread",
+        "Alert",
+        "SettingSection",
+        "DangerZone"
+      ]
+    },
+    {
+      "id": "nox.date-time-field",
+      "name": "DateTimeField",
+      "template": "<{tag} label=\"Date and time\" />",
+      "parents": [
+        "Layer",
+        "LayerItem",
+        "AspectRatio",
+        "Stack",
+        "Box",
+        "Grid",
+        "GridItem",
+        "Container",
+        "Form",
+        "Dialog",
+        "DialogHeader",
+        "DialogBody",
+        "DialogFooter",
+        "Drawer",
+        "AppShell",
+        "PageToolbar",
+        "ListPage",
+        "DetailPage",
+        "SectionLayout",
+        "Section",
+        "SectionScrollArea",
+        "TableHead",
+        "TableCell",
+        "ScrollArea",
+        "PageTransition",
+        "Comment",
+        "CommentActions",
+        "CommentThread",
+        "Alert",
+        "SettingSection",
+        "DangerZone"
+      ]
+    },
+    {
+      "id": "nox.file-field",
+      "name": "FileField",
+      "template": "<{tag} label=\"File\" />",
+      "parents": [
+        "Layer",
+        "LayerItem",
+        "AspectRatio",
+        "Stack",
+        "Box",
+        "Grid",
+        "GridItem",
+        "Container",
+        "Form",
+        "Dialog",
+        "DialogHeader",
+        "DialogBody",
+        "DialogFooter",
+        "Drawer",
+        "AppShell",
+        "PageToolbar",
+        "ListPage",
+        "DetailPage",
+        "SectionLayout",
+        "Section",
+        "SectionScrollArea",
+        "TableHead",
+        "TableCell",
+        "ScrollArea",
+        "PageTransition",
+        "Comment",
+        "CommentActions",
+        "CommentThread",
+        "Alert",
+        "SettingSection",
+        "DangerZone"
+      ]
     }
   ]
 }

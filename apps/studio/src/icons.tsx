@@ -131,6 +131,12 @@ const paths = {
     </>
   ),
   Stat: <path d="M2.5 4h5M2.5 7.5h7M2.5 10h7M12.5 12V4M10.5 6l2-2 2 2" />,
+  Meter: <path d="M2 6.5h12v3H2zM4 8h5M2.5 3.5h4M12 3.5h1.5" />,
+  BarList: <path d="M2.5 3.5h11M2.5 8h7M2.5 12.5h4" />,
+  Pagination: <path d="m4.5 5-3 3 3 3m7-6 3 3-3 3M6.5 8h0M8 8h0M9.5 8h0" />,
+  Breadcrumbs: <path d="M1.5 8h3M6 5.5 8.5 8 6 10.5M10.5 8h4" />,
+  NumberField: <path d="M2 4.5h12v7H2zM4.5 8h2M9 8h3m-1.5-1.5v3" />,
+  FileField: <path d="M2.5 9.5v3h11v-3M8 10V3M5.5 5.5 8 3l2.5 2.5" />,
   EmptyState: (
     <>
       <path d="M2.5 3h11v10h-11z" strokeDasharray="2 1.6" />
@@ -289,6 +295,10 @@ const paths = {
 } satisfies Record<string, ReactNode>;
 
 const alike: Record<string, GlyphName> = {
+  Breadcrumb: "LinkButton",
+  DateField: "DatePicker",
+  DateTimeField: "DatePicker",
+  TimeField: "DatePicker",
   "nox.preset.row": "StackRow",
   "nox.preset.column": "Stack",
   "nox.preset.wrap": "wrap",
