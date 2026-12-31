@@ -541,15 +541,21 @@ export function noxStudio({
           ...(await parentsOf(path)),
           files.screenIdOf(path),
         ];
+        let sums: Awaited<ReturnType<typeof versionsOfStyles>> | undefined;
+        try {
+          if (searchParams.has("sums"))
+            sums = await versionsOfStyles(vite, ids);
+        } catch {
+          // Vite is about to start again or to end, and nobody else would hear of it.
+          return void res.writeHead(503).end();
+        }
         res.writeHead(200, { "content-type": "application/json" }).end(
           JSON.stringify({
             path,
             revision: files.revisionOf(path),
             styles: stylesOf(vite, ids),
             // For a frame that makes sure that it has the latest ones.
-            ...(searchParams.has("sums") && {
-              sums: await versionsOfStyles(vite, ids),
-            }),
+            ...(sums && { sums }),
             // For a frame that is about to leave a screen.
             ...(left !== null && {
               traces: await hasTraces(
