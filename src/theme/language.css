@@ -1,0 +1,14 @@
+/* Korean has spaces between words, and a line that ends within one is hard to read. A
+   word that is longer than its line still breaks. Japanese and Chinese have no spaces:
+   there keep-all would break at punctuation only. */
+:where(:root:lang(ko), :root[data-nox-language="ko"], [lang]:lang(ko)) {
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+:where(
+  :root[data-nox-language="ko"] [lang]:not(:lang(ko)),
+  :root:lang(ko) [lang]:not(:lang(ko))
+) {
+  word-break: normal;
+  overflow-wrap: normal;
+}

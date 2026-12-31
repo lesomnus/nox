@@ -15,6 +15,7 @@
 }
 .label {
   color: var(--ui-muted);
+  font-size: var(--ui-data-font-size);
   overflow-wrap: anywhere;
 }
 .value {

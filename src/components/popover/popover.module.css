@@ -23,7 +23,7 @@
   border-radius: calc(1.25 * var(--ui-space));
   background: var(--ui-popover-background);
   color: var(--ui-shade-237);
-  font: 12px/1.5 var(--ui-font-mono);
+  font: 12px/1.5 var(--ui-font-sans);
   overflow-wrap: anywhere;
   pointer-events: none;
 }

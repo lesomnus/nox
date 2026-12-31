@@ -8,6 +8,7 @@ import {
   Progress,
   Stack,
   Stat,
+  StatGroup,
   Text,
   type StatProps,
 } from "@lesomnus/nox";
@@ -186,6 +187,40 @@ export const Parts: Story = {
             />
           }
         />
+      </Stack>
+    </Frame>
+  ),
+};
+
+/** Lines of the same number, or a last one that shares its width. */
+export const Group: Story = {
+  render: ({ width }) => (
+    <Frame width={width}>
+      <Stack gap="xl">
+        {[8, 5].map((count) => (
+          <StatGroup key={count} role="list" aria-label={`${count} figures`}>
+            {[
+              "Items",
+              "Rooms",
+              "In repair",
+              "Missing",
+              "Lent",
+              "Overdue",
+              "Tasks",
+              "Low stock",
+            ]
+              .slice(0, count)
+              .map((label, index) => (
+                <Stat
+                  key={label}
+                  role="listitem"
+                  variant="tile"
+                  label={label}
+                  value={String((index * 37) % 140)}
+                />
+              ))}
+          </StatGroup>
+        ))}
       </Stack>
     </Frame>
   ),

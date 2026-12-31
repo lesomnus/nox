@@ -224,5 +224,6 @@ svg.trailing {
 }
 .detail {
   color: var(--ui-muted);
-  font: 10px/1.3 var(--ui-font-mono);
+  font-size: var(--ui-data-label-font-size);
+  line-height: 1.3;
 }

@@ -3,7 +3,8 @@
   grid-template-columns: repeat(var(--field-columns, 2), minmax(0, 1fr));
   gap: var(--ui-space) calc(2 * var(--ui-space));
   margin: var(--ui-space) 0;
-  font: 12px/1.5 var(--ui-font-mono);
+  /* A line of whole pixels, so that a field has no half ones. */
+  font: var(--ui-data-font-size) / round(up, 1.5em, 1px) var(--ui-font-sans);
 }
 .row {
   display: grid;
@@ -20,7 +21,8 @@
   display: flex;
   align-items: baseline;
   gap: var(--ui-space);
-  font-size: 10px;
+  font-size: var(--ui-data-label-font-size);
+  line-height: 1.5;
   color: var(--ui-muted);
   overflow-wrap: anywhere;
 }
