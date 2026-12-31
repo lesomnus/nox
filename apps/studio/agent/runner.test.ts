@@ -274,15 +274,20 @@ describe("chats", options, () => {
       last(talk).parts.filter(
         (p) => p.type === "tool" && p.name === "studio_request_scope",
       );
-    expect(question()).toMatchObject([
-      {
-        state: "running",
-        title: "Asked for imports from charts",
-        asks: "imports from charts",
-        steps: ["The chart comes from another module."],
-        at: expect.any(Number),
-      },
-    ]);
+    // The task and the chat come by two connections, and nothing orders them.
+    await vi.waitFor(
+      () =>
+        expect(question()).toMatchObject([
+          {
+            state: "running",
+            title: "Asked for imports from charts",
+            asks: "imports from charts",
+            steps: ["The chart comes from another module."],
+            at: expect.any(Number),
+          },
+        ]),
+      { timeout: 15_000 },
+    );
     // The script asks for an answer within a second, and the person takes longer.
     await new Promise((resolve) => setTimeout(resolve, 2000));
     expect(question()).toMatchObject([{ state: "running" }]);
@@ -291,7 +296,7 @@ describe("chats", options, () => {
     expect(question()).toMatchObject([
       { state: "done", detail: "You allowed it" },
     ]);
-    const task = openTask(human, talk.getState())!;
+    const task = await phase(talk, "review");
     expect(task.imports).toContain("charts");
     expect(last(talk).parts.at(-1)).toMatchObject({
       text: "The gap is 20px, and I may use the chart now.",
