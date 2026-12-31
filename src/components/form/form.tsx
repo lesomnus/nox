@@ -15,6 +15,7 @@ import {
   type LayoutItemProps,
 } from "../../primitives/layout-props";
 import { Checkbox } from "../checkbox/checkbox";
+import { DatePicker } from "../date-picker/date-picker";
 import { FieldFrame } from "../field-frame/field-frame";
 import layout from "../field-layout/field-layout.module.css";
 import { IconValueMenu } from "../icon-value-menu/icon-value-menu";
@@ -57,8 +58,8 @@ export type FormFieldProps = ComponentPropsWithRef<"div"> &
   LayoutItemProps & {
     label: string;
     /**
-     * Associate the label with a native input's id. A native control, a Checkbox or a ValueMenu
-     * that is the only child needs none, unless it has a name of its own.
+     * Associate the label with a native input's id. A native control, a Checkbox, a ValueMenu
+     * or a DatePicker that is the only child needs none, unless it has a name of its own.
      */
     htmlFor?: string;
     fullWidth?: boolean;
@@ -89,6 +90,7 @@ function onlyInput(children: ReactNode): Control | undefined {
 const isMenu = (children: ReactNode) =>
   isValidElement(children) &&
   (children.type === ValueMenu ||
+    children.type === DatePicker ||
     children.type === PrefixValueMenu ||
     children.type === IconValueMenu);
 

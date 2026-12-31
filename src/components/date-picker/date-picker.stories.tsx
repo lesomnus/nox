@@ -9,6 +9,8 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
+  FormField,
+  Grid,
   dateWeekSelection,
   dateWindowSelection,
   type DatePickerRange,
@@ -120,6 +122,27 @@ export const Form: Story = {
       </form>
     );
   },
+};
+/** In a FormField it looks like the fields beside it. */
+export const InField: Story = {
+  render: (args) => (
+    <Grid columns={4} gap="sm" align="start">
+      <FormField label="Date" hint="Up to today">
+        <DatePicker {...args} label="Date" />
+      </FormField>
+      <FormField label="Period" error="Choose a period.">
+        <DatePicker label="Period" mode="range" />
+      </FormField>
+      <FormField label="Name">
+        <input defaultValue="Camera" />
+      </FormField>
+      <FormField label="Kind">
+        <select>
+          <option>Item</option>
+        </select>
+      </FormField>
+    </Grid>
+  ),
 };
 export const InsideDialog: Story = {
   render: function Example(args) {

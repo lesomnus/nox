@@ -100,7 +100,7 @@ for (const theme of ["dark", "light"]) {
     expect(actual.labelInset).toBe(actual.radius);
     expect(actual.labelGap).toBe(4);
     expect(actual.border).toBe("0px");
-    expect(actual.height).toBe(42);
+    expect(actual.height).toBe(44);
     const name = page.getByRole("textbox", { name: "Name", exact: true });
     const background = await name.evaluate(
       (el) => getComputedStyle(el).backgroundColor,

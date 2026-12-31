@@ -109,12 +109,39 @@
 .control
   > :is(
     input:not([type="checkbox"], [type="radio"], [type="range"]),
-    select,
     [data-nox-field-frame]
   ) {
   min-block-size: calc(
     var(--nox-form-line) + 2 * var(--ui-form-control-padding-block)
   );
+}
+.control > select:not([multiple], [size]) {
+  block-size: calc(
+    var(--nox-form-line) + 2 * var(--ui-form-control-padding-block)
+  );
+  padding-block: 0;
+}
+/* The trigger of a DatePicker looks like the inputs beside it. */
+.control.control > [data-nox-date-field][data-mode] {
+  --ui-control-shadow:
+    inset 0 0 0 1px var(--ui-form-control-border),
+    inset 0 0 0 1px var(--ui-form-control-outline);
+  inline-size: calc(100% + 2 * var(--ui-form-control-radius));
+  max-inline-size: none;
+  min-block-size: calc(
+    var(--nox-form-line) + 2 * var(--ui-form-control-padding-block)
+  );
+  margin-inline: calc(-1 * var(--ui-form-control-radius));
+  padding: 0 var(--ui-form-control-padding-inline);
+  border-radius: var(--ui-form-control-radius);
+  background: var(--ui-form-control-background);
+  color: inherit;
+}
+.control > [data-nox-date-field] > :global(.button-content) {
+  inline-size: 100%;
+}
+.control > [data-nox-date-field][aria-invalid="true"] {
+  --ui-form-control-border: var(--ui-action-error-color);
 }
 .control > textarea {
   resize: vertical;
