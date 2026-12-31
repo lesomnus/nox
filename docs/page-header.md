@@ -31,7 +31,9 @@ The title of a page with what belongs to it. For the bar of fixed height at the 
 - `leading` is before the title, such as a button that goes back. `breadcrumb` is a line
   of its own above it, for [`Breadcrumbs`](breadcrumbs.md).
 - `actions` are at the end. At or below `collapseAt` (480px) of **the width of the
-  header** they go below the text. They also wrap among themselves.
+  header** they go below the text. They also wrap among themselves. With more than two or
+  three use [`Actions`](actions.md): those without room go into a menu, so the header needs
+  no larger `collapseAt`.
 - `metadata` is a line of short facts, `tabs` a place for [`Tabs`](tabs.md) below
   everything. Long titles wrap.
 

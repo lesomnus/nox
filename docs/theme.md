@@ -55,6 +55,19 @@ no other component changes. `--ui-brand-color` is a separate token, for highligh
 as a heatmap, and does not color buttons. To use one color for both, write
 `--ui-accent-background: var(--ui-brand-color)`.
 
+## The scale of data
+
+Tables, a `DescriptionList`, a `Form`, the labels of fields and a `Stat` show many small
+texts beside the text of the page, which is 16px. They share two sizes:
+
+| Token                       | Default           | For                                                                      |
+| --------------------------- | ----------------- | ------------------------------------------------------------------------ |
+| `--ui-data-font-size`       | `0.8125rem`, 13px | The value: a cell, a value of a list, the label of a `Stat`              |
+| `--ui-data-label-font-size` | `0.75rem`, 12px   | What names it or adds to it: a header, a label, a hint, a second line    |
+| `--ui-font-size-xs`         | `11px`            | `Badge size="xs"`, `Text size="xs"` and a table with `density="compact"` |
+
+[Tables](table.md#text-size) have tokens of their own, which follow these two.
+
 ## Focus rings
 
 Controls draw a 1 px stroke with a softer halo that extends to 3 px. The

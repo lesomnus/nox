@@ -58,6 +58,21 @@ From building the first app with Nox:
 - The tokens `--ui-section-description-font-size` and `--ui-table-link-font-size`.
 - Every text inside of a component can be replaced through `UIProvider`. New ones in `UIMessage` are "Load more", "Filters", the names of scrollbars, handles, the gauge and the parts of `ColorPicker`, and the texts for a missing date or duration. A dictionary with the type `Record<UIMessage, string>` has to add them. `DurationDisplay` has `units` for its three letters.
 
+From the last look at the first app:
+
+- `ResourceTable`: `sort` and `onSortChange` with `sortable` columns. The header is a button, and in the narrow layout there is one menu for all of them. See [Sorting](docs/app-layout.md#sorting).
+- `Table` and `ResourceTable`: `density="compact"` for the small text that they had.
+- [`Actions`](docs/actions.md): buttons in one line, with a menu for those that do not fit.
+- [`Disclosure`](docs/disclosure.md): more in place, behind a button. [`Tooltip`](docs/tooltip.md): what a control means.
+- `ResourceTable`: `narrow: "details"` for columns that a button in the row shows. See [Many figures](docs/app-layout.md#many-figures).
+- `ListItem`: `align="start"` puts what is at the ends in line with the title. `Text`: `wordBreak`.
+- [`StatGroup`](docs/stat.md#several-of-them): numbers side by side, without a hole at the end.
+- `ActionMenu`: `size` and `variant` of its button. `FilterBar`: `actions`.
+- `FormField` labels a `DatePicker` that is its only child, and it looks like an input there.
+- The tokens `--ui-data-font-size`, `--ui-data-label-font-size`, `--ui-font-size-xs`, `--ui-table-header-font-size` and `--ui-table-title-font-size`. See [The scale of data](docs/theme.md#the-scale-of-data).
+- New in `UIMessage`: "Sort by", "Ascending", "Descending", "More actions", "Show details" and "Hide details".
+- Version 1.11.0 of the catalog adds `Actions`, `StatGroup`, `Disclosure` and these properties.
+
 ### Changed
 
 - The fonts are files in `dist/fonts`, and no longer inside of `styles.css`. A page with `font-src 'self'` refused them there, and the sheet has half the size now. A build with esbuild needs `--loader:.woff2=file`.
@@ -89,7 +104,25 @@ From building the first app with Nox:
 - The fades of a `ScrollArea` stretch while it scrolls only with full effects.
 - `DatePicker` and `Calendar` use the `locale` of `UIProvider` when they have none, and "today" is the day in its `timeZone`. They used `en-US` and the zone of the browser.
 
+From the last look at the first app:
+
+- **Breaking:** the text of a table is 13px and its header 12px and 32px high. They were 11px and 28px. The values of a `DescriptionList` are 13px, the labels of fields and lists 12px and not 10px, a hint 12px, and the label of a `Stat` 13px and not that of the page. **Migration:** `density="compact"` on a table with many columns, or `--ui-table-font-size`, `--ui-data-font-size` and `--ui-data-label-font-size`. Give a column with a long identifier about a fifth more `width`.
+- **Breaking:** the narrow layout of a `ResourceTable` has a line for the title, and the rest is below the title and in line with it, with dots between. The names of the columns are not shown. The title is 16px and the rest 13px. What follows the title is as wide as its content, and not as its column. **Migration:** take out sizes that an app set for the narrow layout, and use `sortable` for a control that was in a header.
+- **Breaking:** the button of an `ActionMenu` is as high as the buttons beside it. It was 24px. **Migration:** `variant="toolbar"` for the old one. An `iconOnly` Button grows with the text around it as well: 36px in a text of 16px, and not 32px.
+- **Breaking:** a `Section` directly in a `Grid` is as high as its content. **Migration:** `align="stretch"` on the Grid for equal heights.
+- Menus fill the width of the window up to 480px, a phone, and not up to 850px. Wider ones have them beside their button. **Migration:** none.
+- Korean text breaks between words and not within one, in the whole document. That is where `lang` is `ko`, or the `locale` of `UIProvider`. **Migration:** `word-break: normal` on an element for the old way, or `wordBreak="normal"` on a `Text`.
+- `Form`, `Popover` and the second line of a `ResourceLink` or `LinkButton` use the text font and not the monospace font. **Migration:** `Text variant="mono"` around an identifier.
+
 ### Fixed
+
+From the last look at the first app:
+
+- `FilterBar` counts the padding of a field into its width, so four filters stay in one row at 1280px.
+- `ActionMenu` does not cover the buttons beside its own.
+- A `select` in a `FormField` is exactly as high as an input, also in a `Dialog`.
+- The `actions` of a `PageHeader` are in line with each other when their heights differ.
+- `ResourceTable`: any number of columns can be secondary or hidden. It was the first 16.
 
 From building the first app with Nox:
 

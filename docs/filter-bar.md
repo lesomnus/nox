@@ -22,6 +22,9 @@ phone they go behind one button that says how many are set.
 ```
 
 - `search` is always there. Everything else is a child.
+- `actions` are buttons that are always there, such as one that reads the list again. On a
+  phone they share the line with the button for the filters. Put the only action of a list
+  without a search here, so that the button is not alone in its line.
 - `active` is the number on the button. Count what differs from the list without filters,
   because nobody sees the filters behind the button.
 - `collapseAt` is the width of the bar, 560px by default, and not the one of the window.

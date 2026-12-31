@@ -106,11 +106,12 @@ become list items while the table is that wide or narrower, by its own width and
 one of the window. Rows, selection and focus stay, because only the arrangement changes.
 `narrow` says what becomes of each column:
 
-| `narrow`      | In the narrow layout                                                            |
-| ------------- | ------------------------------------------------------------------------------- |
-| `"primary"`   | On the first line, in the order of the columns. The header row shows these only |
-| `"secondary"` | On the lines below, one after the other, muted. Its header is not shown         |
-| `"hidden"`    | Not shown                                                                       |
+| `narrow`      | In the narrow layout                                                                                               |
+| ------------- | ------------------------------------------------------------------------------------------------------------------ |
+| `"primary"`   | On the first line. The first one with `grow` is the title. Those before it lead, and those after it are at the end |
+| `"secondary"` | Below the title and in line with it, muted, with a dot between two of them. An empty one leaves no gap             |
+| `"details"`   | Not shown until somebody presses the button at the end of the row. Then each is a line with the name of its column |
+| `"hidden"`    | Not shown                                                                                                          |
 
 Without `narrow` the first column is primary and the others are secondary.
 
@@ -131,11 +132,53 @@ Without `narrow` the first column is primary and the others are secondary.
 </ResourceTable>
 ```
 
-- The first line takes `width` and `grow` from the columns. Leave a `grow` column enough
-  room on the narrowest phone: the widths of the others are 104px here.
+- What leads, such as a checkbox, keeps the `width` of its column, so that all titles are in
+  line. What is at the end, such as a badge or buttons, is as wide as its content.
+- The names of the columns are not shown, but a screen reader still has them. A header with
+  a control stays: a `Checkbox` with an `aria-label` that chooses all shows that label.
 - A secondary value has no header beside it, so choose values that say what they are, or
-  write the word into the cell. Put a control that sorts or filters into a primary header.
-- Only the first 16 columns can be secondary or hidden.
+  write the word into the cell.
+
+### Many figures
+
+A report has more columns than a phone can say in one line. Leave the two or three that
+matter as they are, and give the others `narrow: "details"`:
+
+```tsx
+columns={[
+  { key: "type", header: "Type", width: 200, grow: true },
+  { key: "total", header: "Total", width: 80, narrow: "primary" },
+  { key: "used", header: "In use", width: 80 },
+  { key: "repair", header: "In repair", width: 80, narrow: "details" },
+  { key: "lost", header: "Lost", width: 80, narrow: "details" },
+]}
+```
+
+Each row gets a button that shows them. A row without a value in them has none. A `header`
+that is an element needs a `label`, which names its value there.
+
+### Sorting
+
+`sortable` makes a button of the header of a column. In the narrow layout one menu above
+the rows takes the place of these buttons. Sort the rows yourself, or let the server do it:
+
+```tsx
+<ResourceTable
+  label="Assets"
+  collapseAt={560}
+  sort={sort}
+  onSortChange={setSort}
+  columns={[
+    { key: "name", header: "Name", width: 220, grow: true, sortable: true },
+    { key: "bought", header: "Bought", width: 110, sortable: true },
+  ]}
+>
+  {rows}
+</ResourceTable>
+```
+
+`sort` is `{ key, direction }` with `"ascending"` or `"descending"`. A `header` that is an
+element needs a `label` for the menu.
 
 An app that asks the window if it is narrow, and then draws a `List` in place of the table,
 can drop both. The rows of the table become the list, with the same links and handlers:
@@ -255,8 +298,8 @@ name of a record that opens a dialog. `plain` leaves out its surface.
    owned by the app. Prefer a shared variant for repeated exceptions.
 3. Compare a normal row against a plain Nox table using identical content.
    At the default scale a one-line row occupies 46px including its gap, the
-   header is 28px, the link surface is 40px and ordinary cells use 11px text.
-   Measure the visible link title separately. It uses 1rem. Multiline content
+   header is 32px, the link surface is 40px and ordinary cells use 13px text.
+   Measure the visible link title separately. It is as large as the text of the cell. Multiline content
    may legitimately increase the row height.
 4. Check header positions before and after loading, first and last cell
    insets, a long name, empty and failed reads, keyboard navigation, a narrow

@@ -119,42 +119,45 @@ The model of the layout:
 The usual ones. The [component index](components.md) has all of them, and
 [what Nox does not have](components.md#what-nox-does-not-have).
 
-| Part of a page                                       | Use                                                                                      |
-| ---------------------------------------------------- | ---------------------------------------------------------------------------------------- |
-| A button                                             | `Button` with `variant` `default`, `solid`, `outline` or `toolbar`                       |
-| Commands behind a "more" button                      | `ActionMenu`                                                                             |
-| A labelled input, textarea or select                 | [`FormField`](form.md) around the native element                                         |
-| A menu to choose a value                             | `ValueMenu`, with `name` if a form sends the value                                       |
-| On and off                                           | [`SwitchField`](control-field.md), also in a form. `Switch` without a visible label      |
-| Consent, or several of a few                         | [`CheckboxField`](control-field.md)                                                      |
-| A number, a date, a time or a file                   | [`NumberField`, `DateField`, `TimeField`, `DateTimeField`, `FileField`](input-fields.md) |
-| A question before a deletion                         | [`Dialog`](dialog.md), or `ConfirmButton` for something small                            |
-| Actions that destroy something, on a page            | [`DangerZone`](danger-zone.md)                                                           |
-| A panel from the side                                | [`Drawer`](drawer.md) with a `Card fill`                                                 |
-| A card with a title bar, a close button or a footer  | [`Card`](card.md). Not for pictures or plain surfaces                                    |
-| Settings about one subject, with a title beside them | [`SettingSection`](setting-section.md)                                                   |
-| Titled sections, one below the other                 | [`SectionLayout`, `SectionGroup`, `Section`, `SectionHeading`](section-layout.md)        |
-| The title of a page with its actions                 | [`PageHeader`](page-header.md)                                                           |
-| The way to the pages above                           | [`Breadcrumbs`, `Breadcrumb`](breadcrumbs.md) in its `breadcrumb`                        |
-| Records in rows                                      | [`List`, `ListItem`](list.md)                                                            |
-| Records in columns                                   | `ResourceTable` in [an app layout](app-layout.md), or [`Table`](table.md)                |
-| Pages of records                                     | [`Pagination`](pagination.md)                                                            |
-| Filters above records                                | [`FilterBar`](filter-bar.md)                                                             |
-| Records in records                                   | [`Tree`, `TreeItem`](tree.md)                                                            |
-| Label and value pairs                                | `DescriptionList`                                                                        |
-| A person                                             | `Avatar`                                                                                 |
-| A status                                             | [`Badge`](badge.md)                                                                      |
-| A number with its name                               | [`Stat`](stat.md)                                                                        |
-| A bar for an amount, or one per type                 | [`Meter`, `BarList`](meter.md)                                                           |
-| A picture with a title                               | [`MediaCard`](media-card.md)                                                             |
-| Nothing to show                                      | [`EmptyState`](empty-state.md)                                                           |
-| A message in the page                                | [`Alert`](alert.md)                                                                      |
-| A message that goes by itself                        | [`useToast`](toast.md) with a `ToastProvider`                                            |
-| Dates                                                | `DateTime`, `RelativeTime`                                                               |
-| Tabs, or one of a few                                | [`Tabs`](tabs.md), `SegmentedControl`                                                    |
-| A part that scrolls                                  | [`ScrollArea`](scroll-area.md)                                                           |
-| Loading                                              | [`Skeleton`](skeleton.md), [`Progress`](progress.md), [`Spinner`](spinner.md)            |
-| A failed action                                      | [`ActionError`](handler-failures.md)                                                     |
+| Part of a page                                             | Use                                                                                      |
+| ---------------------------------------------------------- | ---------------------------------------------------------------------------------------- |
+| A button                                                   | `Button` with `variant` `default`, `solid`, `outline` or `toolbar`                       |
+| Commands behind a "more" button                            | `ActionMenu`                                                                             |
+| Buttons in one line, with a menu for those that do not fit | [`Actions`](actions.md)                                                                  |
+| A labelled input, textarea or select                       | [`FormField`](form.md) around the native element                                         |
+| A menu to choose a value                                   | `ValueMenu`, with `name` if a form sends the value                                       |
+| On and off                                                 | [`SwitchField`](control-field.md), also in a form. `Switch` without a visible label      |
+| Consent, or several of a few                               | [`CheckboxField`](control-field.md)                                                      |
+| A number, a date, a time or a file                         | [`NumberField`, `DateField`, `TimeField`, `DateTimeField`, `FileField`](input-fields.md) |
+| A question before a deletion                               | [`Dialog`](dialog.md), or `ConfirmButton` for something small                            |
+| Actions that destroy something, on a page                  | [`DangerZone`](danger-zone.md)                                                           |
+| A panel from the side                                      | [`Drawer`](drawer.md) with a `Card fill`                                                 |
+| A card with a title bar, a close button or a footer        | [`Card`](card.md). Not for pictures or plain surfaces                                    |
+| Settings about one subject, with a title beside them       | [`SettingSection`](setting-section.md)                                                   |
+| Titled sections, one below the other                       | [`SectionLayout`, `SectionGroup`, `Section`, `SectionHeading`](section-layout.md)        |
+| The title of a page with its actions                       | [`PageHeader`](page-header.md)                                                           |
+| The way to the pages above                                 | [`Breadcrumbs`, `Breadcrumb`](breadcrumbs.md) in its `breadcrumb`                        |
+| Records in rows                                            | [`List`, `ListItem`](list.md)                                                            |
+| Records in columns                                         | `ResourceTable` in [an app layout](app-layout.md), or [`Table`](table.md)                |
+| Pages of records                                           | [`Pagination`](pagination.md)                                                            |
+| Filters above records                                      | [`FilterBar`](filter-bar.md)                                                             |
+| Records in records                                         | [`Tree`, `TreeItem`](tree.md)                                                            |
+| Label and value pairs                                      | `DescriptionList`                                                                        |
+| A person                                                   | `Avatar`                                                                                 |
+| A status                                                   | [`Badge`](badge.md)                                                                      |
+| A number with its name                                     | [`Stat`](stat.md)                                                                        |
+| Several numbers side by side                               | [`StatGroup`](stat.md#several-of-them)                                                   |
+| More in place, behind a button                             | [`Disclosure`](disclosure.md)                                                            |
+| A bar for an amount, or one per type                       | [`Meter`, `BarList`](meter.md)                                                           |
+| A picture with a title                                     | [`MediaCard`](media-card.md)                                                             |
+| Nothing to show                                            | [`EmptyState`](empty-state.md)                                                           |
+| A message in the page                                      | [`Alert`](alert.md)                                                                      |
+| A message that goes by itself                              | [`useToast`](toast.md) with a `ToastProvider`                                            |
+| Dates                                                      | `DateTime`, `RelativeTime`                                                               |
+| Tabs, or one of a few                                      | [`Tabs`](tabs.md), `SegmentedControl`                                                    |
+| A part that scrolls                                        | [`ScrollArea`](scroll-area.md)                                                           |
+| Loading                                                    | [`Skeleton`](skeleton.md), [`Progress`](progress.md), [`Spinner`](spinner.md)            |
+| A failed action                                            | [`ActionError`](handler-failures.md)                                                     |
 
 How those without an example in their guide are used:
 
@@ -953,6 +956,7 @@ type TextProps = {
   font?: ThemeToken<"font">;
   align?: "start" | "center" | "end";
   wrap?: "wrap" | "nowrap" | "balance" | "pretty";
+  wordBreak?: "normal" | "keep" | "all"; // "keep" breaks between words only
   truncate?: boolean; // one line with an ellipsis
   lines?: number; // at most this many lines with an ellipsis
 };
@@ -1354,6 +1358,9 @@ Stacking it under the content needs only `below`.
 
 ## Grid
 
+- A [`Section`](section-layout.md) directly in a Grid is as high as what is in it, so that a
+  short one beside a long one is not mostly empty. `align="stretch"` makes all in a row
+  equally high. Everything else fills the height of its row, unless `align` says otherwise.
 - `columns={3}` makes equal tracks. `columns={[200, "1fr"]}` mixes pixels with
   flexible tracks. `fr` tracks in a list may shrink below their content. A string
   is passed to CSS unchanged, for example `"max-content minmax(0, 1fr)"`.
@@ -1453,7 +1460,7 @@ and Flexible.
 | Text field      | `<FormField label="Label"><input /></FormField>`                                                             |
 | Text area       | `<FormField label="Label"><textarea rows={3} /></FormField>`                                                 |
 | Section columns | `<SectionGroup columns="2fr 3fr" collapseAt={400}>` with a [`SectionColumn`](section-layout.md) on each side |
-| Figures         | `<Grid columns={3} gap="md">` with a [`Stat`](stat.md) in each card, fewer in a row when it is narrow        |
+| Figures         | [`StatGroup`](stat.md#several-of-them) with a `Stat variant="tile"` for each                                 |
 | Discussion      | `<Stack>` with [comments](comment.md), reactions, a reply and a composer                                     |
 
 ## Common mistakes

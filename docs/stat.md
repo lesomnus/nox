@@ -27,12 +27,27 @@ into a `Stack` or a `Card` for a surface, or use `variant="tile"`.
 - `pending` shows [placeholders](skeleton.md) in the size of the value and the change. The
   label stays, so give the same `label` and `description` while loading.
 
+## Several of them
+
+```tsx
+<StatGroup role="list" aria-label="Overview">
+  <Stat role="listitem" variant="tile" label="Items" value="132" />
+  <Stat role="listitem" variant="tile" label="Rooms" value="14" />
+  <Stat role="listitem" variant="tile" label="Overdue" value="3" />
+</StatGroup>
+```
+
+`StatGroup` puts as many in a line as fit with `minWidth` (140px), and prefers a number that
+fills every line: eight are 8, or 4 and 4, and not 5 and 3. Where no number does, such as
+five on a phone, those in the last line share its width. There is no hole at the end, and
+the page needs no number of columns for each of its widths.
+
 ## A tile that opens something
 
 ```tsx
-<Grid role="list" aria-label="Overview" columns={4} gap="sm">
+<StatGroup role="list" aria-label="Overview">
   <Stat role="listitem" variant="tile" href="/late" label="Overdue" value="3" />
-</Grid>
+</StatGroup>
 ```
 
 With `href` the Stat is one link, and with `onClick` alone one button, so it needs no

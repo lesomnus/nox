@@ -30,8 +30,8 @@ Design values live in the CSS and theme tokens.
 ```
 
 `columns` selects a single or double column layout. `FormField.fullWidth` spans
-the available columns. A native `input`, `textarea` or `select`, a `Checkbox`, or a
-`ValueMenu` (also `IconValueMenu` and `PrefixValueMenu`) that is the only child is
+the available columns. A native `input`, `textarea` or `select`, a `Checkbox`, a
+[`DatePicker`](date-picker.md#in-a-form), or a `ValueMenu` (also `IconValueMenu` and `PrefixValueMenu`) that is the only child is
 labelled without further props. A click on the label focuses the menu and does not
 open it, as with a native `select`. The menu keeps its own `label` as its accessible
 name, so give both the same words. Use `htmlFor` with the control's `id` when there is
@@ -66,7 +66,7 @@ invalid control when a form is sent.
 Use `as="fieldset"` to group fields inside an existing form, including a native
 `disabled` group. Native form attributes, event handlers and refs are forwarded.
 FormField also works outside Form, for example in a [Stack or a Grid](primitives.md).
-There the controls use the font of the page, and in Form a 12px fixed-width one.
+There the controls use the font of the page, and in Form a 13px one.
 
 The control's background is almost the color of the page (`canvas`), so there it has
 the outline `--ui-form-control-outline`. A Card, Section, Dialog, menu or

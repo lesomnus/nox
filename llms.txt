@@ -34,8 +34,8 @@ Rules for coding agents:
 
 ## Parts of a page
 
-- [PageHeader](docs/page-header.md), [Breadcrumbs](docs/breadcrumbs.md), [Pagination](docs/pagination.md), [FilterBar](docs/filter-bar.md), [List](docs/list.md), [MediaCard](docs/media-card.md), [DangerZone](docs/danger-zone.md)
-- [Stat](docs/stat.md), [Badge](docs/badge.md), [Alert](docs/alert.md), [Toast](docs/toast.md), [Spinner](docs/spinner.md), [EmptyState](docs/empty-state.md)
+- [PageHeader](docs/page-header.md), [Breadcrumbs](docs/breadcrumbs.md), [Pagination](docs/pagination.md), [FilterBar](docs/filter-bar.md), [Actions](docs/actions.md), [Disclosure](docs/disclosure.md), [Tooltip](docs/tooltip.md), [List](docs/list.md), [MediaCard](docs/media-card.md), [DangerZone](docs/danger-zone.md)
+- [Stat and StatGroup](docs/stat.md), [Badge](docs/badge.md), [Alert](docs/alert.md), [Toast](docs/toast.md), [Spinner](docs/spinner.md), [EmptyState](docs/empty-state.md)
 
 ## Data and whole apps
 

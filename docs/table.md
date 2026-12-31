@@ -83,23 +83,33 @@ caller-provided content; pass `aria-busy` to `Table` while loading. The Loading
 story uses reusable `Skeleton` placeholders per cell, with one loading status
 for the whole table. Selectable account links use `LinkButton`.
 
+## Text size
+
+A value is 13px and a header 12px, with the text of the page at 16px. Everything that shows
+data has [the same two sizes](theme.md#the-scale-of-data). `density="compact"` on `Table` or
+`ResourceTable` gives 11px and a header of 28px, for many columns of figures that somebody
+compares line by line. The rows keep their height, because their links and buttons are as
+large as a finger needs.
+
 Theme tokens (override on a table or its scroll area):
 
-| Token                                  | Default              |
-| -------------------------------------- | -------------------- |
-| `--ui-table-background`                | `transparent`        |
-| `--ui-table-header-color`              | `--ui-muted`         |
-| `--ui-table-row-border`                | `--ui-shade-36`      |
-| `--ui-table-hover-background`          | `--ui-shade-32`      |
-| `--ui-table-selected-background`       | `--ui-selected`      |
-| `--ui-table-selected-hover-background` | `--ui-shade-51`      |
-| `--ui-table-font-size`                 | `11px`               |
-| `--ui-table-header-height`             | `28px`               |
-| `--ui-table-row-height`                | `44px`               |
-| `--ui-table-row-gap`                   | `--ui-control-inset` |
-| `--ui-table-cell-padding`              | `--ui-space`         |
-| `--ui-table-cell-padding-block`        | `--ui-control-inset` |
-| `--ui-table-cell-edge-padding`         | `2 * --ui-space`     |
+| Token                                  | Default                     |
+| -------------------------------------- | --------------------------- |
+| `--ui-table-background`                | `transparent`               |
+| `--ui-table-header-color`              | `--ui-muted`                |
+| `--ui-table-row-border`                | `--ui-shade-36`             |
+| `--ui-table-hover-background`          | `--ui-shade-32`             |
+| `--ui-table-selected-background`       | `--ui-selected`             |
+| `--ui-table-selected-hover-background` | `--ui-shade-51`             |
+| `--ui-table-font-size`                 | `--ui-data-font-size`       |
+| `--ui-table-header-font-size`          | `--ui-data-label-font-size` |
+| `--ui-table-title-font-size`           | `1rem`                      |
+| `--ui-table-header-height`             | `32px`                      |
+| `--ui-table-row-height`                | `44px`                      |
+| `--ui-table-row-gap`                   | `--ui-control-inset`        |
+| `--ui-table-cell-padding`              | `--ui-space`                |
+| `--ui-table-cell-padding-block`        | `--ui-control-inset`        |
+| `--ui-table-cell-edge-padding`         | `2 * --ui-space`            |
 
 Storybook **Components/Table** includes plain, selectable, editable, scrolling,
 empty and loading examples.
