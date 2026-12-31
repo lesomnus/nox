@@ -1,3 +1,4 @@
+import { useState } from "react";
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import {
   Card,
@@ -130,6 +131,29 @@ export const Links: Story = {
       </Grid>
     </Frame>
   ),
+};
+
+/** Tiles that filter the list below them. */
+export const Pressed: Story = {
+  render: function Pressed({ width }) {
+    const [filter, setFilter] = useState("missing");
+    return (
+      <Frame width={width}>
+        <Grid role="group" aria-label="Filter" columns={3} gap="sm">
+          {["found", "moved", "missing"].map((name, index) => (
+            <Stat
+              key={name}
+              variant="tile"
+              label={name}
+              value={[12, 3, 5][index]}
+              pressed={filter === name}
+              onClick={() => setFilter(filter === name ? "" : name)}
+            />
+          ))}
+        </Grid>
+      </Frame>
+    );
+  },
 };
 
 /** On its own, in a Card, with a formatted number and something at the end. */

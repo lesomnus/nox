@@ -28,10 +28,13 @@ export function PressTarget({
   onClick,
   disabled,
   current,
+  pressed,
   describedBy,
   children,
 }: PressTargetProps & {
   describedBy?: string;
+  /** The button stays pressed. */
+  pressed?: boolean;
   current?: AnchorHTMLAttributes<HTMLAnchorElement>["aria-current"];
   children: ReactNode;
 }) {
@@ -53,7 +56,13 @@ export function PressTarget({
     );
   if (onClick)
     return (
-      <button {...shared} type="button" disabled={disabled} onClick={onClick}>
+      <button
+        {...shared}
+        type="button"
+        aria-pressed={pressed}
+        disabled={disabled}
+        onClick={onClick}
+      >
         {children}
       </button>
     );

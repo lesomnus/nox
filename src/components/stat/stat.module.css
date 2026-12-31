@@ -85,7 +85,15 @@
 .stat[data-press][data-variant="tile"] {
   --ui-focus-ring-radius: var(--ui-section-radius);
 }
-.stat[data-press][data-variant="tile"]:hover {
+.stat[data-pressed] {
+  background: var(--ui-selected);
+}
+@media (forced-colors: active) {
+  .stat[data-pressed] {
+    outline: 1px solid Highlight;
+  }
+}
+.stat[data-press][data-variant="tile"]:not([data-pressed]):hover {
   background: var(--ui-hover);
 }
 .stat[data-press][data-variant="plain"]:hover .label {

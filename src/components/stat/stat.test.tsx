@@ -56,5 +56,8 @@ it("is one link with the name of the label, which the value describes", () => {
   expect(html(<Stat onClick={() => {}} label="Late" value="3" />)).toMatch(
     /<button [^>]*type="button"[^>]*>Late<\/button>/,
   );
+  expect(
+    html(<Stat onClick={() => {}} pressed label="Late" value="3" />),
+  ).toMatch(/<button [^>]*aria-pressed="true"/);
   expect(html(<Stat label="Late" value="3" />)).not.toMatch(/<a |<button/);
 });

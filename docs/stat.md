@@ -41,6 +41,18 @@ icon button beside the number. Its name is the label, and the value describes it
 `preventDefault` in `onClick` and navigate there. Buttons in `trailing` still work on
 their own.
 
+A tile that filters a list stays pressed with `pressed`:
+
+```tsx
+<Stat
+  variant="tile"
+  label="Missing"
+  value={missing}
+  pressed={filter === "missing"}
+  onClick={() => setFilter(filter === "missing" ? "" : "missing")}
+/>
+```
+
 ## Meaning
 
 It renders a `div` with `role="group"` and the name of its label. In a list of figures

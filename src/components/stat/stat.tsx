@@ -16,6 +16,8 @@ export type StatProps = Omit<
   Omit<PressTargetProps, "disabled"> & {
     /** Tile has a surface with padding, all of which can be pressed. Plain is only the content. */
     variant?: "plain" | "tile";
+    /** With `onClick`: the tile stays pressed, such as one that filters a list. */
+    pressed?: boolean;
     /** What the number counts. It names the group for screen readers. */
     label: ReactNode;
     /** The number, or an element that formats one, such as CompactNumber. A dash without it. */
@@ -52,6 +54,7 @@ export function Stat({
   target,
   rel,
   onClick,
+  pressed,
   className = "",
   ...props
 }: StatProps) {
@@ -68,11 +71,13 @@ export function Stat({
       className={`${styles.stat} ${className}`}
       data-variant={variant}
       data-press={pressable(press) || undefined}
+      data-pressed={pressed || undefined}
     >
       <div className={styles.text}>
         <div id={id} className={styles.label}>
           <PressTarget
             {...press}
+            pressed={pressed}
             describedBy={pending ? undefined : `${id}-value`}
           >
             {label}

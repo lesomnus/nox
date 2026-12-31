@@ -98,3 +98,47 @@ test("the accent colors only the main action", async ({ page }) => {
   await expect(page.getByRole("button")).toBeVisible();
   expect((await look("Save changes"))[0]).not.toBe(accent[0]);
 });
+
+test("a tile that filters stays pressed", async ({ page }) => {
+  await open(page, "stat--pressed");
+  const found = page.getByRole("button", { name: "found" });
+  await expect(found).toHaveAttribute("aria-pressed", "false");
+  await found.click();
+  await expect(found).toHaveAttribute("aria-pressed", "true");
+  await expect(page.locator('[aria-pressed="true"]')).toHaveCount(1);
+});
+
+test("a large button is as high as the input beside it", async ({ page }) => {
+  await page.goto("/iframe.html?id=components-button--large&viewMode=story");
+  const height = async (locator: ReturnType<Page["getByRole"]>) =>
+    (await locator.boundingBox())!.height;
+  await expect(page.getByRole("textbox")).toBeVisible();
+  const field = await page
+    .getByRole("textbox")
+    .evaluate(
+      (node) =>
+        node.closest("[data-nox-form-control]")!.getBoundingClientRect().height,
+    );
+  expect(field).toBeGreaterThan(43);
+  for (const name of ["Find", "Scan", "Extend"])
+    expect(await height(page.getByRole("button", { name }))).toBeCloseTo(
+      field,
+      0,
+    );
+  expect(await height(page.getByRole("link", { name: "Return" }))).toBeCloseTo(
+    field,
+    0,
+  );
+});
+
+test("a dialog is as wide as it says, and as the window", async ({ page }) => {
+  await page.setViewportSize({ width: 1000, height: 640 });
+  await page.goto("/iframe.html?id=components-dialog--wide&viewMode=story");
+  await page.getByRole("button", { name: "Open dialog" }).click();
+  const dialog = page.getByRole("dialog");
+  const width = () =>
+    dialog.evaluate((node) => (node as HTMLElement).offsetWidth);
+  expect(await width()).toBe(720);
+  await page.setViewportSize({ width: 360, height: 640 });
+  expect(await width()).toBeLessThan(344);
+});
