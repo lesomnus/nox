@@ -70,3 +70,38 @@
   min-inline-size: 0;
   color: var(--ui-muted);
 }
+/* A surface like that of the Sections beside it. Fields are not on the page there. */
+.stat[data-variant="tile"] {
+  --nox-field-line: ;
+  --nox-avatar-line: none;
+  padding: calc(4 * var(--ui-space));
+  border-radius: var(--ui-section-radius);
+  background: var(--ui-section-background);
+}
+.stat[data-press] {
+  position: relative;
+  --ui-focus-ring-radius: 6px;
+}
+.stat[data-press][data-variant="tile"] {
+  --ui-focus-ring-radius: var(--ui-section-radius);
+}
+.stat[data-pressed] {
+  background: var(--ui-selected);
+}
+@media (forced-colors: active) {
+  .stat[data-pressed] {
+    outline: 1px solid Highlight;
+  }
+}
+.stat[data-press][data-variant="tile"]:not([data-pressed]):hover {
+  background: var(--ui-hover);
+}
+.stat[data-press][data-variant="plain"]:hover .label {
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+/* Above the link that covers the tile. */
+.stat[data-press] > .trailing :is(a, button) {
+  position: relative;
+  z-index: 1;
+}

@@ -1,0 +1,30 @@
+/* The arrows of the browser are too small to press and look different in each. */
+.frame > input {
+  appearance: textfield;
+  font-variant-numeric: tabular-nums;
+}
+.frame > input::-webkit-inner-spin-button,
+.frame > input::-webkit-outer-spin-button {
+  appearance: none;
+  margin: 0;
+}
+.unit {
+  flex: none;
+  max-inline-size: 50%;
+  padding-inline-end: var(--ui-form-control-padding-inline);
+  color: var(--ui-muted);
+  pointer-events: none;
+}
+.stepper {
+  display: flex;
+  flex: none;
+  gap: var(--ui-space);
+  padding-inline-end: calc(var(--ui-form-control-padding-inline) / 2);
+}
+/* As high as the field, so that a finger finds it. */
+.stepper > button::after {
+  content: "";
+  position: absolute;
+  inset-block: -8px;
+  inset-inline: calc(var(--ui-space) / -2);
+}

@@ -53,7 +53,11 @@ const nativeOmitted = [
   "decoration",
 ] as const;
 /** What Button takes, for the components whose button has a fixed look. */
-const buttonLook = ["danger", "iconOnly"] as const;
+const buttonLook = ["danger", "iconOnly", "size"] as const;
+const compact = {
+  ...choice("default", "compact"),
+  default: "default",
+} as const;
 const checkable = { checked: { type: "boolean" } } as const;
 /** The current value of a control. Static until the app connects it. */
 const current = required(text);
@@ -114,6 +118,29 @@ const rowSlots = {
   label: { ...label, required: true },
   description: label,
 } as const;
+/** A FormField that brings its input. */
+const fieldProps = {
+  label: required(text),
+  hint: slotText,
+  error: slotText,
+  required: flag,
+  disabled: flag,
+  dirty: flag,
+  fullWidth: flag,
+  name: text,
+  width: size,
+  height: size,
+  ...bounds,
+  ...placement,
+} as const;
+const fieldSlots = { hint: label, error: label } as const;
+const inputRef = { controlRef: { type: "Ref<HTMLInputElement>" } } as const;
+const fieldEvents = {
+  onValueChange: { signature: "(value: string) => void" },
+  onChange: { signature: "(event: ChangeEvent) => void" },
+} as const;
+const fieldOmitted = ["form", "autoComplete", "autoFocus", "value"] as const;
+const written = { value: { type: "string" } } as const;
 /** A title that can be a link or a button, which covers everything around it. */
 const pressed = { href: text, target: text, disabled: flag } as const;
 
@@ -123,6 +150,7 @@ export const components = {
     category: "Controls",
     props: {
       ...action,
+      size: { ...choice("default", "compact", "large"), default: "default" },
       danger: looks,
       iconOnly: looks,
       ...native,
@@ -251,6 +279,7 @@ export const components = {
       filterOptions: on,
       value: current,
       searchError: text,
+      emptyMessage: text,
       dirty: flag,
       searchLoading: flag,
       name: text,
@@ -387,6 +416,7 @@ export const components = {
       dismissible: on,
       frame: on,
       anchored: flag,
+      width: length,
       ...labelled,
       open: required({ kind: "boolean" }),
     },
@@ -1061,6 +1091,10 @@ export const components = {
       tone,
       description: slotText,
       pending: flag,
+      variant: { ...choice("plain", "tile"), default: "plain", look: true },
+      href: text,
+      target: text,
+      pressed: flag,
     },
     slots: {
       label: { ...label, required: true },
@@ -1071,6 +1105,8 @@ export const components = {
       trailing: facts,
     },
     bindings: { value: { type: "ReactNode" }, pending: { type: "boolean" } },
+    events: { onClick: press },
+    omitted: ["rel"],
     example: "components-stat--cards",
   }),
   EmptyState: define<P<"EmptyState">>()({
@@ -1098,7 +1134,7 @@ export const components = {
     category: "Data",
     props: {
       tone: {
-        ...choice("info", "success", "warning", "danger"),
+        ...choice("neutral", "info", "success", "warning", "danger"),
         default: "info",
       },
       title: slotText,
@@ -1119,15 +1155,68 @@ export const components = {
     props: {
       size: { ...choice("default", "compact"), default: "default" },
       dividers: looks,
+      pending: flag,
+      empty: slotText,
+      error: slotText,
       ...labelled,
     },
     slots: {
       children: { accepts: ["ListItem"], suits: ["ListItem"] },
+      empty: { ...anything, suits: ["EmptyState"] },
+      error: label,
     },
+    bindings: { pending: { type: "boolean" }, error: { type: "ReactNode" } },
     // Which rows are chosen is state of the app, and the type wants them only with the handler.
     omitted: ["selection", "value"],
-    events: { onValueChange: { signature: "(value) => void" } },
+    events: {
+      onValueChange: { signature: "(value) => void" },
+      onRetry: { signature: "() => void" },
+    },
     example: "components-list--plain",
+  }),
+  Tree: define<P<"Tree">>()({
+    id: "nox.tree",
+    category: "Data",
+    props: {
+      size: compact,
+      defaultExpanded: choice("all"),
+      ...labelled,
+    },
+    slots: { children: { accepts: ["TreeItem"], suits: ["TreeItem"] } },
+    bindings: {
+      expanded: { type: "string[]" },
+      defaultExpanded: { type: 'string[] | "all"' },
+    },
+    // Which item is chosen is state of the app.
+    omitted: ["value"],
+    events: {
+      onValueChange: { signature: "(value: string) => void" },
+      onExpandedChange: {
+        signature: "(value: string, expanded: boolean) => void",
+      },
+    },
+    example: "components-tree--default",
+  }),
+  TreeItem: define<P<"TreeItem">>()({
+    id: "nox.tree-item",
+    category: "Data",
+    props: {
+      value: required(text),
+      title: required(slotText),
+      description: slotText,
+      ...pressed,
+    },
+    slots: {
+      title: { ...label, required: true },
+      description: label,
+      leading: { ...anything, suits: ["Icon"] },
+      trailing: facts,
+      children: { accepts: ["TreeItem"], suits: ["TreeItem"] },
+    },
+    events: { onClick: press },
+    omitted: ["rel"],
+    parents: ["Tree", "TreeItem"],
+    example: "components-tree--links",
   }),
   ListItem: define<P<"ListItem">>()({
     id: "nox.list-item",
@@ -1294,5 +1383,176 @@ export const components = {
     },
     parents: ["DangerZone"],
     example: "components-dangerzone--default",
+  }),
+  Pagination: define<P<"Pagination">>()({
+    id: "nox.pagination",
+    category: "Navigation",
+    props: {
+      page: required(count),
+      pages: count,
+      hasNext: flag,
+      numbers: looks,
+      disabled: flag,
+      previousLabel: slotText,
+      nextLabel: slotText,
+      ...labelled,
+    },
+    slots: { previousLabel: label, nextLabel: label },
+    bindings: {
+      page: { type: "number", required: true },
+      pages: { type: "number" },
+      hasNext: { type: "boolean" },
+    },
+    events: {
+      onPageChange: { signature: "(page: number) => void", required: true },
+    },
+    interactive: true,
+    example: "components-pagination--default",
+  }),
+  Breadcrumbs: define<P<"Breadcrumbs">>()({
+    id: "nox.breadcrumbs",
+    category: "Navigation",
+    props: labelled,
+    slots: { children: { accepts: ["Breadcrumb"], suits: ["Breadcrumb"] } },
+    example: "components-breadcrumbs--default",
+  }),
+  Breadcrumb: define<P<"Breadcrumb">>()({
+    id: "nox.breadcrumb",
+    category: "Navigation",
+    props: { href: text, target: text },
+    slots: { children: { ...label, required: true } },
+    events: { onClick: press },
+    omitted: ["rel", "value"],
+    parents: ["Breadcrumbs"],
+    example: "components-breadcrumbs--default",
+  }),
+  Meter: define<P<"Meter">>()({
+    id: "nox.meter",
+    category: "Data",
+    props: {
+      label: required(slotText),
+      value: required(ratio),
+      max: { ...ratio, default: 100 },
+      valueText: text,
+      tone,
+      description: slotText,
+    },
+    slots: { label: { ...label, required: true }, description: label },
+    bindings: { value: { type: "number", required: true } },
+    example: "components-meter--default",
+  }),
+  BarList: define<P<"BarList">>()({
+    id: "nox.bar-list",
+    category: "Data",
+    props: {
+      items: required({
+        kind: "list",
+        item: {
+          kind: "object",
+          fields: {
+            label: required(text),
+            value: required(ratio),
+            valueText: text,
+            tone,
+            href: text,
+          },
+        },
+      }),
+      max: ratio,
+      ...labelled,
+    },
+    bindings: { items: { type: "BarListItem[]", required: true } },
+    example: "components-meter--bars",
+  }),
+  NumberField: define<P<"NumberField">>()({
+    id: "nox.number-field",
+    category: "Controls",
+    props: {
+      ...fieldProps,
+      min: { ...ratio, signed: true },
+      max: { ...ratio, signed: true },
+      step: { ...ratio, default: 1 },
+      unit: slotText,
+      stepper: looks,
+      readOnly: flag,
+      placeholder: text,
+      defaultValue: text,
+    },
+    slots: { ...fieldSlots, unit: label },
+    bindings: { ...written, ...inputRef },
+    events: fieldEvents,
+    omitted: fieldOmitted,
+    controls: true,
+    example: "components-numberfield--default",
+  }),
+  DateField: define<P<"DateField">>()({
+    id: "nox.date-field",
+    category: "Controls",
+    props: {
+      ...fieldProps,
+      min: text,
+      max: text,
+      readOnly: flag,
+      defaultValue: text,
+    },
+    slots: fieldSlots,
+    bindings: { ...written, ...inputRef },
+    events: fieldEvents,
+    omitted: fieldOmitted,
+    controls: true,
+    example: "components-datefield--default",
+  }),
+  TimeField: define<P<"TimeField">>()({
+    id: "nox.time-field",
+    category: "Controls",
+    props: {
+      ...fieldProps,
+      min: text,
+      max: text,
+      step: count,
+      readOnly: flag,
+      defaultValue: text,
+    },
+    slots: fieldSlots,
+    bindings: { ...written, ...inputRef },
+    events: fieldEvents,
+    omitted: fieldOmitted,
+    controls: true,
+    example: "components-datefield--default",
+  }),
+  DateTimeField: define<P<"DateTimeField">>()({
+    id: "nox.date-time-field",
+    category: "Controls",
+    props: {
+      ...fieldProps,
+      min: text,
+      max: text,
+      step: count,
+      readOnly: flag,
+      defaultValue: text,
+    },
+    slots: fieldSlots,
+    bindings: { ...written, ...inputRef },
+    events: fieldEvents,
+    omitted: fieldOmitted,
+    controls: true,
+    example: "components-datefield--default",
+  }),
+  FileField: define<P<"FileField">>()({
+    id: "nox.file-field",
+    category: "Controls",
+    props: {
+      ...fieldProps,
+      accept: text,
+      multiple: flag,
+      dropArea: looks,
+      chooseLabel: text,
+    },
+    slots: fieldSlots,
+    bindings: { files: { type: "File[]" }, ...inputRef },
+    events: { onFilesChange: { signature: "(files: File[]) => void" } },
+    omitted: ["form", "autoFocus", "capture"],
+    controls: true,
+    example: "components-filefield--default",
   }),
 };

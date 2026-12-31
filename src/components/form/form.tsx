@@ -15,6 +15,7 @@ import {
   type LayoutItemProps,
 } from "../../primitives/layout-props";
 import { Checkbox } from "../checkbox/checkbox";
+import { FieldFrame } from "../field-frame/field-frame";
 import layout from "../field-layout/field-layout.module.css";
 import { IconValueMenu } from "../icon-value-menu/icon-value-menu";
 import { PrefixValueMenu } from "../prefix-value-menu/prefix-value-menu";
@@ -91,6 +92,10 @@ const isMenu = (children: ReactNode) =>
     children.type === PrefixValueMenu ||
     children.type === IconValueMenu);
 
+/** Inputs with something beside them do the same. */
+const isFrame = (children: ReactNode) =>
+  isValidElement(children) && children.type === FieldFrame;
+
 const present = (content: ReactNode) =>
   content !== undefined &&
   content !== null &&
@@ -126,13 +131,14 @@ export function FormField({
 
   const input = onlyInput(children);
   const menu = !htmlFor && isMenu(children);
+  const framed = isFrame(children);
   const named =
     !!input && !!(input.props["aria-label"] || input.props["aria-labelledby"]);
   const id =
     htmlFor ??
     (input && !named
       ? ((input.props.id as string) ?? ownId)
-      : menu
+      : menu || framed
         ? ownId
         : undefined);
   let content = children;
@@ -145,7 +151,7 @@ export function FormField({
         .join(" ");
     if (failed) added["aria-invalid"] = input.props["aria-invalid"] ?? true;
     content = cloneElement(input, added);
-  } else if (menu)
+  } else if (menu || framed)
     content = (
       <FormControlContext.Provider
         value={{ id: ownId, describedBy: messageId, invalid: failed }}
@@ -154,7 +160,7 @@ export function FormField({
       </FormControlContext.Provider>
     );
   // The message is about all of several controls, or about one that Nox does not know.
-  const group = !input && !menu && messageId !== undefined;
+  const group = !input && !menu && !framed && messageId !== undefined;
   const labelId = `${ownId}label`;
   const text = required ? (
     <span>

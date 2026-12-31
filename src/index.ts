@@ -13,6 +13,7 @@ export * from "./components/alert/alert";
 export * from "./components/avatar/avatar";
 export * from "./components/badge/badge";
 export * from "./components/action-error/action-error";
+export * from "./components/breadcrumbs/breadcrumbs";
 export * from "./components/button/button";
 export * from "./components/border-trail-button/border-trail-button";
 export * from "./components/toggle-button/toggle-button";
@@ -77,8 +78,13 @@ export * from "./components/comment/comment";
 export * from "./components/comment/comment-composer";
 export * from "./components/comment/comment-reactions";
 export * from "./components/file-chip/file-chip";
+export {
+  FileField,
+  type FileFieldProps,
+} from "./components/file-field/file-field";
 export * from "./components/identifier-value/identifier-value";
 export * from "./components/date-time/date-time";
+export * from "./components/date-field/date-field";
 export * from "./components/date-picker/date-picker";
 export * from "./components/sliding-pages/sliding-pages";
 export * from "./components/calendar/calendar";
@@ -100,11 +106,19 @@ export * from "./components/activity-heatmap/activity-heatmap";
 export * from "./components/list/list";
 export * from "./components/list-detail-pages/list-detail-pages";
 export * from "./components/media-card/media-card";
+export * from "./components/meter/meter";
+export * from "./components/number-field/number-field";
 export * from "./components/page-header/page-header";
+export {
+  Pagination,
+  type PaginationProps,
+} from "./components/pagination/pagination";
 export * from "./components/app-shell/app-shell";
 export * from "./components/resource-page/resource-page";
 export * from "./components/resource-table/resource-table";
 export * from "./components/stat/stat";
+export * from "./components/toast/toast";
+export * from "./components/tree/tree";
 export type { Tone } from "./components/tone/tone";
 export {
   space,

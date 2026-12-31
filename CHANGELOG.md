@@ -26,7 +26,18 @@ Changes to `@lesomnus/nox`, the component library. The format follows [Keep a Ch
 - `ScrollArea`: `ref`.
 - `HamburgerIcon`, its semantic name `MenuIcon`, and the names `menu` and `hamburger` for `Icon`.
 - The tokens `--ui-form-control-outline`, `--ui-avatar-outline` and `--ui-shade-150`.
-- `@lesomnus/nox/catalog.json` describes the components for editors such as Nox Studio. Version 1.9.0 of it adds SettingSection. Version 1.8.0 adds the properties above, the icons and the spaces. Version 1.7.0 adds Badge, Stat, EmptyState, PageHeader, SwitchField, CheckboxField, DangerZone, MediaCard, List and Alert, an arrangement of figures, and calls the arrangement “Badge” “Pill” now. Version 1.6.0 adds `SectionColumn`, `Avatar`, `PageTransition`, the properties `columns`, `collapseAt` and `reverseOnCollapse` of `SectionGroup`, and an arrangement of sections in two columns. Version 1.5.0 adds the handlers of every component with their signatures, the values that an app supplies, and the attributes that code can write. Version 1.4.0 adds `Comment`, `CommentActions`, `CommentReactions`, `ReactionPicker`, `CommentThread`, `CommentDateDivider`, `Mention`, `CommentComposer` and `CommentFormatToolbar`, the category Discussion and an arrangement with that name.
+- **Parts that the first app on Nox was missing** — provisional until the first tagged release:
+  - [`ToastProvider` and `useToast`](docs/toast.md): messages that go by themselves. They can be pressed while a modal dialog is open, and have `data-toast` for tests.
+  - [`Pagination`](docs/pagination.md) and [`Breadcrumbs`](docs/breadcrumbs.md) with `Breadcrumb`.
+  - [`NumberField`, `DateField`, `TimeField`, `DateTimeField` and `FileField`](docs/input-fields.md): native inputs with their label, hint and error.
+  - [`Tree` and `TreeItem`](docs/tree.md): records in records, which open and close, with links or one to choose.
+  - [`Meter` and `BarList`](docs/meter.md): how much there is of an amount, and amounts next to each other.
+  - 23 icons for navigation and records, such as `BoxIcon`, `CalendarIcon` and `BellIcon`, with 16 names for their meaning, and `IconFrame` for [icons of an app](docs/primitives.md#your-own-icons).
+  - `Stat`: `variant="tile"`, and `href` or `onClick` for the whole of it, and `pressed`. `List`: `pending`, `empty`, `error` and `onRetry`. `Alert`: the tone `neutral`. `SearchChoice`: `hint`, `error` and `search.hint`. `ValueMenu`: `emptyMessage`.
+  - `Button` and `ButtonAnchor`: `size="compact"`, 28px high, and `size="large"`, 44px, as high as an input.
+  - `Dialog`: `width`.
+  - The tokens `--ui-accent-background` and `--ui-accent-color` give `Button variant="solid"` [the color of an app](docs/theme.md#accent). Without them it is neutral as before.
+- `@lesomnus/nox/catalog.json` describes the components for editors such as Nox Studio. Version 1.10.0 of it adds Pagination, Breadcrumbs, Breadcrumb, Tree, TreeItem, Meter, BarList, NumberField, DateField, TimeField, DateTimeField and FileField, the new icons, and the new properties of Button, Dialog, Stat, List, Alert and ValueMenu. Version 1.9.0 adds SettingSection. Version 1.8.0 adds the properties above, the icons and the spaces. Version 1.7.0 adds Badge, Stat, EmptyState, PageHeader, SwitchField, CheckboxField, DangerZone, MediaCard, List and Alert, an arrangement of figures, and calls the arrangement “Badge” “Pill” now. Version 1.6.0 adds `SectionColumn`, `Avatar`, `PageTransition`, the properties `columns`, `collapseAt` and `reverseOnCollapse` of `SectionGroup`, and an arrangement of sections in two columns. Version 1.5.0 adds the handlers of every component with their signatures, the values that an app supplies, and the attributes that code can write. Version 1.4.0 adds `Comment`, `CommentActions`, `CommentReactions`, `ReactionPicker`, `CommentThread`, `CommentDateDivider`, `Mention`, `CommentComposer` and `CommentFormatToolbar`, the category Discussion and an arrangement with that name.
 - `@lesomnus/nox/styles-core.css` is the style sheet without the fonts. [Content Security Policy](docs/content-security-policy.md) says what a strict policy has to allow.
 - **Guides for apps and coding agents** — [Layout primitives](docs/primitives.md) has page layouts, every property and token value, and sizing rules. The [component index](docs/components.md) lists every component by what you need, and what Nox does not have. `llms.txt` in the package points to them. A test compiles the samples and compares both guides with the exports.
 - A list of the public API, `tooling/api/surface.txt`, which a test compares with the code.
@@ -46,6 +57,7 @@ Changes to `@lesomnus/nox`, the component library. The format follows [Keep a Ch
 
 ### Fixed
 
+- A disabled `input`, `textarea` or `select` in a `FormField` is muted. The rule for it had no effect.
 - `Badge` directly in a `Stack` or a `Grid` is as wide as its word. It was as wide as the container.
 - `ActionMenu` shows the handle of a long list. It was cut off at every width. In a window that is narrower than 850px, the handle of `ValueMenu` is inside the menu as well, where it was beyond the edge of the window.
 - The field for a custom value in `SettingSlider` shows that it has the focus.

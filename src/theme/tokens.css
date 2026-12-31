@@ -279,6 +279,13 @@
   --ui-menu-align-min-rows: 3;
   --ui-checkbox-size: 18px;
   --ui-popover-background: var(--ui-shade-51);
+  --ui-tree-indent: 16px;
+  --ui-meter-bar-height: 8px;
+  --ui-meter-rail-color: var(--ui-shade-43);
+  --ui-toast-background: var(--ui-shade-28);
+  --ui-toast-shadow: 0 8px 24px rgb(0 0 0 / 0.25);
+  --ui-toast-width: 360px;
+  --ui-toast-inset: calc(4 * var(--ui-space));
   --ui-scroll-area-background: var(--ui-shade-24);
   --ui-scroll-area-content-inset: 0px;
   --ui-scroll-area-hit-size: 24px;
@@ -361,6 +368,9 @@
   --ui-hover: var(--ui-shade-40);
   --ui-button-hover-background: var(--ui-shade-48);
   --ui-button-background-duration: 160ms;
+  /* Unset, the button for the main action is neutral. */
+  --ui-accent-background: initial;
+  --ui-accent-color: initial;
   --ui-button-solid-background: var(--ui-shade-43);
   --ui-button-solid-hover-background: var(--ui-shade-48);
   --ui-button-solid-active-background: var(--ui-shade-65);

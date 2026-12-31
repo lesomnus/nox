@@ -6,8 +6,11 @@ import { filled, toneClass, type Tone } from "../tone/tone";
 import styles from "./alert.module.css";
 
 export type AlertProps = Omit<ComponentPropsWithRef<"div">, "title"> & {
-  /** What it is about. Warning and danger interrupt a screen reader, the others wait. */
-  tone?: Exclude<Tone, "neutral">;
+  /**
+   * What it is about. Warning and danger interrupt a screen reader, the others wait. Neutral has
+   * no icon of its own.
+   */
+  tone?: Tone;
   /** The message in a few words. */
   title?: ReactNode;
   /** The rest of the message. */
@@ -50,7 +53,7 @@ export function Alert({
       className={`${styles.alert} ${toneClass(tone)} ${className}`}
       data-tone={tone}
     >
-      {icon === undefined ? (
+      {icon === undefined && tone !== "neutral" ? (
         <span className={styles.icon} aria-hidden="true">
           <svg
             width="16"

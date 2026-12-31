@@ -33,6 +33,25 @@ choices should be shown. Supply results for the current query as they arrive.
 Set `loading` while a request is pending to show a spinner at the right end
 of the search field. Set `unavailable` to show a failure in the results area.
 
+If a server needs some letters before it searches, set `search.hint` until there are
+enough. The menu says that instead of "No matches":
+
+```tsx
+<SearchChoice
+  label="Asset"
+  hint="Type a name or a tag"
+  search={{
+    results,
+    onQueryChange: setQuery,
+    hint: query.length < 2 ? "Type at least 2 letters." : undefined,
+  }}
+  {...field}
+/>
+```
+
+`hint` and `error` of SearchChoice itself are below the field, as in a
+[`FormField`](form.md).
+
 Use `useRecentChoices(historyKey)` and pass its return value as `history` if
 the caller needs to resolve recent IDs before supplying options.
 

@@ -54,6 +54,9 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 export const Default: Story = {};
 
+/** For a form with several columns or a table. */
+export const Wide: Story = { args: { width: 720 } };
+
 export const CustomCard: Story = {
   render: function CustomCard(args) {
     const [open, setOpen] = useState(false);

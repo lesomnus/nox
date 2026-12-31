@@ -1,0 +1,24 @@
+.frame {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+.frame > input {
+  box-sizing: border-box;
+  flex: 1 1 0;
+  /* Not the width of twenty letters, which an input has by itself. */
+  inline-size: 0;
+  min-inline-size: 0;
+  margin: 0;
+  padding: var(--ui-form-control-padding-block)
+    var(--ui-form-control-padding-inline);
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  outline: 0;
+}
+/* The border of the field is not that of a button in it. */
+.frame button {
+  --ui-control-shadow: 0 0 0 transparent;
+}

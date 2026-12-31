@@ -21,6 +21,11 @@ type ButtonAppearance = {
   /** @deprecated TableRow applies its button tones automatically. */
   rowAware?: boolean;
   variant?: "default" | "solid" | "outline" | "toolbar";
+  /**
+   * Compact is 28px high with smaller text, for an action beside a heading or in a row. Large is
+   * 44px, as high as an input, for a screen that is used with a finger.
+   */
+  size?: "default" | "compact" | "large";
   /** For an action that deletes or cannot be undone. Combines with every variant. */
   danger?: boolean;
   /** A square for one icon. The button needs an aria-label, or aria-labelledby. */
@@ -51,6 +56,7 @@ export function Button({
   loading = false,
   minLoadingDuration = 150,
   variant = "default",
+  size = "default",
   danger = false,
   iconOnly = false,
   effect = "sparkle",
@@ -93,6 +99,7 @@ export function Button({
       data-loading={busy || undefined}
       data-row-aware={rowAware}
       data-variant={variant}
+      data-size={size === "default" ? undefined : size}
       data-tone={danger ? "danger" : undefined}
       data-icon-only={iconOnly || undefined}
       data-effect={effect}
@@ -155,6 +162,7 @@ export const ButtonAnchor = forwardRef<HTMLAnchorElement, ButtonAnchorProps>(
       pressTarget,
       rowAware,
       variant = "default",
+      size = "default",
       danger = false,
       iconOnly = false,
       effect = "sparkle",
@@ -180,6 +188,7 @@ export const ButtonAnchor = forwardRef<HTMLAnchorElement, ButtonAnchorProps>(
         {...sparkle.events}
         ref={ref}
         data-variant={variant}
+        data-size={size === "default" ? undefined : size}
         data-tone={danger ? "danger" : undefined}
         data-icon-only={iconOnly || undefined}
         data-effect={effect}

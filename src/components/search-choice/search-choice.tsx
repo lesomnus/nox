@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { useUI } from "../../providers/ui-provider";
 import { FormField } from "../form/form";
 import { MenuItem } from "../menu-surface/menu-item";
@@ -65,7 +65,13 @@ export type SearchChoiceProps = {
   search?: {
     results: readonly ValueOption[];
     onQueryChange(query: string): void;
+    /** Why nothing was searched for, such as "Type at least 2 letters", instead of "No matches". */
+    hint?: string;
   };
+  /** Help below the field. */
+  hint?: ReactNode;
+  /** What is wrong with the choice. It takes the place of the hint. */
+  error?: ReactNode;
   required?: boolean;
   disabled?: boolean;
   loading?: boolean;
@@ -83,6 +89,8 @@ export function SearchChoice({
   historyKey,
   history,
   search,
+  hint,
+  error,
   required = false,
   disabled = false,
   loading = false,
@@ -103,7 +111,7 @@ export function SearchChoice({
     : [{ label: t("Recently selected"), items: recentOptions }];
 
   return (
-    <FormField label={label} required={required}>
+    <FormField label={label} required={required} hint={hint} error={error}>
       <ValueMenu
         label={label}
         display={byValue.get(value)?.label ?? placeholder}
@@ -111,6 +119,7 @@ export function SearchChoice({
         searchable
         searchLoading={loading}
         searchError={unavailable ? t("Could not load choices") : undefined}
+        emptyMessage={query.trim() ? search?.hint : undefined}
         filterOptions={search === undefined}
         onQueryChange={(next) => {
           setQuery(next);

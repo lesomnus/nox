@@ -13,6 +13,13 @@ div 202 328 572 64 s0
       span 228 350.2 77 19.6 s3
 div 976 360 0 0 s4
 
+# components-dialog--wide
+div 202 328 572 64 s0
+  div 218 344 540 32 s1
+    button 218 344 97 32 s2
+      span 228 350.2 77 19.6 s3
+div 976 360 0 0 s4
+
 # components-dialog--custom-card
 div 202 328 572 64 s0
   div 218 344 540 32 s1

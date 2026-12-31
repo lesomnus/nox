@@ -46,6 +46,10 @@ const SIZING =
   "width height minWidth maxWidth minHeight maxHeight grow shrink basis alignSelf justifySelf".split(
     " ",
   );
+/** What the fields that bring their own input share. */
+const FIELD = "label hint error required disabled dirty fullWidth name".split(
+  " ",
+);
 const quoted = (value: string | number) =>
   /\s/.test(String(value)) ? `"${value}"` : value;
 
@@ -73,6 +77,7 @@ export function catalogText(catalog: CatalogFile) {
     const { name, container, fields, bindings = {}, events = {} } = component;
     const has = new Set(fields.map((f) => f.name));
     const groups = [
+      { word: "FIELD", names: FIELD },
       { word: "SIZING", names: SIZING },
       { word: "SURFACE", names: boxed },
     ].filter(
@@ -103,7 +108,7 @@ export function catalogText(catalog: CatalogFile) {
   };
   return `## Components of \`${module}\`
 
-Each with its properties; \`studio_catalog\` has their limits and details. SIZING stands for ${SIZING.join(", ")}. SURFACE stands for ${boxed.filter((n) => n !== "data-nox-name").join(", ")}, as in Box. What stands after "in code" are values and handlers, for \`set_attribute\` and \`insert_jsx\`. A handler gets exactly what its signature says: \`(value: string) => void\` takes the setter of a state as it is, \`(event: ChangeEvent) => void\` does not. Beyond these, components take the attributes and events of HTML.
+Each with its properties; \`studio_catalog\` has their limits and details. SIZING stands for ${SIZING.join(", ")}. FIELD stands for ${FIELD.join(", ")}. SURFACE stands for ${boxed.filter((n) => n !== "data-nox-name").join(", ")}, as in Box. What stands after "in code" are values and handlers, for \`set_attribute\` and \`insert_jsx\`. A handler gets exactly what its signature says: \`(value: string) => void\` takes the setter of a state as it is, \`(event: ChangeEvent) => void\` does not. Beyond these, components take the attributes and events of HTML.
 
 ${components.map(line).join("\n")}
 

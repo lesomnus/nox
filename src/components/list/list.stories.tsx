@@ -209,3 +209,23 @@ export const Wrapped: Story = {
     </Frame>
   ),
 };
+
+/** The list says itself that rows are on their way, that there are none, or what went wrong. */
+export const States: Story = {
+  render: function States({ width }) {
+    const [tries, setTries] = useState(0);
+    return (
+      <Frame width={width}>
+        <Stack gap="lg">
+          <List aria-label="Waiting" dividers pending />
+          <List aria-label="Nothing" empty="No bookings this week" />
+          <List
+            aria-label="Failed"
+            error={`The server does not answer. Tried ${tries + 1} times.`}
+            onRetry={() => setTries(tries + 1)}
+          />
+        </Stack>
+      </Frame>
+    );
+  },
+};
