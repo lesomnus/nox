@@ -31,6 +31,8 @@ The archive has a built edit server for Linux and macOS, on x64 and arm64. On an
 
 `npm run studio` is easier to remember. Add `"studio": "nox-studio"` to the `scripts` of the app.
 
+To try Studio without a change of `package.json`, install its archive with `npm install --no-save`. The next `npm install` takes it away again. [Check its types](#check-its-types) says what `tsc` needs then.
+
 ## Screens
 
 A **screen** is a component in a TSX file that Studio shows on the canvas. There are two kinds, and both open the same way:
@@ -59,12 +61,25 @@ A page is easier to work on in two files: `assets.tsx` reads the data and passes
 
 The view keeps the properties that it was opened with. It does not follow the page any more, so what a button changes there does not show. The functions are still those of the page: in Preview, a button that deletes something **does call the server**. Go back to the page to try what the buttons do.
 
+**A page with tabs** often has a view for its frame and one for each tab. Properties then has a button for each view that the page shows now, such as **Edit ReservationsView** and **Edit CalendarView**, and a double-click opens the innermost view below the pointer. While one of them is open, Properties has a button for the others. To get to another tab, choose it in Preview first, or open the page at the address of the tab.
+
+A view, and any other component of a page, keeps the address of its page. The `wrapper` of the setup gets the same `place` for it, so that what the page has around it is there too: the session, a catalog, a client for the server.
+
 A view that you open from the list of files gets the properties of the page if that page is on the canvas. Otherwise it gets the examples in the setup. Without any, Studio says that it **needs example properties** and names them. You can then:
 
 - Choose **Show it in assets**, and open the view from there.
 - Choose **Give examples…**. Studio fills in a value for every property by its type. Change them, and they are used on this machine. **Copy for the setup** copies them for `screens` in [the setup file](#the-setup-file), for everybody.
 
 Functions need no example. Studio passes some that do nothing.
+
+### Tables and lists from data
+
+A view can consist mostly of a table whose rows come from data. This is what there is to design:
+
+- **Can be changed on the canvas:** the words in the headings, the width and the alignment of a column, the title above the table, the text of an empty list, and the components in a cell, such as the tone of a Badge that has a fixed one. A row is written once, so a change of one cell changes that column in every row.
+- **Has a lock:** everything that the data says, such as `{row.name}`. Change the data, or the examples in the setup.
+
+**Choose the width first.** Many views draw a table when there is room and a list on a phone. At a width of 480 the canvas then shows a list with nothing but data, and the headings are in Layers but not on the canvas. Choose 960 to work on the table. Both are in the same file.
 
 ### Addresses
 
@@ -192,6 +207,22 @@ Everybody who runs `tsc`, also CI, then needs `@lesomnus/nox-studio` in `devDepe
 
 ```json
 { "extends": "../tsconfig.json", "include": [".", "../nox-studio.config.ts"] }
+```
+
+An app that checks these files for everybody, but leaves the installation of Studio to those who use it, needs declarations in its place. Keep them in a file such as `studio/nox-studio.d.ts`, and take it away once Studio is in `devDependencies`:
+
+```ts
+declare module "@lesomnus/nox-studio" {
+  export function defineConfig<T extends object>(config: T): T;
+  export function defineSetup(setup: {
+    wrapper?: import("react").ComponentType<any>;
+    shell?: import("react").ComponentType<any> | true;
+    screens?: Readonly<Record<string, object>>;
+  }): object;
+}
+declare module "@lesomnus/nox-studio/react-router" {
+  export const ScreenRouter: import("react").ComponentType<any>;
+}
 ```
 
 ### Without a setup
@@ -323,6 +354,16 @@ function Gate({ children }: { children: ReactNode }) {
 - A server on another origin needs `frameNetwork` and `frameHosts`. Studio asks when a screen tries to reach it. A proxy is easier.
 - Preview really calls the server. Never use one with data that matters.
 
+### Camera and microphone
+
+Studio keeps both off. A page that asks for the camera gets a picture that says “Camera”, and a page that asks for the microphone gets silence, so that its layout is there without a request to the person. To scan something for real, name what the screens may use, and start Studio again:
+
+```ts
+export default defineConfig({ devices: ["camera"] });
+```
+
+The browser then asks the person, once for all screens. If `server.headers` of the Vite configuration has a `Permissions-Policy` that takes the camera from the app, its screens do not get it either.
+
 ### Do clicks write?
 
 **In Design, no.** A click selects an element, and the app never hears of it. **In Preview, yes.** A button does what it does in the app, and the data changes. Holding `Ctrl/Cmd+Alt` in Design is Preview for as long as you hold it.
@@ -396,6 +437,8 @@ A developer can have the same file open in an editor. Studio follows what is sav
 
 A value with `<>` in Layers comes from code. Studio locks it and leads to its line.
 
+**Shared** means that the code has something once and shows it in several places, such as the status in a table and in the list for phones. **Edit all uses** changes it in all of them.
+
 ## What Studio writes
 
 | Where                                 | What                                                                                                                                    |
@@ -407,6 +450,8 @@ A value with `<>` in Layers comes from code. Studio locks it and leads to its li
 | `.nox-studio/`                        | The journal, a cache of types and preview states. git ignores the directory by itself. Do not commit it: `agent.json` is for this start |
 
 Commit `nox-studio.config.ts`, the setup and the entry in `package.json`. Studio never commits, never writes outside of `root`, and never adds an import of itself to the app. Addresses, widths, preview states and the data of a sandbox do not get into any file of the app.
+
+A new page or view needs no change of these files, as long as `screens` has a pattern that fits, the router has the page, and the setup collects the examples, for example with `import.meta.glob("../src/**/examples.ts", { eager: true })`.
 
 ## Configuration
 
@@ -424,6 +469,7 @@ Commit `nox-studio.config.ts`, the setup and the entry in `package.json`. Studio
 | `frameNetwork`         | Where the code of the screens may go. `same-origin`: only to Studio, with its proxies. `listed`: to `frameHosts` too. `open`: anywhere. Also `NOX_STUDIO_FRAME_NETWORK`. Default: `same-origin` | `"listed"`                            |
 | `frameHosts`           | The hosts for `listed`. Also `NOX_STUDIO_FRAME_HOSTS`, with commas                                                                                                                              | `["localhost:8080", "*.example.com"]` |
 | `crossOriginIsolation` | For `SharedArrayBuffer`: `true` or `"require-corp"`, `"credentialless"`, `false`. Default: what `server.headers` of the Vite configuration say                                                  | `true`                                |
+| `devices`              | What the screens may use of this computer: `"camera"`, `"microphone"`. Default: [nothing](#camera-and-microphone)                                                                               | `["camera"]`                          |
 | `tailwind`             | Experimental. Writes classes of Tailwind 4. Also `NOX_STUDIO_TAILWIND`                                                                                                                          | `true`                                |
 | `components`           | What types do not tell about components of the app: a name, example properties, where they can be                                                                                               | `{ "src/ui/card.tsx#Card": { … } }`   |
 
@@ -471,6 +517,7 @@ An agent can also work in Studio, on the screen that a designer has open. `npx n
 | `401` or `502` in the terminal                                   | The server of the proxy does not run, or the variable for its address is not set                           |
 | `SharedArrayBuffer is not defined`                               | The headers are missing. Set `crossOriginIsolation: true`                                                  |
 | “The worker itself failed” with payday                           | Keep `optimizeDeps: { exclude: ["@lesomnus/grpc-dgram"] }` in `vite.config.ts`                             |
+| A view shows only data, and nothing can be typed over            | Another width may show its table. See [Tables and lists from data](#tables-and-lists-from-data)            |
 | Every frame has other data                                       | The sandbox runs once for each tab. Use `mode: "shared"`                                                   |
 | “needs example properties”                                       | [A page and its view](#a-page-and-its-view)                                                                |
 | `react-router` is not found, with pnpm                           | Install `react-router` next to `react-router-dom`, in the same version                                     |
