@@ -462,7 +462,7 @@ transport boundary.
 
 English defaults work without a provider. To use an application's translation system, supply a translator and a locale identifier. Changing the locale refreshes component labels; the package itself downloads no language packs and writes no browser storage. `timeZone` is the zone in which `DateTime`, `CommentDateDivider` and "today" in a calendar show dates. Without it they use the zone of the browser.
 
-A `locale` that starts with `ko`, or `lang="ko"` on the document or an element, makes lines of Korean text end between words (`word-break: keep-all`). A word that is too long for its line still breaks. Japanese and Chinese keep the rules of the browser, because without spaces their lines would end at punctuation only. `Text wordBreak` changes it for one text.
+A `locale` that starts with `ko`, or `lang="ko"` on the document or an element, makes lines of Korean text end between words (`word-break: keep-all`). A word that is too long for its line still breaks. Japanese and Chinese keep the rules of the browser, because without spaces their lines would end at punctuation only. A box that is narrower than most words, such as a day in a calendar, reads better without the rule, because a word that does not fit goes to a line of its own and then breaks. Set `word-break: normal` on the box, or `wordBreak="normal"` on a `Text`.
 
 ```tsx
 import { UIProvider } from "@lesomnus/nox";
