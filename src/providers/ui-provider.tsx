@@ -83,6 +83,7 @@ export type UIMessage =
   | "Action failed. Please try again."
   | "Retry"
   | "Load more"
+  | "Filters"
   | "Scroll"
   | "Scroll horizontally"
   | "Card content"

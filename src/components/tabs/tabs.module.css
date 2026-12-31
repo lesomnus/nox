@@ -1,8 +1,38 @@
 .tabs {
   display: flex;
-  flex-wrap: wrap;
   gap: var(--ui-space);
   margin: var(--ui-space) 0 calc(2 * var(--ui-space));
+}
+.tabs:not([aria-orientation="vertical"]) > [role="tab"] {
+  flex: none;
+}
+/* One line that scrolls sideways where it is too narrow for all. The padding is
+   for the focus ring, which the edge would cut. */
+.tabs[data-more] {
+  --nox-tabs-room: var(--ui-focus-ring-width);
+  margin-block: calc(var(--ui-space) - var(--nox-tabs-room))
+    calc(2 * var(--ui-space) - var(--nox-tabs-room));
+  padding: var(--nox-tabs-room);
+  overflow: auto hidden;
+  overscroll-behavior-inline: contain;
+  scrollbar-width: none;
+  --nox-tabs-start: 0px;
+  --nox-tabs-end: 0px;
+  mask-image: linear-gradient(
+    to right,
+    transparent,
+    #000 var(--nox-tabs-start),
+    #000 calc(100% - var(--nox-tabs-end)),
+    transparent
+  );
+}
+.tabs[data-more~="start"]:dir(ltr),
+.tabs[data-more~="end"]:dir(rtl) {
+  --nox-tabs-start: calc(8 * var(--ui-space));
+}
+.tabs[data-more~="end"]:dir(ltr),
+.tabs[data-more~="start"]:dir(rtl) {
+  --nox-tabs-end: calc(8 * var(--ui-space));
 }
 .tabs[aria-orientation="vertical"] {
   flex-direction: column;
