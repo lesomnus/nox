@@ -33,7 +33,29 @@ test("what has no room is in the menu, and comes back", async ({ page }) => {
     expect(line).toMatchObject({ heights: 1, tops: 1 });
   }
   await more.click();
-  await page.getByRole("menuitem", { name: "Delete" }).click();
+  const remove = page.getByRole("menuitem", { name: "Delete" });
+  const look = () =>
+    remove.evaluate((node) => {
+      const probe = document.createElement("i");
+      probe.style.color = "var(--ui-action-error-color)";
+      node.append(probe);
+      const danger = getComputedStyle(probe).color;
+      probe.remove();
+      return getComputedStyle(node).color === danger;
+    });
+  for (const theme of ["light", "dark"]) {
+    await page.evaluate((theme) => {
+      document.documentElement.dataset.uiTheme = theme;
+      document.documentElement.dataset.theme = theme;
+    }, theme);
+    await page.mouse.move(0, 0);
+    expect(await look(), theme).toBe(true);
+    if (theme === "light")
+      await expect(remove).toHaveCSS("color", "rgb(156, 55, 55)");
+    await remove.hover();
+    expect(await look(), `${theme}, hovered`).toBe(true);
+  }
+  await remove.click();
   await expect(page.getByLabel("Last action")).toHaveText("Delete");
   // A link in the menu goes where the link would go.
   await more.click();

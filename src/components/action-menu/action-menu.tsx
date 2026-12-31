@@ -559,7 +559,8 @@ export function ActionMenu({
                           action.pending &&
                           action.activeKey === `${index}:${itemIndex}`
                         }
-                        data-danger={item.danger}
+                        danger={item.danger}
+                        data-danger={item.danger || undefined}
                         icon={item.icon}
                         trailing={
                           item.shortcut && (
