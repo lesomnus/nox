@@ -1,4 +1,4 @@
-import { ButtonAnchor } from "../button/button";
+import { Button, ButtonAnchor } from "../button/button";
 import { filled } from "../tone/tone";
 import type { LinkButtonProps } from "./link-button";
 import styles from "./link-button.module.css";
@@ -19,10 +19,14 @@ const upRight = (
 );
 
 /** The arrow of a table link is a shape in the style sheet, see there. */
-type Arrow = { arrow?: "right" | "up-right" };
+type Internal = {
+  arrow?: "right" | "up-right";
+  /** A native button with the look of a table link. It goes nowhere, so it has no arrow. */
+  button?: boolean;
+};
 
 /** Also under ResourceLink, which has another arrow. The package does not export it. */
-export function LinkButtonBase(props: LinkButtonProps & Arrow) {
+export function LinkButtonBase(props: LinkButtonProps & Internal) {
   const decoration = props.trailing != null && (
     <span className={styles.trailing} aria-hidden="true">
       {props.trailing}
@@ -38,6 +42,7 @@ export function LinkButtonBase(props: LinkButtonProps & Arrow) {
       inactive,
       plain,
       arrow = "up-right",
+      button = false,
       pressTarget,
       children,
       className = "",
@@ -45,15 +50,16 @@ export function LinkButtonBase(props: LinkButtonProps & Arrow) {
     } = props;
     const hasIcon = icon != null && typeof icon !== "boolean";
     const pressLabel = hasIcon && pressTarget === undefined;
+    const Element = (button ? Button : ButtonAnchor) as typeof ButtonAnchor;
     return (
-      <ButtonAnchor
+      <Element
         {...anchor}
         pressTarget={pressLabel ? `.${styles.identity}` : pressTarget}
         className={`${styles.tableLink} ${className}`}
         data-table-link=""
         data-inactive={inactive || undefined}
         data-plain={plain || undefined}
-        data-arrow={trailing === undefined ? arrow : undefined}
+        data-arrow={trailing === undefined && !button ? arrow : undefined}
         data-link-label-press={pressLabel || undefined}
       >
         {leading}
@@ -70,12 +76,13 @@ export function LinkButtonBase(props: LinkButtonProps & Arrow) {
           </span>
         )}
         {decoration}
-      </ButtonAnchor>
+      </Element>
     );
   }
   const {
     variant,
     arrow: _arrow,
+    button: _button,
     trailing: _trailing,
     children,
     className = "",

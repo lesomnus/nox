@@ -30,6 +30,9 @@ narrow, and the actions stay beside it.
   it a button, with the name of the title. Buttons in `actions` still work on their own.
   For the router of an app call `preventDefault` in `onClick` and navigate there.
   `aria-current="page"` marks the open one.
+- **Links and buttons in a row**: put them into `actions`. One in `description`,
+  `metadata`, `trailing` or `leading` works on its own as well, and the rest of the row
+  still opens it. The `title` has none, because a link cannot be inside of a link.
 - **Long text** ends with an ellipsis, and the full text is in the tooltip of the
   browser. `truncate={false}` wraps it instead.
 - `size="compact"` makes rows lower and `dividers` puts lines between them. The list has

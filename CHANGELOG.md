@@ -35,6 +35,7 @@ From building the first app with Nox:
 
 - `ResourceTable`: `collapseAt` makes list items of the rows in a narrow place, and `narrow` of a column says if it is on the first line, below it or hidden. See [Tables on a phone](docs/app-layout.md#tables-on-a-phone).
 - `LinkButton`: `variant="text"` for a link inside a text, a breadcrumb or a value. `plain` leaves out the surface of a table link, also for `ResourceLink`.
+- `ResourceLink` without `href` and with `onClick` is a button, for the name of a row that opens a dialog.
 - `DateTime`: `timeZone`, and `format` with `locale` for the date as a language writes it. `UIProvider` has a `timeZone` for the whole app. `CommentDateDivider` takes one as well, and `formatLocalDateTime` and `formatOffsetDateTime` have it as their second argument.
 - `DescriptionList` and `FieldLabel` take elements as labels. `mono` shows one value in the monospace font.
 - Every text inside of a component can be replaced through `UIProvider`. New ones in `UIMessage` are "Load more", the names of scrollbars, handles, the gauge and the parts of `ColorPicker`, and the texts for a missing date or duration. A dictionary with the type `Record<UIMessage, string>` has to add them. `DurationDisplay` has `units` for its three letters.
@@ -56,6 +57,7 @@ From building the first app with Nox:
 
 - **Breaking:** the text of a `DescriptionList` is in the text font and not in the monospace font. Most values are words, and in a language such as Korean the two fonts mixed within a word. **Migration:** set `mono: true` on a row with an identifier or code, or `mono` on `DescriptionListDetails`. `IdentifierValue` has its own font.
 - **Breaking:** a `Skeleton` outside a `SkeletonGroup` draws its wave with CSS and not with `InkSparkle`. Each one opened a WebGL context: a page with 40 of them needed seconds to be ready, and a browser gives up on contexts after about 16. The wave looks the same but for its fine sparkles, which `--ui-skeleton-highlight` colored. **Migration:** none for most. Set `sparkleOptions={{}}` for the old drawing of one placeholder.
+- The `error` of a `ResourceTable` is an `Alert` with "Retry" in it. It was small grey text.
 - `DatePicker` and `Calendar` use the `locale` of `UIProvider` when they have none, and "today" is the day in its `timeZone`. They used `en-US` and the zone of the browser.
 
 ### Fixed
@@ -63,6 +65,8 @@ From building the first app with Nox:
 From building the first app with Nox:
 
 - `ResourceTable`: a change of all rows takes about a third less time. A button no longer has a size observer, and the arrow of a table link, the marks of `Checkbox` and a `Badge` with only a word have fewer elements.
+- `Dialog` and `Drawer` give the focus and the keys back to the page when they start to close, and not after the motion. A key pressed in between was lost. They still cover the page for the pointer until they are gone.
+- A link or a button in the `description`, `metadata`, `trailing` or `leading` of a `ListItem`, or in the text of a `MediaCard`, works when the row or the card is a link itself. The row took its press.
 - `LinkButton` without a label has its arrow in the middle.
 - The guides no longer put a `style` attribute on `body`, which a strict policy refuses.
 

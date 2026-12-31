@@ -81,16 +81,15 @@ scales from 95% to full size over 400ms. Its center stays fixed unless
 
 Setting `open={false}` scales the dialog back to 95% and fades it out with
 the backdrop over 200ms. Changing direction mid-transition continues from
-the current scale and opacity. The native modal stays in the top layer until
-the exit finishes. Background controls remain inert, and focus
-returns to the opener after the exit. Controls inside the closing dialog are
-inert too, so repeated clicks cannot run an action again.
+the current scale and opacity. Focus returns to the opener when the exit
+starts, and the page takes keys from then on. The dialog stays in the top layer
+above the page until the exit finishes, and covers it for the pointer. Controls
+inside it are inert, so the second click of a double click does nothing.
 
 Keep Dialog mounted while changing `open`; conditionally removing the component
 immediately skips its exit. Use `onClosed` for caller cleanup that would unmount
-the dialog or replace its content. It runs after a controlled exit and focus
-restoration, not for the initial `open={false}` state or an interrupted exit.
-Reopening during exit keeps the modal alive. Only the surface and backdrop are
+the dialog or replace its content. It runs after a controlled exit, not for the initial `open={false}` state or an interrupted exit.
+Reopening during exit continues with the same element. Only the surface and backdrop are
 awaited; animated children cannot delay closing.
 
 Set `--ui-modal-enter-duration` and `--ui-dialog-exit-duration` on the dialog

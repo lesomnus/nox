@@ -6,6 +6,8 @@ import {
   Button,
   Checkbox,
   DetailPage,
+  Dialog,
+  DialogBody,
   ListPage,
   PageToolbar,
   PageSearch,
@@ -224,6 +226,53 @@ function NarrowExample({ pending = false }: { pending?: boolean }) {
 export const Narrow: Story = { render: () => <NarrowExample /> };
 export const NarrowLoading: Story = {
   render: () => <NarrowExample pending />,
+};
+/** What failed is in the table, with a way to try again. */
+export const Failed: Story = {
+  render: function Failed() {
+    const [tries, setTries] = useState(0);
+    return (
+      <div style={{ width: 640, maxWidth: "100%", height: 360 }}>
+        <ResourceTable
+          label="Assets"
+          columns={columns}
+          error="The assets could not be loaded."
+          onRetry={() => setTries(tries + 1)}
+        />
+        <output>Tries: {tries}</output>
+      </div>
+    );
+  },
+};
+/** The name of a record that has no page of its own opens a dialog. */
+export const DialogRows: Story = {
+  render: function DialogRows() {
+    const [name, setName] = useState<string>();
+    return (
+      <div style={{ width: 640, maxWidth: "100%", height: 360 }}>
+        <ResourceTable label="Rooms" columns={columns}>
+          {["Room 1", "Room 2"].map((room) => (
+            <TableRow key={room}>
+              <TableCell>
+                <ResourceLink plain onClick={() => setName(room)}>
+                  {room}
+                </ResourceLink>
+              </TableCell>
+              <TableCell>Third floor</TableCell>
+              <TableCell>Today</TableCell>
+            </TableRow>
+          ))}
+        </ResourceTable>
+        <Dialog
+          open={name !== undefined}
+          onClose={() => setName(undefined)}
+          aria-label={name}
+        >
+          <DialogBody>{name}</DialogBody>
+        </Dialog>
+      </div>
+    );
+  },
 };
 const korean: Partial<Record<UIMessage, string>> = {
   Retry: "다시 시도",

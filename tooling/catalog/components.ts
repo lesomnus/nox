@@ -775,7 +775,7 @@ export const components = {
     id: "nox.resource-link",
     category: "Data",
     props: {
-      href: required(text),
+      href: text,
       direction: {
         ...choice("right", "up-right"),
         default: "right",

@@ -20,13 +20,15 @@ import {
   TableScrollArea,
   TableSection,
 } from "../table/table";
+import { Alert } from "../alert/alert";
 import styles from "./resource-table.module.css";
 
 export type ResourceLinkProps = Omit<
   TableLinkButtonProps,
   "variant" | "href"
 > & {
-  href: string;
+  /** Without it, and with `onClick`, it is a button, such as one that opens a dialog. */
+  href?: string;
   direction?: "right" | "up-right";
 };
 
@@ -41,6 +43,7 @@ export function ResourceLink({
       {...props}
       variant="table"
       arrow={direction}
+      button={props.href === undefined && props.onClick !== undefined}
       detail={
         detail == null ? undefined : (
           <span className={styles.subtitle}>{detail}</span>
@@ -216,10 +219,12 @@ export function ResourceTableStatus({
     );
   const message =
     error != null ? (
-      <div role="alert">
+      <Alert
+        tone="danger"
+        actions={onRetry && <Button onClick={onRetry}>{t("Retry")}</Button>}
+      >
         {error}
-        {onRetry && <Button onClick={onRetry}>{t("Retry")}</Button>}
-      </div>
+      </Alert>
     ) : onMore ? (
       <NextPage onMore={onMore} />
     ) : (
@@ -228,7 +233,9 @@ export function ResourceTableStatus({
   return message == null ? null : (
     <TableRow data-status-row="">
       <TableCell colSpan={colSpan}>
-        <div className={styles.notice}>{message}</div>
+        <div className={error != null ? styles.error : styles.notice}>
+          {message}
+        </div>
       </TableCell>
     </TableRow>
   );

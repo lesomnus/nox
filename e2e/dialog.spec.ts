@@ -60,7 +60,7 @@ test("modal surfaces scale in place with a faster exit", async ({ page }) => {
   await expect(dialog).toHaveCount(0);
 });
 
-test("exit keeps the native modal until surface and backdrop finish, then restores focus once", async ({
+test("exit gives focus back at once and stays above the page until surface and backdrop finish", async ({
   page,
 }) => {
   await page.goto(story("closing-motion"));
@@ -97,16 +97,16 @@ test("exit keeps the native modal until surface and backdrop finish, then restor
     }
     return {
       modal: node.matches(":modal"),
-      open: node.open,
-      inert: node.inert,
+      topLayer: node.matches(":popover-open"),
+      inert: [...node.children].every((child) => (child as HTMLElement).inert),
       opacity: Number(getComputedStyle(surface).opacity),
       backdropOpacity: Number(getComputedStyle(node, "::backdrop").opacity),
       animations: animations.length,
     };
   });
   expect(state).toMatchObject({
-    modal: true,
-    open: true,
+    modal: false,
+    topLayer: true,
     inert: true,
     animations: 3,
   });
@@ -117,13 +117,17 @@ test("exit keeps the native modal until surface and backdrop finish, then restor
   await expect(page.getByRole("status", { includeHidden: true })).toHaveText(
     "Completed closes: 0",
   );
-  await launch.evaluate((node: HTMLButtonElement) => node.focus());
-  await expect(launch).not.toBeFocused();
+  await expect(launch).toBeFocused();
+  // The second click of a double click meets the dialog, and leaves the focus.
+  const place = (await launch.boundingBox())!;
+  await page.mouse.click(place.x + 4, place.y + 4);
+  await expect(dialog).toHaveAttribute("data-closing", "true");
+  await expect(launch).toBeFocused();
   await dialog.evaluate((node) => {
     const surface = node.querySelector('[data-motion="default"]')!;
     for (const animation of surface.getAnimations()) animation.finish();
   });
-  await expect(dialog).toHaveJSProperty("open", true);
+  await expect(dialog).toBeAttached();
   await expect(page.getByRole("status", { includeHidden: true })).toHaveText(
     "Completed closes: 0",
   );
@@ -422,4 +426,69 @@ test("nested dialogs restore focus to the correct layer", async ({ page }) => {
   await page.keyboard.press("Escape");
   await expect(page.locator("dialog")).toHaveCount(0);
   await expect(launch).toBeFocused();
+});
+
+test("a key pressed right after closing reaches the page", async ({ page }) => {
+  await page.goto(story("closing-motion"));
+  const launch = page.getByRole("button", { name: "Open dialog", exact: true });
+  await launch.click();
+  const dialog = page.locator("dialog");
+  await expect(
+    dialog.getByRole("button", { name: "Close", exact: true }),
+  ).toBeFocused();
+  await dialog.evaluate((node) =>
+    node.style.setProperty("--ui-dialog-exit-duration", "60s"),
+  );
+  await launch.evaluate((node: HTMLElement) => {
+    node.addEventListener("keydown", (event) => {
+      node.dataset.keys = `${node.dataset.keys ?? ""}${event.key}`;
+    });
+  });
+  await page.keyboard.press("Escape");
+  await page.keyboard.press("a");
+  await page.keyboard.press("b");
+  await expect(launch).toHaveAttribute("data-keys", "ab");
+  await expect(dialog).toHaveAttribute("data-closing", "true");
+  // It fades where it was, although it is no modal any more.
+  const [opacity, transform] = await dialog.evaluate((node) => {
+    const surface = node.querySelector('[data-motion="default"]')!;
+    const css = getComputedStyle(surface);
+    return [Number(css.opacity), css.transform];
+  });
+  expect(opacity).toBeGreaterThan(0.9);
+  expect(transform).toMatch(/^matrix\((0\.99|1,)/);
+  // The same key opens it again, and it takes the keys as before.
+  await page.keyboard.press("Enter");
+  await expect(dialog).toHaveAttribute("data-closing", "false");
+  await expect(dialog).toHaveJSProperty("open", true);
+  await expect(dialog).not.toHaveAttribute("popover");
+  await expect(
+    dialog.getByRole("button", { name: "Close", exact: true }),
+  ).toBeFocused();
+});
+
+test("a dialog does not move when it starts to close", async ({ page }) => {
+  await page.goto(story("closing-motion"));
+  await page.getByRole("button", { name: "Open dialog", exact: true }).click();
+  const dialog = page.locator("dialog");
+  const look = () =>
+    dialog.evaluate((node) => {
+      const box = node.getBoundingClientRect();
+      const heading = node.querySelector(".dialog-header, .card-heading")!;
+      return [
+        box.x,
+        box.y,
+        box.width,
+        box.height,
+        getComputedStyle(node).color,
+        getComputedStyle(heading).height,
+      ];
+    });
+  const before = await look();
+  await dialog.evaluate((node) =>
+    node.style.setProperty("--ui-dialog-exit-duration", "60s"),
+  );
+  await page.keyboard.press("Escape");
+  await expect(dialog).toHaveAttribute("data-closing", "true");
+  expect(await look()).toEqual(before);
 });

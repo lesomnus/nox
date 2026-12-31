@@ -17,6 +17,14 @@
   padding-block: var(--ui-section-padding);
   color: var(--ui-muted);
 }
+/* In view also when the table is wider than its scroll area. */
+.error {
+  position: sticky;
+  inset-inline-start: 0;
+  max-inline-size: calc(160 * var(--ui-space));
+  padding-block: calc(2 * var(--ui-space));
+  white-space: normal;
+}
 
 /* The narrow layout. A row is a flex container: the primary cells, a break,
    and the secondary cells. Cells are elements of the app, so their columns are
@@ -177,6 +185,7 @@
 .narrow[data-secondary~="16"]
   [data-table-row]:not([data-status-row])
   > :nth-child(16) {
+  --nox-placeholder: 3em;
   order: 2;
   flex: 0 1 auto;
   max-width: 100%;
@@ -253,5 +262,5 @@
 }
 /* A placeholder has no text that would give its cell a width. */
 .narrow [data-skeleton-row] > * > [data-skeleton] {
-  min-width: 3em;
+  min-width: var(--nox-placeholder, 0);
 }

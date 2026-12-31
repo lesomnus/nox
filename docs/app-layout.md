@@ -167,13 +167,16 @@ ResourceLink uses [LinkButton](link-button.md) in table mode. The right arrow
 opens a record in the current collection. Use `direction="up-right"` for a
 related collection, `icon` for a resource kind and `leading` for a custom
 leading element. Preserve modified clicks when handling route changes.
+Without `href` and with `onClick` it is a button with the same look and no arrow, for the
+name of a record that opens a dialog. `plain` leaves out its surface.
 
 ## Data states
 
 - Keep columns mounted while loading. Pass `pending` for skeleton rows.
 - Pass `empty` only after a successful empty result. The component accepts
   arbitrary row children and does not infer the result count from them.
-- Pass a user-facing `error` and `onRetry` for failed reads. Keep previously
+- Pass a user-facing `error` and `onRetry` for failed reads. It is an
+  [`Alert`](alert.md) in the table with a "Retry" button. Keep previously
   loaded rows mounted when a later page fails.
 - Loading rows are as high as rows with one line, so nothing moves when the data comes.
   Rows do move when a search has other results. A press that starts on one row and ends on

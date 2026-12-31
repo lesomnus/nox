@@ -270,3 +270,22 @@ test("the texts of a table can be in another language", async ({ page }) => {
   await expect(page.getByRole("button", { name: "다시 시도" })).toBeVisible();
   await expect(page.getByRole("button", { name: "더 보기" })).toBeVisible();
 });
+
+test("a failed table is an alert that can be tried again", async ({ page }) => {
+  await open(page, "failed");
+  const alert = page.getByRole("alert");
+  await expect(alert).toHaveAttribute("data-tone", "danger");
+  await expect(alert).toContainText("The assets could not be loaded.");
+  await alert.getByRole("button", { name: "Retry" }).click();
+  await expect(page.getByText("Tries: 1")).toBeVisible();
+});
+
+test("the name of a row can open a dialog", async ({ page }) => {
+  await open(page, "dialog-rows");
+  const name = page.getByRole("button", { name: "Room 1" });
+  await expect(name).not.toHaveAttribute("data-arrow");
+  await name.press("Enter");
+  await expect(page.getByRole("dialog", { name: "Room 1" })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(name).toBeFocused();
+});

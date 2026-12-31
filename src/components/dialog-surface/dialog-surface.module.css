@@ -9,6 +9,24 @@
   background: var(--ui-dialog-backdrop);
   animation: backdrop-enter var(--ui-dialog-enter-duration) ease-out both;
 }
+/* A closing Dialog is no modal any more, and stays where it was. */
+.dialog[data-closing="true"] {
+  display: block;
+  position: fixed;
+}
+:where(.dialog[data-closing="true"]) {
+  inset: 0;
+  margin: auto;
+  max-width: calc(100% - 6px - 2em);
+  height: fit-content;
+}
+/* It covers the page until it is gone. */
+.dialog[data-closing="true"]::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: 2147483647;
+}
 /* Only Dialog has a closing lifecycle. EditableValue shares the base class. */
 .dialog[data-closing] {
   --ui-dialog-exit-duration: 200ms;

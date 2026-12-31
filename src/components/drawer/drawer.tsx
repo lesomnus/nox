@@ -10,6 +10,7 @@ import {
 } from "react";
 import { createPortal } from "react-dom";
 import { DrawerSideContext } from "./drawer-context";
+import { leaveModal, stopLeaving } from "../dialog-surface/modal";
 import styles from "./drawer.module.css";
 
 export type DrawerSide = "left" | "right" | "top" | "bottom";
@@ -122,6 +123,7 @@ export function Drawer({
   const backdrop = useRef<HTMLDivElement>(null);
   const outside = useRef(false);
   const lifecycle = useRef(0);
+  const presence = useRef(0);
   const origin = useRef<HTMLElement | null>(null);
   const selectedPanel = activePanel ?? panels?.[0]?.id;
   const previousPanel = useRef(selectedPanel);
@@ -133,7 +135,7 @@ export function Drawer({
   });
 
   useLayoutEffect(() => {
-    if (!visible) return;
+    if (!open) return;
     const generation = ++lifecycle.current;
     const node = dialog.current!;
     origin.current =
@@ -159,8 +161,9 @@ export function Drawer({
       if (style?.[property] === undefined)
         node.style[property] = typography[property];
     }
+    stopLeaving(node);
     if (modal) node.showModal();
-    else node.show();
+    else if (!node.open) node.show();
     const target = latest.current.initialFocus?.current;
     if (target && node.contains(target)) target.focus({ preventScroll: true });
     return () => {
@@ -169,16 +172,28 @@ export function Drawer({
         node.contains(document.activeElement) ||
         document.activeElement === document.body;
       const opener = origin.current;
-      node.close();
+      // A nonmodal drawer never took the keys of the page.
+      if (modal) leaveModal(node);
       // StrictMode may immediately attach the same modal again.
       queueMicrotask(() => {
         if (lifecycle.current !== generation) return;
         if (restore && latest.current.restoreFocus && opener?.isConnected)
           opener.focus({ preventScroll: true });
-        latest.current.onClosed?.();
       });
     };
-  }, [visible, modal]);
+  }, [open, modal]);
+
+  useLayoutEffect(() => {
+    if (!visible) return;
+    const generation = ++presence.current;
+    const node = dialog.current!;
+    return () => {
+      if (node.open) node.close();
+      queueMicrotask(() => {
+        if (presence.current === generation) latest.current.onClosed?.();
+      });
+    };
+  }, [visible]);
 
   useLayoutEffect(() => {
     if (!visible || !pageSheet) return;
@@ -323,7 +338,8 @@ export function Drawer({
       data-modal={modal}
       data-closing={!open}
       aria-hidden={!open || undefined}
-      inert={!open}
+      // A closing modal still covers the page. Its frames are inert.
+      inert={!open && !modal}
       style={
         {
           "--drawer-width": length(width),
@@ -333,7 +349,12 @@ export function Drawer({
         } as CSSProperties
       }
       onClose={(event) => {
-        if (event.currentTarget.isConnected && !event.currentTarget.open)
+        // Leaving the modal state closes the native dialog too.
+        if (
+          open &&
+          event.currentTarget.isConnected &&
+          !event.currentTarget.open
+        )
           onClose();
       }}
       onCancel={(event) => {

@@ -94,7 +94,7 @@ export function MediaCard({
           <div className={`${styles.over} ${styles.center}`}>{center}</div>
         )}
       </Layer>
-      <div className={styles.body}>
+      <div className={styles.body} data-press-surface="">
         <Title className={styles.title}>
           <PressTarget {...press}>{title}</PressTarget>
         </Title>
