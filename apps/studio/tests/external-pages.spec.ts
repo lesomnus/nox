@@ -9,6 +9,7 @@ import { Old } from "./old";
 import { Order } from "./pages/order";
 import { Orders } from "./pages/orders";
 import { Help } from "./pages/help";
+import { Bill } from "./pages/bill";
 
 function Shell(props: { who: string; children: ReactNode }) {
   return <><nav>{props.who}</nav>{props.children}</>;
@@ -23,6 +24,7 @@ export function App({ who }: { who: string }) {
       <Routes>
         <Route element={<Shell who={who}><Outlet /></Shell>}>
           <Route path="/orders" element={<Orders />} />
+          <Route path="/bills/:id" element={<Bill />} />
           <Route element={<KnownId />}>
             <Route path="/orders/:id" element={<Order />} />
           </Route>
@@ -50,6 +52,34 @@ export function Order() {
   if (id === "o-gone") throw new Error("nobody has " + id);
   return <main><h1>Order {id}</h1></main>;
 }
+`,
+  // The view is below what loads the data, and the first component only passes something on.
+  "src/live.tsx": `import type { ReactNode } from "react";
+export function Live({ ids, children }: { ids: string[]; children: ReactNode }) {
+  return ids.filter(Boolean).length ? <>{children}</> : null;
+}
+`,
+  "src/pages/bill.tsx": `import { useParams } from "react-router-dom";
+import { Live } from "../live.js";
+import { BillView, SendView } from "./bill.view.js";
+export function Bill() {
+  const { id = "" } = useParams();
+  return <Live ids={[id]}><BillRead id={id} /></Live>;
+}
+function BillRead({ id }: { id: string }) {
+  if (id === "none") return <p>Nobody has this bill.</p>;
+  return <BillShown bill={{ id, total: 42 }} />;
+}
+function BillShown({ bill }: { bill: { id: string; total: number } }) {
+  return <><BillView bill={bill}><i>Paid</i></BillView>{bill.total < 0 && <SendView />}</>;
+}
+`,
+  "src/pages/bill.view.tsx": `import type { ReactNode } from "react";
+import { DetailPage, PageHeader, Text } from "@lesomnus/nox";
+export function BillView({ bill, children }: { bill: { id: string; total: number }; children: ReactNode }) {
+  return <DetailPage><PageHeader title={"Bill " + bill.id} /><Text>Total {bill.total}</Text>{children}</DetailPage>;
+}
+export function SendView() { return <p>Send</p>; }
 `,
   "src/pages/orders.tsx": `import { useState } from "react";
 import OrdersView from "./orders.view.js";
@@ -210,6 +240,41 @@ test("a page leads to its view, which keeps the data of the page", async ({
   await page.keyboard.press("Enter");
   await expect(path).toContainText("OrdersView");
   await expect(screen.getByRole("button")).toHaveText(["o-1: 12", "o-2: 30"]);
+});
+
+test("a page leads to a view that is deep in its file", async ({ studio }) => {
+  const { page } = studio;
+  const screen = studio.screen().locator("#root");
+  const go = async (address: string) => {
+    await page.keyboard.press("Control+o");
+    const find = page.getByRole("dialog", { name: "Open file" });
+    await find.getByRole("combobox").fill(address);
+    await expect(
+      find.getByRole("option", { name: address, exact: false }),
+    ).toHaveCount(1);
+    await page.keyboard.press("Enter");
+  };
+  const path = page.getByRole("navigation", { name: "Open component" });
+  const edit = page.getByRole("button", { name: /^Edit / });
+  await go("/bills/none");
+  await expect(screen).toHaveText("Nobody has this bill.");
+  // Neither what waits for the data nor a view that is not there.
+  await expect(edit).toHaveCount(0);
+  await go("/bills/b-3");
+  await expect(edit).toHaveText("Edit BillView");
+  await edit.click();
+  await expect(path).toContainText("BillView");
+  await expect(screen).toContainText("Total 42");
+  await expect(screen.getByText("Paid")).toBeVisible();
+  await expect(page.locator(".problem-notice")).toHaveCount(0);
+
+  await path.getByRole("button", { name: "Close component" }).click();
+  await expect(path).toHaveCount(0);
+  await expect(screen).toContainText("Total 42");
+  await expect(edit).toHaveText("Edit BillView");
+  await studio.click(screen.getByText("Total 42"), { clickCount: 2 });
+  await expect(path).toContainText("BillView");
+  await expect(screen).toContainText("Total 42");
 });
 
 test("a view without examples says so, and gets some from its types", async ({

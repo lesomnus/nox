@@ -1,33 +1,24 @@
-import type { Layer, Model } from "../../../../tooling/catalog";
+import type { Layer } from "../../../../tooling/catalog";
 import { nodeOf } from "../canvas/dom";
 import { isEditable } from "./screens";
+import { getState, wholeModel } from "./store";
 
 const isView = (layer: Layer) =>
   /\.view(?:\.[jt]sx?)?$/.test(layer.module ?? "");
-/** The outermost layers. A fragment draws nothing itself. */
-function outer(layers: readonly Layer[]) {
-  const found: Layer[] = [];
-  let open = 0;
-  for (const layer of layers) {
-    if (layer.depth > open) continue;
-    open = layer.depth;
-    if (layer.fragment) open++;
-    else found.push(layer);
-  }
-  return found;
-}
 /**
  * The component that a page leaves its looks to, such as the view of a page that only loads data.
- * There is little to design on the page itself then.
+ * There is little to design on the page itself then. It can be deep in the page, below components
+ * of the same file that wait for the data. A view that is not on the canvas, such as that of a
+ * dialog, is not meant.
  */
-export function viewOfPage({ layers }: Model): Layer | undefined {
-  const own = outer(layers);
-  const views = own.filter((l) => isView(l) && isEditable(l));
-  // A dialog that is closed is on the canvas nowhere.
-  const [view] = [...views.filter((l) => nodeOf(l.id)), ...views];
+export function viewOfPage(): Layer | undefined {
+  const { model, component } = getState();
+  if (component) return;
+  const view = wholeModel().layers.find(
+    (l) => isView(l) && isEditable(l) && nodeOf(l.id),
+  );
   if (view) return view;
-  const [only, ...others] = own;
-  return only && !others.length && layers.length < 4 && isEditable(only)
-    ? only
-    : undefined;
+  // One around something else gives it data, or a place, and shows nothing itself.
+  const [only, ...others] = model.layers;
+  return only && !others.length && isEditable(only) ? only : undefined;
 }

@@ -1,6 +1,7 @@
 // Which screen is open. Every window has its own, and Studio stays loaded when it changes: a
 // new `EditSession` takes the place of the last one, and the frames get the path of the screen that
 // they load next.
+import { nodeOf } from "../canvas/dom";
 import { useSyncExternalStore } from "react";
 import { resetFrames } from "../canvas/frames";
 import { cancelGesture } from "../canvas/gesture";
@@ -312,7 +313,8 @@ async function asPart(
   // The canvas knows best what the use on it gets.
   const seen = here
     ? (state.model.layers.find((l) => l.id === state.selected && isUse(l)) ??
-      state.model.layers.find(isUse))
+      state.model.layers.find(isUse) ??
+      wholeModel().layers.find((l) => isUse(l) && nodeOf(l.id)))
     : undefined;
   // Somebody said that it is a screen, which has examples then. A page on the canvas has more.
   if (screen && !seen) return;
@@ -436,13 +438,19 @@ export function editComponent(id = getState().selected) {
 async function enterComponent(id: string) {
   const state = getState();
   const { model } = state;
-  const layer = model.layers.find((l) => l.id === id);
+  const own = model.layers.find((l) => l.id === id);
+  // It can be inside of another component of the file.
+  const layer = own ?? wholeModel().layers.find((l) => l.id === id);
   if (!layer || !isEditable(layer)) return;
-  const trail = [...state.trail, stopAt(id)];
+  const trail = [...state.trail, stopAt(own ? id : "")];
   const opening: Opening = {
     key: crypto.randomUUID(),
     sample: sampleProps(layer),
-    from: { id, instance: state.instance, revision: model.revision },
+    from: {
+      id,
+      instance: id === state.selected ? state.instance : 0,
+      revision: model.revision,
+    },
   };
   try {
     if (layer.definition) {

@@ -134,9 +134,15 @@ export function drillInto(press: Press) {
   if (!node) return;
   const { id, instance } = identify(node);
   const state = getState();
-  // The view of a page is as large as the page. Around it there is at most a fragment, and to choose
-  // the view first would take a second double click.
-  const isPage = viewOfPage(state.model)?.id === id;
+  // The view of a page is as large as the page. To choose it first, or what is around it, would take
+  // a second double click.
+  const view = viewOfPage();
+  const place = view && nodeOf(view.id);
+  const isPage =
+    view?.id === id ||
+    (!!place &&
+      !layerById(state, view.id) &&
+      inside(rectOf(place), pointIn(press)));
   if (id !== state.selected) {
     select(id, instance);
     if (!direct && !isPage) return;
@@ -146,7 +152,7 @@ export function drillInto(press: Press) {
     // Only a text right there. The next one can be far away.
     const found = textAt(press, node, id, isPage);
     if (!found) {
-      if (isPage) void editComponent(id);
+      if (isPage) void editComponent(view!.id);
       return;
     }
     if (found.unclear) void goToField(id, found.name);

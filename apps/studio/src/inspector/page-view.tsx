@@ -3,16 +3,16 @@ import { useMeasured } from "../canvas/dom";
 import { useApp } from "../state/app";
 import { viewOfPage } from "../state/lead";
 import { editComponent } from "../state/screens";
-import { getState, nameOfLayer, useStudio } from "../state/store";
+import { nameOfLayer, useStudio } from "../state/store";
 
 /** Leads from a page that only gets data to the component that shows it. */
 export function PageView() {
   useApp();
   useStudio((s) => s.model);
-  const component = useStudio((s) => s.component);
-  const id = useMeasured(() => viewOfPage(getState().model)?.id ?? "");
-  const view = viewOfPage(getState().model);
-  if (component || !view || !id) return null;
+  useStudio((s) => s.component);
+  useMeasured(() => viewOfPage()?.id);
+  const view = viewOfPage();
+  if (!view) return null;
   const name = nameOfLayer(view);
   return (
     <section className="inspector-section" aria-label="View of the page">
