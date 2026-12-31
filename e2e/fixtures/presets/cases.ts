@@ -259,6 +259,7 @@ export const cases: Record<string, string> = {
   pagination: use("Pagination"),
   breadcrumbs:
     use("Breadcrumbs") + use("Breadcrumbs", use("Breadcrumb").repeat(2)),
+  tree: use("Tree") + use("Tree", use("TreeItem")),
   meter: use("Meter"),
   "bar list": use("BarList"),
   "input fields": use(

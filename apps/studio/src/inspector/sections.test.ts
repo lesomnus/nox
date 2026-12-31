@@ -78,7 +78,7 @@ it("groups what a component shows, how it looks and what it does", () => {
       },
       "Stat": {
         "Appearance": "tone variant",
-        "Behavior": "pending* target*",
+        "Behavior": "pending* target* pressed*",
         "Content": "label value unit delta direction description href",
       },
       "SwitchField": {

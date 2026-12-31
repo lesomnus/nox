@@ -150,7 +150,7 @@ export const components = {
     category: "Controls",
     props: {
       ...action,
-      size: compact,
+      size: { ...choice("default", "compact", "large"), default: "default" },
       danger: looks,
       iconOnly: looks,
       ...native,
@@ -416,6 +416,7 @@ export const components = {
       dismissible: on,
       frame: on,
       anchored: flag,
+      width: length,
       ...labelled,
       open: required({ kind: "boolean" }),
     },
@@ -1093,6 +1094,7 @@ export const components = {
       variant: { ...choice("plain", "tile"), default: "plain", look: true },
       href: text,
       target: text,
+      pressed: flag,
     },
     slots: {
       label: { ...label, required: true },
@@ -1171,6 +1173,50 @@ export const components = {
       onRetry: { signature: "() => void" },
     },
     example: "components-list--plain",
+  }),
+  Tree: define<P<"Tree">>()({
+    id: "nox.tree",
+    category: "Data",
+    props: {
+      size: compact,
+      defaultExpanded: choice("all"),
+      ...labelled,
+    },
+    slots: { children: { accepts: ["TreeItem"], suits: ["TreeItem"] } },
+    bindings: {
+      expanded: { type: "string[]" },
+      defaultExpanded: { type: 'string[] | "all"' },
+    },
+    // Which item is chosen is state of the app.
+    omitted: ["value"],
+    events: {
+      onValueChange: { signature: "(value: string) => void" },
+      onExpandedChange: {
+        signature: "(value: string, expanded: boolean) => void",
+      },
+    },
+    example: "components-tree--default",
+  }),
+  TreeItem: define<P<"TreeItem">>()({
+    id: "nox.tree-item",
+    category: "Data",
+    props: {
+      value: required(text),
+      title: required(slotText),
+      description: slotText,
+      ...pressed,
+    },
+    slots: {
+      title: { ...label, required: true },
+      description: label,
+      leading: { ...anything, suits: ["Icon"] },
+      trailing: facts,
+      children: { accepts: ["TreeItem"], suits: ["TreeItem"] },
+    },
+    events: { onClick: press },
+    omitted: ["rel"],
+    parents: ["Tree", "TreeItem"],
+    example: "components-tree--links",
   }),
   ListItem: define<P<"ListItem">>()({
     id: "nox.list-item",

@@ -13,6 +13,8 @@ import {
   NumberField,
   Pagination,
   TimeField,
+  Tree,
+  TreeItem,
   CheckboxField,
   DangerZone,
   DangerZoneRow,
@@ -868,6 +870,20 @@ export const handwritten: Record<string, () => ReactNode> = {
         <Breadcrumb href="#">Page</Breadcrumb>
         <Breadcrumb href="#">Page</Breadcrumb>
       </Breadcrumbs>
+    </>
+  ),
+  tree: () => (
+    <>
+      <Tree aria-label="Places" defaultExpanded="all">
+        <TreeItem value="house" title="House">
+          <TreeItem value="kitchen" title="Kitchen" />
+          <TreeItem value="study" title="Study" />
+        </TreeItem>
+        <TreeItem value="garden" title="Garden" />
+      </Tree>
+      <Tree aria-label="Places" defaultExpanded="all">
+        <TreeItem value="item" title="Title" />
+      </Tree>
     </>
   ),
   meter: () => <Meter label="Storage" value={42} valueText="42 of 100 GB" />,

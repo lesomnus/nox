@@ -131,6 +131,7 @@ const paths = {
     </>
   ),
   Stat: <path d="M2.5 4h5M2.5 7.5h7M2.5 10h7M12.5 12V4M10.5 6l2-2 2 2" />,
+  Tree: <path d="M3 3h5M3 3v9.5h4M3 8h4M9.5 8h4M9.5 12.5h4" />,
   Meter: <path d="M2 6.5h12v3H2zM4 8h5M2.5 3.5h4M12 3.5h1.5" />,
   BarList: <path d="M2.5 3.5h11M2.5 8h7M2.5 12.5h4" />,
   Pagination: <path d="m4.5 5-3 3 3 3m7-6 3 3-3 3M6.5 8h0M8 8h0M9.5 8h0" />,
@@ -296,6 +297,7 @@ const paths = {
 
 const alike: Record<string, GlyphName> = {
   Breadcrumb: "LinkButton",
+  TreeItem: "ListItem",
   DateField: "DatePicker",
   DateTimeField: "DatePicker",
   TimeField: "DatePicker",

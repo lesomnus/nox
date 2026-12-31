@@ -47,6 +47,7 @@ describe("component search", () => {
     ["checkbox field", "Checkbox field"],
     ["danger zone", "Danger zone"],
     ["pagination", "Pagination"],
+    ["tree", "Tree"],
     ["breadcrumbs", "Breadcrumbs"],
     ["upload", "File field"],
     ["date", "Date field"],

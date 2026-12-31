@@ -363,7 +363,7 @@ type BorderTrailButtonProps
   segmentLength?: number
   segments?: number | readonly BorderTrailSegment[]
   sheen?: boolean | BorderTrailSheen
-  size?: "default" | "compact"
+  size?: "default" | "compact" | "large"
   variant?: "default" | "solid" | "outline" | "toolbar"
   ...AriaAttributes
   ...ButtonHTMLAttributes
@@ -453,7 +453,7 @@ component ButtonAnchor
   iconOnly?: boolean
   pressTarget?: string
   rowAware?: boolean
-  size?: "default" | "compact"
+  size?: "default" | "compact" | "large"
   variant?: "default" | "solid" | "outline" | "toolbar"
   ...AnchorHTMLAttributes
   ...AriaAttributes
@@ -468,7 +468,7 @@ type ButtonAnchorProps
   iconOnly?: boolean
   pressTarget?: string
   rowAware?: boolean
-  size?: "default" | "compact"
+  size?: "default" | "compact" | "large"
   variant?: "default" | "solid" | "outline" | "toolbar"
   ...AnchorHTMLAttributes
   ...AriaAttributes
@@ -496,7 +496,7 @@ type ButtonProps
   pressTarget?: string
   ref?: Ref<HTMLButtonElement>
   rowAware?: boolean
-  size?: "default" | "compact"
+  size?: "default" | "compact" | "large"
   variant?: "default" | "solid" | "outline" | "toolbar"
   ...AriaAttributes
   ...ButtonHTMLAttributes
@@ -514,7 +514,7 @@ type CalendarActionProps
   pressTarget?: string
   ref?: Ref<HTMLButtonElement>
   rowAware?: boolean
-  size?: "default" | "compact"
+  size?: "default" | "compact" | "large"
   variant?: "default" | "solid" | "outline" | "toolbar"
   ...AriaAttributes
   ...ButtonHTMLAttributes
@@ -590,7 +590,7 @@ type CalendarNavigationProps
   pressTarget?: string
   ref?: Ref<HTMLButtonElement>
   rowAware?: boolean
-  size?: "default" | "compact"
+  size?: "default" | "compact" | "large"
   variant?: "default" | "solid" | "outline" | "toolbar"
   ...AriaAttributes
   ...ButtonHTMLAttributes
@@ -948,7 +948,7 @@ component ConfirmButton
   pressTarget?: string
   ref?: Ref<HTMLButtonElement>
   rowAware?: boolean
-  size?: "default" | "compact"
+  size?: "default" | "compact" | "large"
   variant?: "default" | "solid" | "outline" | "toolbar"
   ...AriaAttributes
   ...ButtonHTMLAttributes
@@ -1010,7 +1010,7 @@ type CopyButtonProps
   onCopyError?: (error: unknown) => void
   ref?: Ref<HTMLButtonElement>
   rowAware?: boolean
-  size?: "default" | "compact"
+  size?: "default" | "compact" | "large"
   value: string
   variant?: "default" | "solid" | "outline" | "toolbar"
   ...AriaAttributes
@@ -1105,7 +1105,7 @@ type DatePickerProps
   readOnly?: boolean
   ref?: Ref<HTMLButtonElement>
   rowAware?: boolean
-  size?: "default" | "compact"
+  size?: "default" | "compact" | "large"
   variant?: "default" | "solid" | "outline" | "toolbar"
   weekStartsOn?: 0 | 1 | 2 | 3 | 4 | 5 | 6
   ...AriaAttributes
@@ -1302,6 +1302,7 @@ type DialogProps
   onClose: () => void
   onClosed?: () => void
   open: boolean
+  width?: CSSProperties["width"]
   ...AriaAttributes
   ...Attributes
   ...DOMAttributes
@@ -1520,7 +1521,7 @@ component FindBarAction
   pressTarget?: string
   ref?: Ref<HTMLButtonElement>
   rowAware?: boolean
-  size?: "default" | "compact"
+  size?: "default" | "compact" | "large"
   variant?: "default" | "solid" | "outline" | "toolbar"
   ...AriaAttributes
   ...ButtonHTMLAttributes
@@ -1572,7 +1573,7 @@ component FindBarResult
   pressTarget?: string
   ref?: Ref<HTMLButtonElement>
   rowAware?: boolean
-  size?: "default" | "compact"
+  size?: "default" | "compact" | "large"
   variant?: "default" | "solid" | "outline" | "toolbar"
   ...AriaAttributes
   ...ButtonHTMLAttributes
@@ -2078,7 +2079,7 @@ component MenuItemAnchor
   iconOnly?: boolean
   pressTarget?: string
   rowAware?: boolean
-  size?: "default" | "compact"
+  size?: "default" | "compact" | "large"
   trailing?: ReactNode
   variant?: "default" | "solid" | "outline" | "toolbar"
   ...AnchorHTMLAttributes
@@ -2095,7 +2096,7 @@ type MenuItemAnchorProps
   iconOnly?: boolean
   pressTarget?: string
   rowAware?: boolean
-  size?: "default" | "compact"
+  size?: "default" | "compact" | "large"
   trailing?: ReactNode
   variant?: "default" | "solid" | "outline" | "toolbar"
   ...AnchorHTMLAttributes
@@ -2120,7 +2121,7 @@ type MenuItemProps
   pressTarget?: string
   ref?: Ref<HTMLButtonElement>
   rowAware?: boolean
-  size?: "default" | "compact"
+  size?: "default" | "compact" | "large"
   trailing?: ReactNode
   variant?: "default" | "solid" | "outline" | "toolbar"
   ...AriaAttributes
@@ -2385,7 +2386,7 @@ component PanelItem
   pressTarget?: string
   ref?: Ref<HTMLButtonElement>
   rowAware?: boolean
-  size?: "default" | "compact"
+  size?: "default" | "compact" | "large"
   variant?: "default" | "solid" | "outline" | "toolbar"
   ...AriaAttributes
   ...ButtonHTMLAttributes
@@ -2398,7 +2399,7 @@ component PanelItemAnchor
   iconOnly?: boolean
   pressTarget?: string
   rowAware?: boolean
-  size?: "default" | "compact"
+  size?: "default" | "compact" | "large"
   variant?: "default" | "solid" | "outline" | "toolbar"
   ...AnchorHTMLAttributes
   ...AriaAttributes
@@ -2580,7 +2581,7 @@ type ReactionPickerProps
   pressTarget?: string
   ref?: Ref<HTMLButtonElement>
   rowAware?: boolean
-  size?: "default" | "compact"
+  size?: "default" | "compact" | "large"
   variant?: "default" | "solid" | "outline" | "toolbar"
   ...AriaAttributes
   ...ButtonHTMLAttributes
@@ -2790,7 +2791,7 @@ type SectionButtonProps
   pressTarget?: string
   ref?: Ref<HTMLButtonElement>
   rowAware?: boolean
-  size?: "default" | "compact"
+  size?: "default" | "compact" | "large"
   ...AriaAttributes
   ...ButtonHTMLAttributes
   ...DOMAttributes
@@ -2843,7 +2844,7 @@ type SectionProps
   ...AriaAttributes
   ...DOMAttributes
   ...HTMLAttributes
-  | { as: "button"; danger?: boolean; decoration?: ReactNode; effect?: "sparkle" | "none"; effectOptions?: ButtonEffectOptions; iconOnly?: boolean; loading?: boolean; minLoadingDuration?: number; pressTarget?: string; ref?: Ref<HTMLButtonElement>; rowAware?: boolean; size?: "default" | "compact"; ...ButtonHTMLAttributes }
+  | { as: "button"; danger?: boolean; decoration?: ReactNode; effect?: "sparkle" | "none"; effectOptions?: ButtonEffectOptions; iconOnly?: boolean; loading?: boolean; minLoadingDuration?: number; pressTarget?: string; ref?: Ref<HTMLButtonElement>; rowAware?: boolean; size?: "default" | "compact" | "large"; ...ButtonHTMLAttributes }
   | { as?: "section"; ...Attributes; ...RefAttributes }
 component SectionScrollArea(ScrollAreaProps)
 type SectionSurfaceProps
@@ -3154,6 +3155,7 @@ type StatProps
   label: ReactNode
   onClick?: (event: MouseEvent<HTMLElement>) => void
   pending?: boolean
+  pressed?: boolean
   tone?: Tone
   trailing?: ReactNode
   unit?: ReactNode
@@ -3401,7 +3403,7 @@ type TableFilterButtonProps
   pressTarget?: string
   ref?: Ref<HTMLButtonElement>
   rowAware?: boolean
-  size?: "default" | "compact"
+  size?: "default" | "compact" | "large"
   variant?: "default" | "solid" | "outline" | "toolbar"
   ...AriaAttributes without aria-pressed
   ...ButtonHTMLAttributes
@@ -3654,11 +3656,11 @@ type ToastOptions
   tone?: Tone
 component ToastProvider(ToastProviderProps)
   default limit = 4
-  default placement = "bottom-end"
+  default placement = "auto"
 type ToastProviderProps
   children?: ReactNode
   limit?: number
-  placement?: "bottom-end" | "bottom" | "top-end" | "top"
+  placement?: "auto" | "bottom-end" | "bottom" | "top-end" | "top"
 component ToggleButton(ToggleButtonProps)
   default defaultPressed = false
   default type = "button"
@@ -3678,13 +3680,45 @@ type ToggleButtonProps
   pressed?: boolean
   ref?: Ref<HTMLButtonElement>
   rowAware?: boolean
-  size?: "default" | "compact"
+  size?: "default" | "compact" | "large"
   variant?: Exclude<ButtonProps["variant"], "outline">
   ...AriaAttributes without aria-pressed
   ...ButtonHTMLAttributes
   ...DOMAttributes
   ...HTMLAttributes
 type Tone = "neutral" | "info" | "success" | "warning" | "danger"
+component Tree(TreeProps)
+  default defaultExpanded = []
+  default size = "default"
+component TreeItem(TreeItemProps)
+  default disabled = false
+type TreeItemProps
+  children?: ReactNode
+  description?: ReactNode
+  disabled?: boolean
+  leading?: ReactNode
+  onClick?: (event: MouseEvent<HTMLElement>) => void
+  title: ReactNode
+  trailing?: ReactNode
+  value: string
+  ...AnchorHTMLAttributes without download, hrefLang, media, ping, referrerPolicy, type
+  ...AriaAttributes
+  ...Attributes
+  ...DOMAttributes
+  ...HTMLAttributes
+  ...RefAttributes
+type TreeProps
+  defaultExpanded?: readonly string[] | "all"
+  expanded?: readonly string[]
+  onExpandedChange?: (value: string, expanded: boolean) => void
+  onValueChange?: (value: string) => void
+  size?: "default" | "compact"
+  value?: string | null
+  ...AriaAttributes
+  ...Attributes
+  ...DOMAttributes without onChange
+  ...HTMLAttributes without defaultValue
+  ...RefAttributes
 type UIMessage = "Show comment actions" | "Comment actions" | "Hide replies" | "1 reply" | "{count} replies" | "React" | "React with {reaction}" | "Scroll reactions" | "Formatting" | "Daily activity" | "Activity intensity" | "Less" | "More" | "Search" | "Search options" | "Search results" | "Close search" | "Result {current} of {count}" | "Image preview" | "Drag to move the image when zoomed in." | "Loading image…" | "The image could not be loaded." | "Image zoom" | "Choose date" | "Calendar for {label}" | "Previous month" | "Next month" | "Today" | "Filter by {label}" | "Clear" | "Apply" | "Clear date" | "Done" | "{count} selected" | "Choose a start date" | "Choose an end date" | "This selection is unavailable." | "Search {label}" | "Scroll {label} choices" | "Scroll {label}" | "No matches" | "Recently selected" | "Loading…" | "Could not load choices" | "Clear {label}" | "Cancel" | "Confirm" | "Working…" | "Action failed" | "Dismiss error" | "Dismiss" | "Increase" | "Decrease" | "Notifications" | "Pages" | "Previous" | "Next" | "Page {page}" | "Page {page} of {count}" | "Breadcrumb" | "Choose file" | "Choose files" | "No file chosen" | "or drop it here" | "or drop them here" | "This kind of file is not accepted." | "Action failed. Please try again." | "Retry" | "Edit {label}" | "{label} choices" | "Inherited: {value}" | "Reset to inherited value" | "{label} custom value" | "Terminal {number}" | "Terminal tabs" | "Close {name}" | "New terminal" | "Hide terminal" | "Workspace terminal" | "Resize terminal" | "Resize panes" | "Reconnect" | "Copied" | "Copy" | "Remove tag {tag}" | "About {label}" | "Copy failed" | "Clipboard access failed. Use the terminal context menu to copy."
 component UIProvider
   children: ReactNode
@@ -4130,7 +4164,7 @@ type ButtonAppearance
   iconOnly?: boolean
   pressTarget?: string
   rowAware?: boolean
-  size?: "default" | "compact"
+  size?: "default" | "compact" | "large"
   variant?: "default" | "solid" | "outline" | "toolbar"
 type CommonProps
   disabled?: boolean
@@ -4546,4 +4580,5 @@ type WithSeconds
 --ui-toast-width
 --ui-toggle-button-border
 --ui-toolbar-button-width
+--ui-tree-indent
 --ui-warning-color

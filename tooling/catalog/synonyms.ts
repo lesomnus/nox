@@ -87,6 +87,8 @@ export const words: Readonly<Record<string, string>> = {
   Pagination: "pages pager next previous paging numbers",
   Breadcrumbs: "path trail navigation parents hierarchy links",
   Breadcrumb: "link parent page crumb",
+  Tree: "hierarchy nested folders levels outline explorer expand collapse",
+  TreeItem: "node branch leaf folder nested",
   Meter: "gauge usage quota capacity bar percent storage",
   BarList: "chart graph bars ranking report breakdown distribution",
   NumberField: "input quantity amount stepper spinner count integer",
@@ -221,6 +223,7 @@ export const synonyms: Readonly<Record<string, readonly string[]>> = {
   thread: ["CommentThread", "nox.preset.discussion"],
   toast: ["Alert"],
   toggle: ["Switch", "Checkbox", "SegmentedControl"],
+  folders: ["Tree"],
   upload: ["FileField"],
   vstack: ["nox.preset.column"],
 };

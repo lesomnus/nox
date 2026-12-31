@@ -163,6 +163,8 @@ const elementSlots = [
   "EmptyState.actions",
   "Alert.icon",
   "Alert.actions",
+  "TreeItem.leading",
+  "TreeItem.trailing",
   "ListItem.leading",
   "ListItem.trailing",
   "ListItem.actions",

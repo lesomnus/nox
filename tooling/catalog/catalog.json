@@ -2763,7 +2763,7 @@
         {
           "name": "size",
           "kind": "choice",
-          "options": ["default", "compact"],
+          "options": ["default", "compact", "large"],
           "default": "default"
         },
         { "name": "danger", "kind": "boolean", "default": false, "look": true },
@@ -3202,6 +3202,7 @@
         { "name": "dismissible", "kind": "boolean", "default": true },
         { "name": "frame", "kind": "boolean", "default": true },
         { "name": "anchored", "kind": "boolean", "default": false },
+        { "name": "width", "kind": "number", "unit": "px", "css": true },
         { "name": "aria-label", "kind": "text" },
         { "name": "aria-labelledby", "kind": "text" },
         { "name": "open", "kind": "boolean", "required": true },
@@ -4415,6 +4416,7 @@
         },
         { "name": "href", "kind": "text" },
         { "name": "target", "kind": "text" },
+        { "name": "pressed", "kind": "boolean", "default": false },
         { "name": "data-nox-name", "kind": "text" },
         { "name": "trailing", "kind": "slot" }
       ],
@@ -4531,6 +4533,71 @@
         "onRetry": { "signature": "() => void" }
       },
       "omitted": ["selection", "value"]
+    },
+    {
+      "name": "Tree",
+      "container": true,
+      "open": false,
+      "text": false,
+      "fields": [
+        {
+          "name": "size",
+          "kind": "choice",
+          "options": ["default", "compact"],
+          "default": "default"
+        },
+        { "name": "defaultExpanded", "kind": "choice", "options": ["all"] },
+        { "name": "aria-label", "kind": "text" },
+        { "name": "aria-labelledby", "kind": "text" },
+        { "name": "data-nox-name", "kind": "text" }
+      ],
+      "slots": ["children"],
+      "bindings": {
+        "expanded": { "type": "string[]" },
+        "defaultExpanded": { "type": "string[] | \"all\"" }
+      },
+      "events": {
+        "onValueChange": { "signature": "(value: string) => void" },
+        "onExpandedChange": {
+          "signature": "(value: string, expanded: boolean) => void"
+        }
+      },
+      "omitted": ["value"]
+    },
+    {
+      "name": "TreeItem",
+      "container": true,
+      "open": false,
+      "text": false,
+      "parents": ["Tree", "TreeItem"],
+      "fields": [
+        { "name": "value", "kind": "text", "required": true },
+        {
+          "name": "title",
+          "kind": "text",
+          "slot": true,
+          "required": true,
+          "accepts": ["Text", "Icon", "Skeleton"]
+        },
+        {
+          "name": "description",
+          "kind": "text",
+          "slot": true,
+          "accepts": ["Text", "Icon", "Skeleton"]
+        },
+        { "name": "href", "kind": "text" },
+        { "name": "target", "kind": "text" },
+        { "name": "disabled", "kind": "boolean", "default": false },
+        { "name": "data-nox-name", "kind": "text" },
+        { "name": "leading", "kind": "slot" },
+        { "name": "trailing", "kind": "slot" }
+      ],
+      "slots": ["title", "description", "leading", "trailing", "children"],
+      "bindings": {},
+      "events": {
+        "onClick": { "signature": "(event: MouseEvent) => unknown" }
+      },
+      "omitted": ["rel"]
     },
     {
       "name": "ListItem",
@@ -9709,6 +9776,52 @@
         "SettingSection",
         "DangerZone"
       ]
+    },
+    {
+      "id": "nox.tree",
+      "name": "Tree",
+      "template": "<{tag} aria-label=\"Places\" defaultExpanded=\"all\" />",
+      "starter": "<TreeItem value=\"house\" title=\"House\">\n  <TreeItem value=\"kitchen\" title=\"Kitchen\" />\n  <TreeItem value=\"study\" title=\"Study\" />\n</TreeItem>\n<TreeItem value=\"garden\" title=\"Garden\" />",
+      "parents": [
+        "Layer",
+        "LayerItem",
+        "AspectRatio",
+        "Stack",
+        "Box",
+        "Grid",
+        "GridItem",
+        "Container",
+        "Form",
+        "Dialog",
+        "DialogHeader",
+        "DialogBody",
+        "DialogFooter",
+        "Drawer",
+        "AppShell",
+        "PageToolbar",
+        "ListPage",
+        "DetailPage",
+        "SectionLayout",
+        "Section",
+        "SectionScrollArea",
+        "TableHead",
+        "TableCell",
+        "ScrollArea",
+        "PageTransition",
+        "Comment",
+        "CommentActions",
+        "CommentThread",
+        "Alert",
+        "SettingSection",
+        "DangerZone"
+      ]
+    },
+    {
+      "id": "nox.tree-item",
+      "name": "TreeItem",
+      "template": "<{tag} value=\"item\" title=\"Title\" />",
+      "parents": ["Tree", "TreeItem"],
+      "bound": true
     },
     {
       "id": "nox.list-item",
