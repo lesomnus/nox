@@ -437,6 +437,11 @@ test("a key pressed right after closing reaches the page", async ({ page }) => {
     dialog.getByRole("button", { name: "Close", exact: true }),
   ).toBeFocused();
   await dialog.evaluate((node) =>
+    Promise.all(
+      node.getAnimations({ subtree: true }).map(({ finished }) => finished),
+    ),
+  );
+  await dialog.evaluate((node) =>
     node.style.setProperty("--ui-dialog-exit-duration", "60s"),
   );
   await launch.evaluate((node: HTMLElement) => {

@@ -86,6 +86,7 @@ export function InkSparkle({
     let wait = 0;
     let visible = true;
     let start = performance.now();
+    let drawn = 0;
     let cycle = -1;
     let completed = false;
     let resting = false;
@@ -151,7 +152,12 @@ export function InkSparkle({
         else complete();
         return;
       }
-      draw(now);
+      // Every second frame at 60Hz. The ink is soft, and each frame costs the
+      // page a copy and a composition.
+      if (now - drawn > 28) {
+        drawn = now;
+        draw(now);
+      }
       if (!completed && !resting) request = requestAnimationFrame(tick);
     };
     const resume = () => {

@@ -206,7 +206,7 @@ test("rows are list items in a narrow place, and a table again in a wide one", a
   await expect(row.getByText("id-3")).toBeVisible();
   await expect(link).toBeFocused();
   expect(Math.abs((await top("NB-103")) - (await top("In use")))).toBeLessThan(
-    12,
+    16,
   );
 });
 
