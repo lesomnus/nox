@@ -4,6 +4,7 @@
 import { useMemo, useSyncExternalStore } from "react";
 import type { Layer } from "../../../../tooling/catalog";
 import type { LayoutProblems } from "../frame/protocol";
+import { useIssues } from "../state/issues";
 import type { Issue } from "../state/lint";
 import {
   getState,
@@ -39,6 +40,8 @@ type Found = {
   /** How many layers the version had. As long as it is the same, so are their IDs. */
   count: number;
   problems: readonly Raw[];
+  /** Every frame has a main heading. */
+  heading: boolean;
 };
 let found: Found | undefined;
 const listeners = new Set<() => void>();
@@ -128,6 +131,7 @@ export function watchLayout() {
     const key = wanted;
     const { model, frames } = getState();
     const problems: Raw[] = [];
+    let heading = true;
     working = true;
     try {
       for (const [frame, width] of frames.entries()) {
@@ -139,12 +143,13 @@ export function watchLayout() {
         // The page started over, or has another version by now.
         if (!answer || key !== keyNow()) return;
         // It is not as wide as it should be, or shows an error.
-        if (answer.layout && answer.revision === model.revision)
-          problems.push(...read(answer.layout, frame, width));
+        if (!answer.layout || answer.revision !== model.revision) continue;
+        problems.push(...read(answer.layout, frame, width));
+        heading &&= answer.layout.heading === true;
       }
       done = key;
       const { file, layers } = model;
-      found = { file, frames, count: layers.length, problems };
+      found = { file, frames, count: layers.length, problems, heading };
       for (const notify of listeners) notify();
     } catch {
       // The frame does not answer. The next change is another try.
@@ -200,6 +205,14 @@ export function useLayoutProblems(): readonly LayoutProblem[] {
       return [{ ...problem, message }];
     });
   }, [now, model, frames]);
+}
+/** What is wrong with the code, without what the page on the canvas shows to be right. */
+export function useCodeIssues() {
+  const issues = useIssues();
+  const file = useStudio((s) => s.model.file);
+  const now = useSyncExternalStore(onFound, () => found);
+  const heading = now?.file === file && now.heading;
+  return heading ? issues.filter((i) => i.about !== "heading") : issues;
 }
 /** The same problem in two frames of one width, which show states, is one. */
 export const distinct = (problems: readonly LayoutProblem[]) => [

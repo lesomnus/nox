@@ -44,8 +44,9 @@ function pastRight(page: Document, width: number, within?: Element | null) {
     let end = position === "fixed" ? Infinity : clip;
     if (style.visibility === "visible" && isPast(box, end)) {
       const isBeside = position === "fixed" || position === "absolute";
-      if (!isBeside || box.left < width) note(element);
-      return;
+      if (isBeside && box.left >= width) return;
+      // A place to grab, such as that of a scrollbar, can be larger than what is seen of it.
+      if (!isBeside || draws(style, element)) return note(element);
     }
     end = Math.min(end, clipOf(element));
     for (const child of element.childNodes) {
@@ -271,6 +272,19 @@ function placesIn(page: Document, all: readonly Found[]) {
   return where;
 }
 
+/** Whether an element draws something itself, and not only what is inside of it. */
+function draws(style: CSSStyleDeclaration, element: Element) {
+  const isClear = (color: string) =>
+    /^transparent$|^rgba\(.*, 0\)$|\/ 0\)$/.test(color);
+  return (
+    !isClear(style.backgroundColor) ||
+    style.backgroundImage !== "none" ||
+    style.boxShadow !== "none" ||
+    parseFloat(style.borderRightWidth) > 0 ||
+    element.matches("img,svg,canvas,video,iframe,input,select,textarea")
+  );
+}
+
 /** The layers of a page, or of one element, with something wrong. Each is named once. */
 export function problemsIn(
   page: Document,
@@ -288,5 +302,6 @@ export function problemsIn(
     ...{ past: few(past), bottom: few(bottom) },
     ...{ broken: few(broken), over: few(over) },
     where: placesIn(page, [past, bottom, over, broken]),
+    heading: !!page.querySelector('h1,[role="heading"][aria-level="1"]'),
   };
 }

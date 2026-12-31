@@ -114,6 +114,8 @@ export function rules(infos: Readonly<Record<string, ComponentInfo>>) {
     const container = parent && info(parent.name);
     if (container) {
       const accepts = container.slots[slot]?.accepts;
+      // Elements in a value of the app, such as the header of a column.
+      if (!accepts && container.bindings[slot]) return htmlProblem(node, path);
       if (!accepts)
         return slot === "children"
           ? `${parent.name} has no children.`

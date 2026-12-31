@@ -276,3 +276,30 @@ test.describe("the bottom", () => {
     await expect(issues(page)).toHaveText("Issues");
   });
 });
+
+test.describe("beside the page", () => {
+  const beside = (look: string) => `import { Stack, Text } from "@lesomnus/nox";
+
+export default function Card() {
+  return (
+    <Stack padding={16} style={{ position: "relative" }}>
+      <Text>Visa</Text>
+      <div style={{ position: "absolute", top: 0, right: -8, width: 24, height: ${look} }} />
+    </Stack>
+  );
+}
+`;
+  test.use({ source: beside("40") });
+  test("a place to grab that nobody sees is not cut off, but one that is seen is", async ({
+    studio,
+    page,
+  }) => {
+    await compare(studio, page);
+    await expect(issues(page)).toHaveText("Issues");
+    studio.write(beside('30, background: "red"'));
+    // One for each width.
+    await expect(issues(page)).toHaveText("3Issues");
+    studio.write(beside("40"));
+    await expect(issues(page)).toHaveText("Issues");
+  });
+});

@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Button, ScrollArea } from "@lesomnus/nox";
-import { useLayoutIssues } from "../canvas/layout-problems";
+import { useCodeIssues, useLayoutIssues } from "../canvas/layout-problems";
 import { aboutPlace, HostName } from "../canvas/network-notice";
 import { wordsOf } from "../client/blocked-kinds";
 import { placeIn, whatCounts } from "../client/config-problem";
@@ -11,7 +11,7 @@ import { appInfo } from "../state/app";
 import { openSetup, sentenceFor, useAround } from "../state/around";
 import { dismissBlocked, useBlocked } from "../state/blocked";
 import { dismissHint, useHint } from "../state/hint";
-import { useIssues, useProblems } from "../state/issues";
+import { useProblems } from "../state/issues";
 import { useConfigProblem } from "../state/notices";
 import {
   askAgain,
@@ -37,7 +37,7 @@ const keyOf = ({ layer, line, message }: Issue) =>
 
 /** What to finish before the screen is used, linked to the layers. */
 export function IssuesPanel() {
-  const code = useIssues();
+  const code = useCodeIssues();
   const layout = useLayoutIssues();
   const issues = [...code, ...layout];
   const state = useStudio((s) => s);

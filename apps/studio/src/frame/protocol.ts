@@ -221,6 +221,8 @@ export type Alone = {
   sample: Readonly<Record<string, unknown>>;
   /** The use of it on the canvas before, whose properties it goes on with. */
   from?: { id: string; instance: number; revision: string };
+  /** It is what the file shows as a screen, so the examples in the setup are for it. */
+  whole?: boolean;
 };
 export type FrameState = {
   /** The screen, by its path in the workspace. Another one is loaded into the same document. */
@@ -241,6 +243,8 @@ export type FrameState = {
   dropped: Dropped[];
   /** Values for the properties of the screen, besides those of the setup. */
   props?: Readonly<Record<string, unknown>>;
+  /** Functions that the screen needs. They do nothing, unless the setup has something better. */
+  handlers?: readonly string[];
   /** The name of the preview state that they come from. */
   situation?: string;
   /** Where in the app the screen is, if somebody said so. */
@@ -322,6 +326,8 @@ export type LayoutProblems = {
   over?: string[];
   /** By the name of the layer. Only Studio needs this. */
   where?: Record<string, ProblemPlace>;
+  /** Whether the page has a main heading, wherever that comes from. */
+  heading?: boolean;
 };
 export type ProblemPlace = {
   /** Which elements of the layer have it, counted from 0. */
@@ -406,7 +412,13 @@ export type FromFrame =
       problem?: string;
     }
   /** The revision is empty if no version could be loaded. */
-  | { type: "failed"; revision: string; message: string }
+  | {
+      type: "failed";
+      revision: string;
+      message: string;
+      /** Which properties the screen got, unless the setup renders it. */
+      given?: string[];
+    }
   | { type: "input"; input: Input }
   /** Whether the keyboard is with the page, and whether it is in a field with text. */
   | { type: "focus"; held: boolean; typing: boolean }
