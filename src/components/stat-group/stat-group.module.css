@@ -1,0 +1,21 @@
+.group {
+  --nox-stat-gap: calc(2 * var(--ui-space));
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--nox-stat-gap);
+  box-sizing: border-box;
+  min-inline-size: 0;
+}
+/* As many in a line as the group chose. Those in the last line share it. */
+.group > * {
+  flex: 1 1
+    max(
+      var(--nox-stat-min),
+      calc(
+        (100% - (var(--nox-stat-columns, 1000) - 1) * var(--nox-stat-gap)) /
+          var(--nox-stat-columns, 1000) - 1px
+      )
+    );
+  box-sizing: border-box;
+  min-inline-size: 0;
+}

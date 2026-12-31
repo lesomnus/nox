@@ -262,3 +262,29 @@ export const States: Story = {
     );
   },
 };
+
+/** A tall row with its ends at the middle, and in line with the title. */
+export const Aligned: Story = {
+  render: () => (
+    <div style={{ width: 320 }}>
+      <List dividers aria-label="Reports">
+        {(["center", "start"] as const).map((align) => (
+          <ListItem
+            key={align}
+            align={align}
+            truncate={false}
+            data-align-case={align}
+            title="A camera with a lens"
+            description={
+              <Text as="p">
+                It was used eight times in this month, by three people of two
+                teams, and came back late once.
+              </Text>
+            }
+            actions={<Button>Details</Button>}
+          />
+        ))}
+      </List>
+    </div>
+  ),
+};

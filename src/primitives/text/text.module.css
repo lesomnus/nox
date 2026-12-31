@@ -65,3 +65,12 @@
   /* A single long word must break before the clamp can hide it. */
   overflow-wrap: anywhere;
 }
+.normal {
+  word-break: normal;
+}
+.keep {
+  word-break: keep-all;
+}
+.all {
+  word-break: break-all;
+}

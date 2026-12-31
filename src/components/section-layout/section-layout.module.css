@@ -92,6 +92,13 @@
   justify-content: flex-end;
   gap: var(--ui-section-heading-action-gap);
 }
+/* Actions have a menu for what has no room beside the title. */
+.headingActions:has(> [data-nox-actions]) {
+  --nox-actions-justify: flex-end;
+  flex: 0 1 auto;
+  max-inline-size: 70%;
+  min-inline-size: 0;
+}
 .grid {
   grid-template-columns: var(--nox-section-tracks);
 }

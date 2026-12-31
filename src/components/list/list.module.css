@@ -111,6 +111,15 @@
   align-items: center;
   gap: var(--ui-space);
 }
+/* What is higher than the first line stands out at both sides of it. */
+.item[data-align="start"],
+.item[data-align="start"] > .content {
+  align-items: flex-start;
+}
+.item[data-align="start"] > :is(.leading, .actions) {
+  align-items: center;
+  block-size: 1lh;
+}
 /* As high as a title with a description. */
 .waiting {
   display: grid;

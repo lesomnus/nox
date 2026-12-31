@@ -186,3 +186,46 @@ for (const theme of ["dark", "light"])
       });
       expect(low).toEqual([]);
     });
+
+test("figures fill their lines at every width", async ({ page }) => {
+  for (const width of [280, 336, 500, 736, 1100]) {
+    await open(page, "stat--group", width);
+    for (const count of [8, 5]) {
+      const group = page.getByRole("list", { name: `${count} figures` });
+      const lines = await group.evaluate((node) => {
+        const own = node.getBoundingClientRect();
+        const found = new Map<number, { right: number; count: number }>();
+        for (const child of node.children) {
+          const box = child.getBoundingClientRect();
+          const line = found.get(Math.round(box.top)) ?? { right: 0, count: 0 };
+          line.right = Math.max(line.right, box.right);
+          line.count++;
+          found.set(Math.round(box.top), line);
+        }
+        return [...found.values()].map((line) => ({
+          gap: Math.abs(own.right - line.right),
+          count: line.count,
+        }));
+      });
+      for (const line of lines) expect(line.gap).toBeLessThan(1);
+      const counts = lines.map((line) => line.count);
+      if (count === 8)
+        expect(new Set(counts).size, `${width}px: ${counts}`).toBe(1);
+    }
+  }
+});
+
+test("a Section in a Grid is as high as its content", async ({ page }) => {
+  await page.goto("/iframe.html?id=primitives-grid--cards&viewMode=story");
+  const heights = (align: string) =>
+    page
+      .locator(`[data-align=${align}] > *`)
+      .evaluateAll((nodes) =>
+        nodes.map((node) => Math.round(node.getBoundingClientRect().height)),
+      );
+  await expect(page.locator("[data-align=none]")).toBeVisible();
+  const [short, long] = await heights("none");
+  expect(short).toBeLessThan(long - 80);
+  const equal = await heights("stretch");
+  expect(equal[0]).toBe(equal[1]);
+});

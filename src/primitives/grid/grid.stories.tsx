@@ -1,6 +1,15 @@
 import { useState } from "react";
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { Box, Button, FormField, Grid, GridItem, Stack } from "../../index";
+import {
+  Box,
+  Button,
+  FormField,
+  Grid,
+  GridItem,
+  Section,
+  Stack,
+  Text,
+} from "../../index";
 import { Frame } from "../../stories/primitives/story-frame";
 
 const meta = {
@@ -112,4 +121,28 @@ export const Placement: Story = {
       </Frame>
     );
   },
+};
+
+/** Cards are as high as what is in them. `align="stretch"` makes them equal. */
+export const Cards: Story = {
+  render: () => (
+    <Stack gap="xl">
+      {([undefined, "stretch"] as const).map((align) => (
+        <Grid
+          key={String(align)}
+          columns={2}
+          gap="md"
+          align={align}
+          data-align={align ?? "none"}
+        >
+          <Section>
+            <Text>One line</Text>
+          </Section>
+          <Section>
+            <Box height={160} background="surface" />
+          </Section>
+        </Grid>
+      ))}
+    </Stack>
+  ),
 };

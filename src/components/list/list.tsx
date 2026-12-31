@@ -85,6 +85,8 @@ export type ListItemProps = Omit<
     trailing?: ReactNode;
     /** Buttons and menus at the end. A row in a list with `selection` cannot have any. */
     actions?: ReactNode;
+    /** Where the ends are beside a tall row: at its middle, or in line with the title. */
+    align?: "center" | "start";
     /** Keep the title and the description on one line each. */
     truncate?: boolean;
     /** What a List with `selection` gives to `onValueChange`. */
@@ -306,6 +308,7 @@ export function ListItem({
   metadata,
   trailing,
   actions,
+  align = "center",
   truncate = true,
   value,
   href,
@@ -345,6 +348,7 @@ export function ListItem({
       data-press={option || (!choice && pressable(press)) || undefined}
       data-current={(current && current !== "false") || undefined}
       data-disabled={disabled || undefined}
+      data-align={align === "start" ? align : undefined}
       data-truncate={truncate || undefined}
     >
       {option && choice.multiple && <CheckboxIndicator checked={selected} />}

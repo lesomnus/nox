@@ -31,7 +31,7 @@ test("keeps default table density and stable columns while loading", async ({
   await open(page, "list");
   await expect(page.getByText("Project 1", { exact: true })).toBeVisible();
   expect(await geometry(page)).toEqual(defaults);
-  expect(defaults).toEqual({ header: 28, row: 46, font: "11px", inset: "8px" });
+  expect(defaults).toEqual({ header: 32, row: 46, font: "13px", inset: "8px" });
   const title = page.getByText("Project 1", { exact: true });
   const link = page.getByRole("link").first();
   await expect(title).toHaveCSS("font-size", defaults.font);
@@ -172,10 +172,13 @@ test("rows are list items in a narrow place, and a table again in a wide one", a
       .evaluate((node) => node.getBoundingClientRect().top);
   for (const width of [280, 360, 560]) {
     await resize(width);
+    // The names of the columns are for a screen reader. Only the checkbox is shown.
+    const head = page.getByRole("columnheader", { name: "Name" });
+    await expect(head).toHaveCount(1);
+    expect((await head.boundingBox())!.width).toBe(1);
     await expect(
-      page.getByRole("columnheader", { name: "Name" }),
+      page.getByRole("checkbox", { name: "Select all" }),
     ).toBeVisible();
-    await expect(page.getByRole("columnheader", { name: "Tag" })).toBeHidden();
     expect(
       await viewport.evaluate((node) => node.scrollWidth - node.clientWidth),
       `${width}px`,
@@ -189,6 +192,19 @@ test("rows are list items in a narrow place, and a table again in a wide one", a
     expect(Math.abs(name - state)).toBeLessThan(12);
     expect(tag).toBeGreaterThan(name + 16);
     await expect(row.getByText("id-3")).toBeHidden();
+    // What is below the name starts where the name starts, in every row.
+    const starts = await row.evaluate((node) => {
+      const left = (selector: string) => {
+        const range = document.createRange();
+        range.selectNodeContents(node.querySelector(selector)!);
+        return range.getBoundingClientRect().left;
+      };
+      return [
+        left("[data-nox-part=title] a span"),
+        left("[data-nox-part=meta]"),
+      ];
+    });
+    expect(Math.abs(starts[0] - starts[1]), `${width}px`).toBeLessThan(1.5);
   }
   // It is still a table for a screen reader.
   await expect(page.getByRole("table", { name: "Assets" })).toBeVisible();
@@ -203,6 +219,114 @@ test("rows are list items in a narrow place, and a table again in a wide one", a
   expect(Math.abs((await top("NB-103")) - (await top("In use")))).toBeLessThan(
     16,
   );
+});
+
+test("the lines of a narrow row have dots only between values", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 400, height: 700 });
+  await open(page, "sorting");
+  await expect(page.locator("[data-nox-part=title]").first()).toBeVisible();
+  const dots = (name: string) =>
+    page
+      .getByRole("row")
+      .filter({ hasText: name })
+      .locator("[data-nox-part=meta]")
+      .evaluateAll((cells) =>
+        cells
+          .filter((cell) => getComputedStyle(cell).display !== "none")
+          .map((cell) => getComputedStyle(cell, "::after").content !== "none"),
+      );
+  expect(await dots("Projector")).toEqual([true, false]);
+  // It has no tag.
+  expect(await dots("Lens")).toEqual([false]);
+});
+
+test("a button in a narrow row shows the other figures", async ({ page }) => {
+  await open(page, "details");
+  const row = (name: string) => page.getByRole("row").filter({ hasText: name });
+  const laptops = row("Laptops");
+  const button = laptops.getByRole("button", { name: "Show details" });
+  await expect(button).toHaveAttribute("aria-expanded", "false");
+  const lost = laptops.locator("td").nth(4);
+  await expect(lost).toBeHidden();
+  const before = (await laptops.boundingBox())!.height;
+  // The button does not make a row higher than one without it.
+  // The last one has no line below it.
+  expect(before - (await row("Racks").boundingBox())!.height).toBe(1);
+  await button.click();
+  await expect(lost).toBeVisible();
+  expect(
+    await lost.evaluate((cell) => getComputedStyle(cell, "::before").content),
+  ).toContain("Lost");
+  await expect(
+    laptops.getByRole("button", { name: "Hide details" }),
+  ).toBeFocused();
+  // Only values that are there, and no button without any.
+  await row("Cameras").getByRole("button").click();
+  await expect(row("Cameras").locator("td").nth(3)).toBeVisible();
+  await expect(row("Cameras").locator("td").nth(4)).toBeHidden();
+  await expect(row("Racks").getByRole("button")).toHaveCount(0);
+  // In the wide layout every value has its column.
+  await page
+    .locator("[data-frame]")
+    .evaluate((node) => ((node as HTMLElement).style.width = "700px"));
+  await expect(page.getByRole("button")).toHaveCount(0);
+  await expect(page.getByRole("columnheader")).toHaveCount(5);
+  await expect(row("Racks").locator("td").nth(2)).toBeVisible();
+});
+
+test("a header sorts, and a menu does in the narrow layout", async ({
+  page,
+}) => {
+  await open(page, "sorting");
+  const names = () =>
+    page
+      .locator("tbody [data-table-row] > :first-child")
+      .evaluateAll((cells) => cells.map((cell) => cell.textContent));
+  const price = page.getByRole("columnheader", { name: "Price" });
+  await expect(
+    page.getByRole("columnheader", { name: "Name" }),
+  ).toHaveAttribute("aria-sort", "ascending");
+  await price.getByRole("button").click();
+  await expect(price).toHaveAttribute("aria-sort", "ascending");
+  expect(await names()).toEqual(["Lens", "Projector", "Camera"]);
+  await price.getByRole("button").click();
+  await expect(price).toHaveAttribute("aria-sort", "descending");
+  expect(await names()).toEqual(["Camera", "Projector", "Lens"]);
+  await expect(page.getByRole("combobox", { name: "Sort by" })).toHaveCount(0);
+
+  await page.setViewportSize({ width: 400, height: 700 });
+  const menu = page.getByRole("combobox", { name: "Sort by" });
+  await expect(menu).toHaveValue("price");
+  await menu.selectOption({ label: "Name" });
+  expect(await names()).toEqual(["Projector", "Lens", "Camera"]);
+  await page.getByRole("button", { name: "Descending" }).click();
+  expect(await names()).toEqual(["Camera", "Lens", "Projector"]);
+  await expect(page.getByRole("button", { name: "Ascending" })).toBeVisible();
+});
+
+test("the text of a table is 13px, and 11px when it is compact", async ({
+  page,
+}) => {
+  const sizes = () =>
+    page.getByRole("table", { name: "Assets" }).evaluate((table) => {
+      const size = (selector: string) =>
+        getComputedStyle(table.querySelector(selector)!).fontSize;
+      return [
+        size("th"),
+        size("tbody td"),
+        table.querySelector("th")!.getBoundingClientRect().height,
+        table.querySelector("tbody td")!.getBoundingClientRect().height,
+      ];
+    });
+  await open(page, "sorting");
+  await expect(page.getByRole("cell", { name: "Lens" })).toBeVisible();
+  const [head, cell, headHeight, rowHeight] = await sizes();
+  expect([head, cell, headHeight]).toEqual(["12px", "13px", 32]);
+  await open(page, "compact");
+  await expect(page.getByRole("cell", { name: "Lens" })).toBeVisible();
+  expect(await sizes()).toEqual(["11px", "11px", 28, rowHeight]);
 });
 
 test("rows are as high while they load, so that a press meets its row", async ({

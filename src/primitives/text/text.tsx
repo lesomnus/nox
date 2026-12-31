@@ -43,6 +43,11 @@ export type TextProps = Omit<ComponentPropsWithRef<"span">, "color"> &
     align?: "start" | "center" | "end";
     /** Line breaking. nowrap keeps one line without hiding the overflow. */
     wrap?: "wrap" | "nowrap" | "balance" | "pretty";
+    /**
+     * Where a word may break. `"keep"` only between words, as Korean has it by default.
+     * A word that is too long for its line breaks in any case.
+     */
+    wordBreak?: "normal" | "keep" | "all";
     /** Keep one line and end it with an ellipsis. */
     truncate?: boolean;
     /** Most lines to show before the text ends with an ellipsis. */
@@ -60,6 +65,7 @@ export function Text({
   font,
   align,
   wrap,
+  wordBreak,
   truncate,
   lines,
   className,
@@ -80,6 +86,7 @@ export function Text({
     .set(styles.font, "font", tokenValue("font", font))
     .set(styles.align, "text-align", align)
     .set(styles.wrap, "text-wrap", wrap)
+    .add(wordBreak && styles[wordBreak])
     .add(truncate ? styles.truncate : undefined)
     .set(
       styles.lines,

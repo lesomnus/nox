@@ -1,0 +1,23 @@
+/* It wants the width of all buttons, also of those in the menu, and so takes the room
+   for them back when there is some. The track lets it have none at all. */
+.actions {
+  display: grid;
+  flex: 0 1 auto;
+  grid-template-columns: minmax(0, 1fr);
+  box-sizing: border-box;
+  max-inline-size: 100%;
+  min-inline-size: 0;
+}
+.line {
+  display: flex;
+  align-items: center;
+  justify-content: var(--nox-actions-justify, flex-start);
+  justify-self: var(--nox-actions-justify, flex-start);
+  gap: calc(2 * var(--ui-space));
+  box-sizing: border-box;
+  max-inline-size: 100%;
+  min-inline-size: 0;
+}
+.line > * {
+  flex: none;
+}
