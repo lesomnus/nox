@@ -53859,5 +53859,44 @@
       { "type": "remove", "id": "r0" }
     ],
     "expect": { "error": true, "code": "unknown_node" }
+  },
+  {
+    "name": "content: keeps lines that are longer than the width",
+    "source": "import { Text } from \"@lesomnus/nox\";\nexport default () => (\n  <Text>\n    What is free comes first, and only what is above it is taken from the credits that somebody bought before.\n    Amounts are cut off below the smallest unit, so that the sum of these lines can be another one than the total of it.\n  </Text>\n);\n",
+    "command": {
+      "type": "set",
+      "id": "n0",
+      "name": "content",
+      "value": "What is free comes first, and only what is above it is taken from the credits that somebody in the team bought before. Amounts are cut off below the smallest unit, so that the sum of these lines can be another one than the total of it."
+    },
+    "expect": {
+      "output": "import { Text } from \"@lesomnus/nox\";\nexport default () => (\n  <Text>\n    What is free comes first, and only what is above it is taken from the credits that somebody in the team bought before.\n    Amounts are cut off below the smallest unit, so that the sum of these lines can be another one than the total of it.\n  </Text>\n);\n"
+    }
+  },
+  {
+    "name": "content: keeps the end of a paragraph with long lines",
+    "source": "import { Text } from \"@lesomnus/nox\";\nexport default () => (\n  <Text>\n    What is free comes first, and only what is above it is taken from the credits that somebody bought before.\n    Amounts are cut off below the smallest unit, so that the sum of these lines can be another one than the total of it.\n  </Text>\n);\n",
+    "command": {
+      "type": "set",
+      "id": "n0",
+      "name": "content",
+      "value": "What is free comes first, and only what is above it is taken from the credits that somebody bought before. Amounts are cut off below the smallest unit, so that the sum of these lines can be another one than the total of all of it."
+    },
+    "expect": {
+      "output": "import { Text } from \"@lesomnus/nox\";\nexport default () => (\n  <Text>\n    What is free comes first, and only what is above it is taken from the credits that somebody bought before.\n    Amounts are cut off below the smallest unit, so that the sum of these lines can be another one than the total of all of it.\n  </Text>\n);\n"
+    }
+  },
+  {
+    "name": "content: keeps one long line",
+    "source": "import { Stack, Text } from \"@lesomnus/nox\";\nexport default () => (\n  <Stack>\n    <Text>What is free comes first, and only what is above it is taken from the credits before.</Text>\n    <Text>Second</Text>\n  </Stack>\n);\n",
+    "command": {
+      "type": "set",
+      "id": "n1",
+      "name": "content",
+      "value": "What is free comes first, and only what is above it is taken from all the credits before."
+    },
+    "expect": {
+      "output": "import { Stack, Text } from \"@lesomnus/nox\";\nexport default () => (\n  <Stack>\n    <Text>What is free comes first, and only what is above it is taken from all the credits before.</Text>\n    <Text>Second</Text>\n  </Stack>\n);\n"
+    }
   }
 ]
