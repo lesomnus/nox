@@ -1,6 +1,6 @@
 # Nox Studio 0.1.6
 
-What came after `studio-v0.1.5`, up to `studio-v0.1.6`. Almost all of it is in the component library that the release carries as `nox.tgz`, and came from the first app that moved all of its pages to Nox. [CHANGELOG.md](../../CHANGELOG.md) has every change, with how to move for the four that break.
+What came after `studio-v0.1.5`, up to `studio-v0.1.6`. Almost all of it is in the component library that the release carries as `nox.tgz`, and came from the first app that moved all of its pages to Nox. [CHANGELOG.md](https://github.com/lesomnus/nox/blob/studio-v0.1.6/CHANGELOG.md) has every change, with how to move for the four that break.
 
 ## Changed in the library
 
