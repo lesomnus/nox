@@ -1,9 +1,10 @@
-import type { ComponentPropsWithRef } from "react";
+import { useContext, type ComponentPropsWithRef, type MouseEvent } from "react";
 import { ScrollArea, type ScrollAreaProps } from "../scroll-area/scroll-area";
 import {
   Section,
   type SectionSurfaceProps,
 } from "../section-layout/section-layout";
+import { NarrowTableContext } from "./narrow-context";
 import styles from "./table.module.css";
 
 export type TableSectionProps = SectionSurfaceProps & {
@@ -62,9 +63,23 @@ export function TableFooter({ className = "", ...props }: TableFooterProps) {
 export type TableRowProps = ComponentPropsWithRef<"tr"> & {
   /** Visual selection only. The caller owns selection and its controls. */
   selected?: boolean;
+  /** A press on the row. One on a link, a button or a field in it belongs to that one alone. */
+  onClick?: ComponentPropsWithRef<"tr">["onClick"];
 };
+
+const controls =
+  'a[href], button, input, select, textarea, label, summary, [role="button"], [role="checkbox"], [role="menuitem"], [contenteditable="true"]';
+/** A press on a control in the row, or in a dialog that it opened, is not one on the row. */
+const isOwnPress = (event: MouseEvent<HTMLElement>) => {
+  const row = event.currentTarget;
+  const target = event.target as Element;
+  const control = target.closest?.(controls);
+  return row.contains(target) && !(control && row.contains(control));
+};
+
 export function TableRow({
   selected,
+  onClick,
   className = "",
   ...props
 }: TableRowProps) {
@@ -72,6 +87,12 @@ export function TableRow({
     <tr
       aria-selected={selected}
       {...props}
+      onClick={
+        onClick &&
+        ((event) => {
+          if (isOwnPress(event)) onClick(event);
+        })
+      }
       className={`${styles.row} ${className}`}
       data-table-row=""
       data-selected={selected || undefined}
@@ -86,13 +107,24 @@ export function TableHead({
   ...props
 }: TableHeadProps) {
   return (
-    <th {...props} scope={scope} className={`${styles.head} ${className}`} />
+    <th
+      {...props}
+      scope={scope}
+      className={`${styles.head} ${className}`}
+      data-nox-narrow={useContext(NarrowTableContext) || undefined}
+    />
   );
 }
 
 export type TableCellProps = ComponentPropsWithRef<"td">;
 export function TableCell({ className = "", ...props }: TableCellProps) {
-  return <td {...props} className={`${styles.cell} ${className}`} />;
+  return (
+    <td
+      {...props}
+      className={`${styles.cell} ${className}`}
+      data-nox-narrow={useContext(NarrowTableContext) || undefined}
+    />
+  );
 }
 
 export type TableCaptionProps = ComponentPropsWithRef<"caption">;

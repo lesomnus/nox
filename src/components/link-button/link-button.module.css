@@ -61,6 +61,8 @@ svg.trailing {
 }
 .tableLink.tableLink {
   display: flex;
+  align-items: center;
+  gap: var(--ui-space);
   width: 100%;
   height: var(
     --ui-table-link-height,
@@ -72,13 +74,14 @@ svg.trailing {
   text-align: left;
 }
 .tableLink > :global(.button-content) {
-  width: 100%;
+  flex: 1;
+  min-width: 0;
   justify-content: space-between;
 }
 /* The arrow of a table link is a clipped shape and not an SVG element, because
    a table has one in every row. It is a stroke with round ends, 1.6 wide in a
    box of 24: "M7 17 17 7M7 7h10v10", or "M5 12h14m-6-6 6 6-6 6". */
-.tableLink[data-arrow] > :global(.button-content)::after {
+.tableLink[data-arrow]::after {
   content: "";
   flex: none;
   width: var(--ui-icon-size-small);
@@ -116,7 +119,7 @@ svg.trailing {
     26.8% 68.5%
   );
 }
-.tableLink[data-arrow="right"] > :global(.button-content)::after {
+.tableLink[data-arrow="right"]::after {
   clip-path: polygon(
     20.8% 46.7%,
     79.2% 46.7%,
@@ -150,7 +153,7 @@ svg.trailing {
   );
 }
 @media (forced-colors: active) {
-  .tableLink[data-arrow] > :global(.button-content)::after {
+  .tableLink[data-arrow]::after {
     background: LinkText;
   }
 }
@@ -199,8 +202,12 @@ svg.trailing {
 /* The label is in line with the head of the column, and the surface around it. */
 .tableLink.tableLink[data-plain] {
   --nox-row-button-background: transparent;
-  width: calc(100% + 2 * var(--ui-control-inline-inset));
-  margin-inline: calc(-1 * var(--ui-control-inline-inset));
+  width: calc(100% + var(--ui-control-inline-inset));
+  margin-inline-start: calc(-1 * var(--ui-control-inline-inset));
+}
+/* The arrow follows the name. At the end it would look like a part of the next column. */
+.tableLink[data-plain] > :global(.button-content) {
+  flex: 0 1 auto;
 }
 .identity {
   display: grid;
@@ -208,8 +215,9 @@ svg.trailing {
   min-width: 0;
   line-height: 1.3;
 }
+/* As large as the text of the table around it. */
 .title {
-  font-size: 1rem;
+  font-size: var(--ui-table-link-font-size, 1em);
 }
 .identity.title {
   display: block;

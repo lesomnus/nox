@@ -20,6 +20,7 @@ import {
   TableScrollArea,
   TableSection,
 } from "../table/table";
+import { NarrowTableContext } from "../table/narrow-context";
 import { Alert } from "../alert/alert";
 import styles from "./resource-table.module.css";
 
@@ -137,57 +138,59 @@ export function ResourceTable({
   const minimum = columns.reduce((sum, column) => sum + column.width, 0);
   const flexible = columns.filter((c) => c.grow).length;
   return (
-    <TableSection {...props} ref={attach} fillHeight aria-label={label}>
-      <TableScrollArea scrollbarLabel={label} className={styles.scroll}>
-        <Table
-          aria-label={label}
-          aria-busy={pending}
-          className={narrow ? styles.narrow : undefined}
-          data-secondary={narrow ? numbers(columns, "secondary") : undefined}
-          data-hidden={narrow ? numbers(columns, "hidden") : undefined}
-          style={
-            narrow
-              ? shares(columns)
-              : {
-                  tableLayout: "fixed",
-                  minWidth: minimum,
-                  width: flexible ? "100%" : minimum,
-                }
-          }
-        >
-          <colgroup>
-            {columns.map((c) => (
-              <col
-                key={c.key}
-                style={{
-                  width: c.grow
-                    ? `calc(${c.width}px + (100% - ${minimum}px) / ${flexible})`
-                    : c.width,
-                }}
-              />
-            ))}
-          </colgroup>
-          <TableHeader>
-            <TableRow>
+    <NarrowTableContext.Provider value={narrow}>
+      <TableSection {...props} ref={attach} fillHeight aria-label={label}>
+        <TableScrollArea scrollbarLabel={label} className={styles.scroll}>
+          <Table
+            aria-label={label}
+            aria-busy={pending}
+            className={narrow ? styles.narrow : undefined}
+            data-secondary={narrow ? numbers(columns, "secondary") : undefined}
+            data-hidden={narrow ? numbers(columns, "hidden") : undefined}
+            style={
+              narrow
+                ? shares(columns)
+                : {
+                    tableLayout: "fixed",
+                    minWidth: minimum,
+                    width: flexible ? "100%" : minimum,
+                  }
+            }
+          >
+            <colgroup>
               {columns.map((c) => (
-                <TableHead key={c.key}>{c.header}</TableHead>
+                <col
+                  key={c.key}
+                  style={{
+                    width: c.grow
+                      ? `calc(${c.width}px + (100% - ${minimum}px) / ${flexible})`
+                      : c.width,
+                  }}
+                />
               ))}
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {children}
-            <ResourceTableStatus
-              colSpan={columns.length}
-              pending={pending}
-              empty={empty}
-              error={error}
-              onRetry={onRetry}
-              onMore={onMore}
-            />
-          </TableBody>
-        </Table>
-      </TableScrollArea>
-    </TableSection>
+            </colgroup>
+            <TableHeader>
+              <TableRow>
+                {columns.map((c) => (
+                  <TableHead key={c.key}>{c.header}</TableHead>
+                ))}
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {children}
+              <ResourceTableStatus
+                colSpan={columns.length}
+                pending={pending}
+                empty={empty}
+                error={error}
+                onRetry={onRetry}
+                onMore={onMore}
+              />
+            </TableBody>
+          </Table>
+        </TableScrollArea>
+      </TableSection>
+    </NarrowTableContext.Provider>
   );
 }
 
