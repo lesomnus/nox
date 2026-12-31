@@ -113,7 +113,8 @@ export type ScreenPlace = {
 export type StudioSetup = {
   /**
    * Providers, a router and a theme that every screen expects around it. It starts anew when the
-   * place is another one.
+   * place is another one. In a setup with `ScreenRouter`, it goes on with another `place` as long as
+   * only the path changes, and what is inside of the `ScreenRouter` starts anew.
    */
   wrapper?: ComponentType<{ children: ReactNode; place: ScreenPlace }>;
   /**

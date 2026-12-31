@@ -181,8 +181,8 @@ test("the page and its server go on while the app goes from page to page", async
   await expect(frame(page)).toContainText("Laptop");
   const first = await start.textContent();
   let documents = 0;
-  page.on("framenavigated", (frame) => {
-    if (frame.parentFrame()) documents++;
+  page.on("request", (request) => {
+    if (request.isNavigationRequest()) documents++;
   });
   // A new document would not have it.
   await html.evaluate((html) =>
@@ -217,6 +217,39 @@ test("the page and its server go on while the app goes from page to page", async
   await expect(frame(page)).not.toContainText("All assets");
   await expect(html.locator("body#kept")).toHaveCount(1);
   expect(app.diff()).toEqual([]);
+});
+
+test("an edit is undone after a way to another page and back", async ({
+  studio,
+  app,
+}) => {
+  const { page } = studio;
+  const open = async (to: string) => {
+    await page.keyboard.press("Control+o");
+    const find = page.getByRole("dialog", { name: "Open file" });
+    await find.getByRole("combobox").fill(to);
+    await page.keyboard.press("Enter");
+  };
+  const button = frame(page).getByRole("button", { name: "Mark as checked" });
+  await expect(frame(page)).toContainText("Laptop");
+  await open("/assets/a-2");
+  await studio.click(button);
+  await expect(studio.selection()).toBeVisible();
+  await page.keyboard.press("Delete");
+  await expect(button).toHaveCount(0);
+  await expect.poll(app.diff).not.toEqual([]);
+  await open("/assets");
+  await expect(frame(page)).toContainText("Laptop");
+  await expect(studio.selection()).toHaveCount(0);
+  await open("/assets/a-3");
+  await expect(frame(page)).toContainText("Label printer");
+  await expect(button).toHaveCount(0);
+  await page.keyboard.press("Control+z");
+  await expect(button).toHaveCount(1);
+  await expect.poll(app.diff).toEqual([]);
+  // What is selected is in the page that is open now.
+  await studio.click(button);
+  await expect(studio.selection()).toBeVisible();
 });
 
 test("preview states are other people and other data at an address", async ({
