@@ -134,6 +134,7 @@ beforeAll(() => {
 
 /** Slots for whole parts of a screen, where a bare string makes no sense. */
 const elementSlots = [
+  "FilterBar.search",
   "LinkButton.trailing",
   "LinkButton.icon",
   "LinkButton.leading",

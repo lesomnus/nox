@@ -36,11 +36,16 @@ arrow of its own.
 
 Use `variant="table"` for a filled link that spans its cell, with an optional
 `icon`, a secondary line in `detail` and the trailing arrow. It shares the
-press feedback and [row-aware colors](table.md#buttons-that-follow-a-row) of
+[row-aware colors](table.md#buttons-that-follow-a-row) of
 `ButtonAnchor`. Hovering the row gives the link a small lift, a selected row
 adds emphasis, and hovering the link strengthens the highlight. Use `inactive`
 for a muted link that remains navigable. Override the geometry with
 `--ui-table-link-height` or `--ui-table-link-radius`.
+
+A table has one in every row, so a table link is light: it has no ink unless you set
+`effect="sparkle"` or `effectOptions`. It is as large as the text of its cell, or as
+`--ui-table-link-font-size` says, and a name that is cut has the whole text in the tooltip
+of the browser. Give it a `title` of your own to replace that.
 
 With `plain` the table link has no surface until the pointer is on it. Use it where a
 filled link in every row is too much, such as a long list on a light page. `ResourceLink`

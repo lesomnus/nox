@@ -139,6 +139,7 @@ The usual ones. The [component index](components.md) has all of them, and
 | Records in rows                                      | [`List`, `ListItem`](list.md)                                                            |
 | Records in columns                                   | `ResourceTable` in [an app layout](app-layout.md), or [`Table`](table.md)                |
 | Pages of records                                     | [`Pagination`](pagination.md)                                                            |
+| Filters above records                                | [`FilterBar`](filter-bar.md)                                                             |
 | Records in records                                   | [`Tree`, `TreeItem`](tree.md)                                                            |
 | Label and value pairs                                | `DescriptionList`                                                                        |
 | A person                                             | `Avatar`                                                                                 |
@@ -152,7 +153,7 @@ The usual ones. The [component index](components.md) has all of them, and
 | Dates                                                | `DateTime`, `RelativeTime`                                                               |
 | Tabs, or one of a few                                | [`Tabs`](tabs.md), `SegmentedControl`                                                    |
 | A part that scrolls                                  | [`ScrollArea`](scroll-area.md)                                                           |
-| Loading                                              | [`Skeleton`](skeleton.md), [`Progress`](progress.md)                                     |
+| Loading                                              | [`Skeleton`](skeleton.md), [`Progress`](progress.md), [`Spinner`](spinner.md)            |
 | A failed action                                      | [`ActionError`](handler-failures.md)                                                     |
 
 How those without an example in their guide are used:

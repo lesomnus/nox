@@ -37,7 +37,7 @@ Changes to `@lesomnus/nox`, the component library. The format follows [Keep a Ch
   - `Button` and `ButtonAnchor`: `size="compact"`, 28px high, and `size="large"`, 44px, as high as an input.
   - `Dialog`: `width`.
   - The tokens `--ui-accent-background` and `--ui-accent-color` give `Button variant="solid"` [the color of an app](docs/theme.md#accent). Without them it is neutral as before.
-- `@lesomnus/nox/catalog.json` describes the components for editors such as Nox Studio. Version 1.10.0 of it adds Pagination, Breadcrumbs, Breadcrumb, Tree, TreeItem, Meter, BarList, NumberField, DateField, TimeField, DateTimeField and FileField, the new icons, and the new properties of Button, Dialog, Stat, List, Alert and ValueMenu, and `plain`, `collapseAt` and the variant `text` of `LinkButton`. Version 1.9.0 adds SettingSection. Version 1.8.0 adds the properties above, the icons and the spaces. Version 1.7.0 adds Badge, Stat, EmptyState, PageHeader, SwitchField, CheckboxField, DangerZone, MediaCard, List and Alert, an arrangement of figures, and calls the arrangement “Badge” “Pill” now. Version 1.6.0 adds `SectionColumn`, `Avatar`, `PageTransition`, the properties `columns`, `collapseAt` and `reverseOnCollapse` of `SectionGroup`, and an arrangement of sections in two columns. Version 1.5.0 adds the handlers of every component with their signatures, the values that an app supplies, and the attributes that code can write. Version 1.4.0 adds `Comment`, `CommentActions`, `CommentReactions`, `ReactionPicker`, `CommentThread`, `CommentDateDivider`, `Mention`, `CommentComposer` and `CommentFormatToolbar`, the category Discussion and an arrangement with that name.
+- `@lesomnus/nox/catalog.json` describes the components for editors such as Nox Studio. Version 1.10.0 of it adds Pagination, Breadcrumbs, Breadcrumb, Tree, TreeItem, Meter, BarList, FilterBar, Spinner, NumberField, DateField, TimeField, DateTimeField and FileField, the new icons, and the new properties of Button, Dialog, Stat, List, Alert and ValueMenu, and `plain`, `collapseAt` and the variant `text` of `LinkButton`. Version 1.9.0 adds SettingSection. Version 1.8.0 adds the properties above, the icons and the spaces. Version 1.7.0 adds Badge, Stat, EmptyState, PageHeader, SwitchField, CheckboxField, DangerZone, MediaCard, List and Alert, an arrangement of figures, and calls the arrangement “Badge” “Pill” now. Version 1.6.0 adds `SectionColumn`, `Avatar`, `PageTransition`, the properties `columns`, `collapseAt` and `reverseOnCollapse` of `SectionGroup`, and an arrangement of sections in two columns. Version 1.5.0 adds the handlers of every component with their signatures, the values that an app supplies, and the attributes that code can write. Version 1.4.0 adds `Comment`, `CommentActions`, `CommentReactions`, `ReactionPicker`, `CommentThread`, `CommentDateDivider`, `Mention`, `CommentComposer` and `CommentFormatToolbar`, the category Discussion and an arrangement with that name.
 - `@lesomnus/nox/styles-core.css` is the style sheet without the fonts. [Content Security Policy](docs/content-security-policy.md) says what a strict policy has to allow.
 - **Guides for apps and coding agents** — [Layout primitives](docs/primitives.md) has page layouts, every property and token value, and sizing rules. The [component index](docs/components.md) lists every component by what you need, and what Nox does not have. `llms.txt` in the package points to them. A test compiles the samples and compares both guides with the exports.
 - A list of the public API, `tooling/api/surface.txt`, which a test compares with the code.
@@ -50,13 +50,19 @@ From building the first app with Nox:
 - `ResourceLink` without `href` and with `onClick` is a button, for the name of a row that opens a dialog.
 - `DateTime`: `timeZone`, and `format` with `locale` for the date as a language writes it. `UIProvider` has a `timeZone` for the whole app. `CommentDateDivider` takes one as well, and `formatLocalDateTime` and `formatOffsetDateTime` have it as their second argument.
 - `DescriptionList` and `FieldLabel` take elements as labels. `mono` shows one value in the monospace font.
-- Every text inside of a component can be replaced through `UIProvider`. New ones in `UIMessage` are "Load more", the names of scrollbars, handles, the gauge and the parts of `ColorPicker`, and the texts for a missing date or duration. A dictionary with the type `Record<UIMessage, string>` has to add them. `DurationDisplay` has `units` for its three letters.
+- [`FilterBar`](docs/filter-bar.md): filters above a list, in a row or, on a phone, behind one button with their number.
+- [`Spinner`](docs/spinner.md): something is on its way, such as at the start of an app.
+- `List`, `ResourceTable` and `ResourceTableStatus`: `query` takes what a hook such as `useQuery` returns, in place of `pending`, `error` and `onRetry`.
+- `ResourceTable`: `fillHeight={false}` makes it as high as its rows, for [a page that scrolls itself](docs/app-layout.md#a-table-in-a-page-that-scrolls).
+- `Tree`: `items` takes a flat list of records with `id` and `parentId`. `Pagination`: `zeroBased`. `NumberField`: `step` takes a text.
+- The tokens `--ui-section-description-font-size` and `--ui-table-link-font-size`.
+- Every text inside of a component can be replaced through `UIProvider`. New ones in `UIMessage` are "Load more", "Filters", the names of scrollbars, handles, the gauge and the parts of `ColorPicker`, and the texts for a missing date or duration. A dictionary with the type `Record<UIMessage, string>` has to add them. `DurationDisplay` has `units` for its three letters.
 
 ### Changed
 
 - The fonts are files in `dist/fonts`, and no longer inside of `styles.css`. A page with `font-src 'self'` refused them there, and the sheet has half the size now. A build with esbuild needs `--loader:.woff2=file`.
 - **Breaking:** `Button` has `type="button"` by default, and so have the components made of it, such as `ConfirmButton` and `BorderTrailButton`. Before, a button without a `type` submitted the form around it. **Migration:** add `type="submit"` to the button that submits. Without one, Enter in a form with several fields does not submit it either.
-- Form controls and `Avatar` have a 1px outline when they are directly on the page, where their fill was almost the color of the page. Inside a Card, MediaCard, Section, DangerZone, Dialog, menu or a container with `background="surface"` or `"raised"` they look as before. Set `--ui-form-control-outline` or `--ui-avatar-outline` to `transparent` for the old look.
+- Form controls have a 1px outline on every surface, and `Avatar` when it is directly on the page, where their fill was almost the color of what is behind them. Set `--ui-form-control-outline` or `--ui-avatar-outline` to `transparent` for the old look.
 - A control with `aria-invalid` has a border in the color of an error, in `FormField`, `Checkbox` and `ValueMenu`.
 - `FormField` labels an `input`, `textarea`, `select`, `Checkbox` or `ValueMenu` that is its only child, without `htmlFor`. It renders a `label` instead of a `span` and gives the control an `id` if it has none. A control with `aria-label` or `aria-labelledby` stays as it was.
 - `ScrollArea` puts its vertical handle 8px outside the edge and gives the content the full width. Before, the handle was inside and took 14px. The area no longer clips what is outside its viewport, and its viewport and fades follow the corners of the area. Leave room beside it, or set a positive `scrollbarOffset` in a container that clips. See [ScrollArea](docs/scroll-area.md#scrollbar-offset). This also shows in:
@@ -72,12 +78,23 @@ From building the first app with Nox:
 - Without a graphics card, such as in a virtual machine or a test runner, Nox looks plainer: menus and dialogs are even surfaces and open at once. **Migration:** none. Set `effects="full"` on `UIProvider` for the old look on every machine.
 - One WebGL context draws all ink of a document, where each press opened one. The canvas of an `InkSparkle` is a 2D canvas now, so code that asked it for its WebGL context gets none. The context is made when the page is idle, because it takes up to 400ms with a graphics card. A press before that has no ink.
 - The `error` of a `ResourceTable` is an `Alert` with "Retry" in it. It was small grey text.
+- A link in a table (`ResourceLink`, `LinkButton variant="table"`) has no ink, is as large as the text of its cell and not 16px, and has its arrow inside of the cell. A name that is cut has a tooltip. **Migration:** none. `effect="sparkle"` brings the ink back, and `--ui-table-link-font-size` sets the size.
+- `onClick` of a `TableRow` is not called for a press on a link, a button or a field in the row. A handler that called `stopPropagation` for that no longer needs it.
+- A `Button` without a variant has a thin border in the actions of `PageHeader`, `EmptyState` and `Alert` and in the footer of `Dialog` and `Card`. It looked like a text there. **Migration:** none.
+- `FormField` has no 2px below its control, so a button beside it at `align="end"` is in line with it, and a `select` is as high as an input. Rows of fields are 2px closer.
+- `ResourceTable` in a `ListPage` is as high as its rows, up to the height of the page. It always filled the page. What follows it has a gap around it.
+- `empty` of a `ResourceTable` is not shown while the table has children.
+- `EmptyState size="compact"` has a quiet title and not a bold one, and the description of a `SettingSection` is 13px and not 16px.
+- Horizontal `Tabs` stay in one line and scroll sideways. They wrapped into a second line.
+- The fades of a `ScrollArea` stretch while it scrolls only with full effects.
 - `DatePicker` and `Calendar` use the `locale` of `UIProvider` when they have none, and "today" is the day in its `timeZone`. They used `en-US` and the zone of the browser.
 
 ### Fixed
 
 From building the first app with Nox:
 
+- `ScrollArea` draws nothing after a scroll has ended. It went on for about 25 frames, each with a layout of the page.
+- `NumberField` in a `Card` or a `Dialog` has round corners.
 - `ResourceTable`: a change of all rows takes about a third less time. A button no longer has a size observer, and the arrow of a table link, the marks of `Checkbox` and a `Badge` with only a word have fewer elements.
 - Opening a `Dialog` without a graphics card costs a tenth of the processor time that it did, and a press almost nothing. Ink no longer goes on behind a modal dialog, where its blur was drawn again for each frame.
 - `ScrollArea` lays out a long page once when it appears. The fade at its end changed its height for 180ms, and the page was laid out for each frame.

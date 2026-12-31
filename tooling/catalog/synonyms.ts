@@ -85,6 +85,8 @@ export const words: Readonly<Record<string, string>> = {
   DangerZone: "delete destructive remove archive settings",
   DangerZoneRow: "delete destructive remove action",
   Pagination: "pages pager next previous paging numbers",
+  FilterBar: "filters toolbar narrow search disclosure",
+  Spinner: "loading loader busy wait progress",
   Breadcrumbs: "path trail navigation parents hierarchy links",
   Breadcrumb: "link parent page crumb",
   Tree: "hierarchy nested folders levels outline explorer expand collapse",

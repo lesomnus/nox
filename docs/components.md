@@ -169,6 +169,7 @@ To arrange the parts of a description list yourself: `DescriptionListRoot`
 | Tabs                                           | `Tabs`                                                                                                                         | [Tabs](tabs.md)                         |
 | The way to the pages above this one            | `Breadcrumbs`, `Breadcrumb`                                                                                                    | [Breadcrumbs](breadcrumbs.md)           |
 | One page of a list after another               | `Pagination`. To read on while scrolling use `onMore` of `ResourceTable`                                                       | [Pagination](pagination.md)             |
+| Filters above a list                           | `FilterBar`                                                                                                                    | [FilterBar](filter-bar.md)              |
 | Steps or pages that slide                      | `SlidingPages`, `SlidingPage`                                                                                                  | [SlidingPages](sliding-pages.md)        |
 | A list and a detail that replace each other    | `ListDetailPages`                                                                                                              | [ListDetailPages](list-detail-pages.md) |
 | A page that fades in                           | `PageTransition`                                                                                                               | [PageTransition](page-transition.md)    |
@@ -183,6 +184,7 @@ To arrange the parts of a description list yourself: `DescriptionListRoot`
 | You need                                       | Use                                  | Guide                                   |
 | ---------------------------------------------- | ------------------------------------ | --------------------------------------- |
 | Placeholders while something loads             | `Skeleton`, in a `SkeletonGroup`     | [Skeleton](skeleton.md)                 |
+| Something is on its way, with no shape         | `Spinner`                            | [Spinner](spinner.md)                   |
 | How far something is                           | `Progress`                           | [Progress](progress.md)                 |
 | An action that failed, with a retry            | `ActionError` with `useAsyncAction`  | [Handler failures](handler-failures.md) |
 | A message in the page, such as a warning       | `Alert`                              | [Alert](alert.md)                       |

@@ -785,6 +785,7 @@ export const components = {
       error: slotText,
       pending: flag,
       collapseAt: pixels,
+      fillHeight: on,
     },
     slots: {
       children: { accepts: ["TableRow"] },
@@ -794,6 +795,7 @@ export const components = {
     bindings: {
       columns: { type: "ResourceColumn[]", required: true },
       pending: { type: "boolean" },
+      query: { type: "QueryState" },
     },
     events: {
       onRetry: { signature: "() => void" },
@@ -1168,7 +1170,11 @@ export const components = {
       empty: { ...anything, suits: ["EmptyState"] },
       error: label,
     },
-    bindings: { pending: { type: "boolean" }, error: { type: "ReactNode" } },
+    bindings: {
+      pending: { type: "boolean" },
+      error: { type: "ReactNode" },
+      query: { type: "QueryState" },
+    },
     // Which rows are chosen is state of the app, and the type wants them only with the handler.
     omitted: ["selection", "value"],
     events: {
@@ -1187,6 +1193,7 @@ export const components = {
     },
     slots: { children: { accepts: ["TreeItem"], suits: ["TreeItem"] } },
     bindings: {
+      items: { type: "TreeRecord[]" },
       expanded: { type: "string[]" },
       defaultExpanded: { type: 'string[] | "all"' },
     },
@@ -1394,6 +1401,7 @@ export const components = {
       page: required(count),
       pages: count,
       hasNext: flag,
+      zeroBased: flag,
       numbers: looks,
       disabled: flag,
       previousLabel: slotText,
@@ -1411,6 +1419,25 @@ export const components = {
     },
     interactive: true,
     example: "components-pagination--default",
+  }),
+  FilterBar: define<P<"FilterBar">>()({
+    id: "nox.filter-bar",
+    category: "Controls",
+    props: { active: count, collapseAt: pixels, label: slotText, ...labelled },
+    slots: {
+      children: { ...anything, suits: ["FormField"] },
+      search: { ...anything, suits: ["FormField"] },
+      label,
+    },
+    bindings: { active: { type: "number" } },
+    interactive: true,
+    example: "components-filterbar--default",
+  }),
+  Spinner: define<P<"Spinner">>()({
+    id: "nox.spinner",
+    category: "Data",
+    slots: { children: label },
+    example: "components-spinner--default",
   }),
   Breadcrumbs: define<P<"Breadcrumbs">>()({
     id: "nox.breadcrumbs",

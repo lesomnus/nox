@@ -104,7 +104,7 @@ export function catalogText(catalog: CatalogFile) {
         ([name, { signature }]) => `${name}: \`${signature}\``,
       ),
     ];
-    return `- ${name}${container ? " (container)" : ""}: ${all.join(", ") || "no properties"}${code.length ? `; in code ${code.join(", ")}` : ""}`;
+    return `- ${name}${container ? " (container)" : ""}${all.length ? `: ${all.join(", ")}` : ""}${code.length ? `; in code ${code.join(", ")}` : ""}`;
   };
   return `## Components of \`${module}\`
 
