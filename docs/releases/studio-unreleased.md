@@ -74,6 +74,12 @@ What comes after the last tag. Move it into the notes of the next version.
 
 ## Fixed
 
+- A text edit wrapped a paragraph again if its lines were wider than the width of the file.
+- Dialogs of an app logged “focus-without-user-activation is not allowed” in newer versions of Chrome.
+- Keys could get lost while a dialog of the app went off the canvas.
+- A view that was opened while its page still loaded had no data.
+- A component lost all properties over a reload if one of them could not be written down.
+- Two choices that waited for the server became two steps of undo if another window dragged something in between.
 - A page that throws in one window does not put its error over the same page in another one, where it can have another address.
 - Issues does not miss a main heading that a component such as `PageHeader` draws, and does not take the handle of a scroll bar for something past the right edge, or an element in `columns` of a `ResourceTable` for one in a wrong place.
 - **On a slow connection**, the selection stays after **Discard** and after a click that follows Escape in a drag, undo says why a step is gone that somebody saved over, a second element from `/` goes in where the first one did, and a file that was saved outside during an edit is free again at once instead of after a minute.
