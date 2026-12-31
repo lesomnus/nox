@@ -3808,7 +3808,7 @@
       "text": true,
       "interactive": true,
       "fields": [
-        { "name": "href", "kind": "text", "required": true },
+        { "name": "href", "kind": "text" },
         {
           "name": "direction",
           "kind": "choice",

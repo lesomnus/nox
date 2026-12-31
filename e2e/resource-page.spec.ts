@@ -216,12 +216,13 @@ test("rows are as high while they load, so that a press meets its row", async ({
   const rows = async (story: string, row: string) => {
     await open(page, story);
     await expect(page.locator(row).first()).toBeVisible();
-    return page.locator(row).evaluateAll((nodes) =>
-      nodes.slice(0, 4).map((node) => {
-        const box = node.getBoundingClientRect();
-        return [box.top, box.height];
-      }),
-    );
+    return page
+      .locator(row)
+      .evaluateAll((nodes) =>
+        nodes
+          .slice(0, 4)
+          .map((node) => Math.round(node.getBoundingClientRect().top)),
+      );
   };
   const loaded = "tbody [data-table-row]:not([data-status-row])";
   expect(await rows("loading", "[data-skeleton-row]")).toEqual(

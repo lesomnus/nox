@@ -429,7 +429,7 @@ test("nested dialogs restore focus to the correct layer", async ({ page }) => {
 });
 
 test("a key pressed right after closing reaches the page", async ({ page }) => {
-  await page.goto(story("closing-motion"));
+  await page.goto(story("default"));
   const launch = page.getByRole("button", { name: "Open dialog", exact: true });
   await launch.click();
   const dialog = page.locator("dialog");
@@ -468,7 +468,7 @@ test("a key pressed right after closing reaches the page", async ({ page }) => {
 });
 
 test("a dialog does not move when it starts to close", async ({ page }) => {
-  await page.goto(story("closing-motion"));
+  await page.goto(story("default"));
   await page.getByRole("button", { name: "Open dialog", exact: true }).click();
   const dialog = page.locator("dialog");
   const look = () =>
@@ -491,4 +491,17 @@ test("a dialog does not move when it starts to close", async ({ page }) => {
   await page.keyboard.press("Escape");
   await expect(dialog).toHaveAttribute("data-closing", "true");
   expect(await look()).toEqual(before);
+});
+
+test("Escape on a closed value menu closes the dialog", async ({ page }) => {
+  await page.goto(story("closing-motion"));
+  await page.getByRole("button", { name: "Open dialog", exact: true }).click();
+  const menu = page.getByRole("combobox", { name: "Provider" });
+  await menu.press("Enter");
+  await expect(page.locator(".setting-menu")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.locator(".setting-menu")).toHaveCount(0);
+  await expect(page.locator("dialog")).toHaveAttribute("data-closing", "false");
+  await menu.press("Escape");
+  await expect(page.locator("dialog")).toHaveCount(0);
 });

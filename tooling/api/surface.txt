@@ -2406,7 +2406,7 @@ type ResourceLinkProps
   direction?: "right" | "up-right"
   effect?: "sparkle" | "none"
   effectOptions?: ButtonEffectOptions
-  href: string
+  href?: string
   icon?: ReactNode
   inactive?: boolean
   leading?: ReactNode

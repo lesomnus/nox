@@ -21,7 +21,11 @@
 .error {
   position: sticky;
   inset-inline-start: 0;
-  max-inline-size: calc(160 * var(--ui-space));
+  inline-size: fit-content;
+  max-inline-size: min(
+    calc(160 * var(--ui-space)),
+    calc(100vw - 8 * var(--ui-space))
+  );
   padding-block: calc(2 * var(--ui-space));
   white-space: normal;
 }

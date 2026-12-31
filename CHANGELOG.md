@@ -67,6 +67,8 @@ From building the first app with Nox:
 - `ResourceTable`: a change of all rows takes about a third less time. A button no longer has a size observer, and the arrow of a table link, the marks of `Checkbox` and a `Badge` with only a word have fewer elements.
 - `Dialog` and `Drawer` give the focus and the keys back to the page when they start to close, and not after the motion. A key pressed in between was lost. They still cover the page for the pointer until they are gone.
 - A link or a button in the `description`, `metadata`, `trailing` or `leading` of a `ListItem`, or in the text of a `MediaCard`, works when the row or the card is a link itself. The row took its press.
+- Escape on a closed `ValueMenu` closes the `Dialog` around it. The menu took the key for itself.
+- The icon of an `Alert` with a button is in line with its text.
 - `LinkButton` without a label has its arrow in the middle.
 - The guides no longer put a `style` attribute on `body`, which a strict policy refuses.
 
