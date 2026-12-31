@@ -1,6 +1,11 @@
 // @vitest-environment node
 import { expect, it } from "vitest";
-import { cookieInFrame, isolationHeaders, isolationOf } from "./isolation";
+import {
+  cookieInFrame,
+  devicesOf,
+  isolationHeaders,
+  isolationOf,
+} from "./isolation";
 
 const isolated = {
   "Cross-Origin-Opener-Policy": "same-origin",
@@ -23,6 +28,15 @@ it("does what the server of the app does, unless the project says otherwise", ()
   expect(isolationOf(true)).toBe("require-corp");
   expect(isolationOf("credentialless", isolated)).toBe("credentialless");
   expect(() => isolationOf("yes" as "require-corp")).toThrow("“yes”");
+});
+it("gives screens the devices that the project names, unless the app denies them", () => {
+  expect(devicesOf(undefined)).toBeUndefined();
+  expect(devicesOf(["camera", "microphone"])).toEqual(["camera", "microphone"]);
+  expect(
+    devicesOf(["camera", "microphone"], {
+      "Permissions-Policy": "geolocation=(), camera = ()",
+    }),
+  ).toEqual(["microphone"]);
 });
 it("takes only these headers from the app", () => {
   expect(

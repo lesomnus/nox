@@ -253,6 +253,8 @@ export type FrameState = {
   shell?: boolean;
 };
 
+  /** The devices that the project lets screens use. */
+  devices?: readonly string[];
 /** A property to try out, to see how far the element grows. */
 export type Trial = {
   id: string;

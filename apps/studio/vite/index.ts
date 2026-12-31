@@ -74,6 +74,8 @@ export type StudioOptions = {
   network?: ScreenNetwork;
   /** Default: as the headers of the server say. */
   isolation?: StudioConfig["crossOriginIsolation"];
+  /** What the screens may use of the machine. */
+  devices?: StudioConfig["devices"];
   /** The screens are those of this repository, and import the Nox of this repository. */
   ownNox?: boolean;
 };
@@ -146,6 +148,7 @@ export function noxStudio({
   executionPolicy,
   network = new ScreenNetwork(workspace, undefined, {}, {}),
   isolation,
+  devices,
   ownNox,
 }: StudioOptions): Plugin[] {
   let files: WorkingFiles | undefined;
@@ -158,6 +161,7 @@ export function noxStudio({
   const told = () => ({
     ...infoOf(app),
     ...network.about(),
+    devices,
     ...(setup?.now && { setup: setup.now }),
   });
   const setupId = () => normalizePath(setup?.now ?? noSetup);

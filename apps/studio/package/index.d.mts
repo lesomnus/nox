@@ -38,6 +38,11 @@ export type StudioConfig = {
    */
   crossOriginIsolation?: boolean | "require-corp" | "credentialless";
   /**
+   * What the screens may use of this machine: `camera`, `microphone`. The browser still asks the
+   * person. Without it a page gets a picture that says “Camera”, and silence. Default: nothing.
+   */
+  devices?: readonly ("camera" | "microphone")[];
+  /**
    * Experimental. Reads and writes the classes of Tailwind 4 instead of styles. The environment
    * variable `NOX_STUDIO_TAILWIND`, `1` or `0`, wins. Default: `false`.
    */

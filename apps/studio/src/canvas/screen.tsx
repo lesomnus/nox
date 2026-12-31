@@ -4,6 +4,7 @@ import { addressFor, screenOrigin } from "../frame/protocol";
 import { hiddenNow } from "../state/aside";
 import { getState, useStudio } from "../state/store";
 import { dom, frameStarts, useMeasured } from "./dom";
+import { allowedNow } from "./allowed";
 import { followFile, adoptActive, leaveScreen, linkEvents } from "./frames";
 import { useFollow } from "./follow";
 import { watchLayout } from "./layout-problems";
@@ -79,8 +80,7 @@ const Frame = memo(function Frame({
         // Without permission to replace this page or to open others. It has another origin than
         // Studio, so its own origin gives it nothing of Studio's.
         sandbox="allow-scripts allow-same-origin allow-forms allow-modals allow-downloads allow-pointer-lock"
-        // Only for an app that asks for it. See `vite/isolation.ts`.
-        allow="cross-origin-isolated"
+        allow={allowedNow()}
         inert={inert}
         style={{ width, height: viewport }}
       />

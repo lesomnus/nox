@@ -1,6 +1,7 @@
 import { addressFor, screenOrigin } from "../frame/protocol";
 import { addBlocked } from "../state/blocked";
 import { getState } from "../state/store";
+import { allowedNow } from "./allowed";
 import { dom } from "./dom";
 import { FrameLink } from "./link";
 import { VIEWPORT } from "./mirror";
@@ -38,7 +39,7 @@ export function spareAt(width: number, saved?: string) {
       "sandbox",
       "allow-scripts allow-same-origin allow-forms",
     );
-    iframe.allow = "cross-origin-isolated";
+    iframe.allow = allowedNow();
     iframe.inert = true;
     // A browser draws no frames of a page that is out of sight, and what waits for one never ends.
     iframe.style.cssText = `position:fixed;left:0;top:0;z-index:-1;height:${VIEWPORT}px;border:0;opacity:0;pointer-events:none`;

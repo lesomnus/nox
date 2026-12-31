@@ -31,6 +31,17 @@ export function isolationHeaders(headers: Headers = {}) {
   );
 }
 
+/** Those of the devices that the app's own server does not deny to its pages. */
+export const devicesOf = (
+  devices: StudioConfig["devices"],
+  headers: Headers = {},
+) => {
+  const policy = Object.entries(headers).find(
+    ([name]) => name.toLowerCase() === "permissions-policy",
+  )?.[1];
+  const denied = [...`${policy ?? ""}`.matchAll(/([\w-]+)\s*=\s*\(\s*\)/g)];
+  return devices?.filter((d) => !denied.some(([, name]) => name === d));
+};
 /** What the project says about it, or else what the app's own server does. */
 export function isolationOf(
   said: StudioConfig["crossOriginIsolation"],

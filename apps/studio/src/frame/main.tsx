@@ -16,6 +16,7 @@ import {
 import { usesNox } from "@studio-nox";
 import type { Layer } from "../../../../tooling/catalog";
 import { boot } from "../client/boot";
+import { holdDevices } from "./devices";
 import {
   connected,
   keepFresh,
@@ -800,6 +801,7 @@ holdNavigation(post);
 const started = new Promise<void>((resolve) => (begin = resolve));
 post({ type: "ready" });
 boot?.started();
+holdDevices(() => state?.devices ?? []);
 const prepared = loadSetup(() => import("@studio-setup"));
 
 let follower: Follower | undefined;

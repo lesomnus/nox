@@ -18,7 +18,7 @@ import { searchingIn } from "./app-plugins";
 import { AppSetup } from "./app-setup";
 import { base, packageRoot, studioRoot } from "./config";
 import { noxStudio } from "./index";
-import { isolationHeaders, isolationOf } from "./isolation";
+import { devicesOf, isolationHeaders, isolationOf } from "./isolation";
 import { LiveApp } from "./live-app";
 import { linkedPackages } from "./reading";
 import { findConfig, readConfig, ScreenNetwork } from "./screen-network";
@@ -278,6 +278,7 @@ export async function projectConfig(
           app: about,
           network,
           isolation: config.crossOriginIsolation,
+          devices: devicesOf(config.devices, app.server?.headers),
           executionPolicy: (process.env.NOX_STUDIO_EXECUTION_POLICY ||
             undefined) as ExecutionPolicy | undefined,
         }),

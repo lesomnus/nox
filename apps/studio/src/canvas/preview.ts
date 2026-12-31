@@ -290,6 +290,7 @@ export function draw() {
       situation: preview?.name,
       address: preview?.address ?? state.address,
       shell: state.shell,
+      devices: appInfo().devices,
     });
   });
 }
