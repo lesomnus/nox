@@ -154,11 +154,11 @@ svg.trailing {
     background: LinkText;
   }
 }
-.tableLink.tableLink:has(.icon) {
+.tableLink.tableLink[data-with-icon] {
   --nox-link-icon-gap: calc(2 * var(--ui-space));
   padding-inline-start: var(--nox-link-icon-gap);
 }
-.tableLink:has(.icon) > :global(.button-content) {
+.tableLink[data-with-icon] > :global(.button-content) {
   column-gap: var(--nox-link-icon-gap);
 }
 .icon {
