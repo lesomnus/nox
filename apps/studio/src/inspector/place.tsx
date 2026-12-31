@@ -3,7 +3,13 @@ import { Switch, ValueMenu } from "@lesomnus/nox";
 import { exampleOf, isAddressHere, paramsOf } from "../client/place";
 import { routeFor, useRoutes } from "../state/routes";
 import { goToPlace } from "../state/screens";
-import { nameOf, setState, shownPreview, useStudio } from "../state/store";
+import {
+  isInside,
+  nameOf,
+  setState,
+  shownPreview,
+  useStudio,
+} from "../state/store";
 import { Row } from "./fields";
 
 /** Where in the app the canvas shows the screen, as the address bar of a browser does. */
@@ -13,7 +19,7 @@ export function Place() {
   const chosen = useStudio((s) => s.address);
   const shell = useStudio((s) => s.shell);
   const hasShell = useStudio((s) => s.hasShell);
-  const component = useStudio((s) => s.component);
+  const component = useStudio(isInside);
   const state = useStudio(shownPreview);
   const routes = useRoutes(!component) ?? [];
   const own = routes.filter((r) => r.file === file && !r.guessed);

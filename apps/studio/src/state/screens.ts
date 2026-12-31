@@ -18,6 +18,7 @@ import {
 import { appNews, appProject } from "./app";
 import { componentNamed, screenOf } from "./component";
 import { givenIn, placeholdersOf } from "./given";
+import { viewsOfPage } from "./lead";
 import { readModel } from "./html";
 import { sampleProps } from "./samples";
 import { whereAre } from "./files";
@@ -337,6 +338,7 @@ async function asPart(
       key: crypto.randomUUID(),
       sample: layer ? sampleProps(layer) : {},
       from,
+      ...(here && aroundPart(use.name)),
     },
     trail:
       first || state.model.file === model.file
@@ -357,6 +359,40 @@ async function modelOfFile(path: string) {
     document: document.id,
   });
   return readModel(model, source);
+}
+/** What a part goes on with of the page that it is opened from. */
+function aroundPart(name: string): Pick<Opening, "place" | "beside"> {
+  const { place, opening } = getState();
+  const beside = viewsOfPage().flatMap((l) => (l.name === name ? [] : l.name));
+  return {
+    place: place?.route
+      ? { path: place.path, route: place.route }
+      : opening?.place,
+    ...(beside.length && { beside }),
+  };
+}
+/** How long a page may take to have its data again. */
+const DATA_MS = 10_000;
+/** Goes on with another view of the page that led here. */
+export async function editBeside(name: string) {
+  const { trail } = getState();
+  await leaveComponent();
+  const back = getState();
+  if (back.trail.length >= trail.length) return;
+  await whenSettled();
+  // The page reads its data once more, and shows the view only then.
+  const shown = () => viewsOfPage().find((l) => l.name === name);
+  const isHere = () => {
+    const { model, component } = getState();
+    return model.file === back.model.file && component === back.component;
+  };
+  const until = Date.now() + DATA_MS;
+  while (!shown() && isHere() && Date.now() < until)
+    await new Promise((done) => setTimeout(done, 50));
+  if (!isHere()) return;
+  const view = shown();
+  if (view) await editComponent(view.id);
+  else notify(`The page does not show ${name} now.`);
 }
 /** Where somebody is now, to come back. */
 function stopAt(selected: string): Stop {
@@ -451,6 +487,7 @@ async function enterComponent(given: string) {
   const opening: Opening = {
     key: crypto.randomUUID(),
     sample: sampleProps(layer),
+    ...aroundPart(layer.name),
     from: {
       id,
       instance: id === state.selected ? state.instance : 0,

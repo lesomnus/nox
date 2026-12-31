@@ -14,7 +14,7 @@ import {
   type Rect,
 } from "../state/store";
 import { selectChildren } from "../state/actions";
-import { viewOfPage } from "../state/lead";
+import { viewAt, viewOfPage } from "../state/lead";
 import { editComponent } from "../state/screens";
 import { goToField } from "../inspector/go-to-field";
 import { parentOf, pathTo } from "../state/tree";
@@ -136,7 +136,7 @@ export function drillInto(press: Press) {
   const state = getState();
   // The view of a page is as large as the page. To choose it first, or what is around it, would take
   // a second double click.
-  const view = viewOfPage();
+  const view = viewAt(pointIn(press)) ?? viewOfPage();
   const place = view && nodeOf(view.id);
   const isPage =
     view?.id === id ||

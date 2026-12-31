@@ -1,3 +1,4 @@
+import type { Page } from "@playwright/test";
 import { test } from "./external";
 import { expect } from "./studio";
 
@@ -10,6 +11,8 @@ import { Order } from "./pages/order";
 import { Orders } from "./pages/orders";
 import { Help } from "./pages/help";
 import { Bill } from "./pages/bill";
+import { Scan } from "./pages/scan";
+import { Team } from "./pages/team";
 
 function Shell(props: { who: string; children: ReactNode }) {
   return <><nav>{props.who}</nav>{props.children}</>;
@@ -25,6 +28,8 @@ export function App({ who }: { who: string }) {
         <Route element={<Shell who={who}><Outlet /></Shell>}>
           <Route path="/orders" element={<Orders />} />
           <Route path="/bills/:id" element={<Bill />} />
+          <Route path="/team" element={<Team />} />
+          <Route path="/scan" element={<Scan />} />
           <Route element={<KnownId />}>
             <Route path="/orders/:id" element={<Order />} />
           </Route>
@@ -81,6 +86,75 @@ export function BillView({ bill, children }: { bill: { id: string; total: number
 }
 export function SendView() { return <p>Send</p>; }
 `,
+  // Tabs in a frame that knows nothing of them, below what gives the app its data.
+  "src/team.tsx": `import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
+const Team = createContext<{ of(id: Uint8Array): string } | null>(null);
+export function useTeam() {
+  const team = useContext(Team);
+  if (!team) throw new Error("no team");
+  return team;
+}
+export function TeamLive({ children }: { children: ReactNode }) {
+  const [here, setHere] = useState(false);
+  useEffect(() => setHere(true), []);
+  return here ? <Team.Provider value={{ of: (id) => "member " + id.length }}>{children}</Team.Provider> : null;
+}
+`,
+  "src/pages/team.tsx": `import { useState } from "react";
+import { useTeam } from "../team";
+import { TeamView } from "./team.view";
+import { MembersView } from "./members.view";
+import { RolesView } from "./roles.view";
+export function Team() {
+  const [tab, setTab] = useState("members");
+  return (
+    <TeamView onTab={setTab}>
+      {tab === "members" && <Members id={new Uint8Array([1, 2, 3])} />}
+      {tab === "roles" && <RolesView />}
+    </TeamView>
+  );
+}
+function Members({ id }: { id: Uint8Array }) {
+  const team = useTeam();
+  return <MembersView who={team.of(id)} />;
+}
+`,
+  "src/pages/team.view.tsx": `import type { ReactNode } from "react";
+import { DetailPage, PageHeader } from "@lesomnus/nox";
+export function TeamView({ onTab, children }: { onTab: (tab: string) => void; children: ReactNode }) {
+  return (
+    <DetailPage>
+      <PageHeader title="Team" />
+      <button onClick={() => onTab("roles")}>Roles</button>
+      <section>{children}</section>
+    </DetailPage>
+  );
+}
+`,
+  "src/pages/members.view.tsx": `import { Text } from "@lesomnus/nox";
+export const MembersView = ({ who }: { who: string }) => (
+  <div>
+    <Text>Everybody</Text>
+    <Text>{who}</Text>
+  </div>
+);
+`,
+  "src/pages/roles.view.tsx": `export const RolesView = () => <p>Roles</p>;
+`,
+  "src/pages/scan.tsx": `import { useEffect, useRef, useState } from "react";
+export function Scan() {
+  const video = useRef<HTMLVideoElement>(null);
+  const [said, say] = useState("");
+  useEffect(() => {
+    navigator.mediaDevices.getUserMedia({ video: true }).then(async (stream) => {
+      video.current!.srcObject = stream;
+      await video.current!.play();
+      say("on");
+    }, (e) => say("refused: " + e.name));
+  }, []);
+  return <main><h1>Scan</h1><video ref={video} muted /><p>{said}</p></main>;
+}
+`,
   "src/pages/orders.tsx": `import { useState } from "react";
 import OrdersView from "./orders.view.js";
 export function Orders() {
@@ -115,8 +189,11 @@ export default function OrdersView({ title, orders, picked, onPick }: OrdersView
   "studio/setup.tsx": `import type { ReactNode } from "react";
 import { defineSetup } from "@lesomnus/nox-studio";
 import { ScreenRouter } from "@lesomnus/nox-studio/react-router";
+import { TeamLive } from "../src/team";
 export default defineSetup({
-  wrapper: ({ children, place }) => <ScreenRouter place={place}>{children}</ScreenRouter>,
+  wrapper: ({ children, place }) => (
+    <ScreenRouter place={place}>{place.route ? <TeamLive>{children}</TeamLive> : children}</ScreenRouter>
+  ),
   shell: ({ children }: { children: ReactNode }) => <><nav>Ada</nav>{children}</>,
 });
 `,
@@ -125,6 +202,16 @@ export default defineSetup({
 test.use({
   example: { name: "studio-sandbox", screen: "src/pages/orders.tsx", files },
 });
+
+async function openAddress(page: Page, address: string) {
+  await page.keyboard.press("Control+o");
+  const find = page.getByRole("dialog", { name: "Open file" });
+  await find.getByRole("combobox").fill(address);
+  await expect(
+    find.getByRole("option", { name: address, exact: false }),
+  ).toHaveCount(1);
+  await page.keyboard.press("Enter");
+}
 
 test("a page is inside of the guards and layouts that its route has", async ({
   studio,
@@ -335,4 +422,75 @@ test("a view without examples says so, and gets some from its types", async ({
   await page.getByRole("radio", { name: "Preview" }).check();
   await screen.getByRole("button").click();
   await expect(notice).toHaveCount(0);
+});
+
+test("every view of a page is one click away, and from one view to the next", async ({
+  studio,
+}) => {
+  const { page } = studio;
+  const screen = studio.screen().locator("#root");
+  const path = page.getByRole("navigation", { name: "Open component" });
+  const edit = (name: string) =>
+    page.getByRole("button", { name: `Edit ${name}` });
+  await openAddress(page, "/team");
+  await expect(screen).toContainText("member 3");
+  await expect(edit("TeamView")).toBeVisible();
+  await expect(edit("RolesView")).toHaveCount(0);
+  await edit("MembersView").click();
+  await expect(path).toContainText("MembersView");
+  await expect(screen).toHaveText("Everybodymember 3");
+  await edit("TeamView").click();
+  await expect(path).toContainText("TeamView");
+  await expect(screen).toContainText("Roles");
+  await edit("MembersView").click();
+  await expect(path).toContainText("MembersView");
+  await expect(screen).toHaveText("Everybodymember 3");
+
+  // A double click goes into the one below the pointer.
+  await path.getByRole("button", { name: "Close component" }).click();
+  await expect(edit("TeamView")).toBeVisible();
+  // The view is on the canvas until the page has its data again.
+  await expect(screen.getByRole("button", { name: "Roles" })).toBeVisible();
+  await expect(screen).toContainText("member 3");
+  await studio.loaded();
+  await studio.click(screen.getByText("Everybody"), { clickCount: 2 });
+  await expect(path).toContainText("MembersView");
+});
+
+test("a part of a page has what the page gets from the app", async ({
+  studio,
+}) => {
+  const { page } = studio;
+  const screen = studio.screen().locator("#root");
+  await openAddress(page, "/team");
+  await expect(screen).toContainText("member 3");
+  await page
+    .getByRole("treeitem", { name: /^Members\b/ })
+    .first()
+    .click();
+  await page.getByRole("button", { name: "Edit component" }).click();
+  await expect(
+    page.getByRole("navigation", { name: "Open component" }),
+  ).toContainText("Members");
+  await expect(screen).toHaveText("Everybodymember 3");
+  // The frame has a new document then, and only what it wrote down.
+  await page.reload();
+  await expect(screen).toHaveText("Everybodymember 3");
+  await expect(page.locator(".problem-notice")).toHaveCount(0);
+});
+
+test("a page that wants the camera gets a picture of none", async ({
+  studio,
+}) => {
+  const { page } = studio;
+  const screen = studio.screen().locator("#root");
+  await openAddress(page, "/scan");
+  await expect(screen).toContainText("on");
+  await expect
+    .poll(() =>
+      screen
+        .locator("video")
+        .evaluate((video: HTMLVideoElement) => video.videoWidth),
+    )
+    .toBe(640);
 });

@@ -190,7 +190,10 @@ export type Stop = {
   revision: string;
 };
 /** How a component came to be open by itself. See `Alone`. */
-export type Opening = Pick<Alone, "key" | "sample" | "from">;
+export type Opening = Pick<Alone, "key" | "sample" | "from" | "place"> & {
+  /** What else the page shows that is a view of its own, by the names that the page has for it. */
+  beside?: readonly string[];
+};
 /** What of a file is open by itself, and the way there. */
 export type InFile = Pick<StudioState, "component" | "opening" | "trail">;
 /** A step that a message offers. */

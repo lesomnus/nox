@@ -68,7 +68,12 @@ let routes: readonly Route[] = [];
 /** Where the app shows the file that is open. */
 export const giveRoutes = (next: readonly Route[]) => void (routes = next);
 /** What somebody chose in Studio. */
-let wanted: { address?: string; shell?: boolean } = {};
+let wanted: {
+  address?: string;
+  shell?: boolean;
+  /** The page that a component by itself belongs to. */
+  page?: { path: string; route: string };
+} = {};
 export function givePlace(next: typeof wanted) {
   wanted = next;
   owned = true;
@@ -84,6 +89,10 @@ const addressIn = (path: string) =>
   (alone === undefined ? setup.screens?.[path]?.address : undefined);
 /** Where in the app the screen is. */
 export function placeOf(path: string): ScreenPlace {
+  const { page } = wanted;
+  // What it needs around it is what the page has there, such as data that the app gets once.
+  if (page)
+    return { ...page, params: paramsOf(page.route, page.path), shell: false };
   const address = addressIn(path);
   const route = address === undefined ? usual : routeFor(routes, address);
   const at = address ?? (route ? exampleOf(route.path) : "/");

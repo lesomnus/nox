@@ -619,7 +619,11 @@ function receive(message: ToFrame) {
       letGo();
       const { component } = state;
       const shownBefore = exportOf(file);
-      givePlace({ address: state.address, shell: state.shell });
+      givePlace({
+        address: state.address,
+        shell: state.shell,
+        page: component?.place,
+      });
       giveHandlers(state.handlers);
       const another =
         state.file !== file ||
@@ -797,11 +801,11 @@ function Frame() {
 
 forwardInput(() => state, post);
 holdFocus(() => state);
+holdDevices(() => state?.devices ?? []);
 holdNavigation(post);
 const started = new Promise<void>((resolve) => (begin = resolve));
 post({ type: "ready" });
 boot?.started();
-holdDevices(() => state?.devices ?? []);
 const prepared = loadSetup(() => import("@studio-setup"));
 
 let follower: Follower | undefined;

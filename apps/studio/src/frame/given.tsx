@@ -9,7 +9,10 @@ type Props = Readonly<Record<string, unknown>>;
 export type Marker =
   | { $nox: "function" }
   | { $nox: "slot"; name: string }
-  | { $nox: "date"; at: number };
+  | { $nox: "date"; at: number }
+  | { $nox: "bigint"; text: string }
+  | { $nox: "bytes"; values: number[] }
+  | { $nox: "map" | "set"; items: unknown[] };
 const isMarker = (value: object): value is Marker => "$nox" in value;
 
 /** What fills a slot when nobody knows the elements that the app puts there. */
@@ -40,25 +43,49 @@ const holdsElement = (value: unknown, depth = 0): boolean =>
     depth < 3 &&
     value.some((item) => holdsElement(item, depth + 1)));
 
+/** Whether an object only holds values, also if a library made it with a prototype for defaults. */
+function isData(value: object) {
+  let proto = Object.getPrototypeOf(value);
+  while (proto && proto !== Object.prototype) {
+    const own = Object.entries(Object.getOwnPropertyDescriptors(proto));
+    const acts = ([name, { value, get }]: (typeof own)[number]) =>
+      name !== "constructor" && (!!get || typeof value === "function");
+    if (own.some(acts)) return false;
+    proto = Object.getPrototypeOf(proto);
+  }
+  return true;
+}
+/** The names of an object with those that it has from its prototype. */
+function namesIn(value: object) {
+  const names: string[] = [];
+  for (const name in value) names.push(name);
+  return names;
+}
 /** A value that JSON can hold, or nothing. */
 function packed(value: unknown, name: string, depth = 0): unknown {
   if (typeof value === "function") return { $nox: "function" } satisfies Marker;
+  if (typeof value === "bigint")
+    return { $nox: "bigint", text: `${value}` } satisfies Marker;
   if (typeof value !== "object" || value === null)
-    return typeof value === "bigint" || typeof value === "symbol"
-      ? undefined
-      : value;
+    return typeof value === "symbol" ? undefined : value;
   if (holdsElement(value)) return { $nox: "slot", name } satisfies Marker;
   if (value instanceof Date)
     return { $nox: "date", at: value.getTime() } satisfies Marker;
   if (depth > DEPTH) return;
   if (Array.isArray(value))
     return value.map((item) => packed(item, name, depth + 1) ?? null);
-  const proto = Object.getPrototypeOf(value);
-  if (proto !== Object.prototype && proto !== null) return;
+  if (value instanceof Uint8Array)
+    return { $nox: "bytes", values: [...value] } satisfies Marker;
+  if (value instanceof Map || value instanceof Set)
+    return {
+      $nox: value instanceof Map ? "map" : "set",
+      items: [...value].map((item) => packed(item, name, depth + 1) ?? null),
+    } satisfies Marker;
+  if (!isData(value)) return;
   return Object.fromEntries(
-    Object.entries(value).map(([key, item]) => [
+    namesIn(value).map((key) => [
       key,
-      packed(item, key, depth + 1),
+      packed((value as Props)[key], key, depth + 1),
     ]),
   );
 }
@@ -75,13 +102,22 @@ export function unpack(value: unknown): unknown {
   if (typeof value !== "object" || value === null) return value;
   if (Array.isArray(value)) return value.map(unpack);
   if (isMarker(value))
-    return value.$nox === "function" ? (
-      () => undefined
-    ) : value.$nox === "date" ? (
-      new Date(value.at)
-    ) : (
-      <Placeholder name={value.name} />
-    );
+    switch (value.$nox) {
+      case "function":
+        return () => undefined;
+      case "date":
+        return new Date(value.at);
+      case "bigint":
+        return BigInt(value.text);
+      case "bytes":
+        return new Uint8Array(value.values);
+      case "map":
+        return new Map(unpack(value.items) as [unknown, unknown][]);
+      case "set":
+        return new Set(unpack(value.items) as unknown[]);
+      default:
+        return <Placeholder name={value.name} />;
+    }
   return Object.fromEntries(
     Object.entries(value).map(([key, item]) => [key, unpack(item)]),
   );

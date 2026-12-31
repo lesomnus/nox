@@ -223,6 +223,8 @@ export type Alone = {
   from?: { id: string; instance: number; revision: string };
   /** It is what the file shows as a screen, so the examples in the setup are for it. */
   whole?: boolean;
+  /** The page that it was opened from, whose data can depend on the address. */
+  place?: { path: string; route: string };
 };
 export type FrameState = {
   /** The screen, by its path in the workspace. Another one is loaded into the same document. */
@@ -251,10 +253,10 @@ export type FrameState = {
   address?: string;
   /** With what the app has around its pages, if the setup tells about it. */
   shell?: boolean;
-};
-
   /** The devices that the project lets screens use. */
   devices?: readonly string[];
+};
+
 /** A property to try out, to see how far the element grows. */
 export type Trial = {
   id: string;
