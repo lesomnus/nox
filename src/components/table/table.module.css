@@ -23,6 +23,14 @@
   color: var(--ui-text-value);
   font-size: var(--ui-table-font-size);
 }
+/* Smaller text, for a table that somebody compares line by line. The scroll area
+   needs the height of the header for its fade. */
+.table[data-density="compact"],
+.scroll:has(.table[data-density="compact"]) {
+  --ui-table-font-size: var(--ui-font-size-xs);
+  --ui-table-header-font-size: var(--ui-font-size-xs);
+  --ui-table-header-height: 28px;
+}
 .table,
 .table * {
   box-sizing: border-box;
@@ -56,6 +64,7 @@
   padding: 0 var(--ui-table-cell-padding);
   color: var(--ui-table-header-color);
   text-align: left;
+  font-size: var(--ui-table-header-font-size);
   font-weight: 400;
 }
 .cell,
@@ -67,6 +76,7 @@
 }
 .body .head {
   color: inherit;
+  font-size: inherit;
 }
 :is(.head, .cell):first-child {
   padding-inline-start: var(--ui-table-cell-edge-padding);

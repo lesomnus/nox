@@ -1,10 +1,18 @@
-import { useContext, type ComponentPropsWithRef, type MouseEvent } from "react";
+import {
+  useContext,
+  useState,
+  type ComponentPropsWithRef,
+  type MouseEvent,
+} from "react";
 import { ScrollArea, type ScrollAreaProps } from "../scroll-area/scroll-area";
 import {
   Section,
   type SectionSurfaceProps,
 } from "../section-layout/section-layout";
-import { NarrowTableContext } from "./narrow-context";
+import { ChevronRightIcon } from "../../icons";
+import { useUI } from "../../providers/ui-provider";
+import { Button } from "../button/button";
+import { RowDetailsContext } from "./row-details";
 import styles from "./table.module.css";
 
 export type TableSectionProps = SectionSurfaceProps & {
@@ -29,10 +37,13 @@ export function TableSection({
 export type TableProps = ComponentPropsWithRef<"table"> & {
   /** Keeps the entire header visible within the nearest scrolling ancestor. */
   stickyHeader?: boolean;
+  /** `"compact"` has smaller text, for many columns of figures. */
+  density?: "default" | "compact";
 };
 
 export function Table({
   stickyHeader = true,
+  density = "default",
   className = "",
   ...props
 }: TableProps) {
@@ -41,6 +52,7 @@ export function Table({
       {...props}
       className={`${styles.table} ${className}`}
       data-sticky-header={stickyHeader || undefined}
+      data-density={density === "compact" ? density : undefined}
     />
   );
 }
@@ -79,8 +91,11 @@ export function TableRow({
   selected,
   onClick,
   className = "",
+  children,
   ...props
 }: TableRowProps) {
+  const expandable = useContext(RowDetailsContext);
+  const [open, setOpen] = useState(false);
   return (
     <tr
       aria-selected={selected}
@@ -94,7 +109,34 @@ export function TableRow({
       className={`${styles.row} ${className}`}
       data-table-row=""
       data-selected={selected || undefined}
-    />
+      data-nox-open={(expandable && open) || undefined}
+    >
+      {children}
+      {expandable && <RowToggle open={open} onToggle={() => setOpen(!open)} />}
+    </tr>
+  );
+}
+
+function RowToggle({
+  open,
+  onToggle,
+}: {
+  open: boolean;
+  onToggle: () => void;
+}) {
+  const { t } = useUI();
+  return (
+    <td className={styles.cell} data-nox-toggle="">
+      <Button
+        iconOnly
+        size="compact"
+        aria-label={t(open ? "Hide details" : "Show details")}
+        aria-expanded={open}
+        onClick={onToggle}
+      >
+        <ChevronRightIcon aria-hidden="true" />
+      </Button>
+    </td>
   );
 }
 
@@ -105,24 +147,13 @@ export function TableHead({
   ...props
 }: TableHeadProps) {
   return (
-    <th
-      {...props}
-      scope={scope}
-      className={`${styles.head} ${className}`}
-      data-nox-narrow={useContext(NarrowTableContext) || undefined}
-    />
+    <th {...props} scope={scope} className={`${styles.head} ${className}`} />
   );
 }
 
 export type TableCellProps = ComponentPropsWithRef<"td">;
 export function TableCell({ className = "", ...props }: TableCellProps) {
-  return (
-    <td
-      {...props}
-      className={`${styles.cell} ${className}`}
-      data-nox-narrow={useContext(NarrowTableContext) || undefined}
-    />
-  );
+  return <td {...props} className={`${styles.cell} ${className}`} />;
 }
 
 export type TableCaptionProps = ComponentPropsWithRef<"caption">;

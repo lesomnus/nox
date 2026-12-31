@@ -21,9 +21,11 @@ import {
   TableScrollArea,
   TableSection,
 } from "../table/table";
-import { NarrowTableContext } from "../table/narrow-context";
 import { Alert } from "../alert/alert";
 import { readQuery, type QueryState } from "../query-state";
+import { ChevronRightIcon } from "../../icons";
+import { RowDetailsContext } from "../table/row-details";
+import { useNarrowCells } from "./use-narrow-cells";
 import styles from "./resource-table.module.css";
 
 export type ResourceLinkProps = Omit<
@@ -65,34 +67,25 @@ export type ResourceColumn = {
   width: number;
   grow?: boolean;
   /**
-   * What becomes of the column in the narrow layout, see collapseAt. The first
-   * line of a row has the primary cells, the lines below it the secondary ones.
-   * Without a value the first column is primary and the others are secondary.
+   * What becomes of the column in the narrow layout, see collapseAt. The primary
+   * cells are the first line of a row: the one that grows is the title, those before
+   * it lead and those after it are at the end. The secondary ones are below the title
+   * with a dot between them. The details are shown by a button in the row, each with the
+   * name of its column. Without a value the first column is primary and the others
+   * are secondary.
    */
-  narrow?: "primary" | "secondary" | "hidden";
+  narrow?: "primary" | "secondary" | "details" | "hidden";
+  /** Its header is a button that sorts, for `sort` of the table. */
+  sortable?: boolean;
+  /** The header as a text, for the narrow layout, if the header is none. */
+  label?: string;
 };
 
-/** The numbers of the columns with a role, for the selectors in the style sheet. */
-const numbers = (
-  columns: readonly ResourceColumn[],
-  role: ResourceColumn["narrow"],
-) =>
-  columns
-    .flatMap((column, index) =>
-      (column.narrow ?? (index ? "secondary" : "primary")) === role
-        ? index + 1
-        : [],
-    )
-    .join(" ");
-
-/** What each primary cell takes of the first line. The style sheet reads it by number. */
-const shares = (columns: readonly ResourceColumn[]) =>
-  Object.fromEntries(
-    columns.map(({ grow, width }, index) => [
-      `--nox-column-${index + 1}`,
-      grow || columns.length === 1 ? "1 1 0px" : `0 1 ${width}px`,
-    ]),
-  );
+export type ResourceSort = {
+  /** The `key` of the column. */
+  key: string;
+  direction: "ascending" | "descending";
+};
 
 type TableStatus = {
   /** What reads the rows, `{ data, error, refetch }`, in place of `pending`, `error` and `onRetry`. */
@@ -120,6 +113,12 @@ export type ResourceTableProps = Omit<
      * a page that scrolls itself. The header is not sticky then.
      */
     fillHeight?: boolean;
+    /** `"compact"` has smaller text, for many columns of figures. */
+    density?: "default" | "compact";
+    /** What the rows are sorted by. The app sorts them. */
+    sort?: ResourceSort;
+    /** Called by the header of a `sortable` column, and by a menu in the narrow layout. */
+    onSortChange?: (sort: ResourceSort) => void;
     /** Native TableRow elements. Keep control of selection and row actions. */
     children?: ReactNode;
   };
@@ -129,6 +128,9 @@ export function ResourceTable({
   columns,
   collapseAt,
   fillHeight = true,
+  density,
+  sort,
+  onSortChange,
   children,
   query,
   pending: waiting,
@@ -151,72 +153,150 @@ export function ResourceTable({
       : { width: collapseAt + 0.01, narrow: true },
     section,
   );
+  useNarrowCells(section, narrow, columns);
+  const { t } = useUI();
+  const expandable = narrow && columns.some((c) => c.narrow === "details");
+  const sortable = onSortChange ? columns.filter((c) => c.sortable) : [];
   const minimum = columns.reduce((sum, column) => sum + column.width, 0);
   const flexible = columns.filter((c) => c.grow).length;
   return (
-    <NarrowTableContext.Provider value={narrow}>
-      <TableSection
-        {...props}
-        ref={attach}
-        fillHeight={fillHeight}
-        aria-label={label}
+    <TableSection
+      {...props}
+      ref={attach}
+      fillHeight={fillHeight}
+      aria-label={label}
+    >
+      <TableScrollArea
+        scrollbarLabel={label}
+        className={styles.scroll}
+        style={fillHeight ? undefined : { height: "auto" }}
       >
-        <TableScrollArea
-          scrollbarLabel={label}
-          className={styles.scroll}
-          style={fillHeight ? undefined : { height: "auto" }}
+        <Table
+          stickyHeader={fillHeight}
+          aria-label={label}
+          aria-busy={pending}
+          className={narrow ? styles.narrow : undefined}
+          density={density}
+          style={
+            narrow
+              ? undefined
+              : {
+                  tableLayout: "fixed",
+                  minWidth: minimum,
+                  width: flexible ? "100%" : minimum,
+                }
+          }
         >
-          <Table
-            stickyHeader={fillHeight}
-            aria-label={label}
-            aria-busy={pending}
-            className={narrow ? styles.narrow : undefined}
-            data-secondary={narrow ? numbers(columns, "secondary") : undefined}
-            data-hidden={narrow ? numbers(columns, "hidden") : undefined}
-            style={
-              narrow
-                ? shares(columns)
-                : {
-                    tableLayout: "fixed",
-                    minWidth: minimum,
-                    width: flexible ? "100%" : minimum,
-                  }
-            }
-          >
-            <colgroup>
-              {columns.map((c) => (
-                <col
-                  key={c.key}
-                  style={{
-                    width: c.grow
-                      ? `calc(${c.width}px + (100% - ${minimum}px) / ${flexible})`
-                      : c.width,
-                  }}
-                />
-              ))}
-            </colgroup>
-            <TableHeader>
-              <TableRow>
-                {columns.map((c) => (
-                  <TableHead key={c.key}>{c.header}</TableHead>
-                ))}
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {children}
-              <ResourceTableStatus
-                colSpan={columns.length}
-                pending={pending}
-                empty={Children.toArray(children).length ? undefined : empty}
-                error={error}
-                onRetry={onRetry}
-                onMore={onMore}
+          <colgroup>
+            {columns.map((c) => (
+              <col
+                key={c.key}
+                style={{
+                  width: c.grow
+                    ? `calc(${c.width}px + (100% - ${minimum}px) / ${flexible})`
+                    : c.width,
+                }}
               />
-            </TableBody>
-          </Table>
-        </TableScrollArea>
-      </TableSection>
-    </NarrowTableContext.Provider>
+            ))}
+          </colgroup>
+          <TableHeader>
+            <TableRow>
+              {columns.map((c) => {
+                const direction = sort?.key === c.key && sort.direction;
+                return (
+                  <TableHead key={c.key} aria-sort={direction || undefined}>
+                    {c.sortable && onSortChange ? (
+                      <button
+                        type="button"
+                        className={styles.sort}
+                        data-nox-focus-ring=""
+                        data-nox-sort-by=""
+                        data-direction={direction || undefined}
+                        onClick={() =>
+                          onSortChange({
+                            key: c.key,
+                            direction:
+                              direction === "ascending"
+                                ? "descending"
+                                : "ascending",
+                          })
+                        }
+                      >
+                        {c.header}
+                        <ChevronRightIcon aria-hidden="true" />
+                      </button>
+                    ) : (
+                      c.header
+                    )}
+                  </TableHead>
+                );
+              })}
+              {expandable && <TableHead aria-label={t("Show details")} />}
+              {narrow && sortable.length > 0 && (
+                <TableHead data-nox-sort="">
+                  <div className={styles.sortBy}>
+                    <select
+                      aria-label={t("Sort by")}
+                      value={sort?.key ?? ""}
+                      onChange={(event) =>
+                        onSortChange!({
+                          key: event.target.value,
+                          direction: sort?.direction ?? "ascending",
+                        })
+                      }
+                    >
+                      {!sort && <option value="">{t("Sort by")}</option>}
+                      {sortable.map((c) => (
+                        <option key={c.key} value={c.key}>
+                          {c.label ??
+                            (typeof c.header === "string" ? c.header : c.key)}
+                        </option>
+                      ))}
+                    </select>
+                    {sort && (
+                      <Button
+                        iconOnly
+                        data-row-aware="false"
+                        data-direction={sort.direction}
+                        aria-label={t(
+                          sort.direction === "ascending"
+                            ? "Ascending"
+                            : "Descending",
+                        )}
+                        onClick={() =>
+                          onSortChange!({
+                            key: sort.key,
+                            direction:
+                              sort.direction === "ascending"
+                                ? "descending"
+                                : "ascending",
+                          })
+                        }
+                      >
+                        <ChevronRightIcon aria-hidden="true" />
+                      </Button>
+                    )}
+                  </div>
+                </TableHead>
+              )}
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            <RowDetailsContext.Provider value={expandable}>
+              {children}
+            </RowDetailsContext.Provider>
+            <ResourceTableStatus
+              colSpan={columns.length}
+              pending={pending}
+              empty={Children.toArray(children).length ? undefined : empty}
+              error={error}
+              onRetry={onRetry}
+              onMore={onMore}
+            />
+          </TableBody>
+        </Table>
+      </TableScrollArea>
+    </TableSection>
   );
 }
 

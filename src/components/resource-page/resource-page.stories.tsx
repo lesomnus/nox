@@ -23,6 +23,7 @@ import {
   TableHeader,
   TableRow,
   UIProvider,
+  type ResourceSort,
   type UIMessage,
 } from "@lesomnus/nox";
 
@@ -227,6 +228,118 @@ function NarrowExample({ pending = false }: { pending?: boolean }) {
 export const Narrow: Story = { render: () => <NarrowExample /> };
 export const NarrowLoading: Story = {
   render: () => <NarrowExample pending />,
+};
+const bought = [
+  { name: "Projector", tag: "PJ-1", price: 900 },
+  { name: "Camera", tag: "CM-4", price: 2400 },
+  { name: "Lens", tag: "", price: 700 },
+];
+/** The header sorts, and in the narrow layout a menu. */
+export const Sorting: Story = {
+  render: function Sorting() {
+    const [sort, setSort] = useState<ResourceSort>({
+      key: "name",
+      direction: "ascending",
+    });
+    const rows = [...bought].sort(
+      (a, b) =>
+        (sort.key === "name"
+          ? a.name.localeCompare(b.name)
+          : a.price - b.price) * (sort.direction === "ascending" ? 1 : -1),
+    );
+    return (
+      <div data-frame="" style={{ width: 640, maxWidth: "100%" }}>
+        <ResourceTable
+          label="Assets"
+          collapseAt={560}
+          fillHeight={false}
+          sort={sort}
+          onSortChange={setSort}
+          columns={[
+            {
+              key: "name",
+              header: "Name",
+              width: 180,
+              grow: true,
+              sortable: true,
+            },
+            { key: "tag", header: "Tag", width: 100 },
+            { key: "price", header: "Price", width: 100, sortable: true },
+          ]}
+        >
+          {rows.map((row) => (
+            <TableRow key={row.name}>
+              <TableCell>{row.name}</TableCell>
+              <TableCell>{row.tag}</TableCell>
+              <TableCell>{row.price}</TableCell>
+            </TableRow>
+          ))}
+        </ResourceTable>
+      </div>
+    );
+  },
+};
+/** On a phone a button in the row shows the figures that have no room. */
+export const Details: Story = {
+  render: () => (
+    <div data-frame="" style={{ width: 360, maxWidth: "100%" }}>
+      <ResourceTable
+        label="Report"
+        collapseAt={560}
+        fillHeight={false}
+        columns={[
+          { key: "type", header: "Type", width: 160, grow: true },
+          { key: "total", header: "Total", width: 80, narrow: "primary" },
+          { key: "used", header: "In use", width: 80 },
+          { key: "repair", header: "In repair", width: 80, narrow: "details" },
+          {
+            key: "lost",
+            header: <em>Lost</em>,
+            label: "Lost",
+            width: 80,
+            narrow: "details",
+          },
+        ]}
+      >
+        {[
+          ["Laptops", "55", "50", "4", "1"],
+          ["Cameras", "10", "8", "2", ""],
+          ["Racks", "1", "1", "", ""],
+        ].map((cells) => (
+          <TableRow key={cells[0]}>
+            {cells.map((cell, index) => (
+              <TableCell key={index}>
+                {index === 2 ? `${cell} in use` : cell}
+              </TableCell>
+            ))}
+          </TableRow>
+        ))}
+      </ResourceTable>
+    </div>
+  ),
+};
+/** Smaller text, for many columns of figures. */
+export const Compact: Story = {
+  render: () => (
+    <div style={{ width: 640, maxWidth: "100%" }}>
+      <ResourceTable
+        label="Assets"
+        density="compact"
+        fillHeight={false}
+        columns={[
+          { key: "name", header: "Name", width: 180, grow: true },
+          { key: "price", header: "Price", width: 100 },
+        ]}
+      >
+        {bought.map((row) => (
+          <TableRow key={row.name}>
+            <TableCell>{row.name}</TableCell>
+            <TableCell>{row.price}</TableCell>
+          </TableRow>
+        ))}
+      </ResourceTable>
+    </div>
+  ),
 };
 /** What failed is in the table, with a way to try again. */
 export const Failed: Story = {
