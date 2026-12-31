@@ -25,6 +25,8 @@ import {
   UIProvider,
   type ResourceSort,
   type UIMessage,
+  Stack,
+  Text,
 } from "@lesomnus/nox";
 
 const meta = {
@@ -264,7 +266,13 @@ export const Sorting: Story = {
               sortable: true,
             },
             { key: "tag", header: "Tag", width: 100 },
-            { key: "price", header: "Price", width: 100, sortable: true },
+            {
+              key: "price",
+              header: "Price",
+              width: 100,
+              align: "end",
+              sortable: true,
+            },
           ]}
         >
           {rows.map((row) => (
@@ -278,6 +286,153 @@ export const Sorting: Story = {
       </div>
     );
   },
+};
+/** The same rows in both layouts. The narrow one names its values and leaves out empty ones. */
+export const Named: Story = {
+  render: function Named() {
+    const [sort, setSort] = useState<ResourceSort>();
+    const rows = [
+      ["Lin Wu", "Laptop 13", "2", "2026-12-31", "2027-01-05", "Waiting"],
+      [
+        "Mina Park",
+        "A camera with a very long name that needs more than one line on every phone, and even more than two",
+        "1",
+        "2026-12-30",
+        "-",
+        "",
+      ],
+      ["Sam Reed", "Projector", "1", "2026-12-28", "2027-01-14", "Waiting"],
+    ].sort(
+      (a, b) =>
+        (sort ? a[3]!.localeCompare(b[3]!) : 0) *
+        (sort?.direction === "descending" ? -1 : 1),
+    );
+    return (
+      <div data-frame="" style={{ width: 360, maxWidth: "100%" }}>
+        <ResourceTable
+          label="Loans"
+          collapseAt={700}
+          fillHeight={false}
+          sort={sort}
+          onSortChange={setSort}
+          columns={[
+            { key: "what", header: "What", width: 200, grow: true },
+            { key: "who", header: "Who", width: 110 },
+            {
+              key: "count",
+              header: "Quantity",
+              width: 80,
+              align: "end",
+              narrowLabel: true,
+              narrowEmpty: "1",
+            },
+            {
+              key: "since",
+              header: "Given",
+              width: 110,
+              narrowLabel: true,
+              sortable: true,
+              sortDescendingFirst: true,
+            },
+            { key: "due", header: "Due", width: 100, narrowLabel: "due" },
+            {
+              key: "receipt",
+              header: "Receipt",
+              width: 90,
+              narrowLabel: true,
+            },
+          ]}
+        >
+          {rows.map(([who, what, count, since, due, receipt]) => (
+            <TableRow key={who}>
+              <TableCell>
+                <ResourceLink plain href={`#${who}`}>
+                  {what}
+                </ResourceLink>
+              </TableCell>
+              <TableCell>
+                <ResourceLink plain href="#person">
+                  {who}
+                </ResourceLink>
+              </TableCell>
+              <TableCell>{count}</TableCell>
+              <TableCell>{since}</TableCell>
+              <TableCell>{due}</TableCell>
+              <TableCell>
+                {receipt && <Badge tone="warning">{receipt}</Badge>}
+              </TableCell>
+            </TableRow>
+          ))}
+        </ResourceTable>
+      </div>
+    );
+  },
+};
+/** A row grows with its content and keeps the text away from the lines between the rows. */
+export const TwoLines: Story = {
+  render: () => (
+    <ResourceTable
+      label="Work"
+      fillHeight={false}
+      columns={[
+        { key: "what", header: "What", width: 220, grow: true },
+        { key: "state", header: "State", width: 120 },
+        { key: "action", header: "Action", width: 100 },
+      ]}
+    >
+      <TableRow>
+        <TableCell>One line</TableCell>
+        <TableCell>
+          <Badge>Open</Badge>
+        </TableCell>
+        <TableCell />
+      </TableRow>
+      <TableRow>
+        <TableCell>
+          <ResourceLink plain href="#one">
+            A link alone
+          </ResourceLink>
+        </TableCell>
+        <TableCell />
+        <TableCell>
+          <Button variant="outline">Done</Button>
+        </TableCell>
+      </TableRow>
+      <TableRow>
+        <TableCell>
+          <ResourceLink plain href="#two" detail="Every 90 days">
+            Its own second line
+          </ResourceLink>
+        </TableCell>
+        <TableCell />
+        <TableCell />
+      </TableRow>
+      <TableRow>
+        <TableCell>
+          <Stack gap="none">
+            <ResourceLink plain href="#three">
+              A caption below the link
+            </ResourceLink>
+            <Text variant="caption" color="muted">
+              Every 90 days
+            </Text>
+          </Stack>
+        </TableCell>
+        <TableCell />
+        <TableCell />
+      </TableRow>
+      <TableRow>
+        <TableCell>Two badges</TableCell>
+        <TableCell>
+          <Stack gap="xs" align="start">
+            <Badge>Open</Badge>
+            <Badge tone="warning">Late</Badge>
+          </Stack>
+        </TableCell>
+        <TableCell />
+      </TableRow>
+    </ResourceTable>
+  ),
 };
 /** On a phone a button in the row shows the figures that have no room. */
 export const Details: Story = {

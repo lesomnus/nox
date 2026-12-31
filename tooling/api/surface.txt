@@ -2681,11 +2681,15 @@ component ResizeHandle
   value: number
   default axis = "horizontal"
 type ResourceColumn
+  align?: "start" | "center" | "end"
   grow?: boolean
   header: ReactNode
   key: string
   label?: string
   narrow?: "primary" | "secondary" | "details" | "hidden"
+  narrowEmpty?: string | readonly string[]
+  narrowLabel?: boolean | string
+  sortDescendingFirst?: boolean
   sortable?: boolean
   width: number
 component ResourceLink(ResourceLinkProps)

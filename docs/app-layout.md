@@ -137,7 +137,12 @@ Without `narrow` the first column is primary and the others are secondary.
 - The names of the columns are not shown, but a screen reader still has them. A header with
   a control stays: a `Checkbox` with an `aria-label` that chooses all shows that label.
 - A secondary value has no header beside it, so choose values that say what they are, or
-  write the word into the cell.
+  give the column `narrowLabel`. It puts the name of the column before the value: "Due
+  2 March". A text is another name, such as `narrowLabel="due"`. The app does not need to
+  know if the table is narrow.
+- A cell without a text, or with only a dash, is left out. `narrowEmpty` names other values
+  that say nothing there, such as `narrowEmpty="0"`.
+- A link among the values below has no arrow. The title has two lines before it is cut.
 
 ### Many figures
 
@@ -178,7 +183,20 @@ the rows takes the place of these buttons. Sort the rows yourself, or let the se
 ```
 
 `sort` is `{ key, direction }` with `"ascending"` or `"descending"`. A `header` that is an
-element needs a `label` for the menu.
+element needs a `label` for the menu. With one sortable column there is a button and no
+menu. `sortDescendingFirst` starts with the latest or the largest, such as for a date.
+
+### Figures in columns
+
+`align="end"` of a column puts its header and its cells at the end, with digits of equal
+width and a gap before a text that follows. The cells need nothing. In the narrow layout
+only what is at the end of the first line keeps it.
+
+```tsx
+{ key: "total", header: "Total", width: 80, align: "end" }
+```
+
+### In place of a List
 
 An app that asks the window if it is narrow, and then draws a `List` in place of the table,
 can drop both. The rows of the table become the list, with the same links and handlers:

@@ -21,11 +21,11 @@ import {
   TableScrollArea,
   TableSection,
 } from "../table/table";
+import { ValueMenu } from "../value-menu/value-menu";
 import { Alert } from "../alert/alert";
 import { readQuery, type QueryState } from "../query-state";
-import { ChevronRightIcon } from "../../icons";
 import { RowDetailsContext } from "../table/row-details";
-import { useNarrowCells } from "./use-narrow-cells";
+import { columnLabel, useNarrowCells } from "./use-narrow-cells";
 import styles from "./resource-table.module.css";
 
 export type ResourceLinkProps = Omit<
@@ -75,8 +75,22 @@ export type ResourceColumn = {
    * are secondary.
    */
   narrow?: "primary" | "secondary" | "details" | "hidden";
+  /**
+   * The name of a secondary value, before it. `true` takes `label` or `header`, and a
+   * text another name. Details have theirs without it.
+   */
+  narrowLabel?: boolean | string;
+  /**
+   * What says nothing in the narrow layout and is left out, such as "0". A cell without
+   * a text, or with only a dash, always is.
+   */
+  narrowEmpty?: string | readonly string[];
+  /** Of the header and the cells. `"end"` is for figures, whose digits are equally wide then. */
+  align?: "start" | "center" | "end";
   /** Its header is a button that sorts, for `sort` of the table. */
   sortable?: boolean;
+  /** The first press gives the largest or the latest, such as for a date. */
+  sortDescendingFirst?: boolean;
   /** The header as a text, for the narrow layout, if the header is none. */
   label?: string;
 };
@@ -175,7 +189,7 @@ export function ResourceTable({
           stickyHeader={fillHeight}
           aria-label={label}
           aria-busy={pending}
-          className={narrow ? styles.narrow : undefined}
+          className={`${styles.table} ${narrow ? styles.narrow : ""}`}
           density={density}
           style={
             narrow
@@ -205,25 +219,17 @@ export function ResourceTable({
                 const direction = sort?.key === c.key && sort.direction;
                 return (
                   <TableHead key={c.key} aria-sort={direction || undefined}>
-                    {c.sortable && onSortChange ? (
+                    {/* The narrow layout has one control for all of them. */}
+                    {c.sortable && onSortChange && !narrow ? (
                       <button
                         type="button"
                         className={styles.sort}
                         data-nox-focus-ring=""
-                        data-nox-sort-by=""
                         data-direction={direction || undefined}
-                        onClick={() =>
-                          onSortChange({
-                            key: c.key,
-                            direction:
-                              direction === "ascending"
-                                ? "descending"
-                                : "ascending",
-                          })
-                        }
+                        onClick={() => onSortChange(turned(c, sort))}
                       >
                         {c.header}
-                        <ChevronRightIcon aria-hidden="true" />
+                        {sortArrow}
                       </button>
                     ) : (
                       c.header
@@ -234,49 +240,11 @@ export function ResourceTable({
               {expandable && <TableHead aria-label={t("Show details")} />}
               {narrow && sortable.length > 0 && (
                 <TableHead data-nox-sort="">
-                  <div className={styles.sortBy}>
-                    <select
-                      aria-label={t("Sort by")}
-                      value={sort?.key ?? ""}
-                      onChange={(event) =>
-                        onSortChange!({
-                          key: event.target.value,
-                          direction: sort?.direction ?? "ascending",
-                        })
-                      }
-                    >
-                      {!sort && <option value="">{t("Sort by")}</option>}
-                      {sortable.map((c) => (
-                        <option key={c.key} value={c.key}>
-                          {c.label ??
-                            (typeof c.header === "string" ? c.header : c.key)}
-                        </option>
-                      ))}
-                    </select>
-                    {sort && (
-                      <Button
-                        iconOnly
-                        data-row-aware="false"
-                        data-direction={sort.direction}
-                        aria-label={t(
-                          sort.direction === "ascending"
-                            ? "Ascending"
-                            : "Descending",
-                        )}
-                        onClick={() =>
-                          onSortChange!({
-                            key: sort.key,
-                            direction:
-                              sort.direction === "ascending"
-                                ? "descending"
-                                : "ascending",
-                          })
-                        }
-                      >
-                        <ChevronRightIcon aria-hidden="true" />
-                      </Button>
-                    )}
-                  </div>
+                  <SortBy
+                    columns={sortable}
+                    sort={sort}
+                    onSortChange={onSortChange!}
+                  />
                 </TableHead>
               )}
             </TableRow>
@@ -297,6 +265,97 @@ export function ResourceTable({
         </Table>
       </TableScrollArea>
     </TableSection>
+  );
+}
+
+/** Up. Not a chevron, which would look as if it opened a menu. */
+const sortArrow = (
+  <svg
+    aria-hidden="true"
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke="currentColor"
+    strokeWidth="1.6"
+    strokeLinecap="round"
+    strokeLinejoin="round"
+  >
+    <path d="M12 19V5M6 11l6-6 6 6" />
+  </svg>
+);
+const first = (column: ResourceColumn): ResourceSort => ({
+  key: column.key,
+  direction: column.sortDescendingFirst ? "descending" : "ascending",
+});
+/** What a press on the header of a column asks for. */
+const turned = (column: ResourceColumn, sort?: ResourceSort): ResourceSort =>
+  sort?.key === column.key
+    ? {
+        key: column.key,
+        direction: sort.direction === "ascending" ? "descending" : "ascending",
+      }
+    : first(column);
+
+/** The headers that sort, for a layout without headers. */
+function SortBy({
+  columns,
+  sort,
+  onSortChange,
+}: {
+  columns: ResourceColumn[];
+  sort?: ResourceSort;
+  onSortChange: (sort: ResourceSort) => void;
+}) {
+  const { t } = useUI();
+  const current = columns.find((column) => column.key === sort?.key);
+  const direction =
+    current && t(sort!.direction === "ascending" ? "Ascending" : "Descending");
+  const arrow = (
+    <span className={styles.direction} data-direction={sort?.direction}>
+      {sortArrow}
+    </span>
+  );
+  const nameOf = (column: ResourceColumn) => columnLabel(column) || column.key;
+  if (columns.length === 1) {
+    const [column] = columns as [ResourceColumn];
+    return (
+      <Button
+        size="compact"
+        data-row-aware="false"
+        aria-label={[nameOf(column), direction].filter(Boolean).join(", ")}
+        onClick={() => onSortChange(turned(column, sort))}
+      >
+        {nameOf(column)}
+        {current && arrow}
+      </Button>
+    );
+  }
+  return (
+    <div className={styles.sortBy}>
+      <ValueMenu
+        label={t("Sort by")}
+        value={current?.key ?? ""}
+        display={current ? undefined : t("Sort by")}
+        options={columns.map((column) => ({
+          value: column.key,
+          label: nameOf(column),
+        }))}
+        choose={(key) => {
+          const column = columns.find((column) => column.key === key);
+          if (column && column !== current) onSortChange(first(column));
+        }}
+      />
+      {current && (
+        <Button
+          iconOnly
+          size="compact"
+          data-row-aware="false"
+          aria-label={direction}
+          onClick={() => onSortChange(turned(current, sort))}
+        >
+          {arrow}
+        </Button>
+      )}
+    </div>
   );
 }
 

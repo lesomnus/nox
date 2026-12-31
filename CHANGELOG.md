@@ -64,6 +64,7 @@ From the last look at the first app:
 - `Table` and `ResourceTable`: `density="compact"` for the small text that they had.
 - [`Actions`](docs/actions.md): buttons in one line, with a menu for those that do not fit.
 - [`Disclosure`](docs/disclosure.md): more in place, behind a button. [`Tooltip`](docs/tooltip.md): what a control means.
+- `ResourceTable`: `align` of a column for the header and the cells, `narrowLabel` for the name before a value in the narrow layout, `narrowEmpty` for what is left out there, and `sortDescendingFirst`.
 - `ResourceTable`: `narrow: "details"` for columns that a button in the row shows. See [Many figures](docs/app-layout.md#many-figures).
 - `ListItem`: `align="start"` puts what is at the ends in line with the title. `Text`: `wordBreak`.
 - [`StatGroup`](docs/stat.md#several-of-them): numbers side by side, without a hole at the end.
@@ -112,6 +113,9 @@ From the last look at the first app:
 - **Breaking:** a `Section` directly in a `Grid` is as high as its content. **Migration:** `align="stretch"` on the Grid for equal heights.
 - Menus fill the width of the window up to 480px, a phone, and not up to 850px. Wider ones have them beside their button. **Migration:** none.
 - Korean text breaks between words and not within one, in the whole document. That is where `lang` is `ko`, or the `locale` of `UIProvider`. **Migration:** `word-break: normal` on an element for the old way, or `wordBreak="normal"` on a `Text`.
+- `ResourceTable`: in the narrow layout a cell with only a dash is left out, a link below the title has no arrow, and a link that is the title has two lines before it is cut. One sortable column is one button there, and several have a menu of Nox. **Migration:** none, but a test that used the native `select` has to press the menu.
+- **Breaking:** a cell of a `Table` has 8px above and below its text, which was 2px, so a row of two lines grows. A row of one line, and one with a button, is as high as before. `--ui-table-cell-padding-block` is 8px. A `ResourceLink` or `LinkButton variant="table"` with other content in its cell is as high as its text and not as the row. **Migration:** none, or the token for the old padding.
+- `ListItem`: 8px between its `actions`, which was 4px, and more room above and below them with `align="start"`. **Migration:** none.
 - `Form`, `Popover` and the second line of a `ResourceLink` or `LinkButton` use the text font and not the monospace font. **Migration:** `Text variant="mono"` around an identifier.
 
 ### Fixed
@@ -119,10 +123,13 @@ From the last look at the first app:
 From the last look at the first app:
 
 - `FilterBar` counts the padding of a field into its width, so four filters stay in one row at 1280px.
+- `danger` of an item in an `ActionMenu` has the color of danger, also for one that `Actions` moved into its menu. It looked like the others.
 - `ActionMenu` does not cover the buttons beside its own.
 - A `select` in a `FormField` is exactly as high as an input, also in a `Dialog`.
 - The `actions` of a `PageHeader` are in line with each other when their heights differ.
 - `ResourceTable`: any number of columns can be secondary or hidden. It was the first 16.
+- `ResourceTable`: no dot at the end of a line of values in the narrow layout. The button that shows the details of a row says which row it is to a screen reader. The sort buttons of the hidden headers no longer take the focus there.
+- A `Text` with a Korean word that is wider than its box can be as narrow as the box in a flex row or a grid.
 
 From building the first app with Nox:
 

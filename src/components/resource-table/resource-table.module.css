@@ -53,10 +53,9 @@
   flex: none;
   inline-size: 1em;
   block-size: 1em;
-  rotate: -90deg;
 }
 .sort[data-direction="descending"] > svg {
-  rotate: 90deg;
+  rotate: 180deg;
 }
 /* Its place is kept, so that the header does not move when it is pressed. */
 .sort:not([data-direction]) > svg {
@@ -64,6 +63,24 @@
 }
 .sort:not([data-direction]):is(:hover, :focus-visible) > svg {
   opacity: 0.5;
+}
+
+.table [data-nox-align="center"] {
+  text-align: center;
+}
+.table [data-nox-align="end"] {
+  text-align: end;
+  font-variant-numeric: tabular-nums;
+}
+/* The arrow is before the name, so that the name is above the figures. */
+.table [data-nox-align="end"] > .sort {
+  flex-direction: row-reverse;
+}
+/* A figure and the text after it would touch. */
+.table:not(.narrow)
+  [data-nox-align="end"]
+  + :is([data-nox-align="start"], [data-nox-align="center"]) {
+  padding-inline-start: calc(4 * var(--ui-space));
 }
 
 /* The narrow layout. A row is a flex container with a line for what leads, the
@@ -96,6 +113,8 @@
   padding-inline: var(--ui-table-cell-edge-padding);
 }
 .narrow [data-table-row] > :is(td, th) {
+  --nox-table-link-padding: 0px;
+  --nox-cell-outset: 0px;
   position: relative;
   display: block;
   order: 0;
@@ -135,21 +154,19 @@
   align-items: center;
   gap: var(--ui-space);
 }
-.sortBy > select {
-  max-inline-size: 12em;
-  min-block-size: 32px;
-  padding-inline: calc(2 * var(--ui-space));
-  border: 0;
-  border-radius: 6px;
-  background: transparent;
-  color: var(--ui-text-value);
-  font: inherit;
+.sortBy > :first-child {
+  min-inline-size: 0;
+  max-inline-size: 14em;
 }
-.sortBy svg {
-  rotate: 90deg;
+.direction {
+  display: inline-flex;
 }
-.sortBy [data-direction="ascending"] svg {
-  rotate: -90deg;
+.direction > svg {
+  inline-size: 1.25em;
+  block-size: 1.25em;
+}
+.direction[data-direction="descending"] {
+  rotate: 180deg;
 }
 .narrow > tbody > [data-table-row] {
   padding-block: calc(2.5 * var(--ui-space));
@@ -231,13 +248,43 @@
   width: calc(100% + var(--ui-control-inline-inset));
   margin-inline-start: calc(-1 * var(--ui-control-inline-inset));
 }
-/* No surface, and so no space for one between the link and the dot. */
-.narrow.narrow > tbody [data-nox-part="meta"] [data-table-link][data-plain] {
-  width: auto;
-  margin-inline: 0;
-  padding-inline: 0;
+/* A touch shows no tooltip, so a name has a second line before it is cut. */
+.narrow.narrow
+  > tbody
+  [data-nox-part="title"]
+  [data-cut]:not([data-cut] + [data-cut]) {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow-wrap: anywhere;
+  text-align: start;
+  white-space: normal;
 }
-/* The dot is at the end of the one before, as in a text that breaks. */
+.narrow > tbody [data-nox-part="title"] {
+  text-align: start;
+}
+/* A link among the values is a part of the text: no surface, no arrow and no box. */
+.narrow.narrow > tbody [data-nox-part="meta"] [data-table-link][data-plain],
+.narrow.narrow
+  > tbody
+  [data-nox-part="meta"]
+  [data-table-link][data-plain]
+  [data-cut] {
+  display: inline;
+  overflow: visible;
+  white-space: normal;
+}
+.narrow.narrow > tbody [data-nox-part="meta"] [data-table-link][data-plain] {
+  margin: 0;
+  padding: 0;
+}
+.narrow.narrow > tbody [data-nox-part="meta"] [data-table-link]::after {
+  display: none;
+}
+.narrow > tbody [data-nox-part="meta"][data-nox-label]::before {
+  content: attr(data-nox-label) " ";
+}
+/* The dot is after a value, unless the line ends there. See use-narrow-cells.ts. */
 .narrow
   > tbody
   [data-nox-part="meta"]:has(~ [data-nox-part="meta"]:not([data-nox-empty])) {
@@ -246,7 +293,7 @@
 }
 .narrow
   > tbody
-  [data-nox-part="meta"]:has(
+  [data-nox-part="meta"]:not([data-nox-break]):has(
     ~ [data-nox-part="meta"]:not([data-nox-empty])
   )::after {
   content: "·" / "";
@@ -268,7 +315,7 @@
   overflow-wrap: anywhere;
 }
 .narrow > tbody [data-nox-part="details"]::before {
-  content: attr(data-nox-label) / "";
+  content: attr(data-nox-label);
   color: var(--ui-muted);
 }
 /* It is higher than the title, but the line does not grow. */
