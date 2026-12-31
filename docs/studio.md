@@ -54,7 +54,7 @@ export default defineConfig({
 A page is easier to work on in two files: `assets.tsx` reads the data and passes it on, and `assets.view.tsx` draws it from properties. The page then has only a few layers, and the view has the rest. This is a suggestion. Studio shows pages that do both as well.
 
 1. Open the page, with its data.
-2. Choose **Edit AssetsView** in Properties, or double-click the page. Studio opens the view with the properties that the page gives it **at this moment**, so you design with the real data.
+2. Choose **Edit AssetsView** in Properties, or double-click the page. Studio finds the view by its file name, `*.view.tsx`, also if other components of the page are around it. Studio opens the view with the properties that the page gives it **at this moment**, so you design with the real data.
 3. Change what you like. It is written to `assets.view.tsx`. **Esc** or the name of the page above the canvas goes back.
 
 The view keeps the properties that it was opened with. It does not follow the page any more, so what a button changes there does not show. The functions are still those of the page: in Preview, a button that deletes something **does call the server**. Go back to the page to try what the buttons do.
