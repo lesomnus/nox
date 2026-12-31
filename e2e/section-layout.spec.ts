@@ -125,7 +125,7 @@ test("section headings share typography, button size and edge insets", async ({
     });
   const sharing = await headerGeometry("Sharing");
   expect(await headerGeometry("Revisions")).toEqual(sharing);
-  expect(sharing).toMatchObject({ top: 8, right: 8, gap: 8, widths: [48, 48] });
+  expect(sharing).toMatchObject({ top: 8, right: 8, gap: 8, widths: [48, 32] });
   await expect(
     page.getByRole("heading", { name: "Usage", exact: true }),
   ).toHaveCSS("font-size", "15px");

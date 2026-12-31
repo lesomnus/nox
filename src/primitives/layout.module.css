@@ -32,6 +32,12 @@
 .grid {
   display: grid;
 }
+/* Cards with a surface of their own are as high as what is in them. A stretched one
+   is mostly empty beside a long one. `align="stretch"` makes them equal. */
+:where(.grid:not(.align))
+  > :where([data-section-layout="section"]:not([data-table-section])) {
+  align-self: start;
+}
 .columns {
   grid-template-columns: var(--nox-columns);
 }

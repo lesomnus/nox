@@ -16,6 +16,8 @@ export type FilterBarProps = ComponentPropsWithRef<"div"> & {
   children?: ReactNode;
   /** What is always there, such as the field to search with. */
   search?: ReactNode;
+  /** Buttons that are always there, such as one that reads again. */
+  actions?: ReactNode;
   /** How many filters are set. The button says so, because the filters behind it cannot be seen. */
   active?: number;
   /** The filters go behind the button at or below this width of the bar, in CSS pixels. */
@@ -28,6 +30,7 @@ export type FilterBarProps = ComponentPropsWithRef<"div"> & {
 export function FilterBar({
   children,
   search,
+  actions,
   active = 0,
   collapseAt = 560,
   label,
@@ -61,10 +64,14 @@ export function FilterBar({
       data-collapsed={collapsed || undefined}
     >
       {filled(search) && <div className={styles.search}>{search}</div>}
+      {collapsed && filled(actions) && (
+        <div className={styles.actions}>{actions}</div>
+      )}
       {collapsed && (
         <Button
           variant="outline"
-          size="large"
+          // As high as the field beside it, or as the buttons without one.
+          size={filled(search) || !filled(actions) ? "large" : "default"}
           className={styles.toggle}
           aria-expanded={open}
           aria-controls={id}
@@ -86,6 +93,9 @@ export function FilterBar({
       <div id={id} className={styles.filters} hidden={collapsed && !open}>
         {children}
       </div>
+      {!collapsed && filled(actions) && (
+        <div className={styles.actions}>{actions}</div>
+      )}
     </div>
   );
 }

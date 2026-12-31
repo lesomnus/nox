@@ -12,7 +12,7 @@ import {
   type ReactNode,
   type CSSProperties,
 } from "react";
-import { Button } from "../button/button";
+import { Button, type ButtonProps } from "../button/button";
 import {
   MenuSurface,
   menuPixelSize,
@@ -69,6 +69,24 @@ export type ActionMenuGroup = {
   layout?: "column" | "row";
 };
 
+/**
+ * The row of controls that the trigger is in. A menu below a lower trigger would cover
+ * the end of a higher button beside it, above all where the menu is as wide as a phone.
+ */
+function rowOf(trigger: HTMLElement, own: DOMRect) {
+  let { top, bottom } = own;
+  for (const node of trigger.parentElement?.children ?? []) {
+    if (node === trigger || !node.matches("button, a, .action-menu")) continue;
+    const box = node.getBoundingClientRect();
+    // Not one in another line, nor something much larger than a button.
+    if (box.top >= own.bottom || box.bottom <= own.top || box.height > 64)
+      continue;
+    top = Math.min(top, box.top);
+    bottom = Math.max(bottom, box.bottom);
+  }
+  return { top, bottom };
+}
+
 export function ActionMenu({
   label,
   items = [],
@@ -84,6 +102,8 @@ export function ActionMenu({
   triggerContent,
   disabledReason,
   triggerClassName = "",
+  variant = "default",
+  size,
   scrollbarOffset,
   awaitAction = false,
   open: controlledOpen,
@@ -108,6 +128,10 @@ export function ActionMenu({
   triggerContent?: ReactNode;
   disabledReason?: string;
   triggerClassName?: string;
+  /** The look of the trigger. `"toolbar"` is the low one of a bar with icons. */
+  variant?: ButtonProps["variant"];
+  /** The height of the trigger, that of the buttons beside it. */
+  size?: ButtonProps["size"];
   /** Handle-center offset in pixels: positive inside, negative outside. */
   scrollbarOffset?: number;
   /** Keep the menu open while run settles; rejection stays beside the clicked item. */
@@ -178,6 +202,10 @@ export function ActionMenu({
         typeof requestedGap === "function"
           ? requestedGap(button)
           : requestedGap;
+      const { top: rowTop, bottom: rowBottom } = rowOf(
+        trigger.current!,
+        bounds,
+      );
       const inset = 8;
       const outside = Math.max(0, -(offset ?? 0));
       const rightInset = inset + outside;
@@ -244,11 +272,8 @@ export function ActionMenu({
         popup.style.top = `${Math.max(inset, Math.min(bounds.bottom - height, window.innerHeight - height))}px`;
         return;
       }
-      const above = Math.max(0, bounds.top - gap - inset);
-      const below = Math.max(
-        0,
-        window.innerHeight - bounds.bottom - gap - inset,
-      );
+      const above = Math.max(0, rowTop - gap - inset);
+      const below = Math.max(0, window.innerHeight - rowBottom - gap - inset);
       const upward =
         placement === "above"
           ? above >= preferredHeight || above > below
@@ -256,9 +281,9 @@ export function ActionMenu({
       constrainHeight(Math.min(window.innerHeight / 2, upward ? above : below));
       entranceFrom(upward ? "bottom-right" : "top-right");
       // Anchor the near edge directly: content/font changes must not alter the gap.
-      popup.style.top = upward ? "auto" : `${bounds.bottom + gap}px`;
+      popup.style.top = upward ? "auto" : `${rowBottom + gap}px`;
       popup.style.bottom = upward
-        ? `${window.innerHeight - bounds.top + gap}px`
+        ? `${window.innerHeight - rowTop + gap}px`
         : "auto";
       // A trigger near the left edge cannot keep a wide menu right-aligned.
       // Bound both edges after measuring the popup's actual width.
@@ -340,7 +365,10 @@ export function ActionMenu({
   return (
     <div className={`${styles.action_menu} action-menu`} ref={trigger}>
       <Button
-        variant={triggerContent === undefined ? "toolbar" : "default"}
+        variant={variant}
+        size={size}
+        iconOnly={triggerContent === undefined && variant !== "toolbar"}
+        data-action-trigger=""
         className={`toolbar-button ${triggerClassName}`}
         type="button"
         disabled={disabled}
@@ -531,7 +559,8 @@ export function ActionMenu({
                           action.pending &&
                           action.activeKey === `${index}:${itemIndex}`
                         }
-                        data-danger={item.danger}
+                        danger={item.danger}
+                        data-danger={item.danger || undefined}
                         icon={item.icon}
                         trailing={
                           item.shortcut && (

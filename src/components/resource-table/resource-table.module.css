@@ -5,7 +5,7 @@
   white-space: nowrap;
 }
 .subtitle {
-  font-size: var(--ui-table-font-size);
+  font-size: var(--ui-data-label-font-size);
 }
 .scroll,
 .scroll > [data-scroll-area="viewport"] {
@@ -30,9 +30,68 @@
   white-space: normal;
 }
 
-/* The narrow layout. A row is a flex container: the primary cells, a break,
-   and the secondary cells. Cells are elements of the app, so their columns are
-   known by number only, up to the 16th. A later one is a primary cell. */
+.sort {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--ui-space);
+  max-inline-size: 100%;
+  margin-inline: calc(-1 * var(--ui-space));
+  padding: var(--ui-control-inset) var(--ui-space);
+  border: 0;
+  border-radius: var(--ui-space);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: inherit;
+  cursor: pointer;
+}
+.sort:hover,
+[aria-sort] > .sort {
+  color: var(--ui-text-value);
+}
+.sort > svg {
+  flex: none;
+  inline-size: 1em;
+  block-size: 1em;
+}
+.sort[data-direction="descending"] > svg {
+  rotate: 180deg;
+}
+/* Its place is kept, so that the header does not move when it is pressed. */
+.sort:not([data-direction]) > svg {
+  opacity: 0;
+}
+.sort:not([data-direction]):is(:hover, :focus-visible) > svg {
+  opacity: 0.5;
+}
+
+.table [data-nox-align="center"] {
+  text-align: center;
+}
+.table [data-nox-align="end"] {
+  text-align: end;
+  font-variant-numeric: tabular-nums;
+}
+/* The arrow is before the name, so that the name is above the figures. */
+.table [data-nox-align="end"] > .sort {
+  flex-direction: row-reverse;
+}
+/* A figure and the text after it would touch. */
+.table:not(.narrow)
+  [data-nox-align="end"]
+  + :is([data-nox-align="start"], [data-nox-align="center"]) {
+  padding-inline-start: calc(4 * var(--ui-space));
+}
+
+/* The narrow layout. A row is a flex container with a line for what leads, the
+   title and what ends it, and lines for the rest below the title. The table marks
+   the cells with their part, see use-narrow-cells.ts. */
+.scroll:has(.narrow) {
+  --ui-table-header-height: 0px;
+}
+.scroll:has(.narrow > thead[data-nox-controls]) {
+  --ui-table-header-height: 44px;
+}
 .narrow.narrow,
 .narrow > :is(thead, tbody) {
   display: block;
@@ -46,305 +105,253 @@
   display: none;
 }
 .narrow [data-table-row] {
+  --nox-row-gap: calc(2 * var(--ui-space));
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  column-gap: calc(3 * var(--ui-space));
+  gap: var(--ui-control-inset) var(--nox-row-gap);
   padding-inline: var(--ui-table-cell-edge-padding);
 }
-.narrow [data-table-row] > [data-nox-narrow] {
+.narrow [data-table-row] > :is(td, th) {
+  --nox-table-link-padding: 0px;
+  --nox-cell-outset: 0px;
+  position: relative;
   display: block;
   order: 0;
-  flex: var(--nox-column, 0 1 auto);
+  flex: 0 1 auto;
   min-width: 0;
   height: auto;
   padding: 0;
   border: 0;
 }
+/* The names of columns say nothing above rows like these. Only a control stays,
+   such as one that chooses all. */
+.narrow.narrow > thead:not([data-nox-controls]),
+.narrow > thead > tr > th:not([data-nox-part="control"]) {
+  position: absolute;
+  overflow: hidden;
+  inline-size: 1px;
+  block-size: 1px;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
 .narrow > thead [data-table-row] {
   min-height: var(--ui-table-header-height);
 }
-.narrow > tbody [data-table-row] {
-  /* As high as the row of the table when it has one line. */
-  min-height: calc(var(--ui-table-row-height) + var(--ui-table-row-gap));
-  padding-block: var(--ui-control-inset);
+.narrow > thead [data-label]::after {
+  content: attr(data-label) / "";
+  margin-inline-start: calc(2 * var(--ui-space));
+  vertical-align: middle;
 }
-.narrow > tbody [data-table-row]:not(:last-child) {
+.narrow > thead [data-label] > * {
+  vertical-align: middle;
+}
+.narrow > thead [data-nox-sort] {
+  margin-inline-start: auto;
+}
+.sortBy {
+  display: flex;
+  align-items: center;
+  gap: var(--ui-space);
+}
+.sortBy > :first-child {
+  min-inline-size: 0;
+  max-inline-size: 14em;
+}
+.direction {
+  display: inline-flex;
+}
+.direction > svg {
+  inline-size: 1.25em;
+  block-size: 1.25em;
+}
+.direction[data-direction="descending"] {
+  rotate: 180deg;
+}
+.narrow > tbody > [data-table-row] {
+  padding-block: calc(2.5 * var(--ui-space));
+}
+.narrow > tbody > [data-table-row]:not([data-status-row]) {
+  padding-inline-start: calc(
+    var(--ui-table-cell-edge-padding) + var(--nox-lead, 0px)
+  );
+}
+.narrow > tbody > [data-table-row]:not(:last-child) {
   border-bottom: 1px solid var(--ui-table-row-border);
 }
-.narrow:not([data-secondary=""])
-  > tbody
-  [data-table-row]:not([data-status-row])::before {
-  content: "";
+.narrow > tbody > [data-status-row] > td {
+  flex: 1 0 100%;
+}
+.narrow > tbody [data-nox-part="lead"] {
+  flex: 0 0 var(--nox-width);
+  margin-inline-end: calc(-1 * var(--nox-row-gap));
+  overflow: hidden;
+}
+.narrow > tbody [data-nox-part="lead"][data-first] {
+  margin-inline-start: calc(-1 * var(--nox-lead));
+}
+.narrow > tbody [data-nox-part="title"] {
+  --ui-table-link-height: auto;
   order: 1;
-  flex: 0 0 100%;
-  height: 0;
+  flex: 1 1 0;
+  color: var(--ui-text-value);
+  font-size: var(--ui-table-title-font-size);
+  line-height: 1.5;
+  overflow-wrap: anywhere;
 }
-.narrow
-  [data-table-row]:not([data-status-row])
-  > [data-nox-narrow]:nth-child(1) {
-  --nox-column: var(--nox-column-1);
-}
-.narrow
-  [data-table-row]:not([data-status-row])
-  > [data-nox-narrow]:nth-child(2) {
-  --nox-column: var(--nox-column-2);
-}
-.narrow
-  [data-table-row]:not([data-status-row])
-  > [data-nox-narrow]:nth-child(3) {
-  --nox-column: var(--nox-column-3);
-}
-.narrow
-  [data-table-row]:not([data-status-row])
-  > [data-nox-narrow]:nth-child(4) {
-  --nox-column: var(--nox-column-4);
-}
-.narrow
-  [data-table-row]:not([data-status-row])
-  > [data-nox-narrow]:nth-child(5) {
-  --nox-column: var(--nox-column-5);
-}
-.narrow
-  [data-table-row]:not([data-status-row])
-  > [data-nox-narrow]:nth-child(6) {
-  --nox-column: var(--nox-column-6);
-}
-.narrow
-  [data-table-row]:not([data-status-row])
-  > [data-nox-narrow]:nth-child(7) {
-  --nox-column: var(--nox-column-7);
-}
-.narrow
-  [data-table-row]:not([data-status-row])
-  > [data-nox-narrow]:nth-child(8) {
-  --nox-column: var(--nox-column-8);
-}
-.narrow
-  [data-table-row]:not([data-status-row])
-  > [data-nox-narrow]:nth-child(9) {
-  --nox-column: var(--nox-column-9);
-}
-.narrow
-  [data-table-row]:not([data-status-row])
-  > [data-nox-narrow]:nth-child(10) {
-  --nox-column: var(--nox-column-10);
-}
-.narrow
-  [data-table-row]:not([data-status-row])
-  > [data-nox-narrow]:nth-child(11) {
-  --nox-column: var(--nox-column-11);
-}
-.narrow
-  [data-table-row]:not([data-status-row])
-  > [data-nox-narrow]:nth-child(12) {
-  --nox-column: var(--nox-column-12);
-}
-.narrow
-  [data-table-row]:not([data-status-row])
-  > [data-nox-narrow]:nth-child(13) {
-  --nox-column: var(--nox-column-13);
-}
-.narrow
-  [data-table-row]:not([data-status-row])
-  > [data-nox-narrow]:nth-child(14) {
-  --nox-column: var(--nox-column-14);
-}
-.narrow
-  [data-table-row]:not([data-status-row])
-  > [data-nox-narrow]:nth-child(15) {
-  --nox-column: var(--nox-column-15);
-}
-.narrow
-  [data-table-row]:not([data-status-row])
-  > [data-nox-narrow]:nth-child(16) {
-  --nox-column: var(--nox-column-16);
-}
-/* The first line is as high as a link, also when there is none yet. */
-.narrow > tbody [data-table-row]:not([data-status-row])::after {
+/* The link is as high as its text here, and the space around it belongs to it. */
+.narrow > tbody [data-nox-part="title"] [data-table-link]::before {
   content: "";
-  width: 0;
-  height: calc(var(--ui-table-row-height) - 2 * var(--ui-control-inset));
-  margin-inline-start: calc(-3 * var(--ui-space));
+  position: absolute;
+  inset: calc(-2.5 * var(--ui-space)) 0 calc(-1 * var(--ui-space));
+}
+.narrow > tbody [data-nox-part="end"] {
+  order: 2;
+  max-width: 60%;
+  text-align: end;
+}
+/* As high as one line of a title, also while there is none. */
+.narrow > tbody > [data-table-row]:not([data-status-row])::after {
+  content: "";
+  order: 2;
+  inline-size: 0;
+  block-size: calc(1.5 * var(--ui-table-title-font-size));
+  margin-inline-start: calc(-1 * var(--nox-row-gap));
+}
+.narrow
+  > tbody
+  > [data-table-row]:has(
+    > [data-nox-part="meta"]:not([data-nox-empty])
+  )::before {
+  content: "";
+  order: 3;
+  flex: 0 0 100%;
+  block-size: 0;
+}
+.narrow > tbody [data-nox-part="meta"] {
+  /* A date and a link in it are as quiet as the text around them. */
+  --ui-text-value: currentColor;
+  --ui-table-link-height: auto;
+  --nox-separator: 1.2em;
+  order: 4;
+  max-width: 100%;
+  min-block-size: 1.5em;
+  color: var(--ui-muted);
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+/* The surface of a link stands out, so that its text is above the other lines. */
+.narrow.narrow
+  > tbody
+  [data-nox-part="title"]
+  > [data-table-link]:not([data-plain]) {
+  width: calc(100% + var(--ui-control-inline-inset));
+  margin-inline-start: calc(-1 * var(--ui-control-inline-inset));
+}
+/* A touch shows no tooltip, so a name has a second line before it is cut. */
+.narrow.narrow
+  > tbody
+  [data-nox-part="title"]
+  [data-cut]:not([data-cut] + [data-cut]) {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow-wrap: anywhere;
+  text-align: start;
+  white-space: normal;
+}
+.narrow > tbody [data-nox-part="title"] {
+  text-align: start;
+}
+/* A link among the values is a part of the text: no surface, no arrow and no box. */
+.narrow.narrow > tbody [data-nox-part="meta"] [data-table-link][data-plain],
+.narrow.narrow
+  > tbody
+  [data-nox-part="meta"]
+  [data-table-link][data-plain]
+  [data-cut] {
+  display: inline;
+  overflow: visible;
+  white-space: normal;
+}
+.narrow.narrow > tbody [data-nox-part="meta"] [data-table-link][data-plain] {
+  margin: 0;
+  padding: 0;
+}
+.narrow.narrow > tbody [data-nox-part="meta"] [data-table-link]::after {
+  display: none;
+}
+.narrow > tbody [data-nox-part="meta"][data-nox-label]::before {
+  content: attr(data-nox-label) " ";
+}
+/* The dot is after a value, unless the line ends there. See use-narrow-cells.ts. */
+.narrow
+  > tbody
+  [data-nox-part="meta"]:has(~ [data-nox-part="meta"]:not([data-nox-empty])) {
+  margin-inline-end: calc(-1 * var(--nox-row-gap));
+  padding-inline-end: var(--nox-separator);
+}
+.narrow
+  > tbody
+  [data-nox-part="meta"]:not([data-nox-break]):has(
+    ~ [data-nox-part="meta"]:not([data-nox-empty])
+  )::after {
+  content: "·" / "";
+  position: absolute;
+  inset-block-end: 0;
+  inset-inline-end: 0;
+  inline-size: var(--nox-separator);
+  text-align: center;
+}
+.narrow > tbody [data-nox-part="details"] {
+  --ui-table-link-height: auto;
+  display: grid;
+  grid-template-columns: minmax(0, 10em) minmax(0, 1fr);
+  gap: calc(3 * var(--ui-space));
+  order: 5;
+  flex: 0 0 100%;
+  text-align: start;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.narrow > tbody [data-nox-part="details"]::before {
+  content: attr(data-nox-label);
+  color: var(--ui-muted);
+}
+/* It is higher than the title, but the line does not grow. */
+.narrow > tbody [data-nox-toggle] {
+  order: 2;
+  flex: none;
+  margin-block: calc(-2 * var(--ui-space));
+}
+.narrow > tbody [data-nox-toggle] svg {
+  transition: rotate 120ms;
+}
+.narrow > tbody [data-nox-open] > [data-nox-toggle] svg {
+  rotate: 90deg;
+}
+.narrow
+  > tbody
+  :is(
+    [data-nox-part="hidden"],
+    [data-nox-empty],
+    [data-table-row]:not([data-nox-open]) > [data-nox-part="details"],
+    [data-table-row]:not(
+        :has(> [data-nox-part="details"]:not([data-nox-empty]))
+      )
+      > [data-nox-toggle]
+  ) {
+  display: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .narrow > tbody [data-nox-toggle] svg {
+    transition: none;
+  }
 }
 .narrow [data-skeleton-row] > * > [data-skeleton] {
   margin-block: calc((1lh - 1em) / 2);
 }
-.narrow [data-status-row] > [data-nox-narrow] {
-  flex: 1 0 100%;
-}
-.narrow[data-secondary~="1"]
-  [data-table-row]:not([data-status-row])
-  > [data-nox-narrow]:nth-child(1),
-.narrow[data-secondary~="2"]
-  [data-table-row]:not([data-status-row])
-  > [data-nox-narrow]:nth-child(2),
-.narrow[data-secondary~="3"]
-  [data-table-row]:not([data-status-row])
-  > [data-nox-narrow]:nth-child(3),
-.narrow[data-secondary~="4"]
-  [data-table-row]:not([data-status-row])
-  > [data-nox-narrow]:nth-child(4),
-.narrow[data-secondary~="5"]
-  [data-table-row]:not([data-status-row])
-  > [data-nox-narrow]:nth-child(5),
-.narrow[data-secondary~="6"]
-  [data-table-row]:not([data-status-row])
-  > [data-nox-narrow]:nth-child(6),
-.narrow[data-secondary~="7"]
-  [data-table-row]:not([data-status-row])
-  > [data-nox-narrow]:nth-child(7),
-.narrow[data-secondary~="8"]
-  [data-table-row]:not([data-status-row])
-  > [data-nox-narrow]:nth-child(8),
-.narrow[data-secondary~="9"]
-  [data-table-row]:not([data-status-row])
-  > [data-nox-narrow]:nth-child(9),
-.narrow[data-secondary~="10"]
-  [data-table-row]:not([data-status-row])
-  > [data-nox-narrow]:nth-child(10),
-.narrow[data-secondary~="11"]
-  [data-table-row]:not([data-status-row])
-  > [data-nox-narrow]:nth-child(11),
-.narrow[data-secondary~="12"]
-  [data-table-row]:not([data-status-row])
-  > [data-nox-narrow]:nth-child(12),
-.narrow[data-secondary~="13"]
-  [data-table-row]:not([data-status-row])
-  > [data-nox-narrow]:nth-child(13),
-.narrow[data-secondary~="14"]
-  [data-table-row]:not([data-status-row])
-  > [data-nox-narrow]:nth-child(14),
-.narrow[data-secondary~="15"]
-  [data-table-row]:not([data-status-row])
-  > [data-nox-narrow]:nth-child(15),
-.narrow[data-secondary~="16"]
-  [data-table-row]:not([data-status-row])
-  > [data-nox-narrow]:nth-child(16) {
-  --nox-placeholder: 3em;
-  order: 2;
-  flex: 0 1 auto;
-  max-width: 100%;
-  color: var(--ui-muted);
-  overflow-wrap: anywhere;
-}
-.narrow[data-hidden~="1"]
-  [data-table-row]:not([data-status-row])
-  > [data-nox-narrow]:nth-child(1),
-.narrow[data-hidden~="2"]
-  [data-table-row]:not([data-status-row])
-  > [data-nox-narrow]:nth-child(2),
-.narrow[data-hidden~="3"]
-  [data-table-row]:not([data-status-row])
-  > [data-nox-narrow]:nth-child(3),
-.narrow[data-hidden~="4"]
-  [data-table-row]:not([data-status-row])
-  > [data-nox-narrow]:nth-child(4),
-.narrow[data-hidden~="5"]
-  [data-table-row]:not([data-status-row])
-  > [data-nox-narrow]:nth-child(5),
-.narrow[data-hidden~="6"]
-  [data-table-row]:not([data-status-row])
-  > [data-nox-narrow]:nth-child(6),
-.narrow[data-hidden~="7"]
-  [data-table-row]:not([data-status-row])
-  > [data-nox-narrow]:nth-child(7),
-.narrow[data-hidden~="8"]
-  [data-table-row]:not([data-status-row])
-  > [data-nox-narrow]:nth-child(8),
-.narrow[data-hidden~="9"]
-  [data-table-row]:not([data-status-row])
-  > [data-nox-narrow]:nth-child(9),
-.narrow[data-hidden~="10"]
-  [data-table-row]:not([data-status-row])
-  > [data-nox-narrow]:nth-child(10),
-.narrow[data-hidden~="11"]
-  [data-table-row]:not([data-status-row])
-  > [data-nox-narrow]:nth-child(11),
-.narrow[data-hidden~="12"]
-  [data-table-row]:not([data-status-row])
-  > [data-nox-narrow]:nth-child(12),
-.narrow[data-hidden~="13"]
-  [data-table-row]:not([data-status-row])
-  > [data-nox-narrow]:nth-child(13),
-.narrow[data-hidden~="14"]
-  [data-table-row]:not([data-status-row])
-  > [data-nox-narrow]:nth-child(14),
-.narrow[data-hidden~="15"]
-  [data-table-row]:not([data-status-row])
-  > [data-nox-narrow]:nth-child(15),
-.narrow[data-hidden~="16"]
-  [data-table-row]:not([data-status-row])
-  > [data-nox-narrow]:nth-child(16) {
-  display: none;
-}
-.narrow[data-secondary~="1"]
-  > thead
-  [data-table-row]
-  > [data-nox-narrow]:nth-child(1),
-.narrow[data-secondary~="2"]
-  > thead
-  [data-table-row]
-  > [data-nox-narrow]:nth-child(2),
-.narrow[data-secondary~="3"]
-  > thead
-  [data-table-row]
-  > [data-nox-narrow]:nth-child(3),
-.narrow[data-secondary~="4"]
-  > thead
-  [data-table-row]
-  > [data-nox-narrow]:nth-child(4),
-.narrow[data-secondary~="5"]
-  > thead
-  [data-table-row]
-  > [data-nox-narrow]:nth-child(5),
-.narrow[data-secondary~="6"]
-  > thead
-  [data-table-row]
-  > [data-nox-narrow]:nth-child(6),
-.narrow[data-secondary~="7"]
-  > thead
-  [data-table-row]
-  > [data-nox-narrow]:nth-child(7),
-.narrow[data-secondary~="8"]
-  > thead
-  [data-table-row]
-  > [data-nox-narrow]:nth-child(8),
-.narrow[data-secondary~="9"]
-  > thead
-  [data-table-row]
-  > [data-nox-narrow]:nth-child(9),
-.narrow[data-secondary~="10"]
-  > thead
-  [data-table-row]
-  > [data-nox-narrow]:nth-child(10),
-.narrow[data-secondary~="11"]
-  > thead
-  [data-table-row]
-  > [data-nox-narrow]:nth-child(11),
-.narrow[data-secondary~="12"]
-  > thead
-  [data-table-row]
-  > [data-nox-narrow]:nth-child(12),
-.narrow[data-secondary~="13"]
-  > thead
-  [data-table-row]
-  > [data-nox-narrow]:nth-child(13),
-.narrow[data-secondary~="14"]
-  > thead
-  [data-table-row]
-  > [data-nox-narrow]:nth-child(14),
-.narrow[data-secondary~="15"]
-  > thead
-  [data-table-row]
-  > [data-nox-narrow]:nth-child(15),
-.narrow[data-secondary~="16"]
-  > thead
-  [data-table-row]
-  > [data-nox-narrow]:nth-child(16) {
-  display: none;
-}
 /* A placeholder has no text that would give its cell a width. */
-.narrow [data-skeleton-row] > * > [data-skeleton] {
-  min-width: var(--nox-placeholder, 0);
+.narrow [data-skeleton-row] > :not([data-nox-part="title"]) > [data-skeleton] {
+  min-width: 3em;
 }

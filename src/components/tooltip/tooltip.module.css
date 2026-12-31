@@ -1,0 +1,4 @@
+/* The control stays where it is in a row or a grid. */
+.tooltip {
+  display: contents;
+}

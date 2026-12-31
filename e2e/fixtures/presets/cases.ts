@@ -264,6 +264,9 @@ export const cases: Record<string, string> = {
   "bar list": use("BarList"),
   spinner: use("Spinner"),
   "filter bar": use("FilterBar") + use("FilterBar", block(120, 32).repeat(2)),
+  actions: use("Actions"),
+  disclosure: use("Disclosure"),
+  "stat group": use("StatGroup", block(150, 32).repeat(3)),
   "input fields": use(
     "column",
     use("NumberField") +

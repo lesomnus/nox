@@ -254,6 +254,7 @@ export const primitives = {
       font: { ...choice(...tokenNames("font")), tokens: "font" },
       align: choice("start", "center", "end"),
       wrap: choice("wrap", "nowrap", "balance", "pretty"),
+      wordBreak: choice("normal", "keep", "all"),
       lines: count,
       width: size,
       height: size,

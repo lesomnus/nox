@@ -48,7 +48,7 @@ test("quick insert adds next to the selection", async ({ studio, page }) => {
   await expect(
     page.getByRole("dialog", { name: "Insert into Stack" }),
   ).toBeVisible();
-  await page.getByRole("combobox", { name: "Find a component" }).fill("action");
+  await page.getByRole("combobox", { name: "Find a component" }).fill("submit");
   await page.keyboard.press("Enter");
   const added = profile.replace(
     "<Text>Designer</Text>",

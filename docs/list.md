@@ -35,6 +35,8 @@ narrow, and the actions stay beside it.
   still opens it. The `title` has none, because a link cannot be inside of a link.
 - **Long text** ends with an ellipsis, and the full text is in the tooltip of the
   browser. `truncate={false}` wraps it instead.
+- `align="start"` puts `leading` and `actions` in line with the title and not at the middle,
+  for rows that are several lines high.
 - `size="compact"` makes rows lower and `dividers` puts lines between them. The list has
   no surface: put it into a `Section` or a `Stack` with a background.
 

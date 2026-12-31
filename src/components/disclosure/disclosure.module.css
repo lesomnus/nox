@@ -1,0 +1,45 @@
+.disclosure {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: calc(2 * var(--ui-space));
+  box-sizing: border-box;
+  min-inline-size: 0;
+}
+.head {
+  display: flex;
+  align-items: flex-start;
+  gap: calc(2 * var(--ui-space));
+  min-inline-size: 0;
+}
+.summary {
+  flex: 0 1 auto;
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+/* Beside the first line of the summary, whatever the height of both is. */
+.toggle {
+  display: flex;
+  flex: none;
+  align-items: center;
+  max-inline-size: 100%;
+}
+.summary + .toggle {
+  block-size: 1lh;
+}
+.icon {
+  transition: rotate 120ms;
+}
+.toggle [aria-expanded="true"] .icon {
+  rotate: 90deg;
+}
+.panel {
+  min-inline-size: 0;
+}
+.panel[hidden] {
+  display: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .icon {
+    transition: none;
+  }
+}

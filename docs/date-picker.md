@@ -233,6 +233,20 @@ states, controlled/form, inside-dialog and viewport examples, plus Date
 Information, Multiple, Range, Restricted Range, Three Day Selection, Week
 Selection, Toggle Weeks, Custom Selection, Multiple Form and Controlled Range.
 
+## In a form
+
+A DatePicker that is the only child of a `FormField` looks like the inputs beside it, and
+has its label, hint and error. Give both the same words, because the button keeps its own
+`label` as its name:
+
+```tsx
+<FormField label="Period" hint="Up to 90 days.">
+  <DatePicker label="Period" mode="range" value={period} onChange={setPeriod} />
+</FormField>
+```
+
+For one date that somebody types, use [`DateField`](input-fields.md).
+
 ## Inline calendar and custom composition
 
 DatePicker now composes the public `Calendar` for its date-selection surface.

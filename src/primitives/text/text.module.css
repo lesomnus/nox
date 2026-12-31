@@ -1,7 +1,7 @@
 .text {
   margin: 0;
   min-width: 0;
-  overflow-wrap: break-word;
+  overflow-wrap: var(--nox-overflow-wrap, break-word);
 }
 .block {
   display: block;
@@ -64,4 +64,13 @@
   overflow: hidden;
   /* A single long word must break before the clamp can hide it. */
   overflow-wrap: anywhere;
+}
+.normal {
+  word-break: normal;
+}
+.keep {
+  word-break: keep-all;
+}
+.all {
+  word-break: break-all;
 }

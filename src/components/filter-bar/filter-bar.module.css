@@ -21,6 +21,11 @@
 .filters[hidden] {
   display: none;
 }
+/* A field has a padding of its own, which its share of the row includes. */
+.search > *,
+.filters > * {
+  box-sizing: border-box;
+}
 .filters > * {
   flex: 1 1 calc(32 * var(--ui-space));
   min-inline-size: 0;
@@ -39,6 +44,18 @@
 }
 .bar[data-collapsed] > .filters > * {
   flex: none;
+}
+.actions {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: calc(2 * var(--ui-space));
+  max-inline-size: 100%;
+}
+/* Without a search the buttons take what is left beside the one for the filters. */
+.bar[data-collapsed] > .actions:first-child {
+  flex: 1 1 0;
 }
 .toggle {
   flex: none;

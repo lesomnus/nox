@@ -59,6 +59,7 @@ export function LinkButtonBase(props: LinkButtonProps & Internal) {
   return (
     <a
       data-nox-focus-ring=""
+      data-link-surface=""
       {...anchor}
       className={`${styles.link} ${className}`}
     >
@@ -118,6 +119,7 @@ function TableLink({
     "data-inactive": inactive || undefined,
     "data-plain": plain || undefined,
     "data-with-icon": hasIcon || undefined,
+    "data-detail": detail != null || undefined,
     "data-arrow": trailing === undefined && !button ? arrow : undefined,
     "data-link-label-press": pressLabel || undefined,
     onPointerEnter: (event: PointerEvent<HTMLAnchorElement>) => {

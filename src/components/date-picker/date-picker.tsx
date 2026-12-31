@@ -1,4 +1,5 @@
 import {
+  useContext,
   useEffect,
   useId,
   useImperativeHandle,
@@ -14,6 +15,7 @@ import { useMenuAction } from "../menu-surface/use-menu-action";
 import { ScrollArea } from "../scroll-area/scroll-area";
 import { Calendar, type CalendarDateInfo } from "../calendar/calendar";
 import { DateSelectionFields } from "./date-selection-fields";
+import { FormControlContext } from "../form/form-control-context";
 import { useUI } from "../../providers/ui-provider";
 import { readDate } from "./date-picker-model";
 import {
@@ -91,6 +93,7 @@ export function DatePicker(options: DatePickerProps) {
     onKeyDown,
     ...props
   } = options;
+  const field = useContext(FormControlContext);
   const { t, locale: appLocale } = useUI();
   const locale = preferredLocale ?? appLocale ?? "en-US";
   const unavailable =
@@ -306,6 +309,14 @@ export function DatePicker(options: DatePickerProps) {
     <>
       <Button
         {...props}
+        id={props.id ?? field?.id}
+        aria-describedby={
+          [props["aria-describedby"], field?.describedBy]
+            .filter(Boolean)
+            .join(" ") || undefined
+        }
+        aria-invalid={props["aria-invalid"] ?? (field?.invalid || undefined)}
+        data-nox-date-field={field ? "" : undefined}
         ref={trigger}
         type="button"
         form={form}

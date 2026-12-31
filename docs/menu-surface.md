@@ -48,9 +48,15 @@ outside this clip. An explicit `MenuSurface` style.borderRadius remains an
 override, and its inner radii shrink with the actual padding/border, clamped at
 zero. Standalone MenuItem retains its fallback button radius.
 
+The button of an `ActionMenu` without `triggerContent` is a square with "…", as high as a
+`Button` of the same `size`. `variant` is that of a Button, and `"toolbar"` is the low form
+for a bar with icons. The menu opens below or above all buttons beside it, so that it does
+not cover them where it is as wide as a phone.
+
 ## Shared surface and supported features
 
-Dropdowns fill viewports up to 850px wide with 2px of space on each side. Custom
+Dropdowns fill a phone, which is a viewport up to 480px wide, with 2px of space on each side.
+Wider ones have them beside their button. Custom
 menus built with `MenuSurface` can use `fillOnNarrow` for the same layout. Side
 menus, custom positioning, and menus with an outside scrollbar use anchored
 widths to keep their placement and room for the scrollbar.

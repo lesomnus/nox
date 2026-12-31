@@ -157,6 +157,11 @@ const paths = {
   MediaCard: (
     <path d="M3 2.5h10v11H3zM3 8.5h10M5 8.5 7.5 6l2 2 1.2-1.2L13 8.5M5 11h4" />
   ),
+  StatGroup: (
+    <path d="M2 3.5h5.5V7H2zM8.5 3.5H14V7H8.5zM2 9h5.5v3.5H2zM8.5 9H14v3.5H8.5z" />
+  ),
+  Disclosure: <path d="M3 3.5 5.5 6 3 8.5M7.5 6H13M7.5 9.5H13M7.5 12.5h4" />,
+  Actions: <path d="M2 6h4v4H2zM7.5 6h3v4h-3zM12 8h0M13.5 8h0M15 8h0" />,
   PageHeader: <path d="M2.5 4.5h6M2.5 7h4M10.5 4h3v3h-3zM2.5 11h11" />,
   SettingSection: (
     <path d="M2 4h3.5M2 6.5h2.5M7.5 3H14v10H7.5zM9.5 6h2.5M9.5 9h2.5" />

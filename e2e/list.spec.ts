@@ -123,3 +123,38 @@ test("a link and a button inside of a row that is a button", async ({
   );
   await expect(status(page)).toHaveText("open");
 });
+
+test("the ends of a tall row are at its middle or beside the title", async ({
+  page,
+}) => {
+  await page.goto("/iframe.html?id=components-list--aligned&viewMode=story");
+  const offset = (align: string) =>
+    page.locator(`[data-align-case=${align}]`).evaluate((row) => {
+      const middle = (node: Element) => {
+        const box = node.getBoundingClientRect();
+        return box.top + box.height / 2;
+      };
+      const button = middle(row.querySelector("button")!);
+      const title = document.createRange();
+      title.selectNodeContents(
+        row.querySelector("[data-press-surface] > div > div")!,
+      );
+      const line = title.getBoundingClientRect();
+      return {
+        row: Math.abs(button - middle(row)),
+        title: Math.abs(button - line.top - line.height / 2),
+      };
+    });
+  await expect(page.getByRole("button").first()).toBeVisible();
+  expect((await offset("center")).row).toBeLessThan(1);
+  expect((await offset("start")).title).toBeLessThan(2);
+  // The button keeps away from the line above it.
+  const room = await page
+    .locator("[data-align-case=start]")
+    .evaluate(
+      (row) =>
+        row.querySelector("button")!.getBoundingClientRect().top -
+        row.getBoundingClientRect().top,
+    );
+  expect(room).toBeGreaterThanOrEqual(6);
+});

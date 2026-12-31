@@ -25,7 +25,7 @@
 }
 .badge[data-size="xs"] {
   padding-inline: calc(1.5 * var(--ui-space));
-  font-size: var(--ui-table-font-size);
+  font-size: var(--ui-font-size-xs);
 }
 .badge[data-size="md"] {
   padding-inline: calc(2.5 * var(--ui-space));

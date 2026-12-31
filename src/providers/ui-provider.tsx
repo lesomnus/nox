@@ -84,6 +84,12 @@ export type UIMessage =
   | "Retry"
   | "Load more"
   | "Filters"
+  | "Sort by"
+  | "Ascending"
+  | "Descending"
+  | "More actions"
+  | "Show details"
+  | "Hide details"
   | "Scroll"
   | "Scroll horizontally"
   | "Card content"
@@ -164,6 +170,17 @@ export function UIProvider({
     detectEffects();
     return release;
   }, [effects]);
+  useLayoutEffect(() => {
+    // For the line breaks of a language, see styles in theme/language.css.
+    const root = document.documentElement;
+    if (!locale) return;
+    const before = root.dataset.noxLanguage;
+    root.dataset.noxLanguage = locale.split("-")[0]!.toLowerCase();
+    return () => {
+      if (before === undefined) delete root.dataset.noxLanguage;
+      else root.dataset.noxLanguage = before;
+    };
+  }, [locale]);
   return <UIContext.Provider value={value}>{children}</UIContext.Provider>;
 }
 export function useUI() {

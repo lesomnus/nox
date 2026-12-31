@@ -83,7 +83,7 @@
   letter-spacing: inherit;
 }
 
-@media (max-width: 850px) {
+@media (max-width: 480px) {
   .surface[data-fill-on-narrow] {
     /* There is no room for the handle beside the surface. */
     --ui-scroll-area-rail-offset: var(--nox-menu-rail-inside);

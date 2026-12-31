@@ -123,3 +123,27 @@ for (const theme of ["dark", "light"])
     expect(await outline(menu)).toBeGreaterThanOrEqual(3);
     expect(await outline(avatar)).toBe(1);
   });
+
+test("a date picker is a field like the others", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await story(page, "components-datepicker--in-field");
+  const date = page.getByRole("button", { name: /^Date/ });
+  const period = page.getByRole("button", { name: /^Period/ });
+  const controls = [
+    date,
+    period,
+    page.getByRole("textbox", { name: "Name" }),
+    page.getByRole("combobox", { name: "Kind" }),
+  ];
+  const boxes = await Promise.all(controls.map(box));
+  for (const other of boxes.slice(1)) {
+    expect(other.y).toBe(boxes[0]!.y);
+    expect(other.height).toBe(boxes[0]!.height);
+    expect(other.width).toBeCloseTo(boxes[0]!.width, 0);
+  }
+  await expect(date).toHaveAccessibleDescription(/Up to today/);
+  await expect(period).toHaveAccessibleDescription(/Choose a period/);
+  await expect(period).toHaveAttribute("aria-invalid", "true");
+  await page.getByText("Date", { exact: true }).click();
+  await expect(date).toBeFocused();
+});

@@ -41,7 +41,7 @@ export const themeTokens = {
     full: "9999px",
   },
   fontSize: {
-    xs: "var(--ui-table-font-size)",
+    xs: "var(--ui-font-size-xs)",
     sm: "var(--ui-date-picker-font-size)",
     md: "0.875rem",
     lg: "var(--ui-section-heading-font-size)",

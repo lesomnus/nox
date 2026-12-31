@@ -42,6 +42,10 @@ adds emphasis, and hovering the link strengthens the highlight. Use `inactive`
 for a muted link that remains navigable. Override the geometry with
 `--ui-table-link-height` or `--ui-table-link-radius`.
 
+Alone in its cell the link is as high as the row. With other content in the cell it is as
+high as its text. For a second line below the name use `detail`, which is a part of the link
+and is cut like the name. `ResourceLink` has it as well.
+
 A table has one in every row, so a table link is light: it has no ink unless you set
 `effect="sparkle"` or `effectOptions`. It is as large as the text of its cell, or as
 `--ui-table-link-font-size` says, and a name that is cut has the whole text in the tooltip

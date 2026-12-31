@@ -19,7 +19,13 @@ s17 position: relative; box-sizing: border-box; z-index: 1; color: rgb(136, 136,
 s18 box-sizing: border-box; margin-top: 320.41px; margin-right: 202px; margin-bottom: 320.41px; margin-left: 202px; padding-top: 16px; padding-right: 16px; padding-bottom: 16px; padding-left: 16px; font-family: "Geist Variable", system-ui, sans-serif
 s19 display: grid; color: rgb(237, 237, 237); font-family: "Geist Variable", system-ui, sans-serif; font-size: 14px; line-height: 19.6px; row-gap: 8px; column-gap: 8px
 s20 display: block; color: rgb(204, 204, 204); font-family: "Geist Variable", system-ui, sans-serif; font-size: 14px; font-variant-numeric: tabular-nums; line-height: 19.6px
-s21 box-sizing: border-box; margin-top: 306.61px; margin-right: 202px; margin-bottom: 306.61px; margin-left: 202px; padding-top: 16px; padding-right: 16px; padding-bottom: 16px; padding-left: 16px; font-family: "Geist Variable", system-ui, sans-serif
+s21 box-sizing: border-box; margin-top: 306.61px; margin-right: 202px; margin-bottom: 306.61px; margin-left: 202px; padding-top: 16px; padding-right: 16px; padding-bottom: 16px; padding-left: 16px; font-family: "Geist Variable", system-ui, sans-serif; overflow-wrap: anywhere; word-break: keep-all
+s22 color: rgb(237, 237, 237); font-family: "Geist Variable", system-ui, sans-serif; font-size: 14px; line-height: 19.6px; overflow-wrap: anywhere; word-break: keep-all
+s23 display: grid; color: rgb(237, 237, 237); font-family: "Geist Variable", system-ui, sans-serif; font-size: 14px; line-height: 19.6px; overflow-wrap: anywhere; word-break: keep-all; row-gap: 8px; column-gap: 8px
+s24 display: block; color: rgb(204, 204, 204); font-family: "Geist Variable", system-ui, sans-serif; font-size: 14px; font-variant-numeric: tabular-nums; line-height: 19.6px; overflow-wrap: anywhere; word-break: keep-all
+s25 display: inline-block; box-sizing: border-box; color: rgb(204, 204, 204); font-family: "Geist Variable", system-ui, sans-serif; font-size: 14px; font-variant-numeric: tabular-nums; line-height: 19.6px; text-wrap: nowrap; white-space-collapse: preserve; overflow-wrap: anywhere; word-break: keep-all
+s26 box-sizing: border-box; color: rgb(204, 204, 204); font-family: "Geist Variable", system-ui, sans-serif; font-size: 14px; font-variant-numeric: tabular-nums; line-height: 19.6px; text-wrap: nowrap; white-space-collapse: preserve; overflow-wrap: anywhere; word-break: keep-all
+s27 font-family: "Geist Variable", system-ui, sans-serif; overflow-wrap: anywhere; word-break: keep-all
 
 # components-datetime--local-offset
 div 202 334.2 572 51.6 s0
@@ -318,15 +324,15 @@ div 976 360 0 0 s6
 
 # components-datetime--localized
 div 202 306.6 572 106.8 s21
-  div 218 322.6 540 74.8 s1
-    div 218 322.6 540 74.8 s19
-      time 218 322.6 540 19.6 s20
-        span 218 322.6 141 19.6 s3
-          span 218 322.6 141 18 s4
-            span 218 322.6 141 18 s4
-      time 218 350.2 540 19.6 s20
-        span 218 350.2 122 19.6 s3
-          span 218 350.2 122 18 s4
-            span 218 350.2 122 18 s4
-      span 218 377.8 540 19.6 s20
-div 976 360 0 0 s6
+  div 218 322.6 540 74.8 s22
+    div 218 322.6 540 74.8 s23
+      time 218 322.6 540 19.6 s24
+        span 218 322.6 141 19.6 s25
+          span 218 322.6 141 18 s26
+            span 218 322.6 141 18 s26
+      time 218 350.2 540 19.6 s24
+        span 218 350.2 122 19.6 s25
+          span 218 350.2 122 18 s26
+            span 218 350.2 122 18 s26
+      span 218 377.8 540 19.6 s24
+div 976 360 0 0 s27

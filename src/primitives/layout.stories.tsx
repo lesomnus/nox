@@ -97,7 +97,7 @@ export const Overlay: Story = {
 /** Sections and Progress in cells that are higher than their content. */
 export const Stretched: Story = {
   render: () => (
-    <Grid columns={2} gap="sm" style={{ height: 200 }}>
+    <Grid columns={2} gap="sm" align="stretch" style={{ height: 200 }}>
       <Section>
         <SectionHeading title="Title" />
         <Text>One</Text>

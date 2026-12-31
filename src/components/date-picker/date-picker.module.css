@@ -3,6 +3,8 @@
   padding-inline: calc(2 * var(--ui-space));
   background: var(--ui-shade-27);
   color: var(--ui-text-value);
+}
+.trigger.trigger:not([data-nox-date-field]) {
   box-shadow: inset 0 0 0 1px var(--ui-shade-48);
 }
 /* Date sizing takes precedence over Button variant widths, including toolbar. */

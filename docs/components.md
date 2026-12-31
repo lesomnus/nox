@@ -38,6 +38,7 @@ the components, so do not choose from it.
 | You need                                              | Use                                                      | Guide                                    |
 | ----------------------------------------------------- | -------------------------------------------------------- | ---------------------------------------- |
 | A card with a title, a close button or a footer       | `Card`, with `CardActions` in the footer                 | [Card](card.md)                          |
+| More text or fields in place, behind a button         | `Disclosure`                                             | [Disclosure](disclosure.md)              |
 | A plain card or panel                                 | `Stack` with `background="surface"`, `padding`, `radius` | [Primitives](primitives.md#a-card-grid)  |
 | A card with a picture or a video                      | `MediaCard`                                              | [MediaCard](media-card.md)               |
 | Actions that delete or archive something, on a page   | `DangerZone`, `DangerZoneRow`                            | [DangerZone](danger-zone.md)             |
@@ -59,22 +60,23 @@ To arrange the parts of a navigation panel yourself: `NavigationPanelRoot`
 
 ## Buttons and links
 
-| You need                                            | Use                                                     | Guide                                       |
-| --------------------------------------------------- | ------------------------------------------------------- | ------------------------------------------- |
-| A button                                            | `Button`. Write `type="submit"` on the one that submits | [Variants](button-variants.md)              |
-| The main action                                     | `Button variant="solid"`                                | [Variants](button-variants.md)              |
-| A button that is busy                               | `Button loading`, or return a promise from `onClick`    | [Loading](button-loading.md)                |
-| The main action in the color of the brand           | `Button variant="solid"` with the tokens in the guide   | [Accent](theme.md#accent)                   |
-| A button that asks again before it acts             | `ConfirmButton`: the second press confirms              | [Variants](button-variants.md)              |
-| A button that stays pressed                         | `ToggleButton`                                          | [Variants](button-variants.md)              |
-| A smaller button, beside a heading or in a row      | `Button size="compact"`                                 | [Variants](button-variants.md)              |
-| A larger button, for a finger                       | `Button size="large"`. Inputs are as high already       | [Variants](button-variants.md)              |
-| A button that is a link                             | `ButtonAnchor`                                          | [ButtonAnchor](button-anchor.md)            |
-| A link in text (`variant="text"`) or in a table     | `LinkButton`                                            | [LinkButton](link-button.md)                |
-| A link to a record, with a second line and an arrow | `ResourceLink`                                          | [App layout](app-layout.md)                 |
-| A button that copies                                | `CopyButton`                                            | [Record details](resource-components.md)    |
-| An outline that moves, for something in progress    | `BorderTrailButton`                                     | [BorderTrailButton](border-trail-button.md) |
-| Commands behind a "more" button                     | `ActionMenu`                                            | [Menus](menu-surface.md)                    |
+| You need                                                   | Use                                                     | Guide                                       |
+| ---------------------------------------------------------- | ------------------------------------------------------- | ------------------------------------------- |
+| A button                                                   | `Button`. Write `type="submit"` on the one that submits | [Variants](button-variants.md)              |
+| The main action                                            | `Button variant="solid"`                                | [Variants](button-variants.md)              |
+| A button that is busy                                      | `Button loading`, or return a promise from `onClick`    | [Loading](button-loading.md)                |
+| The main action in the color of the brand                  | `Button variant="solid"` with the tokens in the guide   | [Accent](theme.md#accent)                   |
+| A button that asks again before it acts                    | `ConfirmButton`: the second press confirms              | [Variants](button-variants.md)              |
+| A button that stays pressed                                | `ToggleButton`                                          | [Variants](button-variants.md)              |
+| A smaller button, beside a heading or in a row             | `Button size="compact"`                                 | [Variants](button-variants.md)              |
+| A larger button, for a finger                              | `Button size="large"`. Inputs are as high already       | [Variants](button-variants.md)              |
+| A button that is a link                                    | `ButtonAnchor`                                          | [ButtonAnchor](button-anchor.md)            |
+| A link in text (`variant="text"`) or in a table            | `LinkButton`                                            | [LinkButton](link-button.md)                |
+| A link to a record, with a second line and an arrow        | `ResourceLink`                                          | [App layout](app-layout.md)                 |
+| A button that copies                                       | `CopyButton`                                            | [Record details](resource-components.md)    |
+| An outline that moves, for something in progress           | `BorderTrailButton`                                     | [BorderTrailButton](border-trail-button.md) |
+| Commands behind a "more" button                            | `ActionMenu`                                            | [Menus](menu-surface.md)                    |
+| Buttons in one line, with a menu for those that do not fit | `Actions`                                               | [Actions](actions.md)                       |
 
 `ButtonContent` is the inner part of a button, for a control of your own.
 
@@ -118,13 +120,14 @@ To arrange the parts of a slider yourself: `SliderRoot` `SliderControl`
 
 ## Dialogs, drawers and menus
 
-| You need                                       | Use                                                                                        | Guide                    |
-| ---------------------------------------------- | ------------------------------------------------------------------------------------------ | ------------------------ |
-| A dialog, such as a question before a deletion | `Dialog` with `DialogHeader` `DialogTitle` `DialogBody` `DialogDescription` `DialogFooter` | [Dialog](dialog.md)      |
-| A panel that comes from an edge                | `Drawer`, with a `Card fill` inside                                                        | [Drawer](drawer.md)      |
-| A sheet from the bottom that covers the page   | `PageSheet`                                                                                | [Drawer](drawer.md)      |
-| A hint or a small popup beside an element      | `Popover`                                                                                  | [Popover](popover.md)    |
-| A menu with content of your own                | `AnchoredMenu`, or `MenuSurface` without a behavior                                        | [Menus](menu-surface.md) |
+| You need                                             | Use                                                                                        | Guide                    |
+| ---------------------------------------------------- | ------------------------------------------------------------------------------------------ | ------------------------ |
+| A dialog, such as a question before a deletion       | `Dialog` with `DialogHeader` `DialogTitle` `DialogBody` `DialogDescription` `DialogFooter` | [Dialog](dialog.md)      |
+| A panel that comes from an edge                      | `Drawer`, with a `Card fill` inside                                                        | [Drawer](drawer.md)      |
+| A sheet from the bottom that covers the page         | `PageSheet`                                                                                | [Drawer](drawer.md)      |
+| A hint or a small popup beside an element            | `Popover`                                                                                  | [Popover](popover.md)    |
+| What a control means, for a pointer that rests on it | `Tooltip`                                                                                  | [Tooltip](tooltip.md)    |
+| A menu with content of your own                      | `AnchoredMenu`, or `MenuSurface` without a behavior                                        | [Menus](menu-surface.md) |
 
 Parts for these: `DialogTrigger` keeps the button above the backdrop of a dialog
 beside it, `DialogSurface` and `DialogReveal` are the look and the motion. Rows of a
@@ -139,6 +142,7 @@ menu are `MenuItem` `MenuItemAnchor` `MenuItemLabel` `MenuIcon` `MenuGroupLabel`
 | Records in columns, with loading, empty and failed states   | `ResourceTable`, and `ResourceTableStatus` at its end                                                                                            | [App layout](app-layout.md)              |
 | Records in rows without columns, as links or to choose from | `List`, `ListItem`                                                                                                                               | [List](list.md)                          |
 | A number with its name and how it changed, also as a link   | `Stat`, with `variant="tile"` for a surface                                                                                                      | [Stat](stat.md)                          |
+| Several of them side by side, without a hole at the end     | `StatGroup`                                                                                                                                      | [Stat](stat.md#several-of-them)          |
 | The state of a record in a word                             | `Badge`                                                                                                                                          | [Badge](badge.md)                        |
 | How much of a known amount is used, such as storage         | `Meter`                                                                                                                                          | [Meter](meter.md)                        |
 | Records in records, such as rooms in buildings              | `Tree`, `TreeItem`                                                                                                                               | [Tree](tree.md)                          |

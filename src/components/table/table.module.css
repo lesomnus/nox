@@ -23,6 +23,14 @@
   color: var(--ui-text-value);
   font-size: var(--ui-table-font-size);
 }
+/* Smaller text, for a table that somebody compares line by line. The scroll area
+   needs the height of the header for its fade. */
+.table[data-density="compact"],
+.scroll:has(.table[data-density="compact"]) {
+  --ui-table-font-size: var(--ui-font-size-xs);
+  --ui-table-header-font-size: var(--ui-font-size-xs);
+  --ui-table-header-height: 28px;
+}
 .table,
 .table * {
   box-sizing: border-box;
@@ -56,6 +64,7 @@
   padding: 0 var(--ui-table-cell-padding);
   color: var(--ui-table-header-color);
   text-align: left;
+  font-size: var(--ui-table-header-font-size);
   font-weight: 400;
 }
 .cell,
@@ -64,9 +73,45 @@
   padding: var(--ui-table-cell-padding-block) var(--ui-table-cell-padding);
   border-bottom: 1px solid transparent;
   vertical-align: middle;
+  /* A link among other content is as high as its text, see link-button.module.css. */
+  --nox-table-link-height: auto;
+  --nox-table-link-padding: var(--ui-control-inset);
+  --nox-cell-outset: calc(
+    var(--ui-control-inset) - var(--ui-table-cell-padding-block)
+  );
+}
+/* A control is a surface and not a text: the row does not grow for it.
+   What a ResourceTable says in place of its rows has its own space. */
+.cell:has(
+  :where(
+    button:not([data-table-link]),
+    a[data-variant],
+    [data-link-surface],
+    input,
+    select
+  )
+),
+:where(.row[data-status-row]) > .cell {
+  padding-block: min(
+    var(--ui-control-inset),
+    var(--ui-table-cell-padding-block)
+  );
+}
+/* Alone in its cell a link fills the height of the row, over the padding. */
+:is(.cell, .body .head) > [data-table-link]:only-child {
+  --nox-table-link-height: initial;
+  --nox-table-link-padding: initial;
+  margin-block: var(--nox-cell-outset);
+}
+/* Without a surface it is a text of two lines. */
+:is(.cell, .body .head)
+  > [data-table-link][data-plain][data-detail]:only-child {
+  --nox-table-link-height: auto;
+  --nox-table-link-padding: calc(-1 * var(--nox-cell-outset));
 }
 .body .head {
   color: inherit;
+  font-size: inherit;
 }
 :is(.head, .cell):first-child {
   padding-inline-start: var(--ui-table-cell-edge-padding);

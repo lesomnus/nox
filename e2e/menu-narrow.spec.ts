@@ -26,18 +26,18 @@ for (const { story, trigger, triggerRole, popup } of menus) {
     page,
   }) => {
     await page.emulateMedia({ reducedMotion: "reduce" });
-    await page.setViewportSize({ width: 851, height: 720 });
+    await page.setViewportSize({ width: 481, height: 720 });
     await page.goto(`/iframe.html?id=${story}&viewMode=story`);
     const control = page.getByRole(triggerRole, { name: trigger, exact: true });
     const menu = page.locator(popup);
     await control.click();
     await expect(menu).toBeVisible();
     const desktop = (await menu.boundingBox())!;
-    expect(desktop.width).toBeLessThan(851 - 4);
+    expect(desktop.width).toBeLessThan(481 - 4);
     await page.keyboard.press("Escape");
     await expect(menu).toBeHidden();
 
-    for (const width of [850, 320]) {
+    for (const width of [480, 320]) {
       await page.setViewportSize({ width, height: 720 });
       await control.click();
       await expect(menu).toBeVisible();

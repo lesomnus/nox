@@ -1,5 +1,6 @@
 @import "../effects/grain/grain.css";
 @import "./focus-ring.css";
+@import "./language.css";
 
 :where(html) {
   font-family: var(--ui-font-sans);
@@ -170,12 +171,20 @@
   --ui-table-hover-background: var(--ui-shade-32);
   --ui-table-selected-background: var(--ui-selected);
   --ui-table-selected-hover-background: var(--ui-shade-51);
-  --ui-table-font-size: 11px;
-  --ui-table-header-height: 28px;
+  /* The scale of data: a value, and what names it or adds to it. Tables,
+     DescriptionList, Form, the labels of fields and Stat share it. */
+  --ui-data-font-size: 0.8125rem;
+  --ui-data-label-font-size: 0.75rem;
+  --ui-font-size-xs: 11px;
+  --ui-table-font-size: var(--ui-data-font-size);
+  --ui-table-header-font-size: var(--ui-data-label-font-size);
+  /* The first line of a row that became a list item. */
+  --ui-table-title-font-size: 1rem;
+  --ui-table-header-height: 32px;
   --ui-table-row-height: 44px;
   --ui-table-row-gap: var(--ui-control-inset);
   --ui-table-cell-padding: var(--ui-space);
-  --ui-table-cell-padding-block: var(--ui-control-inset);
+  --ui-table-cell-padding-block: calc(2 * var(--ui-space));
   --ui-table-cell-edge-padding: calc(2 * var(--ui-space));
   --ui-table-button-background: var(--ui-shade-32);
   --ui-table-button-row-hover-lift: 8;
@@ -235,7 +244,7 @@
   --ui-section-heading-min-height: 1.5rem;
   --ui-section-heading-inset: calc(2 * var(--ui-space));
   --ui-section-heading-action-gap: calc(2 * var(--ui-space));
-  --ui-setting-description-font-size: 11px;
+  --ui-setting-description-font-size: var(--ui-data-label-font-size);
   --ui-section-background: var(--ui-shade-24);
   --ui-section-radius: 10px;
   --ui-comment-gap: calc(2 * var(--ui-space));

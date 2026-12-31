@@ -1,5 +1,5 @@
 {
-  "version": "1.10.0",
+  "version": "1.11.0",
   "module": "@lesomnus/nox",
   "spacing": {
     "xs": 1,
@@ -1631,6 +1631,11 @@
           "name": "wrap",
           "kind": "choice",
           "options": ["wrap", "nowrap", "balance", "pretty"]
+        },
+        {
+          "name": "wordBreak",
+          "kind": "choice",
+          "options": ["normal", "keep", "all"]
         },
         { "name": "lines", "kind": "number", "unit": "count", "min": 1 },
         {
@@ -3693,6 +3698,12 @@
       "fields": [
         { "name": "aria-label", "kind": "text" },
         { "name": "stickyHeader", "kind": "boolean", "default": true },
+        {
+          "name": "density",
+          "kind": "choice",
+          "options": ["default", "compact"],
+          "default": "default"
+        },
         { "name": "aria-labelledby", "kind": "text" },
         { "name": "data-nox-name", "kind": "text" }
       ],
@@ -3838,17 +3849,25 @@
         { "name": "pending", "kind": "boolean", "default": false },
         { "name": "collapseAt", "kind": "number", "unit": "px" },
         { "name": "fillHeight", "kind": "boolean", "default": true },
+        {
+          "name": "density",
+          "kind": "choice",
+          "options": ["default", "compact"],
+          "default": "default"
+        },
         { "name": "data-nox-name", "kind": "text" }
       ],
       "slots": ["children", "empty", "error"],
       "bindings": {
         "columns": { "type": "ResourceColumn[]", "required": true },
         "pending": { "type": "boolean" },
-        "query": { "type": "QueryState" }
+        "query": { "type": "QueryState" },
+        "sort": { "type": "ResourceSort" }
       },
       "events": {
         "onRetry": { "signature": "() => void" },
-        "onMore": { "signature": "() => void" }
+        "onMore": { "signature": "() => void" },
+        "onSortChange": { "signature": "(sort: ResourceSort) => void" }
       },
       "omitted": []
     },
@@ -4437,6 +4456,20 @@
       "omitted": ["rel"]
     },
     {
+      "name": "StatGroup",
+      "container": true,
+      "open": true,
+      "text": true,
+      "fields": [
+        { "name": "minWidth", "kind": "number", "unit": "px", "default": 140 },
+        { "name": "data-nox-name", "kind": "text" }
+      ],
+      "slots": ["children"],
+      "bindings": {},
+      "events": {},
+      "omitted": []
+    },
+    {
       "name": "EmptyState",
       "container": false,
       "open": false,
@@ -4632,6 +4665,13 @@
           "name": "truncate",
           "kind": "boolean",
           "default": true,
+          "look": true
+        },
+        {
+          "name": "align",
+          "kind": "choice",
+          "options": ["center", "start"],
+          "default": "center",
           "look": true
         },
         { "name": "href", "kind": "text" },
@@ -4984,6 +5024,29 @@
       "omitted": []
     },
     {
+      "name": "Actions",
+      "container": false,
+      "open": false,
+      "text": false,
+      "interactive": true,
+      "fields": [
+        {
+          "name": "size",
+          "kind": "choice",
+          "options": ["compact", "default", "large"],
+          "default": "default"
+        },
+        { "name": "menuLabel", "kind": "text" },
+        { "name": "aria-label", "kind": "text" },
+        { "name": "aria-labelledby", "kind": "text" },
+        { "name": "data-nox-name", "kind": "text" }
+      ],
+      "slots": [],
+      "bindings": { "items": { "type": "ActionItem[]", "required": true } },
+      "events": {},
+      "omitted": []
+    },
+    {
       "name": "FilterBar",
       "container": true,
       "open": true,
@@ -5001,11 +5064,41 @@
         { "name": "aria-label", "kind": "text" },
         { "name": "aria-labelledby", "kind": "text" },
         { "name": "data-nox-name", "kind": "text" },
-        { "name": "search", "kind": "slot" }
+        { "name": "search", "kind": "slot" },
+        { "name": "actions", "kind": "slot" }
       ],
-      "slots": ["children", "search", "label"],
+      "slots": ["children", "search", "actions", "label"],
       "bindings": { "active": { "type": "number" } },
       "events": {},
+      "omitted": []
+    },
+    {
+      "name": "Disclosure",
+      "container": true,
+      "open": true,
+      "text": true,
+      "interactive": true,
+      "fields": [
+        { "name": "summary", "kind": "text", "slot": true },
+        {
+          "name": "label",
+          "kind": "text",
+          "slot": true,
+          "accepts": ["Text", "Icon", "Skeleton"]
+        },
+        {
+          "name": "openLabel",
+          "kind": "text",
+          "slot": true,
+          "accepts": ["Text", "Icon", "Skeleton"]
+        },
+        { "name": "open", "kind": "boolean" },
+        { "name": "defaultOpen", "kind": "boolean", "default": false },
+        { "name": "data-nox-name", "kind": "text" }
+      ],
+      "slots": ["children", "summary", "label", "openLabel"],
+      "bindings": { "open": { "type": "boolean" } },
+      "events": { "onOpenChange": { "signature": "(open: boolean) => void" } },
       "omitted": []
     },
     {
@@ -6533,10 +6626,12 @@
         "Comment",
         "CommentActions",
         "CommentThread",
+        "StatGroup",
         "Alert",
         "SettingSection",
         "DangerZone",
-        "FilterBar"
+        "FilterBar",
+        "Disclosure"
       ]
     },
     {
@@ -6574,10 +6669,12 @@
         "Comment",
         "CommentActions",
         "CommentThread",
+        "StatGroup",
         "Alert",
         "SettingSection",
         "DangerZone",
-        "FilterBar"
+        "FilterBar",
+        "Disclosure"
       ]
     },
     {
@@ -6615,10 +6712,12 @@
         "Comment",
         "CommentActions",
         "CommentThread",
+        "StatGroup",
         "Alert",
         "SettingSection",
         "DangerZone",
-        "FilterBar"
+        "FilterBar",
+        "Disclosure"
       ]
     },
     {
@@ -6656,10 +6755,12 @@
         "Comment",
         "CommentActions",
         "CommentThread",
+        "StatGroup",
         "Alert",
         "SettingSection",
         "DangerZone",
-        "FilterBar"
+        "FilterBar",
+        "Disclosure"
       ]
     },
     {
@@ -6697,10 +6798,12 @@
         "Comment",
         "CommentActions",
         "CommentThread",
+        "StatGroup",
         "Alert",
         "SettingSection",
         "DangerZone",
-        "FilterBar"
+        "FilterBar",
+        "Disclosure"
       ]
     },
     {
@@ -6738,10 +6841,12 @@
         "Comment",
         "CommentActions",
         "CommentThread",
+        "StatGroup",
         "Alert",
         "SettingSection",
         "DangerZone",
-        "FilterBar"
+        "FilterBar",
+        "Disclosure"
       ]
     },
     {
@@ -6779,10 +6884,12 @@
         "Comment",
         "CommentActions",
         "CommentThread",
+        "StatGroup",
         "Alert",
         "SettingSection",
         "DangerZone",
-        "FilterBar"
+        "FilterBar",
+        "Disclosure"
       ]
     },
     {
@@ -6820,10 +6927,12 @@
         "Comment",
         "CommentActions",
         "CommentThread",
+        "StatGroup",
         "Alert",
         "SettingSection",
         "DangerZone",
-        "FilterBar"
+        "FilterBar",
+        "Disclosure"
       ]
     },
     {
@@ -6861,10 +6970,12 @@
         "Comment",
         "CommentActions",
         "CommentThread",
+        "StatGroup",
         "Alert",
         "SettingSection",
         "DangerZone",
-        "FilterBar"
+        "FilterBar",
+        "Disclosure"
       ]
     },
     {
@@ -6901,10 +7012,12 @@
         "Comment",
         "CommentActions",
         "CommentThread",
+        "StatGroup",
         "Alert",
         "SettingSection",
         "DangerZone",
-        "FilterBar"
+        "FilterBar",
+        "Disclosure"
       ]
     },
     {
@@ -6943,10 +7056,12 @@
         "Comment",
         "CommentActions",
         "CommentThread",
+        "StatGroup",
         "Alert",
         "SettingSection",
         "DangerZone",
-        "FilterBar"
+        "FilterBar",
+        "Disclosure"
       ]
     },
     {
@@ -6985,10 +7100,12 @@
         "Comment",
         "CommentActions",
         "CommentThread",
+        "StatGroup",
         "Alert",
         "SettingSection",
         "DangerZone",
-        "FilterBar"
+        "FilterBar",
+        "Disclosure"
       ]
     },
     {
@@ -7037,10 +7154,12 @@
         "CommentDateDivider",
         "Mention",
         "Badge",
+        "StatGroup",
         "Alert",
         "SettingSection",
         "DangerZone",
         "FilterBar",
+        "Disclosure",
         "Spinner",
         "Breadcrumb"
       ]
@@ -7079,10 +7198,12 @@
         "Comment",
         "CommentActions",
         "CommentThread",
+        "StatGroup",
         "Alert",
         "SettingSection",
         "DangerZone",
-        "FilterBar"
+        "FilterBar",
+        "Disclosure"
       ]
     },
     {
@@ -7121,10 +7242,12 @@
         "Comment",
         "CommentActions",
         "CommentThread",
+        "StatGroup",
         "Alert",
         "SettingSection",
         "DangerZone",
-        "FilterBar"
+        "FilterBar",
+        "Disclosure"
       ]
     },
     {
@@ -7173,10 +7296,12 @@
         "CommentDateDivider",
         "Mention",
         "Badge",
+        "StatGroup",
         "Alert",
         "SettingSection",
         "DangerZone",
         "FilterBar",
+        "Disclosure",
         "Spinner",
         "Breadcrumb"
       ]
@@ -7227,10 +7352,12 @@
         "CommentDateDivider",
         "Mention",
         "Badge",
+        "StatGroup",
         "Alert",
         "SettingSection",
         "DangerZone",
         "FilterBar",
+        "Disclosure",
         "Spinner",
         "Breadcrumb"
       ]
@@ -7269,6 +7396,7 @@
         "Comment",
         "CommentActions",
         "CommentThread",
+        "StatGroup",
         "Alert",
         "SettingSection",
         "DangerZone"
@@ -7308,6 +7436,7 @@
         "Comment",
         "CommentActions",
         "CommentThread",
+        "StatGroup",
         "Alert",
         "SettingSection",
         "DangerZone"
@@ -7348,6 +7477,7 @@
         "Comment",
         "CommentActions",
         "CommentThread",
+        "StatGroup",
         "Alert",
         "SettingSection",
         "DangerZone"
@@ -7388,6 +7518,7 @@
         "Comment",
         "CommentActions",
         "CommentThread",
+        "StatGroup",
         "Alert",
         "SettingSection",
         "DangerZone"
@@ -7429,10 +7560,12 @@
         "Comment",
         "CommentActions",
         "CommentThread",
+        "StatGroup",
         "Alert",
         "SettingSection",
         "DangerZone",
-        "FilterBar"
+        "FilterBar",
+        "Disclosure"
       ]
     },
     {
@@ -7472,10 +7605,12 @@
         "Comment",
         "CommentActions",
         "CommentThread",
+        "StatGroup",
         "Alert",
         "SettingSection",
         "DangerZone",
-        "FilterBar"
+        "FilterBar",
+        "Disclosure"
       ]
     },
     {
@@ -7513,10 +7648,12 @@
         "Comment",
         "CommentActions",
         "CommentThread",
+        "StatGroup",
         "Alert",
         "SettingSection",
         "DangerZone",
-        "FilterBar"
+        "FilterBar",
+        "Disclosure"
       ]
     },
     {
@@ -7555,10 +7692,12 @@
         "Comment",
         "CommentActions",
         "CommentThread",
+        "StatGroup",
         "Alert",
         "SettingSection",
         "DangerZone",
-        "FilterBar"
+        "FilterBar",
+        "Disclosure"
       ]
     },
     {
@@ -7594,10 +7733,12 @@
         "Comment",
         "CommentActions",
         "CommentThread",
+        "StatGroup",
         "Alert",
         "SettingSection",
         "DangerZone",
-        "FilterBar"
+        "FilterBar",
+        "Disclosure"
       ]
     },
     {
@@ -7640,10 +7781,12 @@
         "Comment",
         "CommentActions",
         "CommentThread",
+        "StatGroup",
         "Alert",
         "SettingSection",
         "DangerZone",
-        "FilterBar"
+        "FilterBar",
+        "Disclosure"
       ]
     },
     {
@@ -7679,10 +7822,12 @@
         "Comment",
         "CommentActions",
         "CommentThread",
+        "StatGroup",
         "Alert",
         "SettingSection",
         "DangerZone",
-        "FilterBar"
+        "FilterBar",
+        "Disclosure"
       ]
     },
     {
@@ -7719,10 +7864,12 @@
         "Comment",
         "CommentActions",
         "CommentThread",
+        "StatGroup",
         "Alert",
         "SettingSection",
         "DangerZone",
-        "FilterBar"
+        "FilterBar",
+        "Disclosure"
       ]
     },
     {
@@ -7759,10 +7906,12 @@
         "Comment",
         "CommentActions",
         "CommentThread",
+        "StatGroup",
         "Alert",
         "SettingSection",
         "DangerZone",
-        "FilterBar"
+        "FilterBar",
+        "Disclosure"
       ]
     },
     {
@@ -7810,10 +7959,12 @@
         "CommentDateDivider",
         "Mention",
         "Badge",
+        "StatGroup",
         "Alert",
         "SettingSection",
         "DangerZone",
         "FilterBar",
+        "Disclosure",
         "Spinner",
         "Breadcrumb"
       ]
@@ -7851,10 +8002,12 @@
         "Comment",
         "CommentActions",
         "CommentThread",
+        "StatGroup",
         "Alert",
         "SettingSection",
         "DangerZone",
-        "FilterBar"
+        "FilterBar",
+        "Disclosure"
       ]
     },
     {
@@ -7904,10 +8057,12 @@
         "Comment",
         "CommentActions",
         "CommentThread",
+        "StatGroup",
         "Alert",
         "SettingSection",
         "DangerZone",
-        "FilterBar"
+        "FilterBar",
+        "Disclosure"
       ]
     },
     {
@@ -7954,10 +8109,12 @@
         "CommentDateDivider",
         "Mention",
         "Badge",
+        "StatGroup",
         "Alert",
         "SettingSection",
         "DangerZone",
         "FilterBar",
+        "Disclosure",
         "Spinner",
         "Breadcrumb"
       ]
@@ -7995,10 +8152,12 @@
         "Comment",
         "CommentActions",
         "CommentThread",
+        "StatGroup",
         "Alert",
         "SettingSection",
         "DangerZone",
-        "FilterBar"
+        "FilterBar",
+        "Disclosure"
       ]
     },
     {
@@ -8034,6 +8193,7 @@
         "Comment",
         "CommentActions",
         "CommentThread",
+        "StatGroup",
         "Alert",
         "SettingSection",
         "DangerZone"
@@ -8073,6 +8233,7 @@
         "Comment",
         "CommentActions",
         "CommentThread",
+        "StatGroup",
         "Alert",
         "SettingSection",
         "DangerZone"
@@ -8112,6 +8273,7 @@
         "Comment",
         "CommentActions",
         "CommentThread",
+        "StatGroup",
         "Alert",
         "SettingSection",
         "DangerZone"
@@ -8151,6 +8313,7 @@
         "Comment",
         "CommentActions",
         "CommentThread",
+        "StatGroup",
         "Alert",
         "SettingSection",
         "DangerZone"
@@ -8190,6 +8353,7 @@
         "Comment",
         "CommentActions",
         "CommentThread",
+        "StatGroup",
         "Alert",
         "SettingSection",
         "DangerZone"
@@ -8229,6 +8393,7 @@
         "Comment",
         "CommentActions",
         "CommentThread",
+        "StatGroup",
         "Alert",
         "SettingSection",
         "DangerZone"
@@ -8268,6 +8433,7 @@
         "Comment",
         "CommentActions",
         "CommentThread",
+        "StatGroup",
         "Alert",
         "SettingSection",
         "DangerZone"
@@ -8307,6 +8473,7 @@
         "Comment",
         "CommentActions",
         "CommentThread",
+        "StatGroup",
         "Alert",
         "SettingSection",
         "DangerZone"
@@ -8345,6 +8512,7 @@
         "Comment",
         "CommentActions",
         "CommentThread",
+        "StatGroup",
         "Alert",
         "SettingSection",
         "DangerZone"
@@ -8383,6 +8551,7 @@
         "Comment",
         "CommentActions",
         "CommentThread",
+        "StatGroup",
         "Alert",
         "SettingSection",
         "DangerZone"
@@ -8422,6 +8591,7 @@
         "Comment",
         "CommentActions",
         "CommentThread",
+        "StatGroup",
         "Alert",
         "SettingSection",
         "DangerZone"
@@ -8496,6 +8666,7 @@
         "Comment",
         "CommentActions",
         "CommentThread",
+        "StatGroup",
         "Alert",
         "SettingSection",
         "DangerZone"
@@ -8534,6 +8705,7 @@
         "Comment",
         "CommentActions",
         "CommentThread",
+        "StatGroup",
         "Alert",
         "SettingSection",
         "DangerZone"
@@ -8572,10 +8744,12 @@
         "Comment",
         "CommentActions",
         "CommentThread",
+        "StatGroup",
         "Alert",
         "SettingSection",
         "DangerZone",
-        "FilterBar"
+        "FilterBar",
+        "Disclosure"
       ]
     },
     {
@@ -8611,10 +8785,12 @@
         "Comment",
         "CommentActions",
         "CommentThread",
+        "StatGroup",
         "Alert",
         "SettingSection",
         "DangerZone",
-        "FilterBar"
+        "FilterBar",
+        "Disclosure"
       ]
     },
     {
@@ -8650,6 +8826,7 @@
         "Comment",
         "CommentActions",
         "CommentThread",
+        "StatGroup",
         "Alert",
         "SettingSection",
         "DangerZone"
@@ -8688,10 +8865,12 @@
         "Comment",
         "CommentActions",
         "CommentThread",
+        "StatGroup",
         "Alert",
         "SettingSection",
         "DangerZone",
-        "FilterBar"
+        "FilterBar",
+        "Disclosure"
       ]
     },
     {
@@ -8727,10 +8906,12 @@
         "Comment",
         "CommentActions",
         "CommentThread",
+        "StatGroup",
         "Alert",
         "SettingSection",
         "DangerZone",
-        "FilterBar"
+        "FilterBar",
+        "Disclosure"
       ]
     },
     {
@@ -8766,10 +8947,12 @@
         "Comment",
         "CommentActions",
         "CommentThread",
+        "StatGroup",
         "Alert",
         "SettingSection",
         "DangerZone",
-        "FilterBar"
+        "FilterBar",
+        "Disclosure"
       ]
     },
     {
@@ -8807,10 +8990,12 @@
         "Comment",
         "CommentActions",
         "CommentThread",
+        "StatGroup",
         "Alert",
         "SettingSection",
         "DangerZone",
-        "FilterBar"
+        "FilterBar",
+        "Disclosure"
       ]
     },
     {
@@ -8857,10 +9042,12 @@
         "Comment",
         "CommentActions",
         "CommentThread",
+        "StatGroup",
         "Alert",
         "SettingSection",
         "DangerZone",
-        "FilterBar"
+        "FilterBar",
+        "Disclosure"
       ]
     },
     {
@@ -8912,10 +9099,12 @@
         "Comment",
         "CommentActions",
         "CommentThread",
+        "StatGroup",
         "Alert",
         "SettingSection",
         "DangerZone",
-        "FilterBar"
+        "FilterBar",
+        "Disclosure"
       ]
     },
     {
@@ -8952,10 +9141,12 @@
         "Comment",
         "CommentActions",
         "CommentThread",
+        "StatGroup",
         "Alert",
         "SettingSection",
         "DangerZone",
-        "FilterBar"
+        "FilterBar",
+        "Disclosure"
       ]
     },
     {
@@ -8994,10 +9185,12 @@
         "Comment",
         "CommentActions",
         "CommentThread",
+        "StatGroup",
         "Alert",
         "SettingSection",
         "DangerZone",
-        "FilterBar"
+        "FilterBar",
+        "Disclosure"
       ]
     },
     {
@@ -9082,10 +9275,12 @@
         "Comment",
         "CommentActions",
         "CommentThread",
+        "StatGroup",
         "Alert",
         "SettingSection",
         "DangerZone",
-        "FilterBar"
+        "FilterBar",
+        "Disclosure"
       ]
     },
     {
@@ -9121,6 +9316,7 @@
         "Comment",
         "CommentActions",
         "CommentThread",
+        "StatGroup",
         "Alert",
         "SettingSection",
         "DangerZone"
@@ -9159,10 +9355,12 @@
         "Comment",
         "CommentActions",
         "CommentThread",
+        "StatGroup",
         "Alert",
         "SettingSection",
         "DangerZone",
-        "FilterBar"
+        "FilterBar",
+        "Disclosure"
       ]
     },
     {
@@ -9198,10 +9396,12 @@
         "Comment",
         "CommentActions",
         "CommentThread",
+        "StatGroup",
         "Alert",
         "SettingSection",
         "DangerZone",
-        "FilterBar"
+        "FilterBar",
+        "Disclosure"
       ]
     },
     {
@@ -9247,10 +9447,12 @@
         "CommentDateDivider",
         "Mention",
         "Badge",
+        "StatGroup",
         "Alert",
         "SettingSection",
         "DangerZone",
         "FilterBar",
+        "Disclosure",
         "Spinner",
         "Breadcrumb"
       ]
@@ -9288,10 +9490,12 @@
         "Comment",
         "CommentActions",
         "CommentThread",
+        "StatGroup",
         "Alert",
         "SettingSection",
         "DangerZone",
-        "FilterBar"
+        "FilterBar",
+        "Disclosure"
       ]
     },
     {
@@ -9327,10 +9531,12 @@
         "Comment",
         "CommentActions",
         "CommentThread",
+        "StatGroup",
         "Alert",
         "SettingSection",
         "DangerZone",
-        "FilterBar"
+        "FilterBar",
+        "Disclosure"
       ]
     },
     {
@@ -9366,10 +9572,12 @@
         "Comment",
         "CommentActions",
         "CommentThread",
+        "StatGroup",
         "Alert",
         "SettingSection",
         "DangerZone",
-        "FilterBar"
+        "FilterBar",
+        "Disclosure"
       ]
     },
     {
@@ -9405,10 +9613,12 @@
         "Comment",
         "CommentActions",
         "CommentThread",
+        "StatGroup",
         "Alert",
         "SettingSection",
         "DangerZone",
-        "FilterBar"
+        "FilterBar",
+        "Disclosure"
       ]
     },
     {
@@ -9452,6 +9662,7 @@
         "Comment",
         "CommentActions",
         "CommentThread",
+        "StatGroup",
         "Alert",
         "SettingSection",
         "DangerZone"
@@ -9490,6 +9701,7 @@
         "Comment",
         "CommentActions",
         "CommentThread",
+        "StatGroup",
         "Alert",
         "SettingSection",
         "DangerZone"
@@ -9529,6 +9741,7 @@
         "Comment",
         "CommentActions",
         "CommentThread",
+        "StatGroup",
         "Alert",
         "SettingSection",
         "DangerZone"
@@ -9567,10 +9780,12 @@
         "Comment",
         "CommentActions",
         "CommentThread",
+        "StatGroup",
         "Alert",
         "SettingSection",
         "DangerZone",
-        "FilterBar"
+        "FilterBar",
+        "Disclosure"
       ]
     },
     {
@@ -9607,10 +9822,12 @@
         "Comment",
         "CommentActions",
         "CommentThread",
+        "StatGroup",
         "Alert",
         "SettingSection",
         "DangerZone",
-        "FilterBar"
+        "FilterBar",
+        "Disclosure"
       ]
     },
     {
@@ -9645,6 +9862,7 @@
         "Comment",
         "CommentActions",
         "CommentThread",
+        "StatGroup",
         "Alert",
         "SettingSection",
         "DangerZone"
@@ -9683,6 +9901,7 @@
         "Comment",
         "CommentActions",
         "CommentThread",
+        "StatGroup",
         "Alert",
         "SettingSection",
         "DangerZone"
@@ -9721,10 +9940,12 @@
         "Comment",
         "CommentActions",
         "CommentThread",
+        "StatGroup",
         "Alert",
         "SettingSection",
         "DangerZone",
-        "FilterBar"
+        "FilterBar",
+        "Disclosure"
       ]
     },
     {
@@ -9760,10 +9981,53 @@
         "Comment",
         "CommentActions",
         "CommentThread",
+        "StatGroup",
         "Alert",
         "SettingSection",
         "DangerZone",
-        "FilterBar"
+        "FilterBar",
+        "Disclosure"
+      ]
+    },
+    {
+      "id": "nox.stat-group",
+      "name": "StatGroup",
+      "template": "<{tag} aria-label=\"Overview\" />",
+      "parents": [
+        "Layer",
+        "LayerItem",
+        "AspectRatio",
+        "Stack",
+        "Box",
+        "Grid",
+        "GridItem",
+        "Container",
+        "Form",
+        "Dialog",
+        "DialogHeader",
+        "DialogBody",
+        "DialogFooter",
+        "Drawer",
+        "AppShell",
+        "PageToolbar",
+        "ListPage",
+        "DetailPage",
+        "SectionLayout",
+        "Section",
+        "SectionScrollArea",
+        "TableHead",
+        "TableCell",
+        "ScrollArea",
+        "PageTransition",
+        "Comment",
+        "CommentActions",
+        "CommentThread",
+        "StatGroup",
+        "Alert",
+        "SettingSection",
+        "DangerZone",
+        "FilterBar",
+        "Disclosure"
       ]
     },
     {
@@ -9799,10 +10063,12 @@
         "Comment",
         "CommentActions",
         "CommentThread",
+        "StatGroup",
         "Alert",
         "SettingSection",
         "DangerZone",
-        "FilterBar"
+        "FilterBar",
+        "Disclosure"
       ]
     },
     {
@@ -9838,10 +10104,12 @@
         "Comment",
         "CommentActions",
         "CommentThread",
+        "StatGroup",
         "Alert",
         "SettingSection",
         "DangerZone",
-        "FilterBar"
+        "FilterBar",
+        "Disclosure"
       ]
     },
     {
@@ -9878,10 +10146,12 @@
         "Comment",
         "CommentActions",
         "CommentThread",
+        "StatGroup",
         "Alert",
         "SettingSection",
         "DangerZone",
-        "FilterBar"
+        "FilterBar",
+        "Disclosure"
       ]
     },
     {
@@ -9918,10 +10188,12 @@
         "Comment",
         "CommentActions",
         "CommentThread",
+        "StatGroup",
         "Alert",
         "SettingSection",
         "DangerZone",
-        "FilterBar"
+        "FilterBar",
+        "Disclosure"
       ]
     },
     {
@@ -9971,10 +10243,12 @@
         "Comment",
         "CommentActions",
         "CommentThread",
+        "StatGroup",
         "Alert",
         "SettingSection",
         "DangerZone",
-        "FilterBar"
+        "FilterBar",
+        "Disclosure"
       ]
     },
     {
@@ -10010,10 +10284,12 @@
         "Comment",
         "CommentActions",
         "CommentThread",
+        "StatGroup",
         "Alert",
         "SettingSection",
         "DangerZone",
-        "FilterBar"
+        "FilterBar",
+        "Disclosure"
       ]
     },
     {
@@ -10049,6 +10325,7 @@
         "Comment",
         "CommentActions",
         "CommentThread",
+        "StatGroup",
         "Alert",
         "SettingSection",
         "DangerZone"
@@ -10087,6 +10364,7 @@
         "Comment",
         "CommentActions",
         "CommentThread",
+        "StatGroup",
         "Alert",
         "SettingSection",
         "DangerZone"
@@ -10126,10 +10404,12 @@
         "Comment",
         "CommentActions",
         "CommentThread",
+        "StatGroup",
         "Alert",
         "SettingSection",
         "DangerZone",
-        "FilterBar"
+        "FilterBar",
+        "Disclosure"
       ]
     },
     {
@@ -10166,10 +10446,12 @@
         "Comment",
         "CommentActions",
         "CommentThread",
+        "StatGroup",
         "Alert",
         "SettingSection",
         "DangerZone",
-        "FilterBar"
+        "FilterBar",
+        "Disclosure"
       ]
     },
     {
@@ -10212,6 +10494,46 @@
         "Comment",
         "CommentActions",
         "CommentThread",
+        "StatGroup",
+        "Alert",
+        "SettingSection",
+        "DangerZone"
+      ]
+    },
+    {
+      "id": "nox.actions",
+      "name": "Actions",
+      "template": "<{tag} items={[{ label: \"Edit\", variant: \"solid\" }, { label: \"Duplicate\" }, { label: \"Archive\" }]} />",
+      "parents": [
+        "Layer",
+        "LayerItem",
+        "AspectRatio",
+        "Stack",
+        "Box",
+        "Grid",
+        "GridItem",
+        "Container",
+        "Form",
+        "Dialog",
+        "DialogHeader",
+        "DialogBody",
+        "DialogFooter",
+        "Drawer",
+        "AppShell",
+        "PageToolbar",
+        "ListPage",
+        "DetailPage",
+        "SectionLayout",
+        "Section",
+        "SectionScrollArea",
+        "TableHead",
+        "TableCell",
+        "ScrollArea",
+        "PageTransition",
+        "Comment",
+        "CommentActions",
+        "CommentThread",
+        "StatGroup",
         "Alert",
         "SettingSection",
         "DangerZone"
@@ -10250,6 +10572,46 @@
         "Comment",
         "CommentActions",
         "CommentThread",
+        "StatGroup",
+        "Alert",
+        "SettingSection",
+        "DangerZone"
+      ]
+    },
+    {
+      "id": "nox.disclosure",
+      "name": "Disclosure",
+      "template": "<{tag} summary=\"What it is about.\" label=\"Details\">What few people need.</{tag}>",
+      "parents": [
+        "Layer",
+        "LayerItem",
+        "AspectRatio",
+        "Stack",
+        "Box",
+        "Grid",
+        "GridItem",
+        "Container",
+        "Form",
+        "Dialog",
+        "DialogHeader",
+        "DialogBody",
+        "DialogFooter",
+        "Drawer",
+        "AppShell",
+        "PageToolbar",
+        "ListPage",
+        "DetailPage",
+        "SectionLayout",
+        "Section",
+        "SectionScrollArea",
+        "TableHead",
+        "TableCell",
+        "ScrollArea",
+        "PageTransition",
+        "Comment",
+        "CommentActions",
+        "CommentThread",
+        "StatGroup",
         "Alert",
         "SettingSection",
         "DangerZone"
@@ -10288,10 +10650,12 @@
         "Comment",
         "CommentActions",
         "CommentThread",
+        "StatGroup",
         "Alert",
         "SettingSection",
         "DangerZone",
-        "FilterBar"
+        "FilterBar",
+        "Disclosure"
       ]
     },
     {
@@ -10328,10 +10692,12 @@
         "Comment",
         "CommentActions",
         "CommentThread",
+        "StatGroup",
         "Alert",
         "SettingSection",
         "DangerZone",
-        "FilterBar"
+        "FilterBar",
+        "Disclosure"
       ]
     },
     {
@@ -10374,10 +10740,12 @@
         "Comment",
         "CommentActions",
         "CommentThread",
+        "StatGroup",
         "Alert",
         "SettingSection",
         "DangerZone",
-        "FilterBar"
+        "FilterBar",
+        "Disclosure"
       ]
     },
     {
@@ -10413,10 +10781,12 @@
         "Comment",
         "CommentActions",
         "CommentThread",
+        "StatGroup",
         "Alert",
         "SettingSection",
         "DangerZone",
-        "FilterBar"
+        "FilterBar",
+        "Disclosure"
       ]
     },
     {
@@ -10452,6 +10822,7 @@
         "Comment",
         "CommentActions",
         "CommentThread",
+        "StatGroup",
         "Alert",
         "SettingSection",
         "DangerZone"
@@ -10490,6 +10861,7 @@
         "Comment",
         "CommentActions",
         "CommentThread",
+        "StatGroup",
         "Alert",
         "SettingSection",
         "DangerZone"
@@ -10528,6 +10900,7 @@
         "Comment",
         "CommentActions",
         "CommentThread",
+        "StatGroup",
         "Alert",
         "SettingSection",
         "DangerZone"
@@ -10566,6 +10939,7 @@
         "Comment",
         "CommentActions",
         "CommentThread",
+        "StatGroup",
         "Alert",
         "SettingSection",
         "DangerZone"
@@ -10604,6 +10978,7 @@
         "Comment",
         "CommentActions",
         "CommentThread",
+        "StatGroup",
         "Alert",
         "SettingSection",
         "DangerZone"

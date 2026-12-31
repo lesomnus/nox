@@ -37,3 +37,28 @@ test("on a phone they are behind a button that counts them", async ({
   await button.or(page.getByRole("button", { name: "Filters 2" })).click();
   await expect(page.getByLabel("Place")).toBeHidden();
 });
+
+test("four menus beside a search stay in one row", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await page.goto(`${story("menus")}&args=width:1200`);
+  await expect(page.getByLabel("Search")).toBeVisible();
+  const bottoms = await page
+    .locator("input, [data-frame] button")
+    .evaluateAll((all) =>
+      all.map((node) => Math.round(node.getBoundingClientRect().bottom)),
+    );
+  expect(bottoms).toHaveLength(5);
+  expect(new Set(bottoms).size).toBe(1);
+});
+
+test("a button shares the line with the one for the filters", async ({
+  page,
+}) => {
+  await page.goto(story("with-actions"));
+  const [own, filters] = [
+    await page.getByRole("button", { name: "Read again" }).boundingBox(),
+    await page.getByRole("button", { name: "Filters" }).boundingBox(),
+  ];
+  const middle = (box: typeof own) => box!.y + box!.height / 2;
+  expect(Math.abs(middle(own) - middle(filters))).toBeLessThan(1);
+});

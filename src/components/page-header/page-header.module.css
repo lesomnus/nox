@@ -72,14 +72,17 @@
 .actions {
   /* See button.module.css. */
   --nox-action-line: inset 0 0 0 1px var(--ui-button-outline-border);
+  --nox-actions-justify: flex-end;
   display: flex;
   flex: 0 1 auto;
   flex-wrap: wrap;
+  align-items: center;
   justify-content: flex-end;
   gap: calc(2 * var(--ui-space));
   max-inline-size: 60%;
 }
 .header[data-collapsed] .actions {
+  --nox-actions-justify: flex-start;
   justify-content: flex-start;
   max-inline-size: none;
 }
