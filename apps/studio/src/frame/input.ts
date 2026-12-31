@@ -235,17 +235,26 @@ export function holdFocus(state: () => FrameState | undefined) {
   HTMLElement.prototype.focus = function (options) {
     if (!held()) focus.call(this, options);
   };
-  const { showModal } = HTMLDialogElement.prototype;
-  HTMLDialogElement.prototype.showModal = function () {
-    const { inert } = this;
-    // Nothing inside an inert element can get the focus.
-    if (held()) this.inert = true;
+  /** Nothing inside an inert element can get the focus. */
+  const without = (node: HTMLElement, show: () => void) => {
+    const { inert } = node;
+    if (held()) node.inert = true;
     try {
-      showModal.call(this);
+      show();
     } finally {
-      this.inert = inert;
+      node.inert = inert;
     }
   };
+  const { showModal } = HTMLDialogElement.prototype;
+  HTMLDialogElement.prototype.showModal = function () {
+    without(this, () => showModal.call(this));
+  };
+  // A dialog of Nox fades out as a popover, and a dialog takes the focus also as that.
+  const { showPopover } = HTMLElement.prototype;
+  if (showPopover)
+    HTMLElement.prototype.showPopover = function (...options) {
+      without(this, () => showPopover.apply(this, options));
+    };
   // The browser gives the focus back to what had it before the dialog, wherever it is now.
   const { close } = HTMLDialogElement.prototype;
   HTMLDialogElement.prototype.close = function (result) {
