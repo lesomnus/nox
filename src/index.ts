@@ -101,6 +101,10 @@ export * from "./components/list/list";
 export * from "./components/list-detail-pages/list-detail-pages";
 export * from "./components/media-card/media-card";
 export * from "./components/page-header/page-header";
+export {
+  Pagination,
+  type PaginationProps,
+} from "./components/pagination/pagination";
 export * from "./components/app-shell/app-shell";
 export * from "./components/resource-page/resource-page";
 export * from "./components/resource-table/resource-table";
