@@ -62,7 +62,7 @@ it("groups what a component shows, how it looks and what it does", () => {
         "Content": "empty error",
       },
       "ListItem": {
-        "Appearance": "truncate",
+        "Appearance": "truncate align",
         "Behavior": "target* disabled value*",
         "Content": "title description metadata href",
       },

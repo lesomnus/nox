@@ -24,6 +24,16 @@ type ActionErrorProps
   ...DOMAttributes
   ...HTMLAttributes without role
   ...RefAttributes
+type ActionItem
+  danger?: boolean
+  disabled?: boolean
+  href?: string
+  icon?: ReactNode
+  id?: string
+  label: string
+  menu?: boolean
+  onClick?: (trigger: HTMLElement) => unknown
+  variant?: "default" | "solid" | "outline"
 component ActionMenu
   awaitAction?: boolean
   disabled?: boolean
@@ -40,9 +50,11 @@ component ActionMenu
   placement?: "above" | "below" | "right"
   position?: (trigger: DOMRect) => { left: number; top: number; }
   scrollbarOffset?: number
+  size?: ButtonProps["size"]
   status?: string
   triggerClassName?: string
   triggerContent?: ReactNode
+  variant?: ButtonProps["variant"]
   default awaitAction = false
   default disabled = false
   default gap = 4
@@ -50,6 +62,7 @@ component ActionMenu
   default motion = true
   default placement = "below"
   default triggerClassName = ""
+  default variant = "default"
 type ActionMenuGroup
   items: ActionMenuItem[]
   label: string
@@ -64,6 +77,17 @@ type ActionMenuItem
   run: (trigger: HTMLButtonElement) => unknown
   shortcut?: string | readonly string[]
 type ActionMenuMotion = boolean | `from-${MenuMotionDirection}` | { from: MenuMotionDirection; effect: "slide" | "reveal"; }
+component Actions(ActionsProps)
+  default size = "default"
+type ActionsProps
+  items: readonly ActionItem[]
+  menuLabel?: string
+  size?: ButtonProps["size"]
+  ...AriaAttributes
+  ...Attributes
+  ...DOMAttributes without children
+  ...HTMLAttributes
+  ...RefAttributes
 component ActivityDots(ActivityDotsProps)
   default dotClassName = ""
   default seed = 0
@@ -1341,6 +1365,20 @@ type DialogTriggerOrigin
   bounds: DOMRect
   content: HTMLElement
   element: HTMLElement
+component Disclosure(DisclosureProps)
+  default defaultOpen = false
+type DisclosureProps
+  defaultOpen?: boolean
+  label?: ReactNode
+  onOpenChange?: (open: boolean) => void
+  open?: boolean
+  openLabel?: ReactNode
+  summary?: ReactNode
+  ...AriaAttributes
+  ...Attributes
+  ...DOMAttributes without onToggle
+  ...HTMLAttributes
+  ...RefAttributes
 component Divider(DividerProps)
   default decorative = false
   default vertical = false
@@ -1517,6 +1555,7 @@ component FilterBar(FilterBarProps)
   default active = 0
   default collapseAt = 560
 type FilterBarProps
+  actions?: ReactNode
   active?: number
   children?: ReactNode
   collapseAt?: number
@@ -1989,10 +2028,12 @@ component ListDetailPages
   ...HTMLAttributes
   ...RefAttributes
 component ListItem(ListItemProps)
+  default align = "center"
   default disabled = false
   default truncate = true
 type ListItemProps
   actions?: ReactNode
+  align?: "center" | "start"
   description?: ReactNode
   disabled?: boolean
   leading?: ReactNode
@@ -2643,7 +2684,9 @@ type ResourceColumn
   grow?: boolean
   header: ReactNode
   key: string
-  narrow?: "primary" | "secondary" | "hidden"
+  label?: string
+  narrow?: "primary" | "secondary" | "details" | "hidden"
+  sortable?: boolean
   width: number
 component ResourceLink(ResourceLinkProps)
   default direction = "right"
@@ -2673,20 +2716,26 @@ type ResourcePageProps
   ...DOMAttributes
   ...HTMLAttributes
   ...RefAttributes
+type ResourceSort
+  direction: "ascending" | "descending"
+  key: string
 component ResourceTable(ResourceTableProps)
   default fillHeight = true
 type ResourceTableProps
   children?: ReactNode
   collapseAt?: number
   columns: readonly ResourceColumn[]
+  density?: "default" | "compact"
   empty?: ReactNode
   error?: ReactNode
   fillHeight?: boolean
   label: string
   onMore?: () => void
   onRetry?: () => void
+  onSortChange?: (sort: ResourceSort) => void
   pending?: boolean
   query?: QueryState
+  sort?: ResourceSort
   ...AriaAttributes
   ...Attributes
   ...DOMAttributes
@@ -3183,6 +3232,15 @@ component Stat(StatProps)
   default pending = false
   default tone = "neutral"
   default variant = "plain"
+component StatGroup(StatGroupProps)
+  default minWidth = 140
+type StatGroupProps
+  minWidth?: number
+  ...AriaAttributes
+  ...Attributes
+  ...DOMAttributes
+  ...HTMLAttributes
+  ...RefAttributes
 type StatProps
   delta?: ReactNode
   description?: ReactNode
@@ -3342,6 +3400,7 @@ type TabItem
   label: ReactNode
   panelId?: string
 component Table(TableProps)
+  default density = "default"
   default stickyHeader = true
 component TableBody
   ...AriaAttributes
@@ -3502,6 +3561,7 @@ type TableLinkButtonProps
   ...HTMLAttributes
   ...RefAttributes
 type TableProps
+  density?: "default" | "compact"
   stickyHeader?: boolean
   ...AriaAttributes
   ...Attributes
@@ -3622,6 +3682,7 @@ type TextProps
   variant?: "body" | "title" | "heading" | "subheading" | "muted" | "caption" | "mono"
   weight?: "regular" | "medium" | "semibold" | "bold"
   width?: Size
+  wordBreak?: "normal" | "keep" | "all"
   wrap?: "wrap" | "nowrap" | "balance" | "pretty"
   ...AriaAttributes
   ...Attributes
@@ -3723,6 +3784,14 @@ type ToggleButtonProps
   ...DOMAttributes
   ...HTMLAttributes
 type Tone = "neutral" | "info" | "success" | "warning" | "danger"
+component Tooltip(TooltipProps)
+  default delay = 400
+  default placement = "top"
+type TooltipProps
+  children: ReactNode
+  content: ReactNode
+  delay?: number
+  placement?: PopoverPosition
 component Tree(TreeProps)
   default defaultExpanded = []
   default size = "default"
@@ -3771,7 +3840,7 @@ type TreeRecord
   ...DOMAttributes without children
   ...HTMLAttributes
   ...RefAttributes
-type UIMessage = "Show comment actions" | "Comment actions" | "Hide replies" | "1 reply" | "{count} replies" | "React" | "React with {reaction}" | "Scroll reactions" | "Formatting" | "Daily activity" | "Activity intensity" | "Less" | "More" | "Search" | "Search options" | "Search results" | "Close search" | "Result {current} of {count}" | "Image preview" | "Drag to move the image when zoomed in." | "Loading image…" | "The image could not be loaded." | "Image zoom" | "Choose date" | "Calendar for {label}" | "Previous month" | "Next month" | "Today" | "Filter by {label}" | "Clear" | "Apply" | "Clear date" | "Done" | "{count} selected" | "Choose a start date" | "Choose an end date" | "This selection is unavailable." | "Search {label}" | "Scroll {label} choices" | "Scroll {label}" | "No matches" | "Recently selected" | "Loading…" | "Could not load choices" | "Clear {label}" | "Cancel" | "Confirm" | "Working…" | "Action failed" | "Dismiss error" | "Dismiss" | "Increase" | "Decrease" | "Notifications" | "Pages" | "Previous" | "Next" | "Page {page}" | "Page {page} of {count}" | "Breadcrumb" | "Choose file" | "Choose files" | "No file chosen" | "or drop it here" | "or drop them here" | "This kind of file is not accepted." | "Action failed. Please try again." | "Retry" | "Load more" | "Filters" | "Scroll" | "Scroll horizontally" | "Card content" | "Resize both axes" | "Remaining" | "Date unavailable" | "Invalid date" | "Duration unavailable" | "{count} milliseconds" | "Color field" | "Hue" | "Opacity" | "Saturation" | "Brightness" | "Use Left and Right for saturation, Up and Down for brightness. Hold Shift for larger steps. Home selects white; End selects black." | "Loading comparison…" | "{label}: before" | "{label}: after" | "Edit {label}" | "{label} choices" | "Inherited: {value}" | "Reset to inherited value" | "{label} custom value" | "Terminal {number}" | "Terminal tabs" | "Close {name}" | "New terminal" | "Hide terminal" | "Workspace terminal" | "Resize terminal" | "Resize panes" | "Reconnect" | "Copied" | "Copy" | "Remove tag {tag}" | "About {label}" | "Copy failed" | "Clipboard access failed. Use the terminal context menu to copy."
+type UIMessage = "Show comment actions" | "Comment actions" | "Hide replies" | "1 reply" | "{count} replies" | "React" | "React with {reaction}" | "Scroll reactions" | "Formatting" | "Daily activity" | "Activity intensity" | "Less" | "More" | "Search" | "Search options" | "Search results" | "Close search" | "Result {current} of {count}" | "Image preview" | "Drag to move the image when zoomed in." | "Loading image…" | "The image could not be loaded." | "Image zoom" | "Choose date" | "Calendar for {label}" | "Previous month" | "Next month" | "Today" | "Filter by {label}" | "Clear" | "Apply" | "Clear date" | "Done" | "{count} selected" | "Choose a start date" | "Choose an end date" | "This selection is unavailable." | "Search {label}" | "Scroll {label} choices" | "Scroll {label}" | "No matches" | "Recently selected" | "Loading…" | "Could not load choices" | "Clear {label}" | "Cancel" | "Confirm" | "Working…" | "Action failed" | "Dismiss error" | "Dismiss" | "Increase" | "Decrease" | "Notifications" | "Pages" | "Previous" | "Next" | "Page {page}" | "Page {page} of {count}" | "Breadcrumb" | "Choose file" | "Choose files" | "No file chosen" | "or drop it here" | "or drop them here" | "This kind of file is not accepted." | "Action failed. Please try again." | "Retry" | "Load more" | "Filters" | "Sort by" | "Ascending" | "Descending" | "More actions" | "Show details" | "Hide details" | "Scroll" | "Scroll horizontally" | "Card content" | "Resize both axes" | "Remaining" | "Date unavailable" | "Invalid date" | "Duration unavailable" | "{count} milliseconds" | "Color field" | "Hue" | "Opacity" | "Saturation" | "Brightness" | "Use Left and Right for saturation, Up and Down for brightness. Hold Shift for larger steps. Home selects white; End selects black." | "Loading comparison…" | "{label}: before" | "{label}: after" | "Edit {label}" | "{label} choices" | "Inherited: {value}" | "Reset to inherited value" | "{label} custom value" | "Terminal {number}" | "Terminal tabs" | "Close {name}" | "New terminal" | "Hide terminal" | "Workspace terminal" | "Resize terminal" | "Resize panes" | "Reconnect" | "Copied" | "Copy" | "Remove tag {tag}" | "About {label}" | "Copy failed" | "Clipboard access failed. Use the terminal context menu to copy."
 component UIProvider
   children: ReactNode
   effects?: EffectsPreference
@@ -3969,7 +4038,7 @@ const themeTokens.radius.md: "var(--ui-pin-input-radius)"
 const themeTokens.radius.lg: "var(--ui-section-radius)"
 const themeTokens.radius.xl: "var(--ui-dialog-radius)"
 const themeTokens.radius.full: "9999px"
-const themeTokens.fontSize.xs: "var(--ui-table-font-size)"
+const themeTokens.fontSize.xs: "var(--ui-font-size-xs)"
 const themeTokens.fontSize.sm: "var(--ui-date-picker-font-size)"
 const themeTokens.fontSize.md: "0.875rem"
 const themeTokens.fontSize.lg: "var(--ui-section-heading-font-size)"
@@ -4441,6 +4510,8 @@ type WithSeconds
 --ui-confirm-button-color
 --ui-control-inline-inset
 --ui-control-inset
+--ui-data-font-size
+--ui-data-label-font-size
 --ui-date-picker-day-size
 --ui-date-picker-font-size
 --ui-date-picker-marker-size
@@ -4478,6 +4549,7 @@ type WithSeconds
 --ui-file-chip-text-padding-block
 --ui-font-mono
 --ui-font-sans
+--ui-font-size-xs
 --ui-form-actions-gap
 --ui-form-control-background
 --ui-form-control-border
@@ -4625,6 +4697,7 @@ type WithSeconds
 --ui-table-cell-padding-block
 --ui-table-font-size
 --ui-table-header-color
+--ui-table-header-font-size
 --ui-table-header-height
 --ui-table-hover-background
 --ui-table-row-border
@@ -4632,6 +4705,7 @@ type WithSeconds
 --ui-table-row-height
 --ui-table-selected-background
 --ui-table-selected-hover-background
+--ui-table-title-font-size
 --ui-terminal-toolbar-height
 --ui-text-flip-background
 --ui-text-flip-divider

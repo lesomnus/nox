@@ -701,7 +701,12 @@ export const components = {
   Table: define<P<"Table">>()({
     id: "nox.table",
     category: "Data",
-    props: { "aria-label": text, stickyHeader: on, "aria-labelledby": text },
+    props: {
+      "aria-label": text,
+      stickyHeader: on,
+      density: { ...choice("default", "compact"), default: "default" },
+      "aria-labelledby": text,
+    },
     slots: {
       children: {
         accepts: [
@@ -786,6 +791,7 @@ export const components = {
       pending: flag,
       collapseAt: pixels,
       fillHeight: on,
+      density: { ...choice("default", "compact"), default: "default" },
     },
     slots: {
       children: { accepts: ["TableRow"] },
@@ -796,10 +802,12 @@ export const components = {
       columns: { type: "ResourceColumn[]", required: true },
       pending: { type: "boolean" },
       query: { type: "QueryState" },
+      sort: { type: "ResourceSort" },
     },
     events: {
       onRetry: { signature: "() => void" },
       onMore: { signature: "() => void" },
+      onSortChange: { signature: "(sort: ResourceSort) => void" },
     },
     example: "layout-resource-pages--list",
   }),
@@ -1114,6 +1122,13 @@ export const components = {
     omitted: ["rel"],
     example: "components-stat--cards",
   }),
+  StatGroup: define<P<"StatGroup">>()({
+    id: "nox.stat-group",
+    category: "Data",
+    props: { minWidth: { ...pixels, default: 140 } },
+    slots: { children: { ...anything, suits: ["Stat"] } },
+    example: "components-stat--group",
+  }),
   EmptyState: define<P<"EmptyState">>()({
     id: "nox.empty-state",
     category: "Data",
@@ -1236,6 +1251,7 @@ export const components = {
       description: slotText,
       metadata: slotText,
       truncate: { ...on, look: true },
+      align: { ...choice("center", "start"), default: "center", look: true },
       ...pressed,
       value: text,
     },
@@ -1420,6 +1436,18 @@ export const components = {
     interactive: true,
     example: "components-pagination--default",
   }),
+  Actions: define<P<"Actions">>()({
+    id: "nox.actions",
+    category: "Controls",
+    props: {
+      size: { ...choice("compact", "default", "large"), default: "default" },
+      menuLabel: text,
+      ...labelled,
+    },
+    bindings: { items: { type: "ActionItem[]", required: true } },
+    interactive: true,
+    example: "components-actions--default",
+  }),
   FilterBar: define<P<"FilterBar">>()({
     id: "nox.filter-bar",
     category: "Controls",
@@ -1427,11 +1455,28 @@ export const components = {
     slots: {
       children: { ...anything, suits: ["FormField"] },
       search: { ...anything, suits: ["FormField"] },
+      actions: buttons,
       label,
     },
     bindings: { active: { type: "number" } },
     interactive: true,
     example: "components-filterbar--default",
+  }),
+  Disclosure: define<P<"Disclosure">>()({
+    id: "nox.disclosure",
+    category: "Layout",
+    props: {
+      summary: slotText,
+      label: slotText,
+      openLabel: slotText,
+      open: { kind: "boolean" },
+      defaultOpen: flag,
+    },
+    slots: { children: anything, summary: anything, label, openLabel: label },
+    bindings: { open: { type: "boolean" } },
+    events: { onOpenChange: { signature: "(open: boolean) => void" } },
+    interactive: true,
+    example: "components-disclosure--default",
   }),
   Spinner: define<P<"Spinner">>()({
     id: "nox.spinner",

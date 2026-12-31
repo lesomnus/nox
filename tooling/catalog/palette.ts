@@ -114,6 +114,7 @@ export const presets = {
   Stat: empty(
     'label="Active members" value="1,284" delta="4%" direction="up" tone="success" description="since last week"',
   ),
+  StatGroup: element('aria-label="Overview"'),
   EmptyState: empty(
     'title="Nothing here yet" description="Say what appears here, and how."',
   ),
@@ -131,7 +132,14 @@ export const presets = {
   DangerZone: element('title="Danger zone"'),
   DangerZoneRow: empty('label="Delete this workspace"'),
   Pagination: empty("page={1} pages={3} onPageChange={() => {}}"),
+  Actions: empty(
+    'items={[{ label: "Edit", variant: "solid" }, { label: "Duplicate" }, { label: "Archive" }]}',
+  ),
   FilterBar: element('label="Filters"'),
+  Disclosure: element(
+    'summary="What it is about." label="Details"',
+    "What few people need.",
+  ),
   Spinner: element("", "Loading…"),
   Breadcrumbs: element(),
   Breadcrumb: element('href="#"', "Page"),

@@ -91,7 +91,7 @@ export function catalogText(catalog: CatalogFile) {
         signature
           ? `${name}: \`${signature}\``
           : options?.length && options.length <= 8
-            ? `${name}=${options.map(quoted).join("|")}`
+            ? `${name}=${options.map(quoted).join("|").replace("h1|h2|h3|h4|h5|h6", "h1-h6")}`
             : name,
       );
     const all = [...rest, ...groups.map((g) => g.word)];
@@ -108,7 +108,7 @@ export function catalogText(catalog: CatalogFile) {
   };
   return `## Components of \`${module}\`
 
-Each with its properties; \`studio_catalog\` has their limits and details. SIZING stands for ${SIZING.join(", ")}. FIELD stands for ${FIELD.join(", ")}. SURFACE stands for ${boxed.filter((n) => n !== "data-nox-name").join(", ")}, as in Box. What stands after "in code" are values and handlers, for \`set_attribute\` and \`insert_jsx\`. A handler gets exactly what its signature says: \`(value: string) => void\` takes the setter of a state as it is, \`(event: ChangeEvent) => void\` does not. Beyond these, components take the attributes and events of HTML.
+Their properties; \`studio_catalog\` has their limits and details. SIZING stands for ${SIZING.join(", ")}. FIELD stands for ${FIELD.join(", ")}. SURFACE stands for every property of Box that is not in SIZING. What stands after "in code" are values and handlers, for \`set_attribute\` and \`insert_jsx\`. A handler gets exactly what its signature says: \`(value: string) => void\` takes the setter of a state as it is, \`(event: ChangeEvent) => void\` does not. Beyond these, components take the attributes and events of HTML.
 
 ${components.map(line).join("\n")}
 
