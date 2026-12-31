@@ -279,6 +279,7 @@
   --ui-menu-align-min-rows: 3;
   --ui-checkbox-size: 18px;
   --ui-popover-background: var(--ui-shade-51);
+  --ui-tree-indent: 16px;
   --ui-meter-bar-height: 8px;
   --ui-meter-rail-color: var(--ui-shade-43);
   --ui-toast-background: var(--ui-shade-28);

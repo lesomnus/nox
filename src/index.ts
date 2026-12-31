@@ -118,6 +118,7 @@ export * from "./components/resource-page/resource-page";
 export * from "./components/resource-table/resource-table";
 export * from "./components/stat/stat";
 export * from "./components/toast/toast";
+export * from "./components/tree/tree";
 export type { Tone } from "./components/tone/tone";
 export {
   space,
