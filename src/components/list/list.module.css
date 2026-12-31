@@ -109,7 +109,7 @@
   display: flex;
   flex: none;
   align-items: center;
-  gap: var(--ui-space);
+  gap: calc(2 * var(--ui-space));
 }
 /* What is higher than the first line stands out at both sides of it. */
 .item[data-align="start"],
@@ -119,6 +119,10 @@
 .item[data-align="start"] > :is(.leading, .actions) {
   align-items: center;
   block-size: 1lh;
+}
+/* A button is higher than the line, and needs room to the edge of the row. */
+.item[data-align="start"]:has(> .actions) {
+  padding-block: calc(var(--nox-item-padding) + 1.5 * var(--ui-space));
 }
 /* As high as a title with a description. */
 .waiting {
