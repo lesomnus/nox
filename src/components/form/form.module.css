@@ -46,6 +46,7 @@
     select,
     [data-tag-input],
     [role="textbox"][aria-readonly="true"],
+    [data-nox-field-frame],
     :global(.value-menu)
   ) {
   box-sizing: border-box;
@@ -73,7 +74,8 @@
     input:not([type="checkbox"], [type="radio"], [type="range"]),
     textarea,
     select,
-    [role="textbox"][aria-readonly="true"]
+    [role="textbox"][aria-readonly="true"],
+    [data-nox-field-frame]
   ),
 .control > :global(.value-menu) :global(.setting-trigger) {
   border-radius: var(--ui-form-control-radius);
@@ -81,8 +83,14 @@
   --ui-control-shadow: inset 0 0 0 1px var(--ui-form-control-border)
     var(--nox-field-line,, inset 0 0 0 1px var(--ui-form-control-outline));
 }
+.control > [data-nox-field-frame] {
+  background: var(--ui-form-control-background);
+}
 .control
-  > :is(input, textarea, select)[aria-invalid]:not([aria-invalid="false"]) {
+  > :is(
+    :is(input, textarea, select)[aria-invalid]:not([aria-invalid="false"]),
+    [data-nox-field-frame]:has(> [aria-invalid="true"])
+  ) {
   --ui-form-control-border: var(--ui-action-error-color);
 }
 .message {
@@ -98,7 +106,8 @@
 .control > textarea {
   resize: vertical;
 }
-.control > :is(input, textarea, select):disabled {
+.control.control > :is(input, textarea, select):disabled,
+.control > [data-nox-field-frame][data-disabled] {
   color: var(--ui-muted);
 }
 .control > [role="textbox"][aria-disabled="true"] {

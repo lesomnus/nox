@@ -78,8 +78,13 @@ export * from "./components/comment/comment";
 export * from "./components/comment/comment-composer";
 export * from "./components/comment/comment-reactions";
 export * from "./components/file-chip/file-chip";
+export {
+  FileField,
+  type FileFieldProps,
+} from "./components/file-field/file-field";
 export * from "./components/identifier-value/identifier-value";
 export * from "./components/date-time/date-time";
+export * from "./components/date-field/date-field";
 export * from "./components/date-picker/date-picker";
 export * from "./components/sliding-pages/sliding-pages";
 export * from "./components/calendar/calendar";
@@ -102,6 +107,7 @@ export * from "./components/list/list";
 export * from "./components/list-detail-pages/list-detail-pages";
 export * from "./components/media-card/media-card";
 export * from "./components/meter/meter";
+export * from "./components/number-field/number-field";
 export * from "./components/page-header/page-header";
 export {
   Pagination,
