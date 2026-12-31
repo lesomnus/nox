@@ -1,31 +1,42 @@
 import { useId, type ComponentPropsWithRef, type ReactNode } from "react";
 import { useUI } from "../../providers/ui-provider";
 import { Skeleton } from "../skeleton/skeleton";
+import {
+  pressable,
+  PressTarget,
+  type PressTargetProps,
+} from "../press-target/press-target";
 import { filled, toneClass, type Tone } from "../tone/tone";
 import styles from "./stat.module.css";
 
-export type StatProps = Omit<ComponentPropsWithRef<"div">, "children"> & {
-  /** What the number counts. It names the group for screen readers. */
-  label: ReactNode;
-  /** The number, or an element that formats one, such as CompactNumber. A dash without it. */
-  value?: ReactNode;
-  /** A smaller unit after the value. */
-  unit?: ReactNode;
-  /** How much it changed. */
-  delta?: ReactNode;
-  /** An arrow before the change. It says nothing about good or bad. */
-  direction?: "up" | "down";
-  /** Whether the change is good or bad, whatever its direction is. */
-  tone?: Tone;
-  /** Help after the change, such as "since last week", or below the value without one. */
-  description?: ReactNode;
-  /** An icon or a small chart at the end. */
-  trailing?: ReactNode;
-  /** Placeholders for the value and the change while the label stays. */
-  pending?: boolean;
-};
+export type StatProps = Omit<
+  ComponentPropsWithRef<"div">,
+  "children" | "onClick"
+> &
+  Omit<PressTargetProps, "disabled"> & {
+    /** Tile has a surface with padding, all of which can be pressed. Plain is only the content. */
+    variant?: "plain" | "tile";
+    /** What the number counts. It names the group for screen readers. */
+    label: ReactNode;
+    /** The number, or an element that formats one, such as CompactNumber. A dash without it. */
+    value?: ReactNode;
+    /** A smaller unit after the value. */
+    unit?: ReactNode;
+    /** How much it changed. */
+    delta?: ReactNode;
+    /** An arrow before the change. It says nothing about good or bad. */
+    direction?: "up" | "down";
+    /** Whether the change is good or bad, whatever its direction is. */
+    tone?: Tone;
+    /** Help after the change, such as "since last week", or below the value without one. */
+    description?: ReactNode;
+    /** An icon or a small chart at the end. */
+    trailing?: ReactNode;
+    /** Placeholders for the value and the change while the label stays. */
+    pending?: boolean;
+  };
 
-/** One figure with its label. It has no surface: put it into a Card, a Section or a Stack. */
+/** One figure with its label, plain or as a tile. With `href` or `onClick` all of it is one link or button. */
 export function Stat({
   label,
   value,
@@ -36,11 +47,17 @@ export function Stat({
   description,
   trailing,
   pending = false,
+  variant = "plain",
+  href,
+  target,
+  rel,
+  onClick,
   className = "",
   ...props
 }: StatProps) {
   const { t } = useUI();
   const id = useId();
+  const press = { href, target, rel, onClick };
   const named = props["aria-label"] != null || props["aria-labelledby"] != null;
   return (
     <div
@@ -49,12 +66,19 @@ export function Stat({
       aria-busy={pending || undefined}
       {...props}
       className={`${styles.stat} ${className}`}
+      data-variant={variant}
+      data-press={pressable(press) || undefined}
     >
       <div className={styles.text}>
         <div id={id} className={styles.label}>
-          {label}
+          <PressTarget
+            {...press}
+            describedBy={pending ? undefined : `${id}-value`}
+          >
+            {label}
+          </PressTarget>
         </div>
-        <div className={styles.value}>
+        <div id={`${id}-value`} className={styles.value}>
           {pending ? (
             <Skeleton width="4em" />
           ) : (

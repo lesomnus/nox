@@ -7,6 +7,7 @@ import {
   Progress,
   Stack,
   Stat,
+  Text,
   type StatProps,
 } from "@lesomnus/nox";
 import { Frame } from "../../stories/primitives/story-frame";
@@ -81,6 +82,54 @@ export const Cards: Story = { render: ({ width }) => cards(width) };
 /** The label stays, and the placeholders are as high as what comes. */
 export const Pending: Story = {
   render: ({ width }) => cards(width, { pending: true }),
+};
+
+/** The whole tile is a link with the name of the label. `trailing` can still have a button. */
+export const Links: Story = {
+  render: ({ width }) => (
+    <Frame width={width}>
+      <Grid
+        role="list"
+        aria-label="Figures"
+        columns={4}
+        below={[
+          { width: 640, columns: 2 },
+          { width: 280, columns: 1 },
+        ]}
+        gap="sm"
+      >
+        <Stat
+          role="listitem"
+          variant="tile"
+          href="#assets"
+          label="Assets"
+          value="1,284"
+        />
+        <Stat
+          role="listitem"
+          variant="tile"
+          href="#overdue"
+          label="Overdue"
+          value={<Text color="danger">3</Text>}
+        />
+        <Stat
+          role="listitem"
+          variant="tile"
+          onClick={() => {}}
+          label="Open requests"
+          value="12"
+          description="2 since yesterday"
+        />
+        <Stat
+          role="listitem"
+          variant="tile"
+          href="#stock"
+          label="Low stock"
+          pending
+        />
+      </Grid>
+    </Frame>
+  ),
 };
 
 /** On its own, in a Card, with a formatted number and something at the end. */
