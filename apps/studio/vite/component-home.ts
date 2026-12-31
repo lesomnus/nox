@@ -135,13 +135,14 @@ export class Homes {
     const known = digests.get(file);
     if (known?.stamp === stamp) return known;
     const source = await readFile(file, "utf8").catch(() => "");
-    const next = {
+    // A part of a text keeps all of it in memory, and this stays for every file of the app.
+    const next = structuredClone({
       stamp,
       statements: /import|export/.test(source) ? statementsOf(source) : [],
       tags: tagsOf(source),
       loads: /import/.test(source) ? loadsOf(source) : [],
       starts: STARTS.test(source),
-    };
+    });
     if (digests.size >= DIGESTS) digests.clear();
     digests.set(file, next);
     return next;
