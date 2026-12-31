@@ -203,3 +203,27 @@ test("the shortcuts of Design work after the app had the focus in a dialog", asy
   await studio.saved(files[1]);
   await expect(page.locator(".viewport")).toBeFocused();
 });
+
+test("a dialog that goes off the canvas never has the keyboard", async ({
+  studio,
+  page,
+}) => {
+  await studio.selectLayer(0);
+  await page.keyboard.press("/");
+  await page.keyboard.type("dialog");
+  await page.keyboard.press("Enter");
+  // It is on the canvas while something of it is selected.
+  const dialog = studio.screen().getByRole("dialog", { includeHidden: true });
+  await expect(dialog).toHaveCount(1);
+  // Studio takes the keyboard back at once, but not the keys that came before.
+  await page.evaluate(() => {
+    const seen = window as unknown as { lost: number };
+    seen.lost = 0;
+    addEventListener("blur", () => seen.lost++);
+  });
+  await studio.selectLayer(0);
+  await expect(dialog).toHaveCount(0);
+  expect(
+    await page.evaluate(() => (window as unknown as { lost: number }).lost),
+  ).toBe(0);
+});

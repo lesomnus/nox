@@ -2,8 +2,13 @@ import { useState } from "react";
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import {
   AppShell,
+  Badge,
   Button,
+  Checkbox,
   DetailPage,
+  Dialog,
+  Pagination,
+  DialogBody,
   ListPage,
   PageToolbar,
   PageSearch,
@@ -17,6 +22,8 @@ import {
   TableHead,
   TableHeader,
   TableRow,
+  UIProvider,
+  type UIMessage,
 } from "@lesomnus/nox";
 
 const meta = {
@@ -148,6 +155,231 @@ export const ErrorState: Story = { render: () => <Example state="error" /> };
 export const Detail: Story = { render: () => <Example state="detail" /> };
 export const LongDetail: Story = {
   render: () => <Example state="detail" long />,
+};
+const people = ["Kim", "Lee", "Park"];
+function NarrowExample({ pending = false }: { pending?: boolean }) {
+  const [picked, pick] = useState<number[]>([2]);
+  return (
+    <div data-frame="" style={{ width: 360, maxWidth: "100%", height: 480 }}>
+      <ResourceTable
+        label="Assets"
+        collapseAt={560}
+        pending={pending}
+        onMore={pending ? undefined : () => {}}
+        columns={[
+          {
+            key: "pick",
+            header: <Checkbox aria-label="Select all" />,
+            width: 24,
+            narrow: "primary",
+          },
+          { key: "tag", header: "Tag", width: 80 },
+          {
+            key: "name",
+            header: "Name",
+            width: 200,
+            grow: true,
+            narrow: "primary",
+          },
+          { key: "state", header: "State", width: 72, narrow: "primary" },
+          { key: "place", header: "Place", width: 160, grow: true },
+          { key: "id", header: "ID", width: 90, narrow: "hidden" },
+          { key: "owner", header: "Owner", width: 90 },
+        ]}
+      >
+        {!pending &&
+          Array.from({ length: 12 }, (_, i) => (
+            <TableRow key={i} selected={picked.includes(i)}>
+              <TableCell>
+                <Checkbox
+                  aria-label={"Select asset " + i}
+                  checked={picked.includes(i)}
+                  onChange={() =>
+                    pick(
+                      picked.includes(i)
+                        ? picked.filter((n) => n !== i)
+                        : [...picked, i],
+                    )
+                  }
+                />
+              </TableCell>
+              <TableCell>NB-{100 + i}</TableCell>
+              <TableCell>
+                <ResourceLink href={"#asset-" + i}>
+                  {i === 3
+                    ? "A laptop with a name that is too long for a phone"
+                    : "Laptop " + i}
+                </ResourceLink>
+              </TableCell>
+              <TableCell>
+                <Badge tone="success">In use</Badge>
+              </TableCell>
+              <TableCell>Head office › 3F › Development</TableCell>
+              <TableCell>id-{i}</TableCell>
+              <TableCell>{people[i % 3]}</TableCell>
+            </TableRow>
+          ))}
+      </ResourceTable>
+    </div>
+  );
+}
+/** Rows are list items while the table is 560px wide or narrower. */
+export const Narrow: Story = { render: () => <NarrowExample /> };
+export const NarrowLoading: Story = {
+  render: () => <NarrowExample pending />,
+};
+/** What failed is in the table, with a way to try again. */
+export const Failed: Story = {
+  render: function Failed() {
+    const [tries, setTries] = useState(0);
+    return (
+      <div style={{ width: 640, maxWidth: "100%", height: 360 }}>
+        <ResourceTable
+          label="Assets"
+          columns={columns}
+          error="The assets could not be loaded."
+          onRetry={() => setTries(tries + 1)}
+        />
+        <output>Tries: {tries}</output>
+      </div>
+    );
+  },
+};
+/** As high as its rows, in a page that scrolls itself. A press anywhere on a row opens it, once. */
+export const InPage: Story = {
+  render: function InPage() {
+    const [opened, setOpened] = useState<string[]>([]);
+    const [picked, setPicked] = useState(0);
+    return (
+      <div style={{ width: 480, maxWidth: "100%" }}>
+        <ResourceTable
+          label="Bookings"
+          fillHeight={false}
+          collapseAt={400}
+          columns={[
+            { key: "pick", header: "", width: 32, narrow: "primary" },
+            { key: "name", header: "Name", width: 180, narrow: "primary" },
+            { key: "state", header: "State", width: 140 },
+          ]}
+        >
+          {["Meeting", "A name that is much too long for its column"].map(
+            (name) => (
+              <TableRow
+                key={name}
+                onClick={() => setOpened([...opened, "row " + name])}
+              >
+                <TableCell>
+                  <Checkbox
+                    aria-label={"Pick " + name}
+                    onChange={() => setPicked(picked + 1)}
+                  />
+                </TableCell>
+                <TableCell>
+                  <ResourceLink
+                    plain
+                    onClick={() => setOpened([...opened, "link " + name])}
+                  >
+                    {name}
+                  </ResourceLink>
+                </TableCell>
+                <TableCell>Open</TableCell>
+              </TableRow>
+            ),
+          )}
+        </ResourceTable>
+        <output>
+          Opened: {opened.join(", ")}. Picked: {picked}
+        </output>
+      </div>
+    );
+  },
+};
+/** Few rows, and the pages below them. */
+export const Paged: Story = {
+  render: function Paged() {
+    const [page, setPage] = useState(0);
+    return (
+      <div style={{ height: 480 }}>
+        <ListPage toolbar={<PageToolbar>Assets</PageToolbar>}>
+          <ResourceTable label="Assets" columns={columns}>
+            {[1, 2, 3].map((n) => (
+              <TableRow key={n}>
+                <TableCell>
+                  <ResourceLink href={"#" + n}>
+                    Asset {page * 3 + n}
+                  </ResourceLink>
+                </TableCell>
+                <TableCell>Open</TableCell>
+                <TableCell>Today</TableCell>
+              </TableRow>
+            ))}
+          </ResourceTable>
+          <Pagination zeroBased page={page} pages={4} onPageChange={setPage} />
+        </ListPage>
+      </div>
+    );
+  },
+};
+/** The name of a record that has no page of its own opens a dialog. */
+export const DialogRows: Story = {
+  render: function DialogRows() {
+    const [name, setName] = useState<string>();
+    return (
+      <div style={{ width: 640, maxWidth: "100%", height: 360 }}>
+        <ResourceTable label="Rooms" columns={columns}>
+          {["Room 1", "Room 2"].map((room) => (
+            <TableRow key={room}>
+              <TableCell>
+                <ResourceLink plain onClick={() => setName(room)}>
+                  {room}
+                </ResourceLink>
+              </TableCell>
+              <TableCell>Third floor</TableCell>
+              <TableCell>Today</TableCell>
+            </TableRow>
+          ))}
+        </ResourceTable>
+        <Dialog
+          open={name !== undefined}
+          onClose={() => setName(undefined)}
+          aria-label={name}
+        >
+          <DialogBody>{name}</DialogBody>
+        </Dialog>
+      </div>
+    );
+  },
+};
+const korean: Partial<Record<UIMessage, string>> = {
+  Retry: "다시 시도",
+  "Load more": "더 보기",
+};
+/** The texts inside of components come from UIProvider. */
+export const Translated: Story = {
+  render: () => (
+    <UIProvider
+      locale="ko"
+      translate={(message, values = {}) =>
+        (korean[message] ?? message).replace(/\{(\w+)\}/g, (match, key) =>
+          String(values[key] ?? match),
+        )
+      }
+    >
+      <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 16 }}>
+        <ResourceTable
+          label="자산"
+          columns={[{ key: "name", header: "이름", width: 160 }]}
+          error="불러오지 못했습니다."
+          onRetry={() => {}}
+        />
+        <ResourceTable
+          label="공간"
+          columns={[{ key: "name", header: "이름", width: 160 }]}
+          onMore={() => {}}
+        />
+      </div>
+    </UIProvider>
+  ),
 };
 export const Reference: Story = {
   render: () => (

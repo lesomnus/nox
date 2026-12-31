@@ -22,5 +22,9 @@
     "apps",
     "*.ts"
   ],
-  "exclude": ["examples/studio-app", "examples/studio-tailwind"]
+  "exclude": [
+    "examples/studio-app",
+    "examples/studio-sandbox",
+    "examples/studio-tailwind"
+  ]
 }

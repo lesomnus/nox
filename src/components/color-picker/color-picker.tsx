@@ -24,6 +24,7 @@ import {
   type RgbColor,
   type RgbaColor,
 } from "./rgb-color-model";
+import { useUI, type UITranslate } from "../../providers/ui-provider";
 import styles from "./color-picker.module.css";
 
 export type { RgbColor, RgbaColor } from "./rgb-color-model";
@@ -92,15 +93,16 @@ const describe = (...ids: (string | undefined)[]) =>
   ids.filter(Boolean).join(" ") || undefined;
 
 const black: RgbaColor = { r: 0, g: 0, b: 0, a: 1 };
-const defaultLabels: ColorPickerLabels = {
-  area: "Color field",
-  hue: "Hue",
-  alpha: "Opacity",
-  saturation: "Saturation",
-  brightness: "Brightness",
-  instructions:
+const defaultLabels = (t: UITranslate): ColorPickerLabels => ({
+  area: t("Color field"),
+  hue: t("Hue"),
+  alpha: t("Opacity"),
+  saturation: t("Saturation"),
+  brightness: t("Brightness"),
+  instructions: t(
     "Use Left and Right for saturation, Up and Down for brightness. Hold Shift for larger steps. Home selects white; End selects black.",
-};
+  ),
+});
 const percent = (number: number) => `${Math.round(number * 1000) / 10}%`;
 
 /** Shared RGB(A) state, accessible group, paste handling and form integration. No imposed layout. */
@@ -123,7 +125,8 @@ export function ColorPickerRoot({
   const [internal, setInternal] = useState(() => normalizeRgb(defaultValue));
   const color = normalizeRgb(value ?? internal);
   const [selection, setSelection] = useState(() => rgbToHsv(color));
-  const labels = { ...defaultLabels, ...customLabels };
+  const { t } = useUI();
+  const labels = { ...defaultLabels(t), ...customLabels };
   const root = useRef<HTMLFieldSetElement | null>(null);
   const { ref, ...attributes } = props;
   const attach = useCallback(

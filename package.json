@@ -24,8 +24,12 @@
       "default": "./dist/index.js"
     },
     "./styles.css": {
-      "nox-source": "./src/theme/tokens.css",
+      "nox-source": "./src/theme/styles.css",
       "default": "./dist/style.css"
+    },
+    "./styles-core.css": {
+      "nox-source": "./src/theme/tokens.css",
+      "default": "./dist/style-core.css"
     },
     "./catalog.json": "./dist/catalog.json",
     "./terminal": {

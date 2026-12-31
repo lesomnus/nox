@@ -54,6 +54,10 @@ export type SkeletonProps = Omit<ComponentPropsWithRef<"span">, "children"> & {
   width?: CSSProperties["width"];
   height?: CSSProperties["height"];
   animated?: boolean;
+  /**
+   * Draw this placeholder with an InkSparkle of its own, which opens a WebGL
+   * context. Without it the wave is CSS. In a SkeletonGroup the group draws.
+   */
   sparkleOptions?: SkeletonSparkleOptions;
 };
 
@@ -97,10 +101,11 @@ export function Skeleton({
       className={`${styles.skeleton} ${className}`}
       data-variant={variant}
       data-animated={animated || undefined}
+      data-wave={(animated && !registry && !sparkleOptions) || undefined}
       data-skeleton="placeholder"
       style={{ width, height, ...style }}
     >
-      {animated && !registry && (
+      {animated && !registry && sparkleOptions && (
         <SkeletonSurface sparkleOptions={sparkleOptions} />
       )}
     </span>

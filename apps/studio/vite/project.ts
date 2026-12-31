@@ -18,6 +18,7 @@ import { searchingIn } from "./app-plugins";
 import { AppSetup } from "./app-setup";
 import { base, packageRoot, studioRoot } from "./config";
 import { noxStudio } from "./index";
+import { devicesOf, isolationHeaders, isolationOf } from "./isolation";
 import { LiveApp } from "./live-app";
 import { linkedPackages } from "./reading";
 import { findConfig, readConfig, ScreenNetwork } from "./screen-network";
@@ -56,7 +57,7 @@ async function partsOf(
 ): Promise<UserConfig> {
   const { plugins, resolve: names, css, define, json, assetsInclude } = app;
   const from = resolve(directory, app.root ?? "");
-  const { envPrefix, publicDir, optimizeDeps, server } = app;
+  const { envPrefix, publicDir, optimizeDeps, server, worker } = app;
   const parts = {
     plugins: plugins && (await searchingIn(from, plugins)),
     resolve: names,
@@ -72,7 +73,11 @@ async function partsOf(
         ? (false as const)
         : resolve(from, publicDir ?? "public"),
     optimizeDeps,
-    server: server?.proxy && { proxy: server.proxy },
+    worker,
+    server: server && {
+      ...(server.proxy && { proxy: server.proxy }),
+      headers: isolationHeaders(server.headers),
+    },
   };
   return Object.fromEntries(
     Object.entries(parts).filter(([, value]) => value !== undefined),
@@ -217,6 +222,8 @@ export async function projectConfig(
   });
   for (const notice of about.info.notices) console.warn(notice);
   const network = new ScreenNetwork(directory, file, config);
+  // A wrong value ends the start, and not the first page.
+  isolationOf(config.crossOriginIsolation);
   const port = options.port ?? config.port;
   if (port !== undefined && !(Number.isInteger(port) && port >= 0))
     throw new Error("The port has to be a number.");
@@ -270,6 +277,8 @@ export async function projectConfig(
           stateDir,
           app: about,
           network,
+          isolation: config.crossOriginIsolation,
+          devices: devicesOf(config.devices, app.server?.headers),
           executionPolicy: (process.env.NOX_STUDIO_EXECUTION_POLICY ||
             undefined) as ExecutionPolicy | undefined,
         }),

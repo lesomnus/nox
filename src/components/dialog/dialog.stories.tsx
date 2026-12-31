@@ -54,6 +54,9 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 export const Default: Story = {};
 
+/** For a form with several columns or a table. */
+export const Wide: Story = { args: { width: 720 } };
+
 export const CustomCard: Story = {
   render: function CustomCard(args) {
     const [open, setOpen] = useState(false);
@@ -101,8 +104,8 @@ export const ClosingMotion: Story = {
             <DialogTitle>Closing animation</DialogTitle>
           </DialogHeader>
           <DialogBody>
-            The surface and backdrop fade out together. The page stays modal
-            until the animation finishes, then focus returns to the opener.
+            The surface and backdrop fade out together. Focus returns to the
+            opener at once, and the page takes keys again.
             <ValueMenu
               label="Provider"
               value={provider}

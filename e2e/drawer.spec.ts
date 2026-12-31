@@ -404,7 +404,10 @@ test("exit completes once and StrictMode replay does not report a close", async 
   await drawer.getByRole("button", { name: "Done", exact: true }).click();
   const exiting = page.locator('[data-drawer="root"]');
   await expect(exiting).toHaveAttribute("data-closing", "true");
-  await expect(exiting).toHaveAttribute("inert", "");
+  await expect(exiting.locator('[data-drawer="frame"]')).toHaveAttribute(
+    "inert",
+    "",
+  );
   await expect(exiting).toHaveCount(0);
   await expect(launch).toBeFocused();
   await expect(page.getByLabel("Completed closes", { exact: true })).toHaveText(
@@ -455,4 +458,26 @@ test("reopening during exit cancels the pending close lifecycle", async ({
   await expect(page.getByLabel("Completed closes", { exact: true })).toHaveText(
     "1",
   );
+});
+
+test("a key pressed while a drawer closes reaches the page", async ({
+  page,
+}) => {
+  const { drawer, launch } = await open(page, "default", "no-preference");
+  await launch.evaluate((node: HTMLElement) => {
+    node.addEventListener("keydown", (event) => {
+      node.dataset.keys = `${node.dataset.keys ?? ""}${event.key}`;
+    });
+  });
+  const root = page.locator('[data-drawer="root"]');
+  await root.evaluate((node) =>
+    node.style.setProperty("--ui-dialog-exit-duration", "60s"),
+  );
+  const before = await root.boundingBox();
+  await drawer.getByRole("textbox", { name: "Task name" }).focus();
+  await page.keyboard.press("Escape");
+  await page.keyboard.press("a");
+  await expect(launch).toHaveAttribute("data-keys", "a");
+  await expect(root).toHaveAttribute("data-closing", "true");
+  expect(await root.boundingBox()).toEqual(before);
 });

@@ -1,6 +1,9 @@
 import { defineConfig } from "vite";
+import { styleFiles } from "./scripts/style-files";
+
 export default defineConfig({
   base: "./",
+  plugins: [styleFiles()],
   build: {
     lib: {
       entry: {

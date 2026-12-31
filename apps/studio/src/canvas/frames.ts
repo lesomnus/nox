@@ -13,6 +13,7 @@ import {
   setState,
   showScreen,
   showsExport,
+  showsPlace,
 } from "../state/store";
 import { until } from "./capture";
 import { dom, touchGeometry } from "./dom";
@@ -30,8 +31,15 @@ const rendered = new WeakMap<FrameLink, string>();
 /** Take over what the frame that is being edited shows. The rest of Studio follows it. */
 function adopt(link: FrameLink, version: ScreenVersion | undefined) {
   if (link.index !== getState().frame) return;
-  const { revision, shows, rendered: works } = link.mirror!.snapshot;
+  const {
+    revision,
+    shows,
+    place,
+    hasShell,
+    rendered: works,
+  } = link.mirror!.snapshot;
   if (revision) showsExport(shows === undefined ? undefined : String(shows));
+  if (revision) showsPlace(place, hasShell);
   const { model } = getState();
   const late = ahead?.past.includes(revision) && revision !== latestVersion();
   // It draws what it began to load, and hears of the version that is shown in a moment.
@@ -44,6 +52,7 @@ function adopt(link: FrameLink, version: ScreenVersion | undefined) {
   if (version && revision !== model.revision) showScreen(version);
   // One that fails may miss what is around it in the app.
   if (revision) askAround(getState().model.file);
+  if (works && getState().given) setState({ given: undefined });
   if (!works) return void rendered.delete(link);
   if (rendered.get(link) === revision) return;
   rendered.set(link, revision);
@@ -93,6 +102,10 @@ let came = 0;
 export function screenSettles() {
   if (dom.link?.settled || Date.now() - came > SETTLE_MS) came = 0;
   return !!came;
+}
+/** Ends once the elements of the open screen have their place, or never get one. */
+export async function whenSettled() {
+  while (screenSettles()) await new Promise((done) => setTimeout(done, 20));
 }
 /** Every frame goes on with another screen. */
 export function resetFrames() {
@@ -216,7 +229,8 @@ export const linkEvents: LinkEvents = {
     framesMeasured();
   },
   moved,
-  failed(link, revision, message) {
+  failed(link, revision, message, given) {
+    if (link.index === getState().frame) setState({ given });
     if (ahead && drawsScreen()) {
       // It will not get any further, so what it shows counts.
       ahead = undefined;

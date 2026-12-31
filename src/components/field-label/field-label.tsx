@@ -1,13 +1,24 @@
+import { Children, isValidElement, type ReactNode } from "react";
 import { useUI } from "../../providers/ui-provider";
 import { Popover, type PopoverPosition } from "../popover/popover";
 import styles from "./field-label.module.css";
 
 export type FieldLabelProps = {
-  label: string;
+  label: ReactNode;
   description?: string;
   /** Help tooltip side/alignment. Defaults to its bottom-left above the icon. */
   helpPlacement?: PopoverPosition;
 };
+
+/** The words of a label, for the name of its help. A component hides its own. */
+const words = (node: ReactNode): string =>
+  Children.toArray(node)
+    .map((child) =>
+      isValidElement<{ children?: ReactNode }>(child)
+        ? words(child.props.children)
+        : child,
+    )
+    .join("");
 
 export function FieldLabel({
   label,
@@ -28,7 +39,7 @@ export function FieldLabel({
               strokeWidth="1.6"
               strokeLinecap="round"
               role="img"
-              aria-label={t("About {label}", { label })}
+              aria-label={t("About {label}", { label: words(label) }).trim()}
             >
               <circle cx="12" cy="12" r="8" />
               <path d="M12 11v6" />

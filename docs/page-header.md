@@ -6,9 +6,9 @@ The title of a page with what belongs to it. For the bar of fixed height at the 
 ```tsx
 <PageHeader
   breadcrumb={
-    <nav aria-label="Breadcrumb">
-      <LinkButton href="/projects">Projects</LinkButton>
-    </nav>
+    <Breadcrumbs>
+      <Breadcrumb href="/projects">Projects</Breadcrumb>
+    </Breadcrumbs>
   }
   title="Lighthouse"
   description="A film in four parts, one per season."
@@ -29,7 +29,7 @@ The title of a page with what belongs to it. For the bar of fixed height at the 
 - `title` is an `h1`. `titleAs` changes the level and not the look. `titleId` is for an
   `aria-labelledby` elsewhere.
 - `leading` is before the title, such as a button that goes back. `breadcrumb` is a line
-  of its own above it.
+  of its own above it, for [`Breadcrumbs`](breadcrumbs.md).
 - `actions` are at the end. At or below `collapseAt` (480px) of **the width of the
   header** they go below the text. They also wrap among themselves.
 - `metadata` is a line of short facts, `tabs` a place for [`Tabs`](tabs.md) below

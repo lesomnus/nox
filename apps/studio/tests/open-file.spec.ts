@@ -62,7 +62,11 @@ test("screens come before other files, and New screen opens its dialog", async (
   const groups = await files
     .locator("[data-group]")
     .evaluateAll((all) => all.map((e) => (e as HTMLElement).dataset.group));
-  expect(groups.slice(-2)).toEqual(["Screens", "Other files"]);
+  // The addresses of the app come after both.
+  expect(groups.filter((g) => g !== "Pages of the app").slice(-2)).toEqual([
+    "Screens",
+    "Other files",
+  ]);
   await page.keyboard.press("ArrowUp");
   await page.keyboard.press("Enter");
   await expect(page.getByRole("dialog", { name: "New screen" })).toBeVisible();

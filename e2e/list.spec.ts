@@ -105,3 +105,21 @@ test("a listbox for several keeps the others", async ({ page }) => {
   await page.keyboard.press("Space");
   await expect(option("Free")).toHaveAttribute("aria-selected", "false");
 });
+
+test("a link and a button inside of a row that is a button", async ({
+  page,
+}) => {
+  await open(page, "controls-inside");
+  await page.getByRole("link", { name: "Lin Wu" }).click();
+  await expect(status(page)).toHaveText("person");
+  await page.getByRole("button", { name: "Cancel" }).click();
+  await expect(status(page)).toHaveText("cancel");
+  // The text beside the link still belongs to the row.
+  await page.mouse.click(
+    ...(await page.getByRole("listitem").evaluate((row) => {
+      const box = row.getBoundingClientRect();
+      return [box.left + 12, box.bottom - 14] as [number, number];
+    })),
+  );
+  await expect(status(page)).toHaveText("open");
+});

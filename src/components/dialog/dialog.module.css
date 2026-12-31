@@ -1,5 +1,5 @@
 .dialog {
-  width: min(480px, calc(100vw - 4 * var(--ui-space)));
+  width: min(var(--nox-dialog-width, 480px), calc(100vw - 4 * var(--ui-space)));
   max-height: calc(100dvh - 4 * var(--ui-space));
 }
 .dialog,
@@ -92,6 +92,8 @@
   margin-bottom: var(--ui-control-inset);
 }
 .footer.footer {
+  /* See button.module.css. */
+  --nox-action-line: inset 0 0 0 1px var(--ui-button-outline-border);
   display: flex;
   flex-wrap: wrap;
   align-items: center;

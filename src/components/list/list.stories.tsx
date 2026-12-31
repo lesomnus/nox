@@ -5,6 +5,7 @@ import {
   Badge,
   Button,
   Icon,
+  LinkButton,
   List,
   ListItem,
   RelativeTime,
@@ -95,6 +96,38 @@ export const Links: Story = {
               }
             />
           ))}
+        </List>
+        <Text role="status">{log}</Text>
+      </Frame>
+    );
+  },
+};
+
+/** A link in the second line and a button at the end work on their own. */
+export const ControlsInside: Story = {
+  render: function ControlsInside({ width }) {
+    const [log, setLog] = useState("");
+    return (
+      <Frame width={width}>
+        <List aria-label="Reservations" dividers>
+          <ListItem
+            title="Meeting room 3"
+            onClick={() => setLog("open")}
+            description={
+              <>
+                Reserved by{" "}
+                <LinkButton
+                  variant="text"
+                  href="#lin"
+                  onClick={() => setLog("person")}
+                >
+                  Lin Wu
+                </LinkButton>
+              </>
+            }
+            metadata="Tomorrow, 9:00"
+            trailing={<Button onClick={() => setLog("cancel")}>Cancel</Button>}
+          />
         </List>
         <Text role="status">{log}</Text>
       </Frame>
@@ -208,4 +241,24 @@ export const Wrapped: Story = {
       </List>
     </Frame>
   ),
+};
+
+/** The list says itself that rows are on their way, that there are none, or what went wrong. */
+export const States: Story = {
+  render: function States({ width }) {
+    const [tries, setTries] = useState(0);
+    return (
+      <Frame width={width}>
+        <Stack gap="lg">
+          <List aria-label="Waiting" dividers pending />
+          <List aria-label="Nothing" empty="No bookings this week" />
+          <List
+            aria-label="Failed"
+            error={`The server does not answer. Tried ${tries + 1} times.`}
+            onRetry={() => setTries(tries + 1)}
+          />
+        </Stack>
+      </Frame>
+    );
+  },
 };

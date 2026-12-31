@@ -241,8 +241,13 @@ export function aloneIn({
   // One that is declared inside of another one cannot be shown without it.
   const shown = open && !open.top ? outermost(model, open) : open;
   if (shown && !open!.top && shown === screenOf(model, shows)) return;
-  return { ...opening, name: shown?.name ?? component };
+  const whole = !!shown && shown === screenOf(model, shows);
+  return { ...opening, name: shown?.name ?? component, whole };
 }
+const handlersOf = (file: string) =>
+  appInfo()
+    .screenProps?.[file]?.filter((p) => p.handler && !p.optional)
+    .map((p) => p.name);
 /** Tell every frame what to draw. A frame draws only what belongs to the version it shows. */
 export function draw() {
   const state = getState();
@@ -281,7 +286,11 @@ export function draw() {
       plans,
       dropped,
       props: preview?.props,
+      handlers: handlersOf(state.model.file),
       situation: preview?.name,
+      address: preview?.address ?? state.address,
+      shell: state.shell,
+      devices: appInfo().devices,
     });
   });
 }

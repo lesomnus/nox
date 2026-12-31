@@ -1228,6 +1228,57 @@ function describe(
       if (found.size) renders[keyOf(declared)] = [...found];
     }
   }
+  /** A value of a type, as JSON. Nothing for what JSON does not have. */
+  const sampleOf = (type: TS.Type, name: string, depth = 0): unknown => {
+    const text = checker.typeToString(type);
+    if (/^(?:React\.)?(?:ReactNode|ReactElement|JSX\.Element)\b/.test(text))
+      return sentence(name);
+    if (type.isUnion()) {
+      const { Undefined, Null, Void } = ts.TypeFlags;
+      const some = type.types.filter(
+        (t) => !(t.flags & (Undefined | Null | Void)),
+      );
+      return some.length ? sampleOf(some[0], name, depth) : null;
+    }
+    if (type.isStringLiteral() || type.isNumberLiteral()) return type.value;
+    if (type.flags & ts.TypeFlags.StringLike) return sentence(name);
+    if (type.flags & ts.TypeFlags.NumberLike) return 1;
+    if (type.flags & ts.TypeFlags.BooleanLike) return text === "true";
+    if (type.getCallSignatures().length) return undefined;
+    if (checker.isArrayType(type)) {
+      const [of] = checker.getTypeArguments(type as TS.TypeReference);
+      const one =
+        depth < 4 ? sampleOf(of, name.replace(/s$/, ""), depth + 1) : undefined;
+      return one === undefined || one === null ? [] : [one];
+    }
+    const fields = checker.getPropertiesOfType(type);
+    // Objects of the language, such as a Date, are nothing that JSON has either.
+    if (!(type.flags & ts.TypeFlags.Object) || depth > 4 || fields.length > 40)
+      return null;
+    if (
+      type.symbol?.declarations?.some((d) =>
+        /[\\/]lib\.[\w.]+\.d\.ts$/.test(d.getSourceFile().fileName),
+      )
+    )
+      return null;
+    return Object.fromEntries(
+      fields
+        .filter((p) => !(p.flags & ts.SymbolFlags.Optional))
+        .map((p) => [
+          p.name,
+          sampleOf(checker.getTypeOfSymbol(p), p.name, depth + 1),
+        ])
+        .filter(([, value]) => value !== undefined),
+    );
+  };
+  const exampleOf = (type: TS.Type, name: string) => {
+    const sample = sampleOf(type, name);
+    return sample === undefined ? { handler: true as const } : { sample };
+  };
+  const sentence = (name: string) =>
+    name
+      .replace(/([a-z\d])([A-Z])/g, (_, a, b) => `${a} ${b.toLowerCase()}`)
+      .replace(/^./, (first) => first.toUpperCase());
   const screenProps: Record<string, ScreenProp[]> = {};
   for (const path of screens) {
     const file = program.getSourceFile(slashes(join(root, path)));
@@ -1259,6 +1310,7 @@ function describe(
           .typeToString(checker.getTypeOfSymbol(p), file)
           .slice(0, 200),
         optional: !!(p.flags & ts.SymbolFlags.Optional),
+        ...exampleOf(checker.getTypeOfSymbol(p), p.name),
       }));
     if (list.length) screenProps[path] = list;
   }

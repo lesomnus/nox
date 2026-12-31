@@ -4,6 +4,7 @@ import { fileURLToPath } from "node:url";
 import type { ViteDevServer } from "vite";
 import { SCREEN_HOST } from "../src/frame/protocol";
 import type { FrameNetwork } from "../src/client/network";
+import { isolate, keepCookies, type Isolation } from "./isolation";
 import { REPORTS, screenPolicy, studioPolicy } from "./network";
 import { isLoopback, isOwnPage } from "./proxy";
 import { refuseFile } from "./reading";
@@ -55,6 +56,7 @@ export async function separateOrigins(
   /** The screen of a frame that does not name one. */
   screen: string,
   network: FrameNetwork,
+  isolation: Isolation | undefined,
   req: IncomingMessage,
   res: ServerResponse,
   next: (error?: unknown) => void,
@@ -64,6 +66,7 @@ export async function separateOrigins(
   if (internal(path) && (isScreenHost(req) || !isOwnRequest(req)))
     return void res.writeHead(403).end();
   if (refuseFile(vite.config, req.url ?? "", res)) return;
+  isolate(res, isolation, isScreenHost(req));
   const place = { port: port(req), updates: updatesOf(vite) };
   if (!isScreenHost(req)) {
     res.setHeader("content-security-policy", studioPolicy(network, place));
@@ -73,6 +76,7 @@ export async function separateOrigins(
       return void res.writeHead(404).end();
     return next();
   }
+  keepCookies(res);
   // Also for a script, because a worker has the policy that comes with it.
   res.setHeader("content-security-policy", screenPolicy(network, place));
   // The version of the screen is all that a frame may ask for, and its browser reports there.

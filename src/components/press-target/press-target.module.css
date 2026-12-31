@@ -18,6 +18,22 @@
 .press:is(:disabled, [aria-disabled="true"]) {
   cursor: default;
 }
+/* Links and buttons in the rest of the surface are above the title that covers it. A title
+   itself has none, because a link cannot be in a link. Without specificity, so that a
+   control with a position of its own keeps it. */
+:where([data-press-surface])
+  :where(
+    a[href],
+    button,
+    input,
+    select,
+    textarea,
+    summary,
+    [role="button"]
+  ):not(:where(.press, .press *)) {
+  position: relative;
+  z-index: 1;
+}
 /* The surface takes the press, and the ring is above what is on it. */
 .press.press::after {
   content: "";

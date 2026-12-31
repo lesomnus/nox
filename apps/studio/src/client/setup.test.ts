@@ -1,6 +1,18 @@
-import { beforeEach, expect, test, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import type { StudioSetup } from "../../package/index.mjs";
-import { componentOf, giveProps, loadSetup, setupOf, showAlone } from "./setup";
+import {
+  componentOf,
+  exportOf,
+  givePlace,
+  giveProps,
+  giveRoutes,
+  hasShell,
+  loadSetup,
+  placeOf,
+  setupOf,
+  shellNow,
+  showAlone,
+} from "./setup";
 
 const A = () => null;
 const B = () => null;
@@ -60,4 +72,67 @@ test("shows a component by itself, without what the setup says about the screen"
     vi.unstubAllGlobals();
   }
   expect(setupOf("a.tsx")?.export).toBe("A");
+});
+
+describe("the place in the app", () => {
+  const file = "counts.tsx";
+  const Row = () => null;
+  const module = { Row, Count: A, Counts: B };
+  beforeEach(() => {
+    giveRoutes([
+      { path: "/counts/:id", file, name: "Count" },
+      { path: "/counts", file, name: "Counts" },
+    ]);
+    givePlace({});
+  });
+  afterEach(() => {
+    giveRoutes([]);
+    givePlace({});
+  });
+
+  test("is that of the component that the file shows anyway", () => {
+    expect(componentOf(module, file)).toBe(B);
+    expect(placeOf(file)).toEqual({
+      path: "/counts",
+      route: "/counts",
+      params: {},
+      shell: false,
+    });
+  });
+  test("prefers a page to its parts", () => {
+    expect(componentOf({ Aside: Row, Count: A }, "detail.tsx")).toBe(A);
+    expect(placeOf("detail.tsx")).toMatchObject({
+      path: "/counts/1",
+      params: { id: "1" },
+    });
+  });
+  test("decides about the component, if somebody chose it", () => {
+    givePlace({ address: "/counts/c-7?as=Mina" });
+    expect(componentOf(module, file)).toBe(A);
+    expect(exportOf(file)).toBe("Count");
+    expect(placeOf(file)).toMatchObject({
+      path: "/counts/c-7?as=Mina",
+      params: { id: "c-7" },
+    });
+  });
+  test("can come from the setup", async () => {
+    await applySetup({ screens: { [file]: { address: "/counts/c-1" } } });
+    expect(componentOf(module, file)).toBe(A);
+    expect(placeOf(file).params).toEqual({ id: "c-1" });
+  });
+  test("has the shell of the setup around it on demand", async () => {
+    givePlace({ shell: true });
+    expect(placeOf(file).shell).toBe(false);
+    const Shell = () => null;
+    await applySetup({ shell: Shell });
+    expect(hasShell()).toBe(true);
+    expect(shellNow()).toBe(Shell);
+    givePlace({});
+    expect(shellNow()).toBeUndefined();
+    await applySetup({ shell: true });
+    givePlace({ shell: true });
+    // The wrapper draws it.
+    expect(shellNow()).toBeUndefined();
+    expect(placeOf(file).shell).toBe(true);
+  });
 });

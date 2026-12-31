@@ -1,6 +1,5 @@
 .section.section {
-  /* Fields and avatars have an outline on the page only. See theme/tokens.css. */
-  --nox-field-line: ;
+  /* An avatar has an outline on the page only. See theme/tokens.css. */
   --nox-avatar-line: none;
   --nox-section-inline-padding: 0px;
   --nox-table-section-scroll-flex: initial;
@@ -38,7 +37,19 @@
   position: sticky;
   top: 0;
   z-index: 2;
-  backdrop-filter: blur(16px);
+  backdrop-filter: var(--nox-glass, blur(16px));
+}
+/* The rows go through below it, so without a blur it needs a color. */
+:where(:global(:root[data-nox-effects])) .table[data-sticky-header] > .header {
+  background: color-mix(
+    in srgb,
+    var(--ui-table-background),
+    var(--ui-shade-17) 92%
+  );
+}
+.section .table[data-sticky-header] > .header {
+  background: var(--ui-section-background);
+  backdrop-filter: none;
 }
 .head {
   height: var(--ui-table-header-height);
@@ -64,9 +75,12 @@
   padding-inline-end: var(--ui-table-cell-edge-padding);
 }
 .row {
+  transition: background-color var(--ui-button-background-duration) ease-out;
+}
+/* Not for every row, because then each one has its own copy of all variables. */
+.row .row {
   --nox-table-row-hovered: 0;
   --nox-table-row-selected: 0;
-  transition: background-color var(--ui-button-background-duration) ease-out;
 }
 .row:hover {
   --nox-table-row-hovered: 1;
@@ -88,11 +102,11 @@
 }
 .row :global(.segmented-control):not([data-size="inline"]) {
   --segment-row-selection-lift: calc(
-    var(--nox-table-row-selected) * var(--ui-table-button-selected-lift) *
+    var(--nox-table-row-selected, 0) * var(--ui-table-button-selected-lift) *
       var(--ui-table-button-tone-direction)
   );
   --segment-row-lift: calc(
-    var(--segment-row-selection-lift) + var(--nox-table-row-hovered) *
+    var(--segment-row-selection-lift) + var(--nox-table-row-hovered, 0) *
       var(--ui-table-button-row-hover-lift) *
       var(--ui-table-button-tone-direction)
   );

@@ -125,7 +125,11 @@ export type EditState = {
   /** Edits that waited since the server was away and could not be saved, until `forgetMissed`. */
   missed: Missed | null;
   /** What went wrong when the working document was parsed, transformed or rendered. */
-  diagnostics: (Diagnostic & { stage: Stage | "syntax" })[];
+  diagnostics: (Diagnostic & {
+    stage: Stage | "syntax";
+    /** Another session ran into it, which can show the file at another address or with other data. */
+    elsewhere?: true;
+  })[];
   /**
    * The source changed under an edit of this client, which was dropped. `dismiss` clears it, or an
    * edit of the same property.
@@ -2491,7 +2495,13 @@ export class EditSession {
           // The development server finds the same syntax errors.
           r.stage === "transform" && syntax.length
             ? []
-            : r.diagnostics.map((d) => ({ ...d, stage: r.stage })),
+            : r.diagnostics.map((d) => ({
+                ...d,
+                stage: r.stage,
+                ...(r.session !== client.session && {
+                  elsewhere: true as const,
+                }),
+              })),
         ),
       ],
       conflict:

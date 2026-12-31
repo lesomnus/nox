@@ -1,7 +1,7 @@
 # Stat
 
-A number with its name, and how it changed. It is only the content: put it into a
-`Stack` or a `Card` for a surface.
+A number with its name, and how it changed. By itself it is only the content: put it
+into a `Stack` or a `Card` for a surface, or use `variant="tile"`.
 
 ```tsx
 <Stack padding="lg" radius="lg" background="surface">
@@ -26,6 +26,34 @@ A number with its name, and how it changed. It is only the content: put it into 
 - `trailing` is for an icon, a menu or a small chart at the end.
 - `pending` shows [placeholders](skeleton.md) in the size of the value and the change. The
   label stays, so give the same `label` and `description` while loading.
+
+## A tile that opens something
+
+```tsx
+<Grid role="list" aria-label="Overview" columns={4} gap="sm">
+  <Stat role="listitem" variant="tile" href="/late" label="Overdue" value="3" />
+</Grid>
+```
+
+With `href` the Stat is one link, and with `onClick` alone one button, so it needs no
+icon button beside the number. Its name is the label, and the value describes it. In a
+`tile` all of the surface can be pressed. For the router of an app call
+`preventDefault` in `onClick` and navigate there. Buttons in `trailing` still work on
+their own.
+
+A tile that filters a list stays pressed with `pressed`:
+
+```tsx
+<Stat
+  variant="tile"
+  label="Missing"
+  value={missing}
+  pressed={filter === "missing"}
+  onClick={() => setFilter(filter === "missing" ? "" : "missing")}
+/>
+```
+
+## Meaning
 
 It renders a `div` with `role="group"` and the name of its label. In a list of figures
 give the `Grid` around them `role="list"`, and `role="listitem"` to each surface or to

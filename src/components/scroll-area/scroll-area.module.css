@@ -80,9 +80,12 @@
 .area[data-scrollbar-side="left"][data-scrollbar-offset] > .rail {
   left: calc(var(--scrollbar-offset) - var(--ui-scroll-area-hit-size) / 2);
 }
-.area[data-horizontal-overflow] > .viewport {
-  height: calc(
-    100% - var(--scrollbar-horizontal-inset, var(--ui-scroll-area-hit-size))
+/* Around the viewport and not taken from it, so that an area as high as its
+   content still shows the last line. */
+.area[data-horizontal-overflow] {
+  padding-block-end: var(
+    --scrollbar-horizontal-inset,
+    var(--ui-scroll-area-hit-size)
   );
 }
 .area[data-horizontal-scrollbar] > .viewport > .content {
@@ -104,8 +107,11 @@
   position: absolute;
   border-radius: var(--ui-scroll-area-handle-radius);
   background: var(--ui-scroll-area-rail-background);
-  -webkit-backdrop-filter: blur(var(--ui-scroll-area-rail-blur));
-  backdrop-filter: blur(var(--ui-scroll-area-rail-blur));
+  -webkit-backdrop-filter: var(
+    --nox-glass,
+    blur(var(--ui-scroll-area-rail-blur))
+  );
+  backdrop-filter: var(--nox-glass, blur(var(--ui-scroll-area-rail-blur)));
 }
 .horizontalRail::before {
   left: 0;
@@ -191,19 +197,24 @@
   z-index: 1;
   pointer-events: none;
   max-height: 40%;
+}
+/* Not before somebody scrolls. The first measure of a long page would lay it
+   out again for every frame of a fade that nobody asked for. */
+.fade[data-scrolled] {
   transition:
-    height 180ms ease-out,
+    transform 260ms ease-out,
     opacity 180ms ease-out;
+}
+:global(:root[data-nox-effects]) .fade[data-scrolled] {
+  transition: none;
 }
 .topFade {
   top: 0;
   height: min(
     var(--ui-scroll-area-top-hidden, 0px),
-    calc(
-      var(--ui-scroll-area-fade-depth) + var(--ui-scroll-area-fade-extension) *
-        var(--ui-scroll-area-top-motion, 0)
-    )
+    var(--ui-scroll-area-fade-depth)
   );
+  transform-origin: top;
   opacity: var(--ui-scroll-area-top-opacity, 0);
   background: linear-gradient(
     to bottom,
@@ -215,11 +226,9 @@
   bottom: 0;
   height: min(
     var(--ui-scroll-area-bottom-hidden, 0px),
-    calc(
-      var(--ui-scroll-area-fade-depth) + var(--ui-scroll-area-fade-extension) *
-        var(--ui-scroll-area-bottom-motion, 0)
-    )
+    var(--ui-scroll-area-fade-depth)
   );
+  transform-origin: bottom;
   opacity: var(--ui-scroll-area-bottom-opacity, 0);
   background: linear-gradient(
     to top,
@@ -276,8 +285,11 @@
   outline-offset: 2px;
   border-radius: var(--ui-scroll-area-handle-radius);
 }
+:global(:root[data-nox-effects]) .fade {
+  transition: none;
+}
 @media (prefers-reduced-motion: reduce) {
-  .fade,
+  .fade[data-scrolled],
   .handle,
   .horizontalHandle,
   .rail::before {

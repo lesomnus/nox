@@ -9,6 +9,7 @@ import {
   type Ref,
 } from "react";
 import { createPortal } from "react-dom";
+import { useUI } from "../../providers/ui-provider";
 import { ScrollArea } from "../scroll-area/scroll-area";
 import { useStackPresence } from "./use-stack-presence";
 import { observeStackOcclusion } from "./stack-occlusion";
@@ -61,7 +62,7 @@ export function CardStack<T>({
   occlusionBoundary,
   exitTarget,
   visibleCount = 3,
-  scrollbarLabel = "Card content",
+  scrollbarLabel,
   getItemProps,
   classNames = {},
   className = "",
@@ -69,6 +70,7 @@ export function CardStack<T>({
   ref,
   ...props
 }: CardStackProps<T>) {
+  const { t } = useUI();
   if (!Number.isSafeInteger(visibleCount) || visibleCount < 1)
     throw new RangeError("visibleCount must be a positive safe integer.");
   const portal =
@@ -189,7 +191,7 @@ export function CardStack<T>({
     <ScrollArea
       className={`${styles.scroll} ${classNames.scroll ?? ""}`}
       viewportClassName={classNames.viewport}
-      scrollbarLabel={scrollbarLabel}
+      scrollbarLabel={scrollbarLabel ?? t("Card content")}
     >
       {renderItem(item, state)}
     </ScrollArea>

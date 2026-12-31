@@ -37,3 +37,30 @@ const meta = {
 
 export default meta;
 export const LocalOptions: StoryObj<typeof meta> = {};
+/** The server searches from two letters on. Until then the menu says so. */
+export const RemoteWithHint: StoryObj<typeof meta> = {
+  args: { hint: "Who gets the messages about it", historyKey: undefined },
+  render: function RemoteWithHint(args) {
+    const [value, setValue] = useState(args.value);
+    const [query, setQuery] = useState("");
+    const short = query.trim().length < 2;
+    return (
+      <Form columns={1} style={{ width: 320 }}>
+        <SearchChoice
+          {...args}
+          value={value}
+          onChange={setValue}
+          search={{
+            results: short
+              ? []
+              : args.options.filter((option) =>
+                  option.label.toLowerCase().includes(query.toLowerCase()),
+                ),
+            onQueryChange: setQuery,
+            hint: short ? "Type at least 2 letters." : undefined,
+          }}
+        />
+      </Form>
+    );
+  },
+};

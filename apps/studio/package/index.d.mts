@@ -13,7 +13,8 @@ export type StudioConfig = {
   setup?: string;
   /**
    * The Vite configuration of the app: the path of its file, or the configuration itself. Studio
-   * uses the plugins, aliases, styles, variables and proxies, and nothing about ports or builds.
+   * uses the plugins, aliases, styles, variables, workers and proxies, and nothing about ports or
+   * builds. Of the headers it takes those for `crossOriginIsolation`.
    * Default: `vite.config.*` next to this file.
    */
   vite?: string | UserConfig | false;
@@ -30,6 +31,17 @@ export type StudioConfig = {
   frameNetwork?: "open" | "listed" | "same-origin";
   /** Such as `api.example.com`, `*.example.com` or `localhost:8080`. Only for `listed`. */
   frameHosts?: readonly string[];
+  /**
+   * Cuts Studio and its screens off from other sites, as browsers want it for `SharedArrayBuffer`
+   * and threads in WebAssembly. `true` means `require-corp`. Default: what `server.headers` of the
+   * Vite configuration say, with `Cross-Origin-Opener-Policy` and `Cross-Origin-Embedder-Policy`.
+   */
+  crossOriginIsolation?: boolean | "require-corp" | "credentialless";
+  /**
+   * What the screens may use of this machine: `camera`, `microphone`. The browser still asks the
+   * person. Without it a page gets a picture that says “Camera”, and silence. Default: nothing.
+   */
+  devices?: readonly ("camera" | "microphone")[];
   /**
    * Experimental. Reads and writes the classes of Tailwind 4 instead of styles. The environment
    * variable `NOX_STUDIO_TAILWIND`, `1` or `0`, wins. Default: `false`.
@@ -74,6 +86,8 @@ export type ScreenSetup = {
   export?: string;
   /** Values for the properties that the app passes to it. */
   props?: Readonly<Record<string, unknown>>;
+  /** Where it is at first, such as `/assets/a-1`. Default: its route in the router of the app. */
+  address?: string;
   /**
    * Renders `Screen` in its place, for properties that need hooks. `props` are those above with the
    * ones of the preview state. The latter reach `Screen` in any case, and win over what it gets here.
@@ -84,9 +98,29 @@ export type ScreenSetup = {
   }>;
 };
 
+/** Where in the app a screen is. The frame has this address before anything is rendered. */
+export type ScreenPlace = {
+  /** Such as `/assets/a-1?as=Mina`. Without a route it is `/`. */
+  path: string;
+  /** The route that the router of the app has for it, such as `/assets/:id`. */
+  route?: string;
+  /** The values in the address, such as `{ id: "a-1" }`. */
+  params: Readonly<Record<string, string>>;
+  /** Somebody wants to see it with what the app has around its pages. */
+  shell: boolean;
+};
+
 export type StudioSetup = {
-  /** Providers, a router and a theme that every screen expects around it. */
-  wrapper?: ComponentType<{ children: ReactNode }>;
+  /**
+   * Providers, a router and a theme that every screen expects around it. It starts anew when the
+   * place is another one.
+   */
+  wrapper?: ComponentType<{ children: ReactNode; place: ScreenPlace }>;
+  /**
+   * What the app has around its pages, such as the navigation. Studio puts it inside of `wrapper`
+   * while somebody wants to see it. `true` if `wrapper` does that itself, by `place.shell`.
+   */
+  shell?: ComponentType<{ children: ReactNode; place: ScreenPlace }> | true;
   /** By path from `root`. */
   screens?: Readonly<Record<string, ScreenSetup>>;
 };

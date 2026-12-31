@@ -98,7 +98,7 @@ const outline = (locator: Locator) =>
   });
 
 for (const theme of ["dark", "light"])
-  test(`controls have an outline on the page only in ${theme}`, async ({
+  test(`fields have an outline everywhere and pictures on the page only in ${theme}`, async ({
     page,
   }) => {
     const controls = (place: Locator) => [
@@ -110,11 +110,16 @@ for (const theme of ["dark", "light"])
     for (const name of ["page", "canvas"])
       for (const control of controls(page.locator(`[data-case="${name}"]`)))
         expect(await outline(control), name).toBeGreaterThanOrEqual(3);
-    for (const name of ["section", "card", "surface"])
-      for (const control of controls(page.locator(`[data-case="${name}"]`)))
-        expect(await outline(control), name).toBe(1);
+    for (const name of ["section", "card", "surface"]) {
+      const [field, menu, avatar] = controls(
+        page.locator(`[data-case="${name}"]`),
+      );
+      expect(await outline(field), name).toBeGreaterThanOrEqual(3);
+      expect(await outline(menu), name).toBeGreaterThanOrEqual(3);
+      expect(await outline(avatar), name).toBe(1);
+    }
     await story(page, "components-form--on-dialog", theme);
     const [, menu, avatar] = controls(page.getByRole("dialog"));
-    expect(await outline(menu)).toBe(1);
+    expect(await outline(menu)).toBeGreaterThanOrEqual(3);
     expect(await outline(avatar)).toBe(1);
   });

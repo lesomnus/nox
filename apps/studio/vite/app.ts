@@ -40,6 +40,8 @@ export type AppInfo = {
   withoutNox?: boolean;
   /** There is no `tsconfig.json`, so the compiler has nothing but its usual settings. */
   withoutConfig?: boolean;
+  /** What the project lets the screens use of the machine. */
+  devices?: readonly string[];
   /** The module that surrounds the screens, if there is one. */
   setup?: string;
   /** The types are being read. The components are missing, or those of an earlier start. */

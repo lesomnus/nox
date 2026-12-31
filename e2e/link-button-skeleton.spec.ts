@@ -1,4 +1,5 @@
-import { expect, test } from "@playwright/test";
+import { expect } from "@playwright/test";
+import { test } from "./sparkle-gl";
 
 test.use({
   launchOptions: {
@@ -43,10 +44,8 @@ test("a table LinkButton spaces its icon evenly and presses only the text", asyn
   const label = link.getByText("Release notes", { exact: true });
   await expect(label).toBeVisible();
   const icon = link.locator("svg").first();
-  const arrow = link.locator("svg").last();
   const buttonBox = (await link.boundingBox())!;
   const iconBox = (await icon.boundingBox())!;
-  const arrowBox = await arrow.boundingBox();
   const labelBox = (await label.boundingBox())!;
   const iconSize = await link.evaluate((node) =>
     parseFloat(getComputedStyle(node).getPropertyValue("--ui-icon-size")),
@@ -64,7 +63,12 @@ test("a table LinkButton spaces its icon evenly and presses only the text", asyn
       .poll(async () => (await label.boundingBox())!.width)
       .toBeLessThan(labelBox.width);
     expect(await icon.boundingBox()).toEqual(iconBox);
-    expect(await arrow.boundingBox()).toEqual(arrowBox);
+    // The arrow belongs to the content around the label, which stays.
+    expect(
+      await label.evaluate(
+        (node) => getComputedStyle(node.closest(".button-content")!).transform,
+      ),
+    ).toBe("none");
     expect(await link.boundingBox()).toEqual(buttonBox);
   } finally {
     await page.mouse.up();
@@ -79,7 +83,7 @@ test("Skeleton has stable dimensions and honors reduced motion", async ({
   await page.clock.install({ time: start });
   await page.clock.pauseAt(new Date(start.getTime() + 60_000));
   await page.goto(
-    "/iframe.html?id=components-skeleton--default&viewMode=story",
+    "/iframe.html?id=components-skeleton--own-surface&viewMode=story",
   );
   const placeholder = page.locator(
     '#storybook-root [aria-hidden="true"][data-variant="text"]',
@@ -113,4 +117,63 @@ test("Skeleton has stable dimensions and honors reduced motion", async ({
   const circle = page.locator('#storybook-root [data-variant="circle"]');
   await expect(circle).toHaveCSS("width", "40px");
   await expect(circle).toHaveCSS("height", "40px");
+});
+
+test("a link in a text is part of it, and an arrow alone is in the middle", async ({
+  page,
+}) => {
+  await page.goto(
+    "/iframe.html?id=components-linkbutton--in-text&viewMode=story",
+  );
+  const long = page.getByRole("link", { name: "a person with a long name" });
+  const look = await long.evaluate((node) => {
+    const css = getComputedStyle(node);
+    const text = getComputedStyle(node.parentElement!);
+    return {
+      lines: node.getClientRects().length,
+      border: css.borderTopWidth,
+      underline: css.textDecorationLine,
+      same: css.fontSize === text.fontSize && css.color === text.color,
+    };
+  });
+  expect(look).toEqual({
+    lines: 2,
+    border: "0px",
+    underline: "underline",
+    same: true,
+  });
+  await page.goto(
+    "/iframe.html?id=components-linkbutton--only-arrow&viewMode=story",
+  );
+  const link = page.getByRole("link", { name: "Show the account" });
+  const box = (await link.boundingBox())!;
+  const arrow = (await link.locator("svg").boundingBox())!;
+  expect(arrow.x + arrow.width / 2).toBeCloseTo(box.x + box.width / 2, 1);
+  expect(arrow.y + arrow.height / 2).toBeCloseTo(box.y + box.height / 2, 1);
+});
+
+test("a plain table link has a surface only under the pointer", async ({
+  page,
+}) => {
+  await page.goto(
+    "/iframe.html?id=components-linkbutton--plain-table-rows&viewMode=story",
+  );
+  const link = page.getByRole("link", { name: /Release notes/ });
+  const alpha = () =>
+    link.evaluate((node) => {
+      const color = getComputedStyle(node).backgroundColor;
+      return color === "rgba(0, 0, 0, 0)" ? 0 : 1;
+    });
+  expect(await alpha()).toBe(0);
+  // Its words start where the head of the column does.
+  const head = page.getByRole("columnheader", { name: "Name" });
+  const start = await head.evaluate(
+    (node) =>
+      node.getBoundingClientRect().left +
+      parseFloat(getComputedStyle(node).paddingLeft),
+  );
+  const label = link.getByText("Release notes", { exact: true });
+  expect((await label.boundingBox())!.x).toBeCloseTo(start, 1);
+  await link.hover();
+  await expect.poll(alpha).toBe(1);
 });

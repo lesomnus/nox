@@ -465,7 +465,14 @@ export function takeSnapshot(
   root: HTMLElement,
   shown: Pick<
     Snapshot,
-    "file" | "component" | "shows" | "revision" | "rendered" | "slot"
+    | "file"
+    | "component"
+    | "shows"
+    | "place"
+    | "hasShell"
+    | "revision"
+    | "rendered"
+    | "slot"
   >,
 ): Snapshot {
   tokens ??= readTokens();

@@ -1,0 +1,85 @@
+.bar {
+  display: block;
+  block-size: var(--ui-meter-bar-height);
+  min-inline-size: 0;
+  overflow: hidden;
+  border-radius: calc(var(--ui-meter-bar-height) / 2);
+  background: var(--ui-meter-rail-color);
+}
+.fill {
+  display: block;
+  inline-size: calc(100% * var(--nox-share));
+  /* A little is not nothing. */
+  min-inline-size: 2px;
+  block-size: 100%;
+  border-radius: inherit;
+  background: var(--nox-tone);
+}
+.bar[data-empty] > .fill {
+  display: none;
+}
+.meter {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: calc(1.5 * var(--ui-space));
+  min-inline-size: 0;
+}
+.line {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  column-gap: calc(3 * var(--ui-space));
+  overflow-wrap: anywhere;
+}
+.line > * {
+  min-inline-size: 0;
+}
+.value {
+  color: var(--ui-text-value);
+  font-variant-numeric: tabular-nums;
+}
+.description {
+  color: var(--ui-muted);
+  font-size: 0.85em;
+}
+/* The columns of all rows are the same, as wide as the longest text needs. */
+.list {
+  display: grid;
+  grid-template-columns: fit-content(40%) minmax(0, 1fr) auto;
+  column-gap: calc(3 * var(--ui-space));
+  min-inline-size: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.row {
+  position: relative;
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+  align-items: center;
+  padding-block: var(--ui-space);
+  --ui-focus-ring-radius: 6px;
+}
+.row[data-press] {
+  border-radius: 6px;
+}
+.row[data-press]:hover {
+  background: var(--ui-hover);
+}
+.label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.row > .value {
+  text-align: end;
+}
+@media (forced-colors: active) {
+  .bar {
+    border: 1px solid CanvasText;
+  }
+  .fill {
+    background: CanvasText;
+  }
+}

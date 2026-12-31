@@ -1,0 +1,3 @@
+/* The families that --ui-font-sans and --ui-font-mono name. See docs/content-security-policy.md. */
+@import "@fontsource-variable/geist";
+@import "@fontsource-variable/geist-mono";

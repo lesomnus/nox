@@ -4,6 +4,7 @@ import { homedir } from "node:os";
 import { delimiter, dirname, join, resolve } from "node:path";
 import { createInterface } from "node:readline";
 import { fileURLToPath } from "node:url";
+import { bundled, platform, platforms } from "../package/programs.mjs";
 import { trace } from "./trace";
 import type { ExecutionPolicy } from "../src/client/protocol";
 
@@ -30,17 +31,30 @@ function findCargo() {
 /** How often somebody who waits for the compiler hears of it. */
 const PROGRESS_MS = 15_000;
 
-/** Builds the server if its sources changed, and returns the path of the program. */
+/** What somebody without Rust can do. */
+function withoutCargo() {
+  const has = platforms();
+  return has.length
+    ? `This Nox Studio has a built edit server for ${has.join(", ")}, and this computer is ${platform}. It can build its own with Rust, but cargo was not found.`
+    : "Nox Studio needs Rust to build its edit server, and cargo was not found.";
+}
+
+/**
+ * The path of the program: the one that came with the package, or else one that is built here if
+ * its sources changed.
+ */
 export async function buildEditServer(
   log: Log,
   every = PROGRESS_MS,
 ): Promise<string> {
   const given = process.env.NOX_STUDIO_SERVER;
   if (given) return resolve(given);
+  const ready = bundled("nox-studio-server");
+  if (ready) return ready;
   const cargo = findCargo();
   if (!cargo)
     throw new Error(
-      "Nox Studio needs Rust to build its edit server, and cargo was not found. Install it from https://rustup.rs, or set NOX_STUDIO_SERVER to a built nox-studio-server.",
+      `${withoutCargo()} Install it from https://rustup.rs, or set NOX_STUDIO_SERVER to a built nox-studio-server.`,
     );
   const started = Date.now();
   const passed = () => {

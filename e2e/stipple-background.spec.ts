@@ -47,7 +47,7 @@ test.beforeEach(async ({ page }) => {
     });
     const isButtonInk = (gl: WebGL2RenderingContext) =>
       gl.canvas instanceof HTMLCanvasElement &&
-      gl.canvas.hasAttribute("data-ink-sparkle");
+      gl.canvas.hasAttribute("data-ink-sparkle-source");
     const proto = WebGL2RenderingContext.prototype;
     for (const [create, remove, key] of [
       ["createProgram", "deleteProgram", "programs"],
@@ -164,7 +164,7 @@ test("liquid fields have a genuinely concave silhouette, animate in place and ca
   await page.addInitScript(() => {
     const isButtonInk = (gl: WebGL2RenderingContext) =>
       gl.canvas instanceof HTMLCanvasElement &&
-      gl.canvas.hasAttribute("data-ink-sparkle");
+      gl.canvas.hasAttribute("data-ink-sparkle-source");
     const proto = WebGL2RenderingContext.prototype;
     const draw = proto.drawArrays;
     proto.drawArrays = function (...args) {

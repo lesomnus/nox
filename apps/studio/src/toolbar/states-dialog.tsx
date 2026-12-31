@@ -7,6 +7,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@lesomnus/nox";
+import { isAddressHere } from "../client/place";
 import { appInfo } from "../state/app";
 import {
   savePreviewStates,
@@ -16,6 +17,7 @@ import {
 import {
   getState,
   nameOf,
+  notify,
   placeNow,
   setState,
   shownPreview,
@@ -36,7 +38,7 @@ function parse(text: string): Record<string, unknown> | string {
   }
 }
 
-type Draft = { name: string; text: string };
+type Draft = { name: string; text: string; address?: string };
 const usual = ["Default", "Empty", "Loading", "Error"];
 const isFree = (drafts: readonly Draft[]) => (name: string) =>
   !drafts.some((d) => d.name.trim() === name);
@@ -55,13 +57,14 @@ export function StatesDialog() {
   const component = useStudio((s) => s.component);
   const place = useStudio(placeNow);
   const sample = useStudio((s) => s.opening?.sample);
+  const usualPlace = useStudio((s) => s.address ?? s.place?.path ?? "/");
   const [drafts, setDrafts] = useState<readonly Draft[]>([]);
   const [chosen, setChosen] = useState(0);
   const [problem, setProblem] = useState<string>();
   const field = useRef<HTMLTextAreaElement>(null);
   const wanted = component ? [] : (appInfo().screenProps?.[file] ?? []);
   // Something to fill in, rather than an empty field.
-  const needed = wanted.filter((p) => !p.optional);
+  const needed = wanted.filter((p) => !p.optional && !p.handler);
   const start = written(
     component
       ? Object.fromEntries(
@@ -70,7 +73,9 @@ export function StatesDialog() {
             ([, value]) => typeof value !== "object",
           ),
         )
-      : Object.fromEntries(needed.map(({ name }) => [name, null])),
+      : Object.fromEntries(
+          needed.map(({ name, sample = null }) => [name, sample]),
+        ),
   );
   useEffect(() => {
     if (!open) return;
@@ -78,7 +83,11 @@ export function StatesDialog() {
     setProblem(undefined);
     setDrafts(
       saved.length
-        ? saved.map(({ name, props }) => ({ name, text: written(props) }))
+        ? saved.map(({ name, props, address }) => ({
+            name,
+            text: written(props),
+            address,
+          }))
         : [{ name: usual[0], text: start }],
     );
     setChosen(Math.max(0, saved.indexOf(shownPreview(getState())!)));
@@ -89,20 +98,34 @@ export function StatesDialog() {
     setProblem(undefined);
   };
   const close = () => setState({ dialog: undefined });
+  async function copyForSetup() {
+    const props = parse(draft?.text ?? "");
+    if (typeof props === "string") return setProblem(props);
+    const own = JSON.stringify({ props }, null, 2);
+    await navigator.clipboard
+      .writeText(`${JSON.stringify(file)}: ${own},\n`)
+      .then(
+        () => notify("Copied. Paste it into screens in the setup module."),
+        () => setProblem("The browser does not let Studio copy."),
+      );
+  }
   async function submit() {
     const states: PreviewState[] = [];
-    for (const [i, { name, text }] of drafts.entries()) {
+    for (const [i, { name, text, address = "" }] of drafts.entries()) {
       const props = parse(text);
+      const at = address.trim();
       const wrong = !name.trim()
         ? "A state needs a name."
         : !isFree(drafts.slice(0, i))(name.trim())
           ? `Two states have the name “${name.trim()}”.`
-          : typeof props === "string" && props;
+          : at && !isAddressHere(at)
+            ? "An address of the app begins with a slash."
+            : typeof props === "string" && props;
       if (wrong || typeof props === "string") {
         setChosen(i);
         return setProblem(wrong || undefined);
       }
-      states.push({ name: name.trim(), props });
+      states.push({ name: name.trim(), props, ...(at && { address: at }) });
     }
     try {
       await savePreviewStates(place, states);
@@ -126,8 +149,9 @@ export function StatesDialog() {
         <p>
           What the canvas passes to {component ?? nameOf(file)} in different
           situations, as JSON. It stays on this machine and never gets into the
-          file. Functions and other values that JSON does not have belong in the
-          setup module.
+          file. A state can have an address of the app as well, such as{" "}
+          <code>/orders?empty</code>. Functions and other values that JSON does
+          not have belong in the setup module.
         </p>
         <div className="states-list" role="group" aria-label="States">
           {drafts.map(({ name }, i) => (
@@ -145,7 +169,8 @@ export function StatesDialog() {
             type="button"
             onClick={() => {
               const text = draft?.text ?? start;
-              setDrafts([...drafts, { name: freeName(drafts), text }]);
+              const { address } = draft ?? {};
+              setDrafts([...drafts, { name: freeName(drafts), text, address }]);
               setChosen(drafts.length);
               setProblem(undefined);
             }}
@@ -178,6 +203,18 @@ export function StatesDialog() {
                 Remove state
               </Button>
             </div>
+            {!component && (
+              <label className="states-address">
+                <span>Address</span>
+                <input
+                  aria-label="Address of the state"
+                  spellCheck={false}
+                  placeholder={usualPlace}
+                  value={draft.address ?? ""}
+                  onChange={(e) => change({ address: e.target.value })}
+                />
+              </label>
+            )}
             {wanted.length > 0 && (
               <ul aria-label="Properties of the screen">
                 {wanted.map(({ name, type, optional }) => (
@@ -208,6 +245,16 @@ export function StatesDialog() {
         {problem && <p role="alert">{problem}</p>}
       </DialogBody>
       <DialogFooter>
+        {!component && (
+          <Button
+            type="button"
+            className="states-copy"
+            title="For everybody who works on the app. Paste it into screens in the setup module."
+            onClick={() => void copyForSetup()}
+          >
+            Copy for the setup
+          </Button>
+        )}
         <Button type="button" onClick={close}>
           Cancel
         </Button>

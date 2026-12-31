@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import { existsSync, realpathSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { join, relative, resolve, sep } from "node:path";
+import type { Parent } from "../src/client/place";
 import { fileURLToPath } from "node:url";
 import {
   normalizePath,
@@ -31,19 +32,23 @@ import { PreviewStates } from "./preview-states";
 import { PAGE, Prebuilt } from "./prebuilt";
 import { isOwnPage, PREFIX, proxyRequest, proxyUpgrade } from "./proxy";
 import { trace } from "./trace";
+import { isolationOf } from "./isolation";
+import type { StudioConfig } from "../package/index.mjs";
 import { DENIED, expectReadable } from "./reading";
 import {
   filesOf,
   hasTraces,
   loadedBy,
   loaderCode,
+  ownCode,
+  ownModule,
   plainSheets,
   stylesOf,
   versionsOfStyles,
   urlOf,
 } from "./screen-module";
 import { classesOfSheet } from "../src/source/sheet-names";
-import { handleRoutes } from "./routes";
+import { AppRoutes, handleRoutes, routesOf } from "./routes";
 import { handleFormat, Screens } from "./screens";
 import { followChecks } from "./type-check";
 import { handleStyleUses, indexOf } from "./style-uses";
@@ -67,6 +72,10 @@ export type StudioOptions = {
   executionPolicy?: ExecutionPolicy;
   /** Where the code of the screens may go. Default: only to this server. */
   network?: ScreenNetwork;
+  /** Default: as the headers of the server say. */
+  isolation?: StudioConfig["crossOriginIsolation"];
+  /** What the screens may use of the machine. */
+  devices?: StudioConfig["devices"];
   /** The screens are those of this repository, and import the Nox of this repository. */
   ownNox?: boolean;
 };
@@ -138,6 +147,8 @@ export function noxStudio({
   app,
   executionPolicy,
   network = new ScreenNetwork(workspace, undefined, {}, {}),
+  isolation,
+  devices,
   ownNox,
 }: StudioOptions): Plugin[] {
   let files: WorkingFiles | undefined;
@@ -150,6 +161,7 @@ export function noxStudio({
   const told = () => ({
     ...infoOf(app),
     ...network.about(),
+    devices,
     ...(setup?.now && { setup: setup.now }),
   });
   const setupId = () => normalizePath(setup?.now ?? noSetup);
@@ -286,6 +298,8 @@ export function noxStudio({
     },
     async load(id) {
       const path = loadedBy(id);
+      const part = await ownCode(id);
+      if (part !== undefined) return part;
       if (path === undefined) expectReadable(this.environment.config, id);
       if (path !== undefined) return loaderCode(root, path, files!.idOf(path));
       await files?.openModule(id);
@@ -359,6 +373,7 @@ export function noxStudio({
             vite,
             screens.latest ?? "",
             network.now,
+            isolationOf(isolation, vite.config.server.headers),
             req,
             res,
             next,
@@ -429,6 +444,26 @@ export function noxStudio({
           })
           .end(JSON.stringify(found ?? null));
       });
+      const routes = new AppRoutes(async () =>
+        routesOf(
+          resolve(workspace),
+          infoOf(app).project,
+          (await screens.offered()).filter((path) => !setup?.is(path)),
+          setup?.now &&
+            relative(resolve(workspace), setup.now).split(sep).join("/"),
+        ),
+      );
+      /** Where Vite has what the app puts around a screen. */
+      const parentsOf = async (path: string) =>
+        (await routes.now().catch(() => []))
+          .filter((r) => r.file === path)
+          .flatMap((r) => r.parents ?? [])
+          .map((p) => moduleOfParent(p));
+      const moduleOfParent = ({ file, name, own }: Parent) => {
+        const id = files.idOf(file);
+        return own ? ownModule(id, name) : id;
+      };
+      vite.watcher.on("all", (_, file) => routes.changed(file));
       const states = new PreviewStates(
         resolve(stateDir ?? join(workspace, ".nox-studio")),
       );
@@ -482,19 +517,49 @@ export function noxStudio({
         );
       vite.middlewares.use("/__nox/screen", async (req, res) => {
         const { searchParams } = new URL(req.url ?? "", "http://localhost");
+        // The places in the app of the screen that a frame is about to open.
+        const placed = searchParams.get("routes");
+        if (placed !== null) {
+          const all = await routes.now().catch(() => []);
+          const own = all
+            .filter((r) => r.file === placed && !r.guessed)
+            .map((r) => ({
+              ...r,
+              parents: r.parents?.map((parent) => ({
+                ...parent,
+                url:
+                  urlOf(root, files.idOf(parent.file)) +
+                  (parent.own ? ownModule("", parent.name) : ""),
+              })),
+            }));
+          return void res
+            .writeHead(200, { "content-type": "application/json" })
+            .end(JSON.stringify(own));
+        }
         const left = searchParams.get("left");
         const path = searchParams.get("path") ?? left ?? screens.latest ?? "";
         const frame = parts.ofFrame("start.ts");
-        const ids = [frame, setupId(), files.screenIdOf(path)];
+        const ids = [
+          frame,
+          setupId(),
+          ...(await parentsOf(path)),
+          files.screenIdOf(path),
+        ];
+        let sums: Awaited<ReturnType<typeof versionsOfStyles>> | undefined;
+        try {
+          if (searchParams.has("sums"))
+            sums = await versionsOfStyles(vite, ids);
+        } catch {
+          // Vite is about to start again or to end, and nobody else would hear of it.
+          return void res.writeHead(503).end();
+        }
         res.writeHead(200, { "content-type": "application/json" }).end(
           JSON.stringify({
             path,
             revision: files.revisionOf(path),
             styles: stylesOf(vite, ids),
             // For a frame that makes sure that it has the latest ones.
-            ...(searchParams.has("sums") && {
-              sums: await versionsOfStyles(vite, ids),
-            }),
+            ...(sums && { sums }),
             // For a frame that is about to leave a screen.
             ...(left !== null && {
               traces: await hasTraces(
@@ -576,13 +641,7 @@ export function noxStudio({
       vite.middlewares.use(
         "/__nox/routes",
         (_, res) =>
-          void handleRoutes(
-            res,
-            resolve(workspace),
-            infoOf(app).project,
-            async () =>
-              (await screens.offered()).filter((path) => !setup?.is(path)),
-          ).catch(() => res.writeHead(500).end()),
+          void handleRoutes(res, routes).catch(() => res.writeHead(500).end()),
       );
       vite.middlewares.use("/__nox/screens", (req, res) =>
         screens.handle(req, res).then(() => {

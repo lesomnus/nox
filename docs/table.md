@@ -153,6 +153,22 @@ derives its hover surfaces from the control's `--button-background` and the tabl
 tokens. **Components/Table → Row Aware Buttons** shows the default and custom
 base colors.
 
+## A row that can be pressed
+
+`onClick` of a `TableRow` is called for a press on the row, and not for one on a link, a
+button or a field in it, so those need no `stopPropagation`. A row has no focus, so give
+it a `ResourceLink` or a button that does the same for the keyboard:
+
+```tsx
+<TableRow onClick={() => open(booking.id)} style={{ cursor: "pointer" }}>
+  <TableCell>
+    <ResourceLink plain onClick={() => open(booking.id)}>
+      {booking.name}
+    </ResourceLink>
+  </TableCell>
+</TableRow>
+```
+
 ## Searchable column filters
 
 Place `TableColumnFilter` in a `TableHead`. Keep the selected value in the

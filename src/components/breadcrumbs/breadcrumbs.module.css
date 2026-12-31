@@ -1,0 +1,45 @@
+.breadcrumbs {
+  min-inline-size: 0;
+}
+.breadcrumbs > ol {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--ui-space);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.item {
+  display: flex;
+  align-items: center;
+  gap: var(--ui-space);
+  min-inline-size: 0;
+  max-inline-size: 100%;
+}
+.item > :first-child {
+  min-inline-size: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.item > a {
+  border-radius: 4px;
+  color: var(--ui-muted);
+  text-decoration: none;
+}
+.item > a:hover {
+  color: var(--ui-shade-237);
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+.separator {
+  flex: none;
+  color: var(--ui-muted);
+}
+.separator:dir(rtl) {
+  transform: scaleX(-1);
+}
+/* The title of the page is what the last one leads to. */
+.item:last-child > .separator {
+  display: none;
+}

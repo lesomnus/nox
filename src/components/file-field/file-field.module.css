@@ -1,0 +1,78 @@
+.frame {
+  gap: var(--ui-space);
+  padding-inline: calc(var(--ui-form-control-padding-inline) / 2);
+}
+.frame > input[type="file"] {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  inline-size: 100%;
+  block-size: 100%;
+  padding: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+/* The button of the browser is a part of the input. */
+.frame > input[type="file"]::file-selector-button {
+  cursor: inherit;
+}
+.frame > input[type="file"]:disabled {
+  cursor: default;
+}
+.shown {
+  display: flex;
+  flex: 1 1 0;
+  align-items: center;
+  gap: calc(2 * var(--ui-space));
+  box-sizing: border-box;
+  min-inline-size: 0;
+  /* As high as an input with one line of text. */
+  min-block-size: calc(
+    var(--nox-form-line) + 2 * var(--ui-form-control-padding-block)
+  );
+  padding-block: calc(var(--ui-form-control-padding-block) / 2);
+}
+.choose {
+  flex: none;
+  padding: var(--ui-space) calc(2 * var(--ui-space));
+  border-radius: 6px;
+  background: var(--ui-button-solid-background);
+}
+.frame:not([data-disabled]):hover .choose {
+  background: var(--ui-button-solid-hover-background);
+}
+.frame[data-disabled] .choose {
+  opacity: 0.6;
+}
+.none {
+  color: var(--ui-muted);
+}
+.names {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  min-inline-size: 0;
+}
+.names > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.clear.clear {
+  z-index: 2;
+  color: var(--ui-muted);
+}
+.frame[data-drop-area] {
+  /* Instead of the line of other fields. */
+  --ui-form-control-outline: transparent;
+  outline: 1px dashed var(--ui-shade-115);
+  outline-offset: -1px;
+}
+.frame[data-drop-area] > .shown {
+  flex-wrap: wrap;
+  justify-content: center;
+  min-block-size: 96px;
+}
+.frame[data-over] {
+  outline: 2px dashed var(--ui-focus-ring-color);
+  outline-offset: -2px;
+}

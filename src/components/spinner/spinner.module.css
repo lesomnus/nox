@@ -1,0 +1,42 @@
+.spinner {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: calc(2 * var(--ui-space));
+  min-inline-size: 0;
+  color: var(--ui-muted);
+}
+/* As high as the text around it. */
+.ring {
+  flex: none;
+  box-sizing: border-box;
+  inline-size: 1em;
+  block-size: 1em;
+  border: max(1.5px, 0.12em) solid
+    color-mix(in srgb, currentColor 25%, transparent);
+  border-block-start-color: currentColor;
+  border-radius: 50%;
+  animation: turn 900ms linear infinite;
+}
+.spoken {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+@keyframes turn {
+  to {
+    rotate: 1turn;
+  }
+}
+/* It says that work goes on, so it keeps moving, in few steps. */
+@media (prefers-reduced-motion: reduce) {
+  .ring {
+    animation: turn 2400ms steps(8) infinite;
+  }
+}
+:global(:root[data-nox-effects]) .ring {
+  animation: turn 1200ms steps(12) infinite;
+}

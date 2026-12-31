@@ -265,6 +265,21 @@ fn wrap(source: &str, range: Range, old: &str, text: String, at: usize, style: &
     if width <= limit || (index < was.len() && width <= extent(&was)) {
         return text;
     }
+    // Somebody breaks these lines by hand, or at another width. The words around the change stay.
+    let is_over = |(i, line): (usize, &&str)| {
+        let is_last = i == was.len() - 1;
+        let indent = margin(line);
+        let words = if is_last { line } else { &line[..bare(line)] };
+        let words = words.trim_start_matches(BLANKS);
+        let taken = columns(indent) + if i > 0 { 0 } else { columns(before) };
+        let after = if is_last { columns(after) } else { 0 };
+        !fill(style, words, limit.saturating_sub(taken), after)
+            .1
+            .is_empty()
+    };
+    if was.iter().enumerate().any(is_over) {
+        return text;
+    }
     let found = margin(lines.get(index.max(1)).copied().unwrap_or_default());
     let own = indent_of(source, range.start);
     let indent = if index > 0 || !found.is_empty() {
@@ -394,7 +409,9 @@ pub fn rewrite_text(
         let line = source[..range.start].rfind('\n').map_or(0, |i| i + 1);
         let around = columns(&source[line..range.start]) + columns(rest_of_line(source, range.end));
         let width = around + columns(&result);
-        if width > limit && width > around + columns(raw) {
+        // One that was too long before is as somebody wants it.
+        let was_over = around + columns(raw) > limit && raw.contains(' ');
+        if width > limit && width > around + columns(raw) && !was_over {
             result = open(source, element, &result, style);
         }
     }

@@ -1,4 +1,3 @@
-.name,
 .subtitle {
   display: block;
   overflow: hidden;
@@ -17,4 +16,335 @@
   overflow-wrap: anywhere;
   padding-block: var(--ui-section-padding);
   color: var(--ui-muted);
+}
+/* In view also when the table is wider than its scroll area. */
+.error {
+  position: sticky;
+  inset-inline-start: 0;
+  inline-size: fit-content;
+  max-inline-size: min(
+    calc(160 * var(--ui-space)),
+    calc(100vw - 8 * var(--ui-space))
+  );
+  padding-block: calc(2 * var(--ui-space));
+  white-space: normal;
+}
+
+/* The narrow layout. A row is a flex container: the primary cells, a break,
+   and the secondary cells. Cells are elements of the app, so their columns are
+   known by number only, up to the 16th. A later one is a primary cell. */
+.narrow.narrow,
+.narrow > :is(thead, tbody) {
+  display: block;
+}
+.narrow.narrow {
+  width: 100%;
+  /* As wide as the area, whatever a cell would like to be. */
+  contain: inline-size;
+}
+.narrow > colgroup {
+  display: none;
+}
+.narrow [data-table-row] {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: calc(3 * var(--ui-space));
+  padding-inline: var(--ui-table-cell-edge-padding);
+}
+.narrow [data-table-row] > [data-nox-narrow] {
+  display: block;
+  order: 0;
+  flex: var(--nox-column, 0 1 auto);
+  min-width: 0;
+  height: auto;
+  padding: 0;
+  border: 0;
+}
+.narrow > thead [data-table-row] {
+  min-height: var(--ui-table-header-height);
+}
+.narrow > tbody [data-table-row] {
+  /* As high as the row of the table when it has one line. */
+  min-height: calc(var(--ui-table-row-height) + var(--ui-table-row-gap));
+  padding-block: var(--ui-control-inset);
+}
+.narrow > tbody [data-table-row]:not(:last-child) {
+  border-bottom: 1px solid var(--ui-table-row-border);
+}
+.narrow:not([data-secondary=""])
+  > tbody
+  [data-table-row]:not([data-status-row])::before {
+  content: "";
+  order: 1;
+  flex: 0 0 100%;
+  height: 0;
+}
+.narrow
+  [data-table-row]:not([data-status-row])
+  > [data-nox-narrow]:nth-child(1) {
+  --nox-column: var(--nox-column-1);
+}
+.narrow
+  [data-table-row]:not([data-status-row])
+  > [data-nox-narrow]:nth-child(2) {
+  --nox-column: var(--nox-column-2);
+}
+.narrow
+  [data-table-row]:not([data-status-row])
+  > [data-nox-narrow]:nth-child(3) {
+  --nox-column: var(--nox-column-3);
+}
+.narrow
+  [data-table-row]:not([data-status-row])
+  > [data-nox-narrow]:nth-child(4) {
+  --nox-column: var(--nox-column-4);
+}
+.narrow
+  [data-table-row]:not([data-status-row])
+  > [data-nox-narrow]:nth-child(5) {
+  --nox-column: var(--nox-column-5);
+}
+.narrow
+  [data-table-row]:not([data-status-row])
+  > [data-nox-narrow]:nth-child(6) {
+  --nox-column: var(--nox-column-6);
+}
+.narrow
+  [data-table-row]:not([data-status-row])
+  > [data-nox-narrow]:nth-child(7) {
+  --nox-column: var(--nox-column-7);
+}
+.narrow
+  [data-table-row]:not([data-status-row])
+  > [data-nox-narrow]:nth-child(8) {
+  --nox-column: var(--nox-column-8);
+}
+.narrow
+  [data-table-row]:not([data-status-row])
+  > [data-nox-narrow]:nth-child(9) {
+  --nox-column: var(--nox-column-9);
+}
+.narrow
+  [data-table-row]:not([data-status-row])
+  > [data-nox-narrow]:nth-child(10) {
+  --nox-column: var(--nox-column-10);
+}
+.narrow
+  [data-table-row]:not([data-status-row])
+  > [data-nox-narrow]:nth-child(11) {
+  --nox-column: var(--nox-column-11);
+}
+.narrow
+  [data-table-row]:not([data-status-row])
+  > [data-nox-narrow]:nth-child(12) {
+  --nox-column: var(--nox-column-12);
+}
+.narrow
+  [data-table-row]:not([data-status-row])
+  > [data-nox-narrow]:nth-child(13) {
+  --nox-column: var(--nox-column-13);
+}
+.narrow
+  [data-table-row]:not([data-status-row])
+  > [data-nox-narrow]:nth-child(14) {
+  --nox-column: var(--nox-column-14);
+}
+.narrow
+  [data-table-row]:not([data-status-row])
+  > [data-nox-narrow]:nth-child(15) {
+  --nox-column: var(--nox-column-15);
+}
+.narrow
+  [data-table-row]:not([data-status-row])
+  > [data-nox-narrow]:nth-child(16) {
+  --nox-column: var(--nox-column-16);
+}
+/* The first line is as high as a link, also when there is none yet. */
+.narrow > tbody [data-table-row]:not([data-status-row])::after {
+  content: "";
+  width: 0;
+  height: calc(var(--ui-table-row-height) - 2 * var(--ui-control-inset));
+  margin-inline-start: calc(-3 * var(--ui-space));
+}
+.narrow [data-skeleton-row] > * > [data-skeleton] {
+  margin-block: calc((1lh - 1em) / 2);
+}
+.narrow [data-status-row] > [data-nox-narrow] {
+  flex: 1 0 100%;
+}
+.narrow[data-secondary~="1"]
+  [data-table-row]:not([data-status-row])
+  > [data-nox-narrow]:nth-child(1),
+.narrow[data-secondary~="2"]
+  [data-table-row]:not([data-status-row])
+  > [data-nox-narrow]:nth-child(2),
+.narrow[data-secondary~="3"]
+  [data-table-row]:not([data-status-row])
+  > [data-nox-narrow]:nth-child(3),
+.narrow[data-secondary~="4"]
+  [data-table-row]:not([data-status-row])
+  > [data-nox-narrow]:nth-child(4),
+.narrow[data-secondary~="5"]
+  [data-table-row]:not([data-status-row])
+  > [data-nox-narrow]:nth-child(5),
+.narrow[data-secondary~="6"]
+  [data-table-row]:not([data-status-row])
+  > [data-nox-narrow]:nth-child(6),
+.narrow[data-secondary~="7"]
+  [data-table-row]:not([data-status-row])
+  > [data-nox-narrow]:nth-child(7),
+.narrow[data-secondary~="8"]
+  [data-table-row]:not([data-status-row])
+  > [data-nox-narrow]:nth-child(8),
+.narrow[data-secondary~="9"]
+  [data-table-row]:not([data-status-row])
+  > [data-nox-narrow]:nth-child(9),
+.narrow[data-secondary~="10"]
+  [data-table-row]:not([data-status-row])
+  > [data-nox-narrow]:nth-child(10),
+.narrow[data-secondary~="11"]
+  [data-table-row]:not([data-status-row])
+  > [data-nox-narrow]:nth-child(11),
+.narrow[data-secondary~="12"]
+  [data-table-row]:not([data-status-row])
+  > [data-nox-narrow]:nth-child(12),
+.narrow[data-secondary~="13"]
+  [data-table-row]:not([data-status-row])
+  > [data-nox-narrow]:nth-child(13),
+.narrow[data-secondary~="14"]
+  [data-table-row]:not([data-status-row])
+  > [data-nox-narrow]:nth-child(14),
+.narrow[data-secondary~="15"]
+  [data-table-row]:not([data-status-row])
+  > [data-nox-narrow]:nth-child(15),
+.narrow[data-secondary~="16"]
+  [data-table-row]:not([data-status-row])
+  > [data-nox-narrow]:nth-child(16) {
+  --nox-placeholder: 3em;
+  order: 2;
+  flex: 0 1 auto;
+  max-width: 100%;
+  color: var(--ui-muted);
+  overflow-wrap: anywhere;
+}
+.narrow[data-hidden~="1"]
+  [data-table-row]:not([data-status-row])
+  > [data-nox-narrow]:nth-child(1),
+.narrow[data-hidden~="2"]
+  [data-table-row]:not([data-status-row])
+  > [data-nox-narrow]:nth-child(2),
+.narrow[data-hidden~="3"]
+  [data-table-row]:not([data-status-row])
+  > [data-nox-narrow]:nth-child(3),
+.narrow[data-hidden~="4"]
+  [data-table-row]:not([data-status-row])
+  > [data-nox-narrow]:nth-child(4),
+.narrow[data-hidden~="5"]
+  [data-table-row]:not([data-status-row])
+  > [data-nox-narrow]:nth-child(5),
+.narrow[data-hidden~="6"]
+  [data-table-row]:not([data-status-row])
+  > [data-nox-narrow]:nth-child(6),
+.narrow[data-hidden~="7"]
+  [data-table-row]:not([data-status-row])
+  > [data-nox-narrow]:nth-child(7),
+.narrow[data-hidden~="8"]
+  [data-table-row]:not([data-status-row])
+  > [data-nox-narrow]:nth-child(8),
+.narrow[data-hidden~="9"]
+  [data-table-row]:not([data-status-row])
+  > [data-nox-narrow]:nth-child(9),
+.narrow[data-hidden~="10"]
+  [data-table-row]:not([data-status-row])
+  > [data-nox-narrow]:nth-child(10),
+.narrow[data-hidden~="11"]
+  [data-table-row]:not([data-status-row])
+  > [data-nox-narrow]:nth-child(11),
+.narrow[data-hidden~="12"]
+  [data-table-row]:not([data-status-row])
+  > [data-nox-narrow]:nth-child(12),
+.narrow[data-hidden~="13"]
+  [data-table-row]:not([data-status-row])
+  > [data-nox-narrow]:nth-child(13),
+.narrow[data-hidden~="14"]
+  [data-table-row]:not([data-status-row])
+  > [data-nox-narrow]:nth-child(14),
+.narrow[data-hidden~="15"]
+  [data-table-row]:not([data-status-row])
+  > [data-nox-narrow]:nth-child(15),
+.narrow[data-hidden~="16"]
+  [data-table-row]:not([data-status-row])
+  > [data-nox-narrow]:nth-child(16) {
+  display: none;
+}
+.narrow[data-secondary~="1"]
+  > thead
+  [data-table-row]
+  > [data-nox-narrow]:nth-child(1),
+.narrow[data-secondary~="2"]
+  > thead
+  [data-table-row]
+  > [data-nox-narrow]:nth-child(2),
+.narrow[data-secondary~="3"]
+  > thead
+  [data-table-row]
+  > [data-nox-narrow]:nth-child(3),
+.narrow[data-secondary~="4"]
+  > thead
+  [data-table-row]
+  > [data-nox-narrow]:nth-child(4),
+.narrow[data-secondary~="5"]
+  > thead
+  [data-table-row]
+  > [data-nox-narrow]:nth-child(5),
+.narrow[data-secondary~="6"]
+  > thead
+  [data-table-row]
+  > [data-nox-narrow]:nth-child(6),
+.narrow[data-secondary~="7"]
+  > thead
+  [data-table-row]
+  > [data-nox-narrow]:nth-child(7),
+.narrow[data-secondary~="8"]
+  > thead
+  [data-table-row]
+  > [data-nox-narrow]:nth-child(8),
+.narrow[data-secondary~="9"]
+  > thead
+  [data-table-row]
+  > [data-nox-narrow]:nth-child(9),
+.narrow[data-secondary~="10"]
+  > thead
+  [data-table-row]
+  > [data-nox-narrow]:nth-child(10),
+.narrow[data-secondary~="11"]
+  > thead
+  [data-table-row]
+  > [data-nox-narrow]:nth-child(11),
+.narrow[data-secondary~="12"]
+  > thead
+  [data-table-row]
+  > [data-nox-narrow]:nth-child(12),
+.narrow[data-secondary~="13"]
+  > thead
+  [data-table-row]
+  > [data-nox-narrow]:nth-child(13),
+.narrow[data-secondary~="14"]
+  > thead
+  [data-table-row]
+  > [data-nox-narrow]:nth-child(14),
+.narrow[data-secondary~="15"]
+  > thead
+  [data-table-row]
+  > [data-nox-narrow]:nth-child(15),
+.narrow[data-secondary~="16"]
+  > thead
+  [data-table-row]
+  > [data-nox-narrow]:nth-child(16) {
+  display: none;
+}
+/* A placeholder has no text that would give its cell a width. */
+.narrow [data-skeleton-row] > * > [data-skeleton] {
+  min-width: var(--nox-placeholder, 0);
 }

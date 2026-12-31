@@ -1,4 +1,6 @@
 import { Advice } from "./advice";
+import { PageView } from "./page-view";
+import { Place } from "./place";
 import { Fragment, memo, useMemo, useState } from "react";
 import { ActionMenu, Button, ScrollArea } from "@lesomnus/nox";
 import { AddIcon, MoreIcon } from "@lesomnus/nox/icons/semantic";
@@ -136,6 +138,7 @@ function ScreenProperties() {
           {layers.length} {layers.length === 1 ? "layer" : "layers"}
         </small>
       </header>
+      <PageView />
       <Tidy selection={nothing} />
       <section className="inspector-section" aria-label="Frame">
         <h3>Frame width</h3>
@@ -145,6 +148,7 @@ function ScreenProperties() {
           screen responds. The file stays the same.
         </p>
       </section>
+      <Place />
       <section className="inspector-section" aria-label="Preview states">
         <h3>Preview states</h3>
         <Button

@@ -1,4 +1,5 @@
 import {
+  Children,
   createContext,
   useCallback,
   useContext,
@@ -11,6 +12,11 @@ import {
   type ReactNode,
 } from "react";
 import { CheckIcon } from "../../icons";
+import { useUI } from "../../providers/ui-provider";
+import { Alert } from "../alert/alert";
+import { Button } from "../button/button";
+import { EmptyState } from "../empty-state/empty-state";
+import { Skeleton } from "../skeleton/skeleton";
 import { useMergedRef } from "../../primitives/use-below";
 import { CheckboxIndicator } from "../checkbox/checkbox";
 import {
@@ -18,6 +24,7 @@ import {
   PressTarget,
   type PressTargetProps,
 } from "../press-target/press-target";
+import { readQuery, type QueryState } from "../query-state";
 import { filled } from "../tone/tone";
 import styles from "./list.module.css";
 
@@ -49,6 +56,16 @@ export type ListProps = Omit<
   size?: "default" | "compact";
   /** Lines between the rows. */
   dividers?: boolean;
+  /** What reads the rows, `{ data, error, refetch }`, in place of `pending`, `error` and `onRetry`. */
+  query?: QueryState;
+  /** Placeholders until there are rows. Rows that are there already stay. */
+  pending?: boolean;
+  /** What the list says without rows. A text gets the look of an EmptyState. */
+  empty?: ReactNode;
+  /** Why the rows could not be read. It takes the place of `empty`. */
+  error?: ReactNode;
+  /** A button after the error that reads them again. */
+  onRetry?: () => void;
 } & SelectionProps;
 
 export type ListItemProps = Omit<
@@ -56,9 +73,9 @@ export type ListItemProps = Omit<
   "title" | "value" | "children" | "onClick"
 > &
   PressTargetProps & {
-    /** The name of the row. It is also the name of its link or button. */
+    /** The name of the row, and of its link or button. It has no other link inside. */
     title: ReactNode;
-    /** A second line. */
+    /** A second line. A link in it works on its own, also if the row is one. */
     description?: ReactNode;
     /** Before the text, such as an Avatar or an icon. */
     leading?: ReactNode;
@@ -96,6 +113,8 @@ const optionsOf = (list: HTMLElement) =>
 export function List({
   size = "default",
   dividers = false,
+  query,
+  empty,
   selection,
   value,
   onValueChange,
@@ -104,9 +123,19 @@ export function List({
   onFocus,
   children,
   ref,
+  pending: waiting,
+  error: failure,
+  onRetry: retry,
   ...props
 }: ListProps) {
+  const { pending, error, onRetry } = readQuery(query, {
+    pending: waiting,
+    error: failure,
+    onRetry: retry,
+  });
   const [element, attach] = useMergedRef(ref);
+  const { t } = useUI();
+  const filledList = Children.toArray(children).length > 0;
   const [focused, setFocused] = useState<string>();
   const [stop, setStop] = useState<string>();
   const typed = useRef({ text: "", at: 0 });
@@ -202,8 +231,9 @@ export function List({
   return (
     <ul
       // Without a marker, Safari takes the meaning of a list away.
-      role={selection ? "listbox" : "list"}
-      aria-multiselectable={multiple || undefined}
+      role={selection && filledList ? "listbox" : "list"}
+      aria-multiselectable={(multiple && filledList) || undefined}
+      aria-busy={pending || undefined}
       {...props}
       ref={attach}
       className={`${styles.list} ${className}`}
@@ -219,6 +249,48 @@ export function List({
       }}
     >
       <ChoiceContext.Provider value={choice}>{children}</ChoiceContext.Provider>
+      {filled(error) ? (
+        <li
+          className={styles.notice}
+          role={selection && filledList ? "none" : undefined}
+        >
+          <Alert
+            tone="danger"
+            actions={
+              onRetry && (
+                <Button
+                  size="compact"
+                  variant="outline"
+                  onClick={() => onRetry()}
+                >
+                  {t("Retry")}
+                </Button>
+              )
+            }
+          >
+            {error}
+          </Alert>
+        </li>
+      ) : filledList ? null : pending ? (
+        Array.from({ length: 3 }, (_, index) => (
+          <li key={index} className={styles.item} aria-hidden="true">
+            <div className={styles.waiting}>
+              <Skeleton animated={false} width="40%" />
+              <Skeleton animated={false} width="65%" />
+            </div>
+          </li>
+        ))
+      ) : (
+        filled(empty) && (
+          <li className={styles.notice}>
+            {typeof empty === "string" ? (
+              <EmptyState size="compact" titleAs="p" title={empty} />
+            ) : (
+              empty
+            )}
+          </li>
+        )
+      )}
     </ul>
   );
 }
@@ -276,8 +348,12 @@ export function ListItem({
       data-truncate={truncate || undefined}
     >
       {option && choice.multiple && <CheckboxIndicator checked={selected} />}
-      {filled(leading) && <div className={styles.leading}>{leading}</div>}
-      <div className={styles.content}>
+      {filled(leading) && (
+        <div className={styles.leading} data-press-surface="">
+          {leading}
+        </div>
+      )}
+      <div className={styles.content} data-press-surface="">
         <div className={styles.text}>
           <div
             className={styles.title}

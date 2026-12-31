@@ -88,8 +88,10 @@ for (const theme of ["dark", "light"]) {
         border: style.borderWidth,
       };
     });
-    expect(actual.font).toBe(expected.font);
-    expect(actual.labelFont).toBe(expected.labelFont);
+    // A description has the text font, and a form its own.
+    const size = (font: string) => font.split(/, | "/)[0].split("px")[0];
+    expect(size(actual.font)).toBe(size(expected.font));
+    expect(size(actual.labelFont)).toBe(size(expected.labelFont));
     expect(actual.gap).toBe(expected.gap);
     expect(actual.width).toBe(expected.width);
     expect(actual.x).toBe(0);

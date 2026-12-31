@@ -138,13 +138,11 @@
 .background {
   background: var(--nox-background);
 }
-/* What theme/tokens.css says about --ui-form-control-outline. */
+/* What theme/tokens.css says about --ui-avatar-outline. */
 .onSurface {
-  --nox-field-line: ;
   --nox-avatar-line: none;
 }
 .onCanvas {
-  --nox-field-line: initial;
   --nox-avatar-line: initial;
 }
 .border {

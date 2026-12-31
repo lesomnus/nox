@@ -32,7 +32,28 @@ to body share the same CSS tokens. Use one provider per document. Unmount restor
 the previous root attributes and inline color scheme and removes subscriptions.
 
 Nox bundles Geist for prose and Geist Mono for fixed-width text. Applications
-can set `--ui-font-sans` and `--ui-font-mono` to choose their own font families.
+can set `--ui-font-sans` and `--ui-font-mono` to choose their own font families,
+and import `@lesomnus/nox/styles-core.css` to leave the font files out. See
+[Content Security Policy](content-security-policy.md#fonts).
+
+## Accent
+
+The button for the main action, `Button variant="solid"`, is neutral. Two tokens give it a
+color, once for the whole app:
+
+```css
+:root {
+  --ui-accent-background: #2563eb;
+  --ui-accent-color: #ffffff;
+}
+```
+
+The colors for hovering and pressing are mixed from both. Set them together, and choose
+a text color with a contrast of at least 4.5:1 on the background. For another pair in
+light mode set them again in `:root[data-ui-theme="light"]`. `danger` keeps its own color, and
+no other component changes. `--ui-brand-color` is a separate token, for highlights such
+as a heatmap, and does not color buttons. To use one color for both, write
+`--ui-accent-background: var(--ui-brand-color)`.
 
 ## Focus rings
 
@@ -110,7 +131,8 @@ writes already requested may finish after unmount, but disconnected reads are
 ignored and no React subscriber remains.
 
 Monaco and other non-CSS renderers can consume useTheme().theme explicitly.
-UIProvider remains the separate localization provider.
+UIProvider remains the separate localization provider. Its `effects` chooses how much Nox draws,
+see [Effects](effects.md).
 
 See **Providers/ThemeProvider** for default localStorage, custom in-memory storage,
 asynchronous storage and cleanup examples.

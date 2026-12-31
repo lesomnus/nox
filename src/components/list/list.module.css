@@ -111,6 +111,17 @@
   align-items: center;
   gap: var(--ui-space);
 }
+/* As high as a title with a description. */
+.waiting {
+  display: grid;
+  flex: 1 1 0;
+  gap: calc(1lh - 1em);
+  min-inline-size: 0;
+  padding-block: calc((1lh - 1em) / 2);
+}
+.notice {
+  min-inline-size: 0;
+}
 .check {
   flex: none;
 }

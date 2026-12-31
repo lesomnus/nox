@@ -2,7 +2,7 @@
 
 > React 19 components with CSS Modules and theme tokens. Layout primitives (Stack, Grid, Box, Layer, Text and others) arrange a screen with props, without an application stylesheet. The app owns state, routing and data.
 
-Install the package, import `@lesomnus/nox/styles.css` once, and set `margin: 0` on `body`. Wrap the page in `<Box background="canvas" color="text" minHeight="100dvh">`, because Nox does not style `body` and the default theme is dark. All components come from `@lesomnus/nox`. Types with comments are in `dist/index.d.ts`.
+Install the package, import `@lesomnus/nox/styles.css` once, and set `margin: 0` on `body` in a style sheet, not in a `style` attribute. Wrap the page in `<Box background="canvas" color="text" minHeight="100dvh">`, because Nox does not style `body` and the default theme is dark. All components come from `@lesomnus/nox`. Types with comments are in `dist/index.d.ts`.
 
 Rules for coding agents:
 
@@ -15,6 +15,7 @@ Rules for coding agents:
 - [Component index](docs/components.md): every component by what you need, and what Nox does not have
 - [Layout primitives](docs/primitives.md): page setup, complete page layouts, properties and values, sizing, responsive rules, common mistakes
 - [Component contract](docs/contract.md): what is stable, how to restyle
+- [Use Studio in your app](docs/studio.md): install, start, setup file, data in screens, configuration
 
 ## Controls
 
@@ -22,6 +23,8 @@ Rules for coding agents:
 - [Button variants](docs/button-variants.md) and [loading](docs/button-loading.md)
 - [Menus](docs/menu-surface.md): ActionMenu and ValueMenu, with [CheckboxMenu and RadioMenu](docs/choice-menus.md)
 - [SwitchField and CheckboxField](docs/control-field.md): a control with its label and description
+- [Tree](docs/tree.md): records in records
+- [Number, date, time and file fields](docs/input-fields.md): NumberField, DateField, TimeField, DateTimeField, FileField
 - [Switch](docs/switch.md), [DatePicker](docs/date-picker.md), [SearchChoice](docs/search-choice.md), [PinInput](docs/pin-input.md)
 
 ## Surfaces and overlays
@@ -31,16 +34,18 @@ Rules for coding agents:
 
 ## Parts of a page
 
-- [PageHeader](docs/page-header.md), [List](docs/list.md), [MediaCard](docs/media-card.md), [DangerZone](docs/danger-zone.md)
-- [Stat](docs/stat.md), [Badge](docs/badge.md), [Alert](docs/alert.md), [EmptyState](docs/empty-state.md)
+- [PageHeader](docs/page-header.md), [Breadcrumbs](docs/breadcrumbs.md), [Pagination](docs/pagination.md), [FilterBar](docs/filter-bar.md), [List](docs/list.md), [MediaCard](docs/media-card.md), [DangerZone](docs/danger-zone.md)
+- [Stat](docs/stat.md), [Badge](docs/badge.md), [Alert](docs/alert.md), [Toast](docs/toast.md), [Spinner](docs/spinner.md), [EmptyState](docs/empty-state.md)
 
 ## Data and whole apps
 
 - [App layout](docs/app-layout.md): a console with navigation, list pages and detail pages
+- [Tables on a phone](docs/app-layout.md#tables-on-a-phone): `ResourceTable` with `collapseAt`
 - [Table](docs/table.md), [record details](docs/resource-components.md), [Comments](docs/comment.md), [Tabs](docs/tabs.md)
-- [Skeleton](docs/skeleton.md), [Progress](docs/progress.md), [handler failures](docs/handler-failures.md)
+- [Skeleton](docs/skeleton.md), [Progress](docs/progress.md), [Meter and BarList](docs/meter.md), [handler failures](docs/handler-failures.md)
 
 ## Appearance
 
-- [Themes](docs/theme.md): light, dark and system, fonts, focus rings
+- [Themes](docs/theme.md): light, dark and system, accent color, fonts, focus rings
+- [Content Security Policy](docs/content-security-policy.md): what a strict policy has to allow, and the style sheet without fonts
 - [Design guidelines](docs/design-guidelines.md)

@@ -1,6 +1,6 @@
 .alert {
   display: flex;
-  align-items: flex-start;
+  align-items: baseline;
   gap: calc(2 * var(--ui-space));
   box-sizing: border-box;
   min-inline-size: 0;
@@ -11,7 +11,10 @@
   color: var(--ui-shade-237);
   overflow-wrap: anywhere;
 }
-/* Both are beside the first line. */
+/* Both are beside the first line, which is lower when a button is next to it. */
+.icon::before {
+  content: "\200b";
+}
 .icon {
   display: flex;
   flex: none;
@@ -20,6 +23,7 @@
   color: var(--nox-tone);
 }
 .dismiss.dismiss {
+  align-self: flex-start;
   flex: none;
   inline-size: 24px;
   min-block-size: 24px;
@@ -47,6 +51,8 @@
   font-weight: 600;
 }
 .actions {
+  /* See button.module.css. */
+  --nox-action-line: inset 0 0 0 1px var(--ui-button-outline-border);
   display: flex;
   flex: 0 1 auto;
   flex-wrap: wrap;

@@ -1,11 +1,11 @@
 s0 box-sizing: border-box; margin-top: 334px; margin-right: 202px; margin-bottom: 334px; margin-left: 202px; padding-top: 16px; padding-right: 16px; padding-bottom: 16px; padding-left: 16px; font-family: "Geist Variable", system-ui, sans-serif
 s1 color: rgb(237, 237, 237); font-family: "Geist Variable", system-ui, sans-serif; font-size: 14px; line-height: 19.6px
-s2 box-sizing: border-box; padding-top: 6px; padding-right: 6px; padding-bottom: 6px; padding-left: 6px; border-top: 0px solid rgb(60, 60, 60); border-right: 0px solid rgb(60, 60, 60); border-bottom: 0px solid rgb(60, 60, 60); border-left: 0px solid rgb(60, 60, 60); border-top-left-radius: 8px; border-top-right-radius: 8px; border-bottom-right-radius: 8px; border-bottom-left-radius: 8px; background-color: rgb(24, 24, 24); color: rgb(237, 237, 237); font-family: "Geist Variable", system-ui, sans-serif; font-size: 14px; line-height: 19.6px
-s3 box-sizing: border-box; border-top-left-radius: 2px; border-top-right-radius: 2px; border-bottom-right-radius: 2px; border-bottom-left-radius: 2px; background-color: rgb(43, 43, 43); color: rgb(237, 237, 237); font-family: "Geist Variable", system-ui, sans-serif; font-size: 14px; line-height: 19.6px; overflow-x: hidden; overflow-y: hidden
-s4 position: relative; box-sizing: border-box; border-top-left-radius: 2px; border-top-right-radius: 2px; border-bottom-right-radius: 2px; border-bottom-left-radius: 2px; background-color: rgb(160, 160, 160); color: rgb(237, 237, 237); font-family: "Geist Variable", system-ui, sans-serif; font-size: 14px; line-height: 19.6px; overflow-x: hidden; overflow-y: hidden
-s5 display: block; position: absolute; box-sizing: border-box; pointer-events: none; color: rgb(237, 237, 237); font-family: "Geist Variable", system-ui, sans-serif; font-size: 14px; line-height: 19.6px
-s6 font-family: "Geist Variable", system-ui, sans-serif
-s7 margin-right: 90px; margin-left: 90px; color: rgb(237, 237, 237); font-family: "Geist Variable", system-ui, sans-serif; font-size: 14px; line-height: 19.6px
+s2 margin-right: 90px; margin-left: 90px; color: rgb(237, 237, 237); font-family: "Geist Variable", system-ui, sans-serif; font-size: 14px; line-height: 19.6px
+s3 box-sizing: border-box; padding-top: 6px; padding-right: 6px; padding-bottom: 6px; padding-left: 6px; border-top: 0px solid rgb(60, 60, 60); border-right: 0px solid rgb(60, 60, 60); border-bottom: 0px solid rgb(60, 60, 60); border-left: 0px solid rgb(60, 60, 60); border-top-left-radius: 8px; border-top-right-radius: 8px; border-bottom-right-radius: 8px; border-bottom-left-radius: 8px; background-color: rgb(24, 24, 24); color: rgb(237, 237, 237); font-family: "Geist Variable", system-ui, sans-serif; font-size: 14px; line-height: 19.6px
+s4 box-sizing: border-box; border-top-left-radius: 2px; border-top-right-radius: 2px; border-bottom-right-radius: 2px; border-bottom-left-radius: 2px; background-color: rgb(43, 43, 43); color: rgb(237, 237, 237); font-family: "Geist Variable", system-ui, sans-serif; font-size: 14px; line-height: 19.6px; overflow-x: hidden; overflow-y: hidden
+s5 position: relative; box-sizing: border-box; border-top-left-radius: 2px; border-top-right-radius: 2px; border-bottom-right-radius: 2px; border-bottom-left-radius: 2px; background-color: rgb(160, 160, 160); color: rgb(237, 237, 237); font-family: "Geist Variable", system-ui, sans-serif; font-size: 14px; line-height: 19.6px; overflow-x: hidden; overflow-y: hidden
+s6 display: block; position: absolute; box-sizing: border-box; pointer-events: none; color: rgb(237, 237, 237); font-family: "Geist Variable", system-ui, sans-serif; font-size: 14px; line-height: 19.6px
+s7 font-family: "Geist Variable", system-ui, sans-serif
 s8 box-sizing: border-box; margin-top: 337px; margin-right: 202px; margin-bottom: 337px; margin-left: 202px; padding-top: 16px; padding-right: 16px; padding-bottom: 16px; padding-left: 16px; font-family: "Geist Variable", system-ui, sans-serif
 s9 box-sizing: border-box; padding-top: 2px; padding-right: 2px; padding-bottom: 2px; padding-left: 2px; border-top: 1px solid rgb(60, 60, 60); border-right: 1px solid rgb(60, 60, 60); border-bottom: 1px solid rgb(60, 60, 60); border-left: 1px solid rgb(60, 60, 60); border-top-left-radius: 5px; border-top-right-radius: 5px; border-bottom-right-radius: 5px; border-bottom-left-radius: 5px; background-color: rgb(24, 24, 24); color: rgb(237, 237, 237); font-family: "Geist Variable", system-ui, sans-serif; font-size: 14px; line-height: 19.6px
 s10 box-sizing: border-box; margin-top: 297.2px; margin-right: 202px; margin-bottom: 297.2px; margin-left: 202px; padding-top: 16px; padding-right: 16px; padding-bottom: 16px; padding-left: 16px; font-family: "Geist Variable", system-ui, sans-serif
@@ -31,36 +31,36 @@ s28 display: block; color: rgb(237, 237, 237); font-family: "Geist Mono Variable
 # components-progress--default
 div 202 334 572 52 s0
   div 218 350 540 20 s1
-    div 308 350 360 20 s1
-      div 308 350 360 20 s2
-        div 314 356 348 8 s3
-          div 314 356 156.6 8 s4
-            canvas 314 356 156.6 8 s5
-div 976 360 0 0 s6
+    div 308 350 360 20 s2
+      div 308 350 360 20 s3
+        div 314 356 348 8 s4
+          div 314 356 156.6 8 s5
+            canvas 314 356 156.6 8 s6
+div 976 360 0 0 s7
 
 # components-progress--static
 div 202 334 572 52 s0
   div 218 350 540 20 s1
-    div 308 350 360 20 s7
-      div 308 350 360 20 s2
-        div 314 356 348 8 s3
-          div 314 356 156.6 8 s4
-div 976 360 0 0 s6
+    div 308 350 360 20 s2
+      div 308 350 360 20 s3
+        div 314 356 348 8 s4
+          div 314 356 156.6 8 s5
+div 976 360 0 0 s7
 
 # components-progress--bordered
 div 202 337 572 46 s8
   div 218 353 540 14 s1
-    div 308 353 360 14 s1
+    div 308 353 360 14 s2
       div 308 353 360 14 s9
-        div 311 356 354 8 s3
-          div 311 356 159.3 8 s4
-            canvas 311 356 159.3 8 s5
-div 976 360 0 0 s6
+        div 311 356 354 8 s4
+          div 311 356 159.3 8 s5
+            canvas 311 356 159.3 8 s6
+div 976 360 0 0 s7
 
 # components-progress--custom-colors
 div 202 297.2 572 125.6 s10
   div 218 313.2 540 93.6 s1
-    div 308 313.2 360 93.6 s7
+    div 308 313.2 360 93.6 s2
       div 308 313.2 360 93.6 s11
         div 308 313.2 360 38.8 s12
           span 308 313.2 360 16.8 s13
@@ -74,17 +74,17 @@ div 202 297.2 572 125.6 s10
             div 311 395.8 354 8 s15
               div 311 395.8 230.1 8 s18
                 canvas 311 395.8 230.1 8 s17
-div 976 360 0 0 s6
+div 976 360 0 0 s7
 
 # components-progress--interactive
 div 202 298 572 124 s19
   div 218 314 540 92 s1
-    div 308 314 360 92 s7
+    div 308 314 360 92 s2
       div 308 314 360 92 s11
-        div 308 314 360 20 s2
-          div 314 320 348 8 s3
-            div 314 320 156.6 8 s4
-              canvas 314 320 156.6 8 s5
+        div 308 314 360 20 s3
+          div 314 320 348 8 s4
+            div 314 320 156.6 8 s5
+              canvas 314 320 156.6 8 s6
         label 308 350 360 18 s20
           span 308 350.6 31 16.8 s21
           input 347 351 281 16 s22
@@ -93,26 +93,26 @@ div 202 298 572 124 s19
           span 308 386.6 57 16.8 s13
           button 628 384 40 22 s25
             svg 628 384 40 22 s26
-div 976 360 0 0 s6
+div 976 360 0 0 s7
 
 # components-progress--states
 div 202 298 572 124 s19
   div 218 314 540 92 s1
-    div 308 314 360 92 s7
+    div 308 314 360 92 s2
       div 308 314 360 92 s11
         div 308 314 360 20 s27
           span 308 315 36 18 s28
-          div 352 314 316 20 s2
-            div 358 320 304 8 s3
-              div 358 320 0 8 s4
+          div 352 314 316 20 s3
+            div 358 320 304 8 s4
+              div 358 320 0 8 s5
         div 308 350 360 20 s27
           span 308 351 36 18 s28
-          div 352 350 316 20 s2
-            div 358 356 304 8 s3
-              div 358 356 152 8 s4
+          div 352 350 316 20 s3
+            div 358 356 304 8 s4
+              div 358 356 152 8 s5
         div 308 386 360 20 s27
           span 308 387 36 18 s28
-          div 352 386 316 20 s2
-            div 358 392 304 8 s3
-              div 358 392 304 8 s4
-div 976 360 0 0 s6
+          div 352 386 316 20 s3
+            div 358 392 304 8 s4
+              div 358 392 304 8 s5
+div 976 360 0 0 s7

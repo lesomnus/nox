@@ -50,18 +50,6 @@ export function CheckboxIndicator({
       data-indeterminate={indeterminate || undefined}
       aria-hidden="true"
       data-nox-focus-ring=""
-    >
-      <svg
-        viewBox="0 0 18 18"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="1.6"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      >
-        <path className={styles.check} d="m4.5 9 3 3 6-6" />
-        <path className={styles.mixed} d="M5 9h8" />
-      </svg>
-    </span>
+    />
   );
 }

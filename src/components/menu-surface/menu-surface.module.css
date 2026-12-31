@@ -3,9 +3,9 @@
   box-sizing: border-box;
 }
 .surface {
-  /* Fields and avatars have an outline on the page only. See theme/tokens.css. */
-  --nox-field-line: ;
+  /* An avatar has an outline on the page only. See theme/tokens.css. */
   --nox-avatar-line: none;
+  --nox-action-line: initial;
   /* The widened handle is 2px away from the end of the rows. */
   --nox-menu-rail-inside: calc(
     var(--ui-control-inset) + var(--ui-scroll-area-handle-size) *
@@ -31,8 +31,8 @@
   );
   color: var(--ui-shade-237);
   background: var(--ui-dropdown-background);
-  -webkit-backdrop-filter: blur(var(--ui-dropdown-blur));
-  backdrop-filter: blur(var(--ui-dropdown-blur));
+  -webkit-backdrop-filter: var(--nox-glass, blur(var(--ui-dropdown-blur)));
+  backdrop-filter: var(--nox-glass, blur(var(--ui-dropdown-blur)));
   border: 1px solid var(--ui-shade-58);
   border-radius: var(--menu-surface-radius);
   box-shadow: var(--menu-surface-shadow);
@@ -52,8 +52,8 @@
   z-index: -1;
   pointer-events: none;
   background: var(--ui-dropdown-background);
-  -webkit-backdrop-filter: blur(var(--ui-dropdown-blur));
-  backdrop-filter: blur(var(--ui-dropdown-blur));
+  -webkit-backdrop-filter: var(--nox-glass, blur(var(--ui-dropdown-blur)));
+  backdrop-filter: var(--nox-glass, blur(var(--ui-dropdown-blur)));
   border: 1px solid var(--ui-shade-58);
   border-radius: var(--menu-surface-radius);
   box-shadow: var(--menu-surface-shadow);

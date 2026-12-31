@@ -4,7 +4,7 @@
   font-size: 14px;
   color: var(--ui-shade-237);
   background: var(--ui-dialog-background);
-  backdrop-filter: blur(var(--ui-dialog-blur));
+  backdrop-filter: var(--nox-glass, blur(var(--ui-dialog-blur)));
   border: var(--search-border-width) solid var(--ui-shade-54);
   border-radius: var(--ui-dialog-radius);
 }

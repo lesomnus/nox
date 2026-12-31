@@ -23,6 +23,16 @@ export const loaderOf = (path: string) => SCREEN_MODULE + path + END;
  * the form with the marks of the editor is a module of its own.
  */
 export const MARKED = "?nox-screen";
+/** Ends the ID of a file that Studio runs for a component which it does not export. */
+const OWN = "?nox-own=";
+export const ownModule = (id: string, name: string) => id + OWN + name;
+/** The code of such a module. */
+export async function ownCode(id: string) {
+  const [file, name] = id.split(OWN);
+  if (!name || !/^[A-Za-z_$][\w$]*$/.test(name)) return;
+  return `${await readFile(file, "utf8")}\nexport { ${name} as __noxOwn };\n`;
+}
+
 /** Then comes the revision of the saved file, for the one page that shows it below a draft. */
 export const SAVED = `${MARKED}&${SAVED_QUERY}=`;
 

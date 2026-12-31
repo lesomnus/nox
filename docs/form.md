@@ -36,6 +36,8 @@ labelled without further props. A click on the label focuses the menu and does n
 open it, as with a native `select`. The menu keeps its own `label` as its accessible
 name, so give both the same words. Use `htmlFor` with the control's `id` when there is
 more than one child. For other controls the visible label is plain text.
+For a number, a date, a time or a file there are [fields with their own
+input](input-fields.md), which look the same and need no FormField.
 For a checkbox with its text beside it, such as a consent, use
 [`CheckboxField`](control-field.md) instead of a `Checkbox` in a FormField.
 

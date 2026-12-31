@@ -24,9 +24,14 @@ export const App = () => (
       "app.tsx",
     ),
   ).toEqual([
-    { path: "/", name: "Home" },
-    { path: "/orders", name: "Orders" },
-    { path: "/orders/:id", name: "Order" },
+    { path: "/", name: "Home", parents: [{ name: "Layout" }] },
+    {
+      path: "/orders",
+      name: "Orders",
+      parents: [{ name: "Layout" }, { name: "Guard", holds: true }],
+    },
+    // Nobody but the app knows the properties of the last one.
+    { path: "/orders/:id", name: "Order", parents: [{ name: "Layout" }] },
     { path: "/help", name: "Help" },
     { path: "/old", name: "Old" },
   ]);
@@ -53,7 +58,7 @@ const other = { path: "/x", title: "no route" };`,
   ).toEqual([
     { path: "/team", name: "Team" },
     { path: "/team/orders", module: "./orders" },
-    { path: "/team/tasks", module: "./tasks" },
+    { path: "/team/tasks", module: "./tasks", from: "Component" },
   ]);
 });
 
@@ -100,10 +105,56 @@ export const all = <><Route path="/o" component={Orders} /><Route path="/help"><
   expect(
     await routesOf(root, noProject, ["src/help.tsx", "src/team.tsx"]),
   ).toEqual([
-    { path: "/o", file: "src/parts/orders.tsx" },
+    { path: "/o", file: "src/parts/orders.tsx", name: "Orders" },
     { path: "/help", file: "src/help.tsx" },
     { path: "/late", file: "src/late.tsx" },
-    { path: "/own", file: "src/router.tsx" },
+    { path: "/own", file: "src/router.tsx", name: "Own" },
     { path: "/team", file: "src/team.tsx", guessed: true },
   ]);
+});
+
+it("names what the app has around a page, except for what the setup takes care of", async () => {
+  const files = {
+    "around/router.tsx": `import { Route, Outlet, Navigate } from "react-router";
+import { Shell } from "./shell";
+import { Old } from "./old";
+import Page from "./page";
+function Guard() { return <Outlet />; }
+export const App = ({ who }) => (
+  <Route element={<Shell />}>
+    <Route element={<Bar who={who}><Outlet /></Bar>}>
+      <Route element={<Old><Outlet /></Old>}>
+        <Route element={<Guard />}>
+          <Route path="/page/:id" element={<Page />} />
+        </Route>
+      </Route>
+    </Route>
+  </Route>
+);`,
+    "around/shell.tsx": "export function Shell() {}",
+    "around/old.tsx": "export function Old() {}",
+    "around/page.tsx": "export default function Page() {}",
+    "around/studio/setup.tsx": `import { Live } from "./live";`,
+    "around/studio/live.tsx": `import { Shell } from "../shell";`,
+  };
+  for (const [name, text] of Object.entries(files)) {
+    mkdirSync(dirname(join(root, name)), { recursive: true });
+    writeFileSync(join(root, name), text);
+  }
+  const at = join(root, "around");
+  const old = { file: "old.tsx", name: "Old", holds: true };
+  const guard = { file: "router.tsx", name: "Guard", own: true };
+  const [page] = await routesOf(at, noProject, [], "studio/setup.tsx");
+  expect(page.parents).toEqual([old, guard]);
+  const [without] = await routesOf(at, noProject, []);
+  expect(without.parents).toEqual([
+    { file: "shell.tsx", name: "Shell" },
+    old,
+    guard,
+  ]);
+  // Running this file again would start a second router.
+  const router = files["around/router.tsx"];
+  writeFileSync(join(at, "router.tsx"), `${router}\ncreateBrowserRouter([]);`);
+  const [started] = await routesOf(at, noProject, [], "studio/setup.tsx");
+  expect(started.parents).toEqual([old]);
 });

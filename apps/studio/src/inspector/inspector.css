@@ -1229,3 +1229,24 @@ p.sheet-width {
   color: var(--ui-muted);
   font-size: 12px;
 }
+
+.place-address {
+  min-width: 0;
+  height: 28px;
+  padding: 0 8px;
+  border: 1px solid var(--studio-line-strong);
+  border-radius: 6px;
+  background: var(--ui-form-control-background);
+  color: inherit;
+  font: 11px var(--ui-font-mono);
+}
+.place-address:disabled {
+  color: var(--ui-muted);
+}
+.place-shell {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 28px;
+  font-size: 11px;
+}

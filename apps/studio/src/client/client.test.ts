@@ -687,9 +687,12 @@ describe.skipIf(process.env.NOX_SKIP_STUDIO_SERVER)("edit session", () => {
     const { revision } = edit.getState();
     edit.renderFailed(revision, new Error("name is undefined"));
     await until(() => other.getState().diagnostics.length);
+    const problem = { stage: "render", message: "name is undefined" };
     expect(other.getState().diagnostics).toEqual([
-      { stage: "render", message: "name is undefined" },
+      { ...problem, elsewhere: true },
     ]);
+    await until(() => edit.getState().diagnostics.length);
+    expect(edit.getState().diagnostics).toEqual([problem]);
     edit.renderSucceeded(revision);
     await until(() => !other.getState().diagnostics.length);
   });

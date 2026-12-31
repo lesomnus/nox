@@ -1,0 +1,74 @@
+s0 box-sizing: border-box; margin-top: 312.2px; margin-right: 202px; margin-bottom: 312.2px; margin-left: 202px; padding-top: 16px; padding-right: 16px; padding-bottom: 16px; padding-left: 16px; font-family: "Geist Variable", system-ui, sans-serif
+s1 color: rgb(237, 237, 237); font-family: "Geist Variable", system-ui, sans-serif; font-size: 14px; line-height: 19.6px
+s2 display: grid; box-sizing: border-box; color: rgb(237, 237, 237); font-family: "Geist Variable", system-ui, sans-serif; font-size: 14px; line-height: 19.6px; row-gap: 12px; column-gap: 12px
+s3 display: grid; padding-top: 2px; padding-right: 10px; padding-left: 10px; color: rgb(237, 237, 237); font-family: "Geist Variable", system-ui, sans-serif; font-size: 14px; line-height: 19.6px; row-gap: 4px; column-gap: 2px
+s4 display: flex; color: rgb(160, 160, 160); font-family: "Geist Variable", system-ui, sans-serif; font-size: 10px; line-height: 14px; overflow-wrap: anywhere; align-items: baseline; row-gap: 4px; column-gap: 4px
+s5 display: flex; color: rgb(237, 237, 237); font-family: "Geist Variable", system-ui, sans-serif; font-size: 14px; line-height: 19.6px; overflow-wrap: anywhere; align-items: center
+s6 display: block; margin-right: -10px; margin-left: -10px; padding-top: 12px; padding-right: 12px; padding-bottom: 12px; padding-left: 12px; border-top-left-radius: 10px; border-top-right-radius: 10px; border-bottom-right-radius: 10px; border-bottom-left-radius: 10px; background-color: rgb(17, 17, 17); box-shadow: rgb(237, 237, 237) 0px 0px 0px 0px, color(srgb 0.93 0.93 0.93 / 0.28) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 1px inset, rgb(115, 115, 115) 0px 0px 0px 1px inset; color: rgb(237, 237, 237); font-family: "Geist Variable", system-ui, sans-serif; font-size: 14px; line-height: 19.6px; overflow-wrap: anywhere
+s7 font-family: "Geist Variable", system-ui, sans-serif
+s8 box-sizing: border-box; margin-top: 322.2px; margin-right: 202px; margin-bottom: 322.2px; margin-left: 202px; padding-top: 16px; padding-right: 16px; padding-bottom: 16px; padding-left: 16px; font-family: "Geist Variable", system-ui, sans-serif
+s9 box-sizing: border-box; padding-top: 12px; padding-right: 12px; padding-bottom: 12px; padding-left: 12px; background-color: rgb(40, 40, 40); color: rgb(237, 237, 237); font-family: "Geist Variable", system-ui, sans-serif; font-size: 14px; line-height: 19.6px
+s10 box-sizing: border-box; padding-top: 12px; padding-right: 12px; padding-bottom: 12px; padding-left: 12px; background-color: rgb(40, 40, 40); color: rgb(237, 237, 237); font-family: "Geist Variable", system-ui, sans-serif; font-size: 14px; line-height: 19.6px; overflow-x: hidden; overflow-y: hidden
+s11 box-sizing: border-box; margin-top: 306.41px; margin-right: 202px; margin-bottom: 306.41px; margin-left: 202px; padding-top: 16px; padding-right: 16px; padding-bottom: 16px; padding-left: 16px; font-family: "Geist Variable", system-ui, sans-serif
+s12 display: grid; box-sizing: border-box; color: rgb(237, 237, 237); font-family: "Geist Variable", system-ui, sans-serif; font-size: 14px; line-height: 19.6px; row-gap: 4px; column-gap: 20px
+s13 box-sizing: border-box; padding-top: 8px; padding-right: 8px; padding-bottom: 8px; padding-left: 8px; background-color: rgb(40, 40, 40); color: rgb(237, 237, 237); font-family: "Geist Variable", system-ui, sans-serif; font-size: 14px; line-height: 19.6px
+s14 box-sizing: border-box; margin-top: 248.61px; margin-right: 202px; margin-bottom: 248.61px; margin-left: 202px; padding-top: 16px; padding-right: 16px; padding-bottom: 16px; padding-left: 16px; font-family: "Geist Variable", system-ui, sans-serif
+s15 display: flex; box-sizing: border-box; color: rgb(237, 237, 237); font-family: "Geist Variable", system-ui, sans-serif; font-size: 14px; line-height: 19.6px; flex-direction: column; row-gap: 12px; column-gap: 12px
+s16 display: grid; box-sizing: border-box; color: rgb(237, 237, 237); font-family: "Geist Variable", system-ui, sans-serif; font-size: 14px; line-height: 19.6px; row-gap: 8px; column-gap: 8px
+s17 box-sizing: border-box; padding-top: 12px; padding-right: 12px; padding-bottom: 12px; padding-left: 12px; background-color: rgb(48, 48, 48); color: rgb(237, 237, 237); font-family: "Geist Variable", system-ui, sans-serif; font-size: 14px; line-height: 19.6px
+s18 display: flex; box-sizing: border-box; color: rgb(237, 237, 237); font-family: "Geist Variable", system-ui, sans-serif; font-size: 14px; line-height: 19.6px; row-gap: 8px; column-gap: 8px
+s19 display: block; position: relative; cursor: pointer; padding-top: 6px; padding-right: 10px; padding-bottom: 6px; padding-left: 10px; border-top-left-radius: 6px; border-top-right-radius: 6px; border-bottom-right-radius: 6px; border-bottom-left-radius: 6px; background-color: rgba(0, 0, 0, 0); box-shadow: rgb(237, 237, 237) 0px 0px 0px 0px, color(srgb 0.93 0.93 0.93 / 0.28) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px; color: rgb(237, 237, 237); font-family: "Geist Variable", system-ui, sans-serif; font-size: 14px; line-height: 19.6px
+s20 display: flex; position: relative; box-sizing: border-box; z-index: 1; cursor: pointer; color: rgb(237, 237, 237); font-family: "Geist Variable", system-ui, sans-serif; font-size: 14px; line-height: 19.6px; text-align: center; align-items: center; justify-content: center; row-gap: 4px; column-gap: 4px
+
+# primitives-grid--fields-below
+div 202 312.2 572 95.6 s0
+  div 218 328.2 540 63.6 s1
+    div 218 328.2 480 63.6 s1
+      div 218 328.2 480 63.6 s2
+        div 218 328.2 234 63.6 s3
+          label 228 330.2 214 14 s4
+          div 228 348.2 214 43.6 s5
+            input 218 348.2 234 43.6 s6
+        div 464 328.2 234 63.6 s3
+          label 474 330.2 214 14 s4
+          div 474 348.2 214 43.6 s5
+            input 464 348.2 234 43.6 s6
+div 976 360 0 0 s7
+
+# primitives-grid--one-to-two
+div 202 322.2 572 75.6 s8
+  div 218 338.2 540 43.6 s1
+    div 218 338.2 480 43.6 s1
+      div 218 338.2 480 43.6 s2
+        div 218 338.2 156 43.6 s9
+        div 386 338.2 312 43.6 s10
+div 976 360 0 0 s7
+
+# primitives-grid--fixed-track
+div 202 306.4 572 107.2 s11
+  div 218 322.4 540 75.2 s1
+    div 218 322.4 480 75.2 s1
+      div 218 322.4 480 75.2 s12
+        div 218 322.4 120 35.6 s13
+        div 358 322.4 340 35.6 s13
+        div 218 362 120 35.6 s13
+        div 358 362 340 35.6 s13
+div 976 360 0 0 s7
+
+# primitives-grid--placement
+div 202 248.6 572 222.8 s14
+  div 218 264.6 540 190.8 s1
+    div 218 264.6 480 190.8 s1
+      div 218 264.6 480 190.8 s15
+        div 218 264.6 480 146.8 s16
+          div 218 264.6 480 43.6 s17
+          div 218 316.2 236 43.6 s17
+          div 462 316.2 236 43.6 s9
+          div 218 367.8 236 43.6 s9
+          div 462 367.8 236 43.6 s9
+        div 218 423.4 480 32 s18
+          button 218 423.4 76 32 s19
+            span 228 429.6 56 19.6 s20
+          button 302 423.4 104 32 s19
+            span 312 429.6 84 19.6 s20
+div 976 360 0 0 s7

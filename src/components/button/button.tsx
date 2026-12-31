@@ -1,4 +1,5 @@
 import styles from "./button.module.css";
+import { fitPress, fitPresses } from "./fit-press";
 import {
   useButtonSparkle,
   type ButtonEffectOptions,
@@ -21,6 +22,11 @@ type ButtonAppearance = {
   /** @deprecated TableRow applies its button tones automatically. */
   rowAware?: boolean;
   variant?: "default" | "solid" | "outline" | "toolbar";
+  /**
+   * Compact is 28px high with smaller text, for an action beside a heading or in a row. Large is
+   * 44px, as high as an input, for a screen that is used with a finger.
+   */
+  size?: "default" | "compact" | "large";
   /** For an action that deletes or cannot be undone. Combines with every variant. */
   danger?: boolean;
   /** A square for one icon. The button needs an aria-label, or aria-labelledby. */
@@ -51,6 +57,7 @@ export function Button({
   loading = false,
   minLoadingDuration = 150,
   variant = "default",
+  size = "default",
   danger = false,
   iconOnly = false,
   effect = "sparkle",
@@ -93,6 +100,7 @@ export function Button({
       data-loading={busy || undefined}
       data-row-aware={rowAware}
       data-variant={variant}
+      data-size={size === "default" ? undefined : size}
       data-tone={danger ? "danger" : undefined}
       data-icon-only={iconOnly || undefined}
       data-effect={effect}
@@ -139,9 +147,9 @@ export function Button({
     >
       {sparkle.ink}
       {decoration}
-      <ButtonContent pressTarget={pressTarget} iconOnly={iconOnly}>
+      <PressContent pressTarget={pressTarget} iconOnly={iconOnly} busy={busy}>
         {children}
-      </ButtonContent>
+      </PressContent>
     </button>
   );
 }
@@ -155,6 +163,7 @@ export const ButtonAnchor = forwardRef<HTMLAnchorElement, ButtonAnchorProps>(
       pressTarget,
       rowAware,
       variant = "default",
+      size = "default",
       danger = false,
       iconOnly = false,
       effect = "sparkle",
@@ -180,6 +189,7 @@ export const ButtonAnchor = forwardRef<HTMLAnchorElement, ButtonAnchorProps>(
         {...sparkle.events}
         ref={ref}
         data-variant={variant}
+        data-size={size === "default" ? undefined : size}
         data-tone={danger ? "danger" : undefined}
         data-icon-only={iconOnly || undefined}
         data-effect={effect}
@@ -195,29 +205,37 @@ export const ButtonAnchor = forwardRef<HTMLAnchorElement, ButtonAnchorProps>(
         }}
       >
         {sparkle.ink}
-        <ButtonContent pressTarget={pressTarget} iconOnly={iconOnly}>
+        <PressContent pressTarget={pressTarget} iconOnly={iconOnly}>
           {children}
-        </ButtonContent>
+        </PressContent>
       </a>
     );
   },
 );
 
-export function ButtonContent({
-  children,
-  pressTarget,
-  iconOnly = false,
-}: {
+type ButtonContentProps = {
   children: ReactNode;
   pressTarget?: string;
   /** Warn in the console if nothing names the button around it. */
   iconOnly?: boolean;
-}) {
+};
+
+export function ButtonContent(props: ButtonContentProps) {
+  return <PressContent {...props} />;
+}
+
+function PressContent({
+  children,
+  pressTarget,
+  iconOnly = false,
+  busy = false,
+}: ButtonContentProps & { busy?: boolean }) {
   const content = useRef<HTMLSpanElement>(null);
   useEffect(() => {
+    fitPresses();
+    if (!iconOnly) return;
     const control = content.current?.closest("button, a");
     if (
-      iconOnly &&
       control &&
       !["aria-label", "aria-labelledby", "title"].some((name) =>
         control.getAttribute(name)?.trim(),
@@ -227,26 +245,22 @@ export function ButtonContent({
     )
       console.warn("A Button with iconOnly needs an aria-label.", control);
   }, [iconOnly]);
+  // A busy button stays pressed, also without a press and while it resizes.
   useLayoutEffect(() => {
-    const el = pressTarget
+    const element = pressTarget
       ? content.current?.querySelector<HTMLElement>(pressTarget)
       : content.current;
-    if (!el) return;
-    const resize = new ResizeObserver(([entry]) => {
-      const longest = Math.max(
-        entry.contentRect.width,
-        entry.contentRect.height,
-      );
-      el.style.setProperty(
-        "--press-scale",
-        String(Math.max(0.95, 1 - 4 / (longest || 1))),
-      );
-    });
-    resize.observe(el);
+    if (!busy || !element) return;
+    const resize = new ResizeObserver(() => fitPress(element));
+    resize.observe(element);
     return () => resize.disconnect();
-  }, [pressTarget]);
+  }, [busy, pressTarget]);
   return (
-    <span ref={content} className={`${styles.button_content} button-content`}>
+    <span
+      ref={content}
+      className={`${styles.button_content} button-content`}
+      data-press-target={pressTarget}
+    >
       {children}
     </span>
   );

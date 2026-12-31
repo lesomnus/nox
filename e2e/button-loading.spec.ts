@@ -68,7 +68,7 @@ test("loading holds press scale without resizing and blocks repeated activation"
   await expect(page.getByRole("status")).toHaveText("Requests: 1; submits: 1");
   await page.getByRole("button", { name: "Finish loading" }).click();
   await expect(button).not.toHaveAttribute("aria-busy");
-  await expect(content).toHaveCSS("transform", "matrix(1, 0, 0, 1, 0, 0)");
+  await expect(content).toHaveCSS("transform", "none");
   await button.click();
   await expect(page.getByRole("status")).toHaveText("Requests: 2; submits: 2");
 });

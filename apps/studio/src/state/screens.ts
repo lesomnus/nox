@@ -1,8 +1,9 @@
 // Which screen is open. Every window has its own, and Studio stays loaded when it changes: a
 // new `EditSession` takes the place of the last one, and the frames get the path of the screen that
 // they load next.
+import { nodeOf } from "../canvas/dom";
 import { useSyncExternalStore } from "react";
-import { resetFrames } from "../canvas/frames";
+import { resetFrames, whenSettled } from "../canvas/frames";
 import { cancelGesture } from "../canvas/gesture";
 import { aloneIn, leavePreview } from "../canvas/preview";
 import { EditSession } from "../client";
@@ -17,6 +18,7 @@ import {
 import { appNews, appProject } from "./app";
 import { componentNamed, screenOf } from "./component";
 import { givenIn, placeholdersOf } from "./given";
+import { viewsOfPage } from "./lead";
 import { readModel } from "./html";
 import { sampleProps } from "./samples";
 import { whereAre } from "./files";
@@ -45,6 +47,8 @@ import {
   settleInput,
   takeOffered,
   typedIn,
+  setState,
+  shownPreview,
 } from "./store";
 
 const PLACE = "nox-studio-component";
@@ -290,6 +294,8 @@ async function asPart(
   const shown = screenOf(model);
   const [exported] = shown?.exports ?? [];
   if (!shown || !exported || (!led && !takesProps(source, shown))) return;
+  // The page has to be there to tell what it gives to its parts.
+  await whenSettled();
   const state = getState();
   const near = [state.model.file, ...state.trail.map((stop) => stop.file)];
   const query = new URLSearchParams([
@@ -300,7 +306,7 @@ async function asPart(
   const answer = await fetch(`/__nox/component?${query}`, {
     signal: AbortSignal.timeout(USES_MS),
   });
-  const { uses }: { uses: Use[] } = answer.ok
+  const { uses, screen }: { uses: Use[]; screen?: true } = answer.ok
     ? await answer.json()
     : { uses: [] };
   const [use] = uses;
@@ -310,8 +316,11 @@ async function asPart(
   // The canvas knows best what the use on it gets.
   const seen = here
     ? (state.model.layers.find((l) => l.id === state.selected && isUse(l)) ??
-      state.model.layers.find(isUse))
+      state.model.layers.find(isUse) ??
+      wholeModel().layers.find((l) => isUse(l) && nodeOf(l.id)))
     : undefined;
+  // Somebody said that it is a screen, which has examples then. A page on the canvas has more.
+  if (screen && !seen) return;
   const elsewhere = seen
     ? undefined
     : here
@@ -329,6 +338,7 @@ async function asPart(
       key: crypto.randomUUID(),
       sample: layer ? sampleProps(layer) : {},
       from,
+      ...(here && aroundPart(use.name)),
     },
     trail:
       first || state.model.file === model.file
@@ -349,6 +359,40 @@ async function modelOfFile(path: string) {
     document: document.id,
   });
   return readModel(model, source);
+}
+/** What a part goes on with of the page that it is opened from. */
+function aroundPart(name: string): Pick<Opening, "place" | "beside"> {
+  const { place, opening } = getState();
+  const beside = viewsOfPage().flatMap((l) => (l.name === name ? [] : l.name));
+  return {
+    place: place?.route
+      ? { path: place.path, route: place.route }
+      : opening?.place,
+    ...(beside.length && { beside }),
+  };
+}
+/** How long a page may take to have its data again. */
+const DATA_MS = 10_000;
+/** Goes on with another view of the page that led here. */
+export async function editBeside(name: string) {
+  const { trail } = getState();
+  await leaveComponent();
+  const back = getState();
+  if (back.trail.length >= trail.length) return;
+  await whenSettled();
+  // The page reads its data once more, and shows the view only then.
+  const shown = () => viewsOfPage().find((l) => l.name === name);
+  const isHere = () => {
+    const { model, component } = getState();
+    return model.file === back.model.file && component === back.component;
+  };
+  const until = Date.now() + DATA_MS;
+  while (!shown() && isHere() && Date.now() < until)
+    await new Promise((done) => setTimeout(done, 50));
+  if (!isHere()) return;
+  const view = shown();
+  if (view) await editComponent(view.id);
+  else notify(`The page does not show ${name} now.`);
 }
 /** Where somebody is now, to come back. */
 function stopAt(selected: string): Stop {
@@ -429,16 +473,26 @@ export function editComponent(id = getState().selected) {
   screenComes(done);
   return done;
 }
-async function enterComponent(id: string) {
+async function enterComponent(given: string) {
+  const { revision } = getState().model;
+  await whenSettled();
   const state = getState();
+  const id = nameIn(given, revision, state.model.revision);
   const { model } = state;
-  const layer = model.layers.find((l) => l.id === id);
+  const own = model.layers.find((l) => l.id === id);
+  // It can be inside of another component of the file.
+  const layer = own ?? wholeModel().layers.find((l) => l.id === id);
   if (!layer || !isEditable(layer)) return;
-  const trail = [...state.trail, stopAt(id)];
+  const trail = [...state.trail, stopAt(own ? id : "")];
   const opening: Opening = {
     key: crypto.randomUUID(),
     sample: sampleProps(layer),
-    from: { id, instance: state.instance, revision: model.revision },
+    ...aroundPart(layer.name),
+    from: {
+      id,
+      instance: id === state.selected ? state.instance : 0,
+      revision: model.revision,
+    },
   };
   try {
     if (layer.definition) {
@@ -532,6 +586,19 @@ export async function goToScreen(path: string, led = false) {
     else say(e, "The screen was not opened");
     void checkPages().catch(() => {});
   }
+}
+
+/** Shows a page of the app at an address, or at its usual one. */
+export async function goToPlace(path: string, address: string | undefined) {
+  if (getState().model.file !== path || isInside(getState()))
+    await goToScreen(path);
+  const state = getState();
+  if (state.model.file !== path) return;
+  setState({
+    address,
+    // One with an address of its own would win.
+    ...(shownPreview(state)?.address !== undefined && { shownState: "" }),
+  });
 }
 
 /** Goes on with a file that has another name now, which takes the place of the old one. */

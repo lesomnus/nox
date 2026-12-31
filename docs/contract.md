@@ -16,7 +16,7 @@ What an app can rely on when it takes a commit of Nox, and what may still change
 | `@lesomnus/nox/styles.css`     | Theme tokens, fonts and focus rings. In `dist` also the component styles | Token names are stable                           |
 | `@lesomnus/nox/catalog.json`   | What an editor can offer for this version                                | For tools. Has its own version, `catalogVersion` |
 
-“Stable” means that nothing listed under [Breaking changes](#breaking-changes) is planned, and that it is announced if it has to happen. Nox is at 0.1.0 without a tag, so no version number carries this promise yet.
+“Stable” means that nothing listed under [Breaking changes](#breaking-changes) is planned, and that it is announced if it has to happen. No version has been published yet. `package.json` says 0.1.0, which has no tag and is not a release, so no version number carries this promise.
 
 ### What changed since the primitives were added
 
@@ -28,14 +28,21 @@ Existing components kept their exports and properties. The primitives changed no
 | `SegmentedControl`                              | Attributes of a `div`, `ref`, `className` and `style`                                         |
 | `ValueMenu`, `IconValueMenu`, `PrefixValueMenu` | Attributes of the `div` around the button, `ref`, `className`, and `name` for a form          |
 | `SplitLayout`                                   | Attributes of a `div`, `ref` and `className`. The pointer events that it handles are left out |
-| `ResourceTable`                                 | Attributes of a `section`, `ref` and `className`                                              |
+| `ResourceTable`                                 | Attributes of a `section`, `ref`, `className`, and `collapseAt` for a narrow layout           |
 | `FormField`                                     | The sizing properties of the primitives, such as `width="fill"`, and `hint` and `error`       |
-| `Button`, `ButtonAnchor`                        | `danger` and `iconOnly`                                                                       |
-| `DateTime`                                      | `showTime`                                                                                    |
-| `DescriptionList`, `DescriptionListRoot`        | `collapseAt`                                                                                  |
+| `Button`, `ButtonAnchor`                        | `danger`, `iconOnly` and `size`                                                               |
+| `Dialog`                                        | `width`                                                                                       |
+| `ValueMenu`                                     | `emptyMessage`                                                                                |
+| `SearchChoice`                                  | `hint`, `error` and `search.hint`                                                             |
+| `DateTime`                                      | `showTime`, `timeZone`, `format` and `locale`                                                 |
+| `DescriptionList`, `DescriptionListRoot`        | `collapseAt`, elements as labels, and `mono` for a value                                      |
+| `LinkButton`                                    | `variant="text"`, and `plain` for a table                                                     |
+| `UIProvider`                                    | `timeZone`, `effects`                                                                         |
 | `ScrollArea`                                    | `ref`                                                                                         |
 
-Three things work differently. `Button` has `type="button"` by default, so the button that submits a form has to say `type="submit"`. Form controls and avatars that are directly on the page have an outline, `--ui-form-control-outline` and `--ui-avatar-outline`. And `FormField` now labels an `input`, `textarea`, `select`, `Checkbox` or `ValueMenu` that is its only child: it renders a `label` instead of a `span` and gives the control an `id` if it has none. Before, that took `htmlFor`. Fields with `htmlFor`, and controls with `aria-label` or `aria-labelledby`, are as before.
+Some things work differently. `Button` has `type="button"` by default, so the button that submits a form has to say `type="submit"`. Form controls and avatars that are directly on the page have an outline, `--ui-form-control-outline` and `--ui-avatar-outline`. And `FormField` now labels an `input`, `textarea`, `select`, `Checkbox` or `ValueMenu` that is its only child: it renders a `label` instead of a `span` and gives the control an `id` if it has none. Before, that took `htmlFor`. Fields with `htmlFor`, and controls with `aria-label` or `aria-labelledby`, are as before.
+
+After the first app was built with it: values and labels in a `DescriptionList` are in the text font, with `mono` for an identifier. A `Skeleton` outside a `SkeletonGroup` draws its wave with CSS instead of WebGL. `DatePicker` and `Calendar` take their language from `UIProvider` if they have no `locale`.
 
 ### Provisional
 
@@ -52,7 +59,7 @@ These exports are new. Use them, but expect that a name, a property or a default
 
 <!-- provisional -->
 
-These components are as new, with their prop types and the type `Tone`: `Alert` `Badge` `CheckboxField` `DangerZone` `DangerZoneRow` `EmptyState` `List` `ListItem` `MediaCard` `PageHeader` `SettingSection` `Stat` `SwitchField`.
+These components are as new, with their prop types and the type `Tone`: `Alert` `Badge` `BarList` `Breadcrumb` `Breadcrumbs` `CheckboxField` `DangerZone` `DangerZoneRow` `DateField` `DateTimeField` `EmptyState` `FileField` `FilterBar` `List` `ListItem` `MediaCard` `Meter` `NumberField` `PageHeader` `Pagination` `SettingSection` `Spinner` `Stat` `SwitchField` `TimeField` `ToastProvider` `Tree` `TreeItem`. So are the types `QueryState` and `TreeRecord`, `useToast` with its types, and `IconFrame` in `@lesomnus/nox/icons`.
 
 Padding per side (`paddingTop` and the others) belongs to the same group, as part of `BoxProps`. So do `as`, `sticky` and the borders per side, and the sizing properties of `FormField`.
 
@@ -75,9 +82,11 @@ Padding per side (`paddingTop` and the others) belongs to the same group, as par
 
 Studio finds what an element rendered by the first one, so every component in its catalog has to pass attributes on to exactly one element. `tooling/catalog/forward.test.tsx` checks that. Do not set `data-nox-node` yourself.
 
+`data-toast` on each message of a [`ToastProvider`](toast.md#tests) has its tone, and is there for the tests of an app.
+
 ### Styles
 
-- Import `@lesomnus/nox/styles.css` once.
+- Import `@lesomnus/nox/styles.css` once, or `@lesomnus/nox/styles-core.css` if the app has [its own fonts](content-security-policy.md#fonts).
 - **Restyle with theme tokens.** The custom properties named `--ui-*` in `src/theme/tokens.css` are public. The package has that file, and [Tokens](primitives.md#tokens) lists the values that the primitives use. Set them on `:root`, or on an element for one part of the page. `data-ui-theme="light"` on the root selects the light values, which [ThemeProvider](theme.md) does for you.
 - **Restyle one element with `className` or `style`.** A primitive adds one class and one custom property for each property that is set, and nothing for the others. Your class wins if it has the same specificity and its style sheet comes later. `style` always wins.
 - **`--nox-*` properties carry values** from a component to its own style sheet. They are not public, and neither are the generated class names. Do not set or select them.

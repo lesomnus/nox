@@ -1,6 +1,4 @@
 @import "../effects/grain/grain.css";
-@import "@fontsource-variable/geist";
-@import "@fontsource-variable/geist-mono";
 @import "./focus-ring.css";
 
 :where(html) {
@@ -200,7 +198,8 @@
   );
   --ui-action-error-background: color-mix(
     in srgb,
-    color-mix(in srgb, var(--ui-shade-16) 84%, var(--ui-action-error-color)) 62%,
+    color-mix(in srgb, var(--ui-shade-16) 84%, var(--ui-action-error-color))
+      var(--nox-glass-fill, 62%),
     transparent
   );
   --ui-action-error-blur: var(--ui-dropdown-blur);
@@ -232,6 +231,7 @@
   --ui-section-heading-font-size: 0.9375rem;
   --ui-section-heading-font-weight: 600;
   --ui-section-heading-line-height: 1.4;
+  --ui-section-description-font-size: 0.8125rem;
   --ui-section-heading-min-height: 1.5rem;
   --ui-section-heading-inset: calc(2 * var(--ui-space));
   --ui-section-heading-action-gap: calc(2 * var(--ui-space));
@@ -281,6 +281,13 @@
   --ui-menu-align-min-rows: 3;
   --ui-checkbox-size: 18px;
   --ui-popover-background: var(--ui-shade-51);
+  --ui-tree-indent: 16px;
+  --ui-meter-bar-height: 8px;
+  --ui-meter-rail-color: var(--ui-shade-43);
+  --ui-toast-background: var(--ui-shade-28);
+  --ui-toast-shadow: 0 8px 24px rgb(0 0 0 / 0.25);
+  --ui-toast-width: 360px;
+  --ui-toast-inset: calc(4 * var(--ui-space));
   --ui-scroll-area-background: var(--ui-shade-24);
   --ui-scroll-area-content-inset: 0px;
   --ui-scroll-area-hit-size: 24px;
@@ -313,7 +320,7 @@
   --ui-dialog-enter-offset: calc(2 * var(--ui-space));
   --ui-dialog-background: color-mix(
     in srgb,
-    var(--ui-shade-16) 68%,
+    var(--ui-shade-16) var(--nox-glass-fill, 68%),
     transparent
   );
   --ui-dialog-backdrop: color-mix(in srgb, var(--ui-shade-0) 65%, transparent);
@@ -352,9 +359,9 @@
   --ui-control-inline-inset: 6px;
   --ui-form-control-background: var(--ui-shade-17);
   --ui-form-control-border: transparent;
-  /* The fill of a field and of an avatar is almost the color of the page. On a
-     surface, such as a Card or a Section, they stand out as they are. There the
-     surface empties --nox-field-line and --nox-avatar-line. */
+  /* A field has a line around it on every surface, because its fill is almost
+     the color of the page and of a card. An avatar has one on the page only: a
+     surface, such as a Card or a Section, sets --nox-avatar-line. */
   --ui-form-control-outline: var(--ui-shade-115);
   --ui-avatar-outline: var(--ui-shade-115);
   --ui-form-control-radius: 10px;
@@ -363,6 +370,9 @@
   --ui-hover: var(--ui-shade-40);
   --ui-button-hover-background: var(--ui-shade-48);
   --ui-button-background-duration: 160ms;
+  /* Unset, the button for the main action is neutral. */
+  --ui-accent-background: initial;
+  --ui-accent-color: initial;
   --ui-button-solid-background: var(--ui-shade-43);
   --ui-button-solid-hover-background: var(--ui-shade-48);
   --ui-button-solid-active-background: var(--ui-shade-65);
@@ -390,4 +400,21 @@
   --ui-split-click-tolerance: 4px;
   --ui-confirm-button-background: #3b1b1b;
   --ui-confirm-button-color: #f1dada;
+}
+
+/* Less to draw, see UIProvider. The attribute is on the root element while an
+   app asks for it, or while the processor draws the page. Glass is an even
+   surface then, because a blur draws everything below it once more. */
+:root[data-nox-effects] {
+  --nox-glass: none;
+  --nox-glass-fill: 100%;
+  --ui-dropdown-background: var(--ui-shade-20);
+  /* A surface is there at once, as with reduced motion. */
+  --ui-dialog-enter-duration: 0ms;
+  --ui-button-background-duration: 0ms;
+  --ui-dialog-exit-duration: 0ms;
+  --nox-dialog-exit: 0ms;
+  --ui-modal-enter-duration: 0ms;
+  --ui-menu-reveal-duration: 0ms;
+  --ui-page-sheet-duration: 0ms;
 }

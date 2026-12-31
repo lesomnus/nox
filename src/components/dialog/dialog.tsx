@@ -6,6 +6,7 @@ import {
   useRef,
   useState,
   type ComponentProps,
+  type CSSProperties,
   type Dispatch,
   type RefObject,
   type ReactNode,
@@ -16,6 +17,7 @@ import {
   DialogSurface,
   dialogClassName,
 } from "../dialog-surface/dialog-surface";
+import { leaveModal, stopLeaving } from "../dialog-surface/modal";
 import { DrawerSideContext } from "../drawer/drawer-context";
 import styles from "./dialog.module.css";
 
@@ -37,6 +39,8 @@ export type DialogProps = Omit<
   /** Allow Escape and backdrop dismissal. Business policy belongs to the caller. */
   dismissible?: boolean;
   initialFocus?: RefObject<HTMLElement | null>;
+  /** 480px without it, and never wider than the window. A number is in pixels. */
+  width?: CSSProperties["width"];
   /** Use the standard Card frame; false when children supply their own Card. */
   frame?: boolean;
   /** Keep surface motion anchored to its upper-left corner. */
@@ -55,6 +59,8 @@ export function Dialog({
   frame = true,
   anchored = false,
   decoration,
+  width,
+  style,
   children,
   className = "",
   ref,
@@ -68,6 +74,7 @@ export function Dialog({
   const surface = useRef<HTMLDivElement>(null);
   const outside = useRef(false);
   const lifecycle = useRef(0);
+  const presence = useRef(0);
   const [present, setPresent] = useState(open);
   const visible = open || present;
   const [title, setTitle] = useState<string>();
@@ -77,7 +84,7 @@ export function Dialog({
     latest.current = { open, initialFocus, onClosed };
   });
   useLayoutEffect(() => {
-    if (!visible || !dialog.current) return;
+    if (!open || !dialog.current) return;
     const generation = ++lifecycle.current;
     const node = dialog.current;
     const origin =
@@ -98,18 +105,27 @@ export function Dialog({
       const label = node.querySelector<HTMLElement>(selector);
       if (label?.id) node.setAttribute(attribute, label.id);
     }
+    stopLeaving(node);
     node.showModal();
     const target = latest.current.initialFocus?.current;
     if (target && node.contains(target)) target.focus({ preventScroll: true });
     return () => {
-      node.close();
+      leaveModal(node);
       // StrictMode can attach the same modal again before this microtask runs.
       queueMicrotask(() => {
         if (lifecycle.current !== generation) return;
         if (origin?.isConnected) origin.focus({ preventScroll: true });
-        if (!latest.current.open) latest.current.onClosed?.();
       });
     };
+  }, [open]);
+  useLayoutEffect(() => {
+    if (!visible) return;
+    const generation = ++presence.current;
+    return () =>
+      queueMicrotask(() => {
+        if (presence.current === generation && !latest.current.open)
+          latest.current.onClosed?.();
+      });
   }, [visible]);
   useLayoutEffect(() => {
     if (open) {
@@ -145,10 +161,18 @@ export function Dialog({
         if (typeof ref === "function") return ref(node);
         if (ref) ref.current = node;
       }}
+      style={
+        width === undefined
+          ? style
+          : ({
+              "--nox-dialog-width":
+                typeof width === "number" ? `${width}px` : width,
+              ...style,
+            } as CSSProperties)
+      }
       tabIndex={-1}
       data-closing={!open}
       aria-hidden={!open || props["aria-hidden"]}
-      inert={!open || props.inert}
       className={`${dialogClassName} ${styles.dialog} dialog ${className}`}
       aria-labelledby={
         props["aria-labelledby"] ?? (props["aria-label"] ? undefined : title)

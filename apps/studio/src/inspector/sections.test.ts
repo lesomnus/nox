@@ -58,6 +58,8 @@ it("groups what a component shows, how it looks and what it does", () => {
       "List": {
         "Accessibility": "aria-label aria-labelledby*",
         "Appearance": "size dividers",
+        "Behavior": "pending*",
+        "Content": "empty error",
       },
       "ListItem": {
         "Appearance": "truncate",
@@ -75,9 +77,9 @@ it("groups what a component shows, how it looks and what it does", () => {
         "Layout": "collapseAt",
       },
       "Stat": {
-        "Appearance": "tone",
-        "Behavior": "pending*",
-        "Content": "label value unit delta direction description",
+        "Appearance": "tone variant",
+        "Behavior": "pending* target* pressed*",
+        "Content": "label value unit delta direction description href",
       },
       "SwitchField": {
         "Appearance": "variant",

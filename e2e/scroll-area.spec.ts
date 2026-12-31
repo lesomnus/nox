@@ -904,3 +904,26 @@ test("a fixed height wins in a column", async ({ page }) => {
   const area = page.locator('[data-scroll-area="root"]');
   expect((await area.boundingBox())!.height).toBe(120);
 });
+
+for (const effects of ["reduced", "full"])
+  test(`nothing is drawn after a scroll has ended, ${effects}`, async ({
+    page,
+  }) => {
+    await page.goto(
+      `/iframe.html?id=layout-resource-pages--list&viewMode=story&globals=effects:${effects}`,
+    );
+    const view = page.locator("[data-scroll-area=viewport]").last();
+    await expect(page.getByRole("link").nth(20)).toBeAttached();
+    await page.waitForTimeout(500);
+    const client = await page.context().newCDPSession(page);
+    await client.send("Performance.enable");
+    const layouts = async () =>
+      (await client.send("Performance.getMetrics")).metrics.find(
+        (metric) => metric.name === "LayoutCount",
+      )!.value;
+    await view.evaluate((node) => (node.scrollTop = 300));
+    await page.waitForTimeout(400);
+    const before = await layouts();
+    await page.waitForTimeout(600);
+    expect((await layouts()) - before).toBeLessThanOrEqual(1);
+  });

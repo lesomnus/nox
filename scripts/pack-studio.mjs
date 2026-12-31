@@ -1,7 +1,17 @@
 // Packs Nox Studio as a package of its own, `@lesomnus/nox-studio`. Nothing here ends up in the
-// package of Nox. `node scripts/pack-studio.mjs [directory]` writes the archive there.
+// package of Nox. `node scripts/pack-studio.mjs [directory]` writes the archive there. For those that
+// an app installs from a release, see `pack-release.mjs`.
 import { execFileSync } from "node:child_process";
-import { cp, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import {
+  chmod,
+  cp,
+  mkdir,
+  mkdtemp,
+  readdir,
+  readFile,
+  rm,
+  writeFile,
+} from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { basename, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -19,14 +29,27 @@ const PARTS = [
   "apps/studio/src",
   "apps/studio/vite",
   "docs/component-composition.md",
+  "docs/studio.md",
   // The names of the design tokens. This is all Studio takes from the inside of Nox.
   "src/primitives/tokens.ts",
   "tooling/catalog",
 ];
-const LEFT_OUT = /\.test\.tsx?$|\/tests$|\/server\/target$|\/harness\.tsx$/;
+const LEFT_OUT =
+  /\.test\.tsx?$|\/tests$|\/server\/(target|prebuilt)$|\/harness\.tsx$/;
 
-/** Writes the content of the package into an empty directory. */
-export async function stageStudio(directory) {
+/**
+ * @typedef {object} Options
+ * @property {string} [version] Default: the one of Nox in this repository.
+ * @property {string} [servers] A directory with one for each platform, such as `linux-arm64`, that has
+ * the programs of the edit server. Without it, the first start of Studio builds them with Rust.
+ */
+
+/**
+ * Writes the content of the package into an empty directory.
+ * @param {string} directory
+ * @param {Options} [options]
+ */
+export async function stageStudio(directory, { version, servers } = {}) {
   const nox = await read(join(root, "package.json"));
   const studio = await read(join(root, "apps/studio/package/package.json"));
   const { devDependencies: dev } = nox;
@@ -36,6 +59,13 @@ export async function stageStudio(directory) {
       filter: (from) => !LEFT_OUT.test(from.replaceAll("\\", "/")),
     });
   await rm(join(directory, "apps/studio/package/package.json"));
+  if (servers) {
+    const prebuilt = join(directory, "apps/studio/server/prebuilt");
+    await cp(servers, prebuilt, { recursive: true });
+    for (const file of await readdir(prebuilt, { recursive: true }))
+      if (/nox-studio-\w+$/.test(file))
+        await chmod(join(prebuilt, file), 0o755);
+  }
   const build = (part, name = part) => {
     const to = join(directory, "apps/studio", name);
     execFileSync(
@@ -59,13 +89,15 @@ export async function stageStudio(directory) {
     join(root, "apps/studio/package/README.md"),
     join(directory, "README.md"),
   );
+  const own = version ?? nox.version;
   const manifest = {
     ...studio,
     // One version for both. Studio explains at its start what another Nox lacks.
-    version: nox.version,
+    version: own,
     peerDependencies: {
       ...studio.peerDependencies,
-      [nox.name]: `>=${nox.version.split(".")[0]}.0.0`,
+      // The only range that has a prerelease.
+      [nox.name]: "*",
       react: nox.peerDependencies.react,
       "react-dom": nox.peerDependencies["react-dom"],
       // Only the assistant needs these.
@@ -93,26 +125,33 @@ export async function stageStudio(directory) {
   );
 }
 
-/** Returns the path of the archive. */
-export async function packStudio(destination) {
+/** Packs a directory, and returns the path of the archive. */
+export async function packDirectory(directory, destination) {
+  await mkdir(destination, { recursive: true });
+  const [{ filename }] = JSON.parse(
+    execFileSync(
+      process.platform === "win32" ? "npm.cmd" : "npm",
+      ["pack", "--ignore-scripts", "--json", "--pack-destination", destination],
+      {
+        cwd: directory,
+        encoding: "utf8",
+        stdio: ["ignore", "pipe", "inherit"],
+      },
+    ),
+  );
+  return join(destination, basename(filename));
+}
+
+/**
+ * Returns the path of the archive.
+ * @param {string} destination
+ * @param {Options} [options]
+ */
+export async function packStudio(destination, options) {
   const stage = await mkdtemp(join(tmpdir(), "nox-studio-package-"));
   try {
-    await stageStudio(stage);
-    await mkdir(destination, { recursive: true });
-    const [{ filename }] = JSON.parse(
-      execFileSync(
-        process.platform === "win32" ? "npm.cmd" : "npm",
-        [
-          "pack",
-          "--ignore-scripts",
-          "--json",
-          "--pack-destination",
-          destination,
-        ],
-        { cwd: stage, encoding: "utf8", stdio: ["ignore", "pipe", "inherit"] },
-      ),
-    );
-    return join(destination, basename(filename));
+    await stageStudio(stage, options);
+    return await packDirectory(stage, destination);
   } finally {
     await rm(stage, { recursive: true, force: true });
   }

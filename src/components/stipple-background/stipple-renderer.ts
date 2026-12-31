@@ -1,4 +1,9 @@
 import {
+  detectEffects,
+  effectsLevel,
+  subscribeEffects,
+} from "../../effects/effects-store";
+import {
   rasterSize,
   type ResolvedStippleSettings,
   type StippleMotionContext,
@@ -172,7 +177,8 @@ export function createStippleRenderer(
     height = 0,
     scale = 1;
   let intersecting = true;
-  const reduced = matchMedia("(prefers-reduced-motion: reduce)");
+  const media = matchMedia("(prefers-reduced-motion: reduce)");
+  const reduced = () => media.matches || effectsLevel() !== "full";
 
   const visible = () =>
     !document.hidden && intersecting && width > 0 && height > 0;
@@ -184,7 +190,7 @@ export function createStippleRenderer(
     visible() &&
     !settings.paused &&
     settings.speed > 0 &&
-    !reduced.matches;
+    !reduced();
   function paint() {
     if (disposed || !gpu || !visible()) return;
     try {
@@ -193,7 +199,7 @@ export function createStippleRenderer(
       context.aspect = width / height;
       context.seed = settings.seed;
       context.active = settings.active;
-      context.reducedMotion = reduced.matches;
+      context.reducedMotion = reduced();
       context.elapsed = elapsedTime;
       context.pointer = settings.pointerEffects ? pointer : undefined;
       const samples = (settings.motion ?? clusterMotion)(time, context);
@@ -239,12 +245,7 @@ export function createStippleRenderer(
     frame = 0;
     previous = undefined;
     if (disposed) return;
-    if (
-      !visible() ||
-      settings.paused ||
-      reduced.matches ||
-      settings.speed === 0
-    )
+    if (!visible() || settings.paused || reduced() || settings.speed === 0)
       clearPointer();
     paint();
     if (animating()) frame = requestAnimationFrame(render);
@@ -306,7 +307,7 @@ export function createStippleRenderer(
       !settings.pointerEffects ||
       event.pointerType === "touch" ||
       settings.paused ||
-      reduced.matches ||
+      reduced() ||
       settings.speed === 0 ||
       !visible()
     )
@@ -331,7 +332,9 @@ export function createStippleRenderer(
     reconcile();
   });
   intersection.observe(canvas);
-  reduced.addEventListener("change", reconcile);
+  media.addEventListener("change", reconcile);
+  const unsubscribe = subscribeEffects(reconcile);
+  detectEffects();
   document.addEventListener("visibilitychange", reconcile);
   window.addEventListener("resize", resize);
   initialize();
@@ -352,7 +355,8 @@ export function createStippleRenderer(
       gpu = undefined;
       observer.disconnect();
       intersection.disconnect();
-      reduced.removeEventListener("change", reconcile);
+      media.removeEventListener("change", reconcile);
+      unsubscribe();
       document.removeEventListener("visibilitychange", reconcile);
       window.removeEventListener("resize", resize);
       canvas.removeEventListener("webglcontextlost", lost);

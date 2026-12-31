@@ -2,11 +2,12 @@ import type { Meta, StoryObj } from "@storybook/react-vite";
 import {
   Button,
   ButtonAnchor,
+  FormField,
   Icon,
   PanelItemAnchor,
   Stack,
 } from "@lesomnus/nox";
-import { useRef, useState } from "react";
+import { useRef, useState, type CSSProperties } from "react";
 
 const meta = {
   title: "Components/Button",
@@ -291,6 +292,85 @@ export const LinkInteraction: Story = {
       </nav>
     );
   },
+};
+/** For an action beside a heading or in a row. */
+export const Compact: Story = {
+  render: () => (
+    <Stack gap="sm">
+      {(["default", "compact"] as const).map((size) => (
+        <Stack key={size} direction="row" align="center" gap="sm" wrap>
+          {(["default", "outline", "solid"] as const).map((variant) => (
+            <Button key={variant} size={size} variant={variant}>
+              View all
+            </Button>
+          ))}
+          <Button size={size} iconOnly aria-label="Edit">
+            <Icon name="edit" />
+          </Button>
+          <ButtonAnchor size={size} href="#all">
+            View all
+          </ButtonAnchor>
+        </Stack>
+      ))}
+    </Stack>
+  ),
+};
+/** For a finger, such as on a page to scan or to count. An input beside it is as high. */
+export const Large: Story = {
+  render: () => (
+    <Stack gap="md">
+      <Stack direction="row" align="end" gap="sm" wrap>
+        <FormField label="Tag" width="fill" minWidth={160} grow={1}>
+          <input placeholder="Scan or type a tag" />
+        </FormField>
+        <Button size="large" variant="solid">
+          Find
+        </Button>
+        <Button size="large" iconOnly variant="outline" aria-label="Scan">
+          <Icon name="scan" />
+        </Button>
+      </Stack>
+      <Stack direction="row" gap="sm">
+        <Button size="large" variant="outline" style={{ flex: 1 }}>
+          Extend
+        </Button>
+        <ButtonAnchor size="large" variant="solid" href="#return">
+          Return
+        </ButtonAnchor>
+      </Stack>
+    </Stack>
+  ),
+};
+/** An app sets the two tokens once, on `:root`. */
+export const Accent: Story = {
+  render: () => (
+    <Stack
+      direction="row"
+      gap="sm"
+      wrap
+      style={
+        {
+          "--ui-accent-background": "#2563eb",
+          "--ui-accent-color": "#ffffff",
+        } as CSSProperties
+      }
+    >
+      <Button variant="solid">Save changes</Button>
+      <Button variant="solid" size="compact">
+        Save changes
+      </Button>
+      <Button variant="solid" disabled>
+        Save changes
+      </Button>
+      <Button variant="solid" loading>
+        Save changes
+      </Button>
+      <Button variant="solid" danger>
+        Delete project
+      </Button>
+      <Button variant="outline">Cancel</Button>
+    </Stack>
+  ),
 };
 /** For an action that deletes. */
 export const Danger: Story = {

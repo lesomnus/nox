@@ -30,6 +30,8 @@ export type Issue = {
   line: number;
   message: string;
   fix?: Fix;
+  /** The page has it if any component draws one, which the code of the screen does not tell. */
+  about?: "heading";
   /** Leads there in another way than by the layer. */
   show?: () => void;
 };
@@ -251,6 +253,10 @@ const pages = ["AppShell", "ListPage", "DetailPage", "PageToolbar"];
  */
 function missingHeading(source: string, layers: readonly Layer[]): Issue[] {
   if (/<h1\b|\bas=\{?\s*["']h1["']/.test(source)) return [];
+  const heads = (l: Layer) =>
+    l.name === "PageHeader" &&
+    [undefined, "h1"].includes(valueOf(l, "titleAs") as string);
+  if (layers.some(heads)) return [];
   const title = layers.find(
     (l) => l.name === "Text" && valueOf(l, "variant") === "title",
   );
@@ -261,6 +267,7 @@ function missingHeading(source: string, layers: readonly Layer[]): Issue[] {
           {
             layer: page.id,
             line: page.line,
+            about: "heading",
             message:
               "This page has no main heading (h1). Add a Title, or set the Element of a Text.",
           },
@@ -271,6 +278,7 @@ function missingHeading(source: string, layers: readonly Layer[]): Issue[] {
   const issue = {
     layer: id,
     line,
+    about: "heading" as const,
     message: "This page has no main heading (h1). Its title could be one.",
   };
   if (!as || as.locked) return [issue];

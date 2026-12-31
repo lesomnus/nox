@@ -19,6 +19,22 @@ test("semantic names reuse their shape components", () => {
     RevokeIcon: shapes.BanIcon,
     SuspendIcon: shapes.PauseIcon,
     EnableIcon: shapes.PlayIcon,
+    ExternalIcon: shapes.ArrowUpRightIcon,
+    TransferIcon: shapes.ArrowsLeftRightIcon,
+    DashboardIcon: shapes.TilesIcon,
+    AssetIcon: shapes.BoxIcon,
+    PlaceIcon: shapes.BuildingIcon,
+    StockIcon: shapes.ArchiveIcon,
+    CountIcon: shapes.ClipboardCheckIcon,
+    WorkIcon: shapes.WrenchIcon,
+    PurchaseIcon: shapes.ReceiptIcon,
+    ReportIcon: shapes.ChartIcon,
+    PersonIcon: shapes.UserIcon,
+    PeopleIcon: shapes.UsersIcon,
+    SettingsIcon: shapes.SlidersIcon,
+    NotificationIcon: shapes.BellIcon,
+    LabelIcon: shapes.TagIcon,
+    ThemeIcon: shapes.ContrastIcon,
   });
 });
 test("decorative icons use the surrounding control's label", () => {
@@ -40,4 +56,17 @@ test("a named standalone icon is exposed as an image and accepts SVG props", () 
     'aria-label="Ready"',
   ])
     expect(svg).toContain(attr);
+});
+test("an app draws its own icon in the same frame", () => {
+  const RackIcon = (props: shapes.IconProps) => (
+    <shapes.IconFrame viewBox="0 0 24 24" strokeWidth={1.6} {...props}>
+      <path d="M5 3h14v18H5z" />
+    </shapes.IconFrame>
+  );
+  expect(renderToStaticMarkup(<RackIcon size={20} />)).toBe(
+    renderToStaticMarkup(<shapes.FileIcon size={20} />).replace(
+      /d="[^"]*"/,
+      'd="M5 3h14v18H5z"',
+    ),
+  );
 });

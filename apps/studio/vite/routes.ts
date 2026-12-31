@@ -1,9 +1,10 @@
 import { readFile, stat } from "node:fs/promises";
 import type { ServerResponse } from "node:http";
-import { join, relative } from "node:path";
+import { join, posix, relative } from "node:path";
 import type * as TS from "typescript";
 import type { Project } from "../../../tooling/catalog";
-import { Homes } from "./component-home";
+import type { Parent, Route } from "../src/client/place";
+import { Homes, type Home } from "./component-home";
 import { slashes } from "./components";
 import { codeAround } from "./style-uses";
 
@@ -14,9 +15,12 @@ export type RouteUse = {
   name?: string;
   /** The module that a function loads. */
   module?: string;
+  /** The name that a route of React Router takes from the module, instead of the default export. */
+  from?: string;
+  /** What is around it there. */
+  parents?: readonly Around[];
 };
-/** `guessed` if only the name of the file says so. */
-export type Route = { path: string; file: string; guessed?: true };
+type Around = { name: string; holds?: true };
 
 const LARGEST = 1_000_000;
 const ROUTER =
@@ -60,6 +64,34 @@ export async function routesIn(
     node.expression.kind === ts.SyntaxKind.ImportKeyword
       ? textOf(node.arguments[0])
       : ts.forEachChild(node, loadedIn));
+  /**
+   * The components of an element, the outermost first. One with properties is not for Studio, which
+   * cannot know them.
+   */
+  const chainOf = (given: TS.Node | undefined): Around[] => {
+    const node = bare(given);
+    if (!node) return [];
+    if (ts.isIdentifier(node))
+      return isName(node.text) ? [{ name: node.text }] : [];
+    const isWhole = ts.isJsxElement(node);
+    const children =
+      isWhole || ts.isJsxFragment(node)
+        ? node.children.filter((c) => !ts.isJsxText(c) || c.text.trim())
+        : [];
+    const inside = children.length === 1 ? chainOf(children[0]) : [];
+    if (!isWhole && !ts.isJsxSelfClosingElement(node)) return inside;
+    const { tagName, attributes } = isWhole ? node.openingElement : node;
+    if (
+      !ts.isIdentifier(tagName) ||
+      !isName(tagName.text) ||
+      tagName.text === "Outlet" ||
+      attributes.properties.length ||
+      children.length > 1
+    )
+      return inside;
+    const holds = children.length === 1;
+    return [{ name: tagName.text, ...(holds && { holds }) }, ...inside];
+  };
   /** The innermost component of an element, since a guard or a layout is around a screen. */
   const componentIn = (given: TS.Node | undefined): string | undefined => {
     const node = bare(given);
@@ -89,16 +121,29 @@ export async function routesIn(
   const lazy = new Map<string, string>();
   // The last one counts, because an index is inside of the layout with the same address.
   const found = new Map<string, RouteUse>();
-  const add = (path: string, component?: TS.Node, load?: TS.Node) => {
+  const add = (
+    path: string,
+    around: readonly Around[],
+    component?: TS.Node,
+    load?: TS.Node,
+  ) => {
     const module = loadedIn(load);
     const name = module === undefined ? componentIn(component) : undefined;
-    if (name) found.set(path, { path, name });
-    else if (module !== undefined) found.set(path, { path, module });
+    const parents = [
+      ...around,
+      ...chainOf(component).filter((c) => c.holds && c.name !== name),
+    ];
+    const more = parents.length ? { parents } : {};
+    if (name) found.set(path, { path, name, ...more });
+    // `lazy` of a route wants the parts of a route, and that of React a default export.
+    else if (module !== undefined)
+      found.set(path, { path, module, from: "Component", ...more });
   };
   /** Takes what one route says, and returns its address for those inside. */
   const take = (
     parts: ReadonlyMap<string, TS.Node | undefined>,
     base: string,
+    around: readonly Around[],
     child?: TS.Node,
   ) => {
     const own = textOf(parts.get("path"));
@@ -110,12 +155,18 @@ export async function routesIn(
     if (own !== undefined || (parts.has("index") && !parts.has("path")))
       add(
         path || "/",
+        around,
         component ? parts.get(component) : child,
         parts.get("lazy"),
       );
-    return path;
+    const layout = chainOf(component ? parts.get(component) : undefined);
+    return { path, around: [...around, ...layout] };
   };
-  const visit = (node: TS.Node, base: string): void => {
+  const visit = (
+    node: TS.Node,
+    base: string,
+    around: readonly Around[] = [],
+  ): void => {
     if (ts.isVariableDeclaration(node) && ts.isIdentifier(node.name)) {
       const call = node.initializer;
       const module =
@@ -139,12 +190,13 @@ export async function routesIn(
       const children = isWhole
         ? node.children.filter((c) => !ts.isJsxText(c))
         : [];
-      const path = take(
+      const inside = take(
         parts,
         base,
+        around,
         children.find((c) => tagOf(c) !== "Route"),
       );
-      for (const child of children) visit(child, path);
+      for (const child of children) visit(child, inside.path, inside.around);
       return;
     }
     if (ts.isObjectLiteralExpression(node)) {
@@ -158,18 +210,20 @@ export async function routesIn(
       );
       const shows = ["element", "Component", "component", "lazy", "children"];
       if (shows.some((name) => parts.has(name))) {
-        const path = take(parts, base);
+        const inside = take(parts, base, around);
         const children = parts.get("children");
-        if (children) visit(children, path);
+        if (children) visit(children, inside.path, inside.around);
         return;
       }
     }
-    ts.forEachChild(node, (child) => visit(child, base));
+    ts.forEachChild(node, (child) => visit(child, base, around));
   };
   visit(ast, "");
   return [...found.values()].map((route) => {
     const module = route.name && lazy.get(route.name);
-    return module ? { path: route.path, module } : route;
+    if (!module) return route;
+    const { path, parents } = route;
+    return { path, module, ...(parents && { parents }) };
   });
 }
 
@@ -195,13 +249,58 @@ export function guessedPath(file: string) {
   return `/${own.join("/")}`;
 }
 
+const declares = (source: string, name: string) =>
+  new RegExp(`\\b(?:function|const|class)\\s+${name}\\b`).test(source);
+/** Code that starts an app, or a router of its own. */
+const STARTS = /\b(?:create(?:Browser|Hash)Router|createRoot|hydrateRoot)\s*\(/;
+const keyOf = ({ path, name }: Home) => `${path}#${name}`;
+/** The components of the app that the setup of Studio imports, also through files next to it. */
+async function namedBy(homes: Homes, setup: string) {
+  const found = new Set<string>();
+  const folder = posix.dirname(setup);
+  const files = [setup];
+  for (const file of files)
+    for (const { name, home, from } of await homes.imports(file)) {
+      if (home) found.add(keyOf(home));
+      const next = homes.at(file, from);
+      if (name && next && !files.includes(next) && folder !== ".")
+        if (posix.dirname(next) === folder) files.push(next);
+    }
+  return found;
+}
+
 /** Every address that the code of the app tells, and the screens that no router names. */
 export async function routesOf(
   root: string,
   project: Project,
   screens: readonly string[],
+  /** What the setup of Studio puts around a page itself is left to it. */
+  setup?: string,
 ): Promise<Route[]> {
   const homes = new Homes(root, project);
+  const taken = setup ? await namedBy(homes, setup) : new Set<string>();
+  const parentsIn = async (
+    from: string,
+    source: string,
+    around: readonly Around[] = [],
+  ) => {
+    const found = await Promise.all(
+      around.map(async ({ name, holds }): Promise<Parent[]> => {
+        const home = await homes.of(from, name);
+        const more = holds && { holds };
+        if (home)
+          return taken.has(keyOf(home))
+            ? []
+            : [{ file: home.path, name: home.name, ...more }];
+        // It is run a second time for this, which must not start the app.
+        return declares(source, name) && !STARTS.test(source)
+          ? [{ file: from, name, own: true, ...more }]
+          : [];
+      }),
+    );
+    const parents = found.flat();
+    return parents.length ? { parents } : {};
+  };
   const routes = new Map<string, Route>();
   for await (const file of codeAround(root, "index.tsx")) {
     if (!/\.[jt]sx?$/.test(file)) continue;
@@ -209,16 +308,23 @@ export async function routesOf(
     if (size === undefined || size > LARGEST) continue;
     const from = slashes(relative(root, file));
     const source = await readFile(file, "utf8").catch(() => "");
-    for (const { path, name, module } of await routesIn(source, from)) {
-      const isOwn = () =>
-        new RegExp(`\\b(?:function|const|class)\\s+${name}\\b`).test(source);
+    for (const route of await routesIn(source, from)) {
+      const { path, name, module, from: exported } = route;
+      const file = module !== undefined && homes.at(from, module);
       const home =
         module !== undefined
-          ? homes.at(from, module)
-          : ((await homes.of(from, name!))?.path ??
-            (isOwn() ? from : undefined));
-      if (home?.endsWith(".tsx") && !routes.has(path))
-        routes.set(path, { path, file: home });
+          ? file && { path: file, name: exported ?? "default" }
+          : ((await homes.of(from, name!)) ??
+            (declares(source, name!)
+              ? { path: from, name: name! }
+              : undefined));
+      if (home && home.path.endsWith(".tsx") && !routes.has(path))
+        routes.set(path, {
+          path,
+          file: home.path,
+          ...(home.name !== "default" && { name: home.name }),
+          ...(await parentsIn(from, source, route.parents)),
+        });
     }
   }
   const known = new Set([...routes.values()].map((route) => route.file));
@@ -230,14 +336,25 @@ export async function routesOf(
   return [...routes.values()];
 }
 
+/** Reads the addresses again only after a file changed. Every frame asks when it opens a screen. */
+export class AppRoutes {
+  private known: Promise<Route[]> | undefined;
+  constructor(private read: () => Promise<Route[]>) {}
+  changed(file: string) {
+    if (/\.[jt]sx?$/.test(file)) this.known = undefined;
+  }
+  now() {
+    this.known ??= this.read().catch((e) => {
+      this.known = undefined;
+      throw e;
+    });
+    return this.known;
+  }
+}
+
 /** Answers with the addresses of the app. */
-export async function handleRoutes(
-  res: ServerResponse,
-  root: string,
-  project: Project,
-  screens: () => Promise<readonly string[]>,
-) {
-  const routes = await routesOf(root, project, await screens());
+export async function handleRoutes(res: ServerResponse, all: AppRoutes) {
+  const routes = await all.now();
   res
     .writeHead(200, {
       "content-type": "application/json",

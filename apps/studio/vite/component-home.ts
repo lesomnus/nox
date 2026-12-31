@@ -126,6 +126,22 @@ export class Homes {
     return next;
   }
 
+  /** Everything that a file imports by name, with where that is if it is in the app. */
+  async imports(path: string) {
+    const { statements = [] } = (await this.digest(path)) ?? {};
+    return Promise.all(
+      statements
+        .filter((s) => s.kind === "import")
+        .flatMap(({ from, names }) =>
+          names.map(async ({ local }) => ({
+            from: from!,
+            name: local,
+            home: await this.of(path, local),
+          })),
+        ),
+    );
+  }
+
   /** The file that an import means, or nothing if it is not one of the app. */
   at(from: string, specifier: string) {
     const module = moduleOf(this.project, from, specifier);
@@ -281,18 +297,17 @@ export async function handleComponents(
     : undefined;
   const answer = query.has("file")
     ? { home: await homes.of(path, query.get("name") ?? "") }
-    : near && isScreen(path)
-      ? { screen: true, uses: [] }
-      : {
-          uses: (
-            await Promise.all(
-              query
-                .getAll("export")
-                .slice(0, 5)
-                .map((name) => homes.uses({ path, name }, near)),
-            )
-          ).flat(),
-        };
+    : {
+        ...(near && isScreen(path) && { screen: true }),
+        uses: (
+          await Promise.all(
+            query
+              .getAll("export")
+              .slice(0, 5)
+              .map((name) => homes.uses({ path, name }, near)),
+          )
+        ).flat(),
+      };
   res
     .writeHead(200, {
       "content-type": "application/json",

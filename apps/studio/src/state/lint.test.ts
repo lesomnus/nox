@@ -39,6 +39,22 @@ describe("screen problems", () => {
       lint(nox(body, "Section, SectionHeading, Text, Button, Icon, Table")),
     ).toEqual([]);
   });
+  it("knows the main heading of a PageHeader", () => {
+    const page = (header: string) =>
+      lint(nox(`<DetailPage>${header}</DetailPage>`, "DetailPage, PageHeader"))
+        .map((i) => i.message)
+        .filter((m) => m.includes("main heading"));
+    expect(page(`<PageHeader title="Laptop" />`)).toEqual([]);
+    expect(page(`<PageHeader title="Laptop" titleAs="h1" />`)).toEqual([]);
+    expect(page(`<PageHeader title="Laptop" titleAs="h2" />`)).toHaveLength(1);
+  });
+  it("leaves elements in a value of the app alone", () => {
+    const body = `<ResourceTable label="Assets" rows={rows} getRowKey={key} columns={[{ id: "a", header: <Text>Name</Text>, cell: name }]} />`;
+    const messages = lint(nox(body, "ResourceTable, Text")).map(
+      (i) => i.message,
+    );
+    expect(messages.filter((m) => m.includes("slot"))).toEqual([]);
+  });
   it("reports imports that lost their last use", () => {
     expect(lint(nox("<Stack />", "Stack, Text as T, type BoxProps"))).toEqual([
       expect.objectContaining({

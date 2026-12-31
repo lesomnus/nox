@@ -1,3 +1,4 @@
+import { useUI } from "../../providers/ui-provider";
 import numeric from "../compact-number/compact-number.module.css";
 import styles from "./duration-display.module.css";
 import {
@@ -25,17 +26,21 @@ export type DurationDisplayProps = TextMotionOptions & {
   durationMs?: number;
   rounding?: "floor" | "ceil";
   label?: string;
+  /** The letters after days, hours and minutes, one character each. */
+  units?: readonly [string, string, string];
 };
+const english = ["d", "h", "m"] as const;
 
 export function DurationDisplay({
   durationMs,
   rounding = "floor",
   label,
+  units = english,
   motion = "none",
   ...motionOptions
 }: DurationDisplayProps) {
   const parts = formatDurationParts(durationMs, rounding);
-  const units = ["d", "h", "m"];
+  const { t } = useUI();
   const firstSignificantUnit = parts.findIndex(
     (part, index) => part !== "0" || index === parts.length - 1,
   );
@@ -49,13 +54,13 @@ export function DurationDisplay({
       aria-label={
         label ??
         (durationMs === undefined || !Number.isFinite(durationMs)
-          ? "Duration unavailable"
-          : `${Math.max(0, durationMs)} milliseconds`)
+          ? t("Duration unavailable")
+          : t("{count} milliseconds", { count: Math.max(0, durationMs) }))
       }
     >
       {parts.map((digits, index) => (
         <span
-          key={units[index]}
+          key={index}
           className={
             index < firstSignificantUnit ? styles.leadingUnit : undefined
           }

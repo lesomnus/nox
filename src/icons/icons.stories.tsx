@@ -12,7 +12,10 @@ function Catalog({ semantic }: { semantic: boolean }) {
   const path = semantic
     ? "@lesomnus/nox/icons/semantic"
     : "@lesomnus/nox/icons";
-  const icons = semantic ? actions : shapes;
+  const { IconFrame: _, ...icons } = {
+    IconFrame: null,
+    ...(semantic ? actions : shapes),
+  };
   return (
     <section>
       <h2>{semantic ? "Semantic icons" : "Shapes"}</h2>

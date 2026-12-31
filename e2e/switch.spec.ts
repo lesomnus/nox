@@ -1,16 +1,17 @@
-import { expect, test } from "@playwright/test";
+import { expect } from "@playwright/test";
+import { test } from "./sparkle-gl";
 import { holdTimers } from "./held-timers";
 
 test("pending transitions retain the confirmed state and block repeat input", async ({
   page,
 }) => {
   await page.addInitScript(() => {
-    const original = WebGL2RenderingContext.prototype.deleteProgram;
-    const metrics = window as typeof window & { deletedInkPrograms: number };
-    metrics.deletedInkPrograms = 0;
-    WebGL2RenderingContext.prototype.deleteProgram = function (program) {
-      if (program) metrics.deletedInkPrograms++;
-      original.call(this, program);
+    const original = WebGL2RenderingContext.prototype.createProgram;
+    const metrics = window as typeof window & { inkPrograms: number };
+    metrics.inkPrograms = 0;
+    WebGL2RenderingContext.prototype.createProgram = function () {
+      metrics.inkPrograms++;
+      return original.call(this);
     };
   });
   const requests = await holdTimers(page, 1500);
@@ -28,21 +29,19 @@ test("pending transitions retain the confirmed state and block repeat input", as
   await expect(control).toBeChecked();
   await expect(control).not.toHaveAttribute("aria-busy");
   await expect(control.locator("canvas")).toHaveCount(0);
-  await expect
-    .poll(() =>
-      page.evaluate(
-        () =>
-          (window as typeof window & { deletedInkPrograms: number })
-            .deletedInkPrograms,
-      ),
-    )
-    .toBeGreaterThan(0);
   await control.press("Space");
   await expect(control).toHaveAttribute("aria-busy", "true");
   await expect(control).toBeChecked();
   await requests.release();
   await expect(control).not.toBeChecked();
   await expect(control).not.toHaveAttribute("aria-busy");
+  // Every ink of the page shares one program. A press must not leave another.
+  await expect(control.locator("canvas")).toHaveCount(0);
+  expect(
+    await page.evaluate(
+      () => (window as typeof window & { inkPrograms: number }).inkPrograms,
+    ),
+  ).toBe(1);
 });
 
 test.use({

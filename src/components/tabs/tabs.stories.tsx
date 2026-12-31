@@ -25,6 +25,29 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 export const Default: Story = {};
+/** Where there is no room for all, the line scrolls sideways and shows the chosen tab. */
+export const Narrow: Story = {
+  args: {
+    value: "7",
+    items: [
+      "Types",
+      "Models",
+      "Bookable",
+      "Labels",
+      "Work log",
+      "Audit log",
+      "Sign-ins",
+      "Workspace",
+    ].map((label, index) => ({ id: String(index), label })),
+  },
+  decorators: [
+    (Story) => (
+      <div style={{ width: 320 }}>
+        <Story />
+      </div>
+    ),
+  ],
+};
 export const Steps: Story = {
   render: function Example() {
     const [value, setValue] = useState("0");

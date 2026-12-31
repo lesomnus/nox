@@ -6,6 +6,7 @@ const isObject = (value: unknown) =>
   typeof value === "object" && value !== null && !Array.isArray(value);
 const areTexts = (value: unknown) =>
   Array.isArray(value) && value.every(isText);
+const isDevice = (value: string) => ["camera", "microphone"].includes(value);
 const path: Kind = { takes: "a path in quotes", is: isText };
 /** What each setting takes. The compiler says so if one is missing. */
 const KEYS: Record<keyof StudioConfig, Kind> = {
@@ -32,6 +33,16 @@ const KEYS: Record<keyof StudioConfig, Kind> = {
     is: isText,
   },
   frameHosts: { takes: "a list of hosts in quotes", is: areTexts },
+  crossOriginIsolation: {
+    takes: 'true, false, "require-corp" or "credentialless"',
+    // Another text is refused at the start.
+    is: (value) => isText(value) || typeof value === "boolean",
+  },
+  devices: {
+    takes: 'a list of "camera" and "microphone"',
+    is: (value) =>
+      areTexts(value) && (value as string[]).every((v) => isDevice(v)),
+  },
   tailwind: {
     takes: "true or false",
     is: (value) => typeof value === "boolean",

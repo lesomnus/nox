@@ -3,6 +3,20 @@ import {
   Alert,
   AppShell,
   Badge,
+  BarList,
+  Breadcrumb,
+  Breadcrumbs,
+  DateField,
+  DateTimeField,
+  FileField,
+  FilterBar,
+  Meter,
+  NumberField,
+  Pagination,
+  Spinner,
+  TimeField,
+  Tree,
+  TreeItem,
   CheckboxField,
   DangerZone,
   DangerZoneRow,
@@ -846,6 +860,63 @@ export const handwritten: Record<string, () => ReactNode> = {
       title="Nothing here yet"
       description="Say what appears here, and how."
     />
+  ),
+  pagination: () => <Pagination page={1} pages={3} onPageChange={() => {}} />,
+  breadcrumbs: () => (
+    <>
+      <Breadcrumbs>
+        <Breadcrumb href="#">Projects</Breadcrumb>
+        <Breadcrumb href="#">Website</Breadcrumb>
+      </Breadcrumbs>
+      <Breadcrumbs>
+        <Breadcrumb href="#">Page</Breadcrumb>
+        <Breadcrumb href="#">Page</Breadcrumb>
+      </Breadcrumbs>
+    </>
+  ),
+  tree: () => (
+    <>
+      <Tree aria-label="Places" defaultExpanded="all">
+        <TreeItem value="house" title="House">
+          <TreeItem value="kitchen" title="Kitchen" />
+          <TreeItem value="study" title="Study" />
+        </TreeItem>
+        <TreeItem value="garden" title="Garden" />
+      </Tree>
+      <Tree aria-label="Places" defaultExpanded="all">
+        <TreeItem value="item" title="Title" />
+      </Tree>
+    </>
+  ),
+  spinner: () => <Spinner>Loading…</Spinner>,
+  "filter bar": () => (
+    <>
+      <FilterBar label="Filters" />
+      <FilterBar label="Filters">
+        <div style={{ width: 120, height: 32 }} />
+        <div style={{ width: 120, height: 32 }} />
+      </FilterBar>
+    </>
+  ),
+  meter: () => <Meter label="Storage" value={42} valueText="42 of 100 GB" />,
+  "bar list": () => (
+    <BarList
+      aria-label="Assets by type"
+      items={[
+        { label: "Laptop", value: 24 },
+        { label: "Monitor", value: 16 },
+        { label: "Phone", value: 5 },
+      ]}
+    />
+  ),
+  "input fields": () => (
+    <div style={column}>
+      <NumberField label="Quantity" />
+      <DateField label="Date" />
+      <TimeField label="Time" />
+      <DateTimeField label="Date and time" />
+      <FileField label="File" />
+    </div>
   ),
   alerts: () => (
     <div style={column}>

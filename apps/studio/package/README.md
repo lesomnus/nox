@@ -4,17 +4,20 @@ Edits the TSX screens of an app that uses `@lesomnus/nox`. Studio runs next to t
 
 ## Set it up
 
-Studio is not on npm yet. In a checkout of Nox, run `npm run build`, `npm pack` and `node scripts/pack-studio.mjs .`, and install both archives in the app:
+Nox and Studio are not on npm yet. Take both archives of a [release](https://github.com/lesomnus/nox/releases):
 
 ```sh
-npm install ./lesomnus-nox-0.1.0.tgz
-npm install --save-dev ./lesomnus-nox-studio-0.1.0.tgz
+VERSION=studio-v0.1.5
+npm install https://github.com/lesomnus/nox/releases/download/$VERSION/nox.tgz
+npm install --save-dev https://github.com/lesomnus/nox/releases/download/$VERSION/nox-studio.tgz
 npx nox-studio
 ```
 
+**[Use Studio in your app](docs/studio.md)** is the guide: screens and addresses, the setup file, data from a sandbox or a real server, how a designer works, and troubleshooting. This page has the details of the options.
+
 - Use the Studio of the same version as Nox where you can. With another version, Studio offers what the catalog of the app's Nox lists (`@lesomnus/nox/catalog.json`), or leaves out what an older one lacks. It says so in the terminal and in Issues. It starts with every Nox that has the components Studio itself is made of, and otherwise names what is missing.
 - The app needs Vite 7 or later, `@vitejs/plugin-react` and React 19.
-- The first start compiles the edit server, which needs [Rust](https://rustup.rs) and can take several minutes. The terminal shows the progress. `NOX_STUDIO_SERVER` names a server that is already built.
+- The archive has an edit server for Linux and macOS, on x64 and arm64. On another computer the first start compiles it, which needs [Rust](https://rustup.rs) and can take several minutes. `NOX_STUDIO_SERVER` names a server that is already built.
 - Studio keeps the journal of unfinished edits in `.nox-studio`, which git ignores by itself.
 
 ## Tell it about the app
@@ -30,19 +33,20 @@ export default defineConfig({
 });
 ```
 
-| Option         | Meaning                                                                                                                   |
-| -------------- | ------------------------------------------------------------------------------------------------------------------------- |
-| `root`         | Only files below it can be opened. Default: the directory of the configuration                                            |
-| `screens`      | Patterns for the menu of screens. Default: every TSX file                                                                 |
-| `screen`       | The screen to start with. Default: the first file that exports a component. `npx nox-studio <file>` does the same         |
-| `setup`        | The module described below                                                                                                |
-| `vite`         | Another Vite configuration, as a path or an object. `false` for none                                                      |
-| `port`         | Default: 6010, or the next free port. Also `--port`                                                                       |
-| `stateDir`     | Default: `.nox-studio` in `root`                                                                                          |
-| `frameNetwork` | Where the code of the screens may go: `same-origin` (default), `listed` or `open`. Also `NOX_STUDIO_FRAME_NETWORK`        |
-| `frameHosts`   | The hosts for `listed`, such as `api.example.com`. Also `NOX_STUDIO_FRAME_HOSTS`, with commas                             |
-| `tailwind`     | Experimental: `true` writes classes of Tailwind 4 instead of styles. [See below](#tailwind). Also `NOX_STUDIO_TAILWIND=1` |
-| `components`   | What to say about components of the app. See below                                                                        |
+| Option                 | Meaning                                                                                                                                   |
+| ---------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| `root`                 | Only files below it can be opened. Default: the directory of the configuration                                                            |
+| `screens`              | Patterns for the menu of screens. Default: every TSX file                                                                                 |
+| `screen`               | The screen to start with. Default: the first file that exports a component. `npx nox-studio <file>` does the same                         |
+| `setup`                | The module described below                                                                                                                |
+| `vite`                 | Another Vite configuration, as a path or an object. `false` for none                                                                      |
+| `port`                 | Default: 6010, or the next free port. Also `--port`                                                                                       |
+| `stateDir`             | Default: `.nox-studio` in `root`                                                                                                          |
+| `frameNetwork`         | Where the code of the screens may go: `same-origin` (default), `listed` or `open`. Also `NOX_STUDIO_FRAME_NETWORK`                        |
+| `frameHosts`           | The hosts for `listed`, such as `api.example.com`. Also `NOX_STUDIO_FRAME_HOSTS`, with commas                                             |
+| `crossOriginIsolation` | For `SharedArrayBuffer`: `true`, `"require-corp"`, `"credentialless"` or `false`. Default: what the headers of the Vite configuration say |
+| `tailwind`             | Experimental: `true` writes classes of Tailwind 4 instead of styles. [See below](#tailwind). Also `NOX_STUDIO_TAILWIND=1`                 |
+| `components`           | What to say about components of the app. See below                                                                                        |
 
 Screens reach only the server of Studio, with its proxies, unless you allow more. Studio asks when a screen tries to reach another host, such as an API on another port, and writes the hosts that you allow to `frameHosts`. **Network** in the bottom bar changes the mode. `frameNetwork: "open"` lets the screens go anywhere. Both edit the configuration if its options are written out in a plain object, and show the lines to paste if not.
 
@@ -77,7 +81,7 @@ Replace providers that load data with ones that hold an example. A session, a ro
 
 ```tsx
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { MemoryRouter } from "react-router";
+import { ScreenRouter } from "@lesomnus/nox-studio/react-router";
 
 const queries = new QueryClient({
   defaultOptions: { queries: { staleTime: Infinity, retry: false } },
@@ -85,19 +89,19 @@ const queries = new QueryClient({
 queries.setQueryData(["orders"], [{ id: 1, name: "Paper" }]);
 
 export default defineSetup({
-  wrapper: ({ children }) => (
+  wrapper: ({ children, place }) => (
     <QueryClientProvider client={queries}>
-      <MemoryRouter initialEntries={["/orders"]}>
+      <ScreenRouter place={place}>
         <SessionProvider session={{ user: "Ada", call: async () => {} }}>
           {children}
         </SessionProvider>
-      </MemoryRouter>
+      </ScreenRouter>
     </QueryClientProvider>
   ),
 });
 ```
 
-Use `render` in place of `props` for properties that need hooks. **Preview** runs the app's event code, so give the setup example data and not a real account.
+Use `render` in place of `props` for properties that need hooks. **Preview** runs the app's event code, so use example data or a dev server, and not a real account.
 
 ## The app's own components
 

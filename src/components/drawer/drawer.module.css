@@ -77,8 +77,12 @@
   pointer-events: auto;
 }
 .frame[data-closing="true"],
-.overlay[data-closing="true"] {
+.overlay[data-closing="true"][data-modal="false"] {
   pointer-events: none;
+}
+/* A closing drawer is no modal any more. It covers the page until it is gone. */
+.overlay[data-closing="true"] {
+  display: block;
 }
 .content {
   height: 100%;
@@ -94,7 +98,7 @@
     var(--ui-page-sheet-inset, clamp(24px, 5dvh, 40px) 2px 0)
   );
 }
-.overlay[data-drawer-presentation="page-sheet"]:modal .frame {
+.overlay[data-drawer-presentation="page-sheet"] .frame {
   width: 100%;
   height: 100%;
 }
@@ -109,16 +113,16 @@
   --card-border-width: 0px;
   --card-background: var(--ui-page-sheet-background, var(--ui-shade-24));
 }
-:root:has(> body > .overlay[data-drawer-presentation="page-sheet"]:modal) {
+:root:has(> body > .overlay[data-drawer-presentation="page-sheet"]) {
   background: var(--ui-shade-0);
 }
-body:has(> .overlay[data-drawer-presentation="page-sheet"]:modal) {
+body:has(> .overlay[data-drawer-presentation="page-sheet"]) {
   background-color: var(--ui-page-sheet-page-background, var(--ui-shade-17));
   transform-origin: center var(--nox-page-sheet-scroll-origin, 0px);
   clip-path: inset(0 round var(--nox-page-sheet-rear-radius, 0px));
 }
 body:has(
-  > .overlay[data-drawer-presentation="page-sheet"][data-closing="false"]:modal
+  > .overlay[data-drawer-presentation="page-sheet"][data-closing="false"]
 ) {
   translate: 0 6px;
   scale: 0.96;
@@ -181,7 +185,7 @@ body:has(
     translate: var(--drawer-exit-x, 0px) var(--drawer-exit-y, 0px);
   }
 
-  body:has(> .overlay[data-drawer-presentation="page-sheet"]:modal),
+  body:has(> .overlay[data-drawer-presentation="page-sheet"]),
   .overlay[data-drawer-presentation="page-sheet"] .frame {
     transition-property: translate, scale, clip-path;
     transition-duration: var(--ui-page-sheet-duration, 280ms);

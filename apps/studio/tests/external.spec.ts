@@ -599,15 +599,20 @@ test("a screen that needs properties gets them from Studio, and not from its fil
 }) => {
   const { page } = studio;
   await open(studio, "invoice");
-  const notice = page.getByRole("alert").filter({ hasText: "does not run" });
+  const notice = page
+    .getByRole("alert")
+    .filter({ hasText: "invoice.tsx needs example properties" });
   await expect(notice).toBeVisible();
-  await notice.getByRole("button", { name: "Preview states…" }).click();
+  await notice.getByRole("button", { name: "Give examples…" }).click();
   const dialog = page.getByRole("dialog", { name: "Preview states" });
   await expect(dialog).toContainText(
     "invoice: { number: string; lines: Line[]; }",
   );
   const json = dialog.getByRole("textbox", { name: "Props as JSON" });
-  await expect(json).toHaveValue('{\n  "invoice": null\n}');
+  // The types say what fits.
+  expect(JSON.parse(await json.inputValue())).toEqual({
+    invoice: { number: "Number", lines: [{ name: "Name", price: 1 }] },
+  });
   await json.fill("{ invoice }");
   await dialog.getByRole("button", { name: "Apply" }).click();
   await expect(dialog.getByRole("alert")).toBeVisible();

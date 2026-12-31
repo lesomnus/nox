@@ -8,6 +8,8 @@ import {
   type PointerEvent,
 } from "react";
 import { InkSparkle, type InkSparkleProps } from "../ink-sparkle/ink-sparkle";
+import { detectEffects, effectsLevel } from "../../effects/effects-store";
+import { inkIsReady, warmInk } from "../ink-sparkle/shared-renderer";
 import styles from "./button.module.css";
 
 export type ButtonEffectOptions = Pick<
@@ -62,7 +64,9 @@ export function useButtonSparkle<T extends HTMLElement>(
     origin: Burst["origin"],
     source: Omit<Contact, "id">,
   ) => {
-    if (!enabled || blocked || held.current) return;
+    if (!enabled || blocked || held.current || effectsLevel() !== "full")
+      return;
+    if (!inkIsReady()) return warmInk();
     const id = ++serial.current;
     held.current = { id, ...source };
     const color = options?.color ?? neutralColor(button);
@@ -92,7 +96,11 @@ export function useButtonSparkle<T extends HTMLElement>(
       document.removeEventListener("visibilitychange", hide);
     };
   };
-  useEffect(() => () => detach.current?.(), []);
+  useEffect(() => {
+    detectEffects();
+    if (enabled) warmInk();
+    return () => detach.current?.();
+  }, []);
   useEffect(() => {
     if (!enabled) {
       held.current = undefined;

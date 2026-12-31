@@ -1,0 +1,29 @@
+/* The buttons that the browser draws follow the theme, also without a ThemeProvider. */
+.input {
+  appearance: none;
+  color-scheme: dark;
+  font-variant-numeric: tabular-nums;
+}
+:global(:root[data-ui-theme="light"]) .input {
+  color-scheme: light;
+}
+/* No higher than the text of another input beside it. */
+.input::-webkit-calendar-picker-indicator {
+  block-size: 1em;
+  inline-size: 1em;
+  margin-block: 0;
+  padding: 0;
+  cursor: pointer;
+}
+.input::-webkit-datetime-edit {
+  min-inline-size: 0;
+}
+.input::-webkit-datetime-edit,
+.input::-webkit-datetime-edit-fields-wrapper {
+  padding-block: 0;
+}
+/* Safari on a phone centers it. */
+.input::-webkit-date-and-time-value {
+  min-block-size: 1lh;
+  text-align: start;
+}

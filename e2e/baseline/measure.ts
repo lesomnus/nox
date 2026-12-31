@@ -145,6 +145,16 @@ export async function openStory(page: Page, id: string) {
     }
     await frame();
     await frame();
+    // The browser can say 0px for an automatic margin until it lays out again.
+    for (const { style } of document.querySelectorAll<HTMLElement>(
+      "#storybook-root, #storybook-root > *",
+    )) {
+      const { width } = style;
+      style.width = "50%";
+      void document.body.offsetWidth;
+      style.width = width;
+      void document.body.offsetWidth;
+    }
   });
 }
 

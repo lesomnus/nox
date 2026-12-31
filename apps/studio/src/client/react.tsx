@@ -3,6 +3,7 @@ import {
   useCallback,
   useLayoutEffect,
   useRef,
+  useState,
   useSyncExternalStore,
   type ComponentType,
   type ReactElement,
@@ -14,7 +15,16 @@ import type { StudioClient } from "./client";
 import { applyOverlay, type StyleOf } from "./overlay";
 import { evaluated, type RunningScreen, type ScreenHost } from "./screen";
 import type { EditSession } from "./session";
-import { setupOf, withGiven, wrapper } from "./setup";
+import {
+  ownsAddress,
+  parentsNow,
+  placeOf,
+  routerHelper,
+  setupOf,
+  shellNow,
+  withGiven,
+  wrapper,
+} from "./setup";
 
 export const useEditState = (edit: EditSession) =>
   useSyncExternalStore(edit.subscribe, edit.getState);
@@ -92,7 +102,16 @@ function Prepared({ screen, ...watching }: Prepared) {
   const Wrapper = wrapper();
   const own = setupOf(model.file);
   const Render = own?.render;
-  const shown = (
+  // The router of the app reads the address when it starts, and then has it for itself.
+  const [place] = useState(() => {
+    const place = placeOf(model.file);
+    const { pathname, search, hash } = location;
+    if (ownsAddress() && pathname + search + hash !== place.path)
+      history.replaceState(null, "", place.path);
+    return place;
+  });
+  const Shell = shellNow();
+  const screenOnly = (
     <Watch {...watching}>
       {Render ? (
         <Render Screen={withGiven(Screen)} props={own?.props ?? {}} />
@@ -101,7 +120,21 @@ function Prepared({ screen, ...watching }: Prepared) {
       )}
     </Watch>
   );
-  return Wrapper ? <Wrapper>{shown}</Wrapper> : shown;
+  const { Parents, WithOutlet } = routerHelper() ?? {};
+  const [parents] = useState(() => parentsNow(model.file));
+  const page = Parents ? (
+    <Parents parents={parents}>{screenOnly}</Parents>
+  ) : (
+    screenOnly
+  );
+  const around = Shell && <Shell place={place}>{page}</Shell>;
+  const shown =
+    around && WithOutlet ? (
+      <WithOutlet outlet={page}>{around}</WithOutlet>
+    ) : (
+      (around ?? page)
+    );
+  return Wrapper ? <Wrapper place={place}>{shown}</Wrapper> : shown;
 }
 
 /**

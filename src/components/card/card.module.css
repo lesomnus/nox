@@ -1,12 +1,12 @@
 .card {
   --card-background: var(--ui-dialog-background);
-  --card-backdrop-filter: blur(var(--ui-dialog-blur));
+  --card-backdrop-filter: var(--nox-glass, blur(var(--ui-dialog-blur)));
   --card-radius: var(--ui-dialog-radius);
   --card-heading-gap: 0px;
   background: var(--card-background);
   border-radius: var(--card-radius);
-  -webkit-backdrop-filter: var(--card-backdrop-filter);
-  backdrop-filter: var(--card-backdrop-filter);
+  -webkit-backdrop-filter: var(--nox-glass, var(--card-backdrop-filter));
+  backdrop-filter: var(--nox-glass, var(--card-backdrop-filter));
 }
 .card.card {
   position: relative;
@@ -43,26 +43,33 @@
   padding: var(--ui-dialog-padding);
 }
 .card.card :global(.card-footer) {
+  /* See button.module.css. */
+  --nox-action-line: inset 0 0 0 1px var(--ui-button-outline-border);
   padding: var(--ui-space);
 }
 .card.card :global(.card-footer) button {
   min-width: var(--ui-dialog-action-min-width);
 }
-:where(dialog:modal > div, [data-drawer="frame"] [data-drawer-content])
+:where(
+    dialog:is(:modal, [data-closing="true"]) > div,
+    [data-drawer="frame"] [data-drawer-content]
+  )
   > .card {
   --card-heading-gap: var(--ui-space);
 }
-:where(dialog:modal, [data-drawer="frame"]) .card.card :global(.card-heading) {
+:where(dialog:is(:modal, [data-closing="true"]), [data-drawer="frame"])
+  .card.card
+  :global(.card-heading) {
   min-height: var(--ui-dialog-header-min-height);
   margin: var(--ui-space) var(--ui-space) 0;
   padding: 0 max(0px, calc(var(--ui-dialog-padding) - var(--ui-space)));
 }
-:where(dialog:modal, [data-drawer="frame"])
+:where(dialog:is(:modal, [data-closing="true"]), [data-drawer="frame"])
   .card.card
   :global(.card-heading:has(> .card-close)) {
   padding: 0;
 }
-:where(dialog:modal, [data-drawer="frame"])
+:where(dialog:is(:modal, [data-closing="true"]), [data-drawer="frame"])
   .card.card
   :global(.card-heading:has(> .card-close))
   > :is(strong, [data-dialog-title]) {
@@ -71,7 +78,7 @@
     calc(var(--ui-dialog-padding) - var(--ui-space))
   );
 }
-:where(dialog:modal, [data-drawer="frame"])
+:where(dialog:is(:modal, [data-closing="true"]), [data-drawer="frame"])
   .card.card
   :global(.card-heading)
   > button {
@@ -79,7 +86,7 @@
   min-height: 0;
   padding-block: 0;
 }
-:where(dialog:modal, [data-drawer="frame"])
+:where(dialog:is(:modal, [data-closing="true"]), [data-drawer="frame"])
   .card.card
   :global(.card-heading > .card-close) {
   width: 40px;
@@ -108,7 +115,13 @@
 .card.card
   :global(.card-body)
   :where(
-    input:not([type="checkbox"], [type="radio"], [type="range"]),
+    input:not(
+      [type="checkbox"],
+      [type="radio"],
+      [type="range"],
+      [data-nox-field-frame] *,
+      [data-tag-input] *
+    ),
     textarea,
     select
   ) {

@@ -17,9 +17,13 @@
 </Button>
 ```
 
-- `default`: transparent until hovered, for quiet actions.
+- `default`: transparent until hovered, for quiet actions beside others, such as in a
+  toolbar or a row. In the actions of a `PageHeader`, an `EmptyState` or an `Alert` and in
+  the footer of a `Dialog` or a `Card` it has the thin border of `outline` by itself.
 - `solid`: neutral filled surface, for actions that need more presence.
-- `outline`: transparent surface with a thin inset border.
+- `outline`: transparent surface with a thin inset border. **Use it for a secondary action
+  that stands alone**, such as "Cancel" at the end of a form or "Export" above a list.
+  Without a border nobody sees that the word can be pressed.
 - `toolbar`: existing compact icon-button dimensions.
 
 `danger` is for an action that deletes or cannot be undone. It combines with every
@@ -28,9 +32,26 @@ and `--ui-confirm-button-color`), the others the text color
 `--ui-action-error-color`. Color is not enough for everybody, so the label says what
 happens.
 
-`iconOnly` makes a square for one icon: 32px, and 24px with `toolbar`. It needs an
+`iconOnly` makes a square for one icon: 32px, or what `size` says, and 24px with
+`toolbar`. It needs an
 `aria-label` or `aria-labelledby`. Without a name the console shows a warning.
 ButtonAnchor takes both properties as well.
+
+`size="compact"` is 28px high with smaller text and less padding, between the 24px of
+`toolbar` and the default of 32px. Use it for an action beside a heading, in a row of a
+list or in a table. A button at the end of a form or a dialog keeps the default size.
+
+`size="large"` is 44px high, or as high as an input beside it if the text of the app is
+larger. Use it on a screen that is used with a finger, such as to scan or to count. The
+inputs of a [`FormField`](form.md) are that high in every app, and so are the
+[number, date and file fields](input-fields.md), so there is no size to set for them and
+no provider for touch. A page that is large only on a phone chooses the size itself:
+
+```tsx
+<Button size={narrow ? "large" : "default"} variant="solid">
+  Hand over
+</Button>
+```
 
 Button has `type="button"` by default, so it does not submit the form around it. Write
 `type="submit"` on the one that does. A form with several fields also needs that one
@@ -63,7 +84,8 @@ preserved.
 Filled and outlined variants have distinct hover and, with `effect="none"`,
 pressed backgrounds. With sparkle, the background stays at its existing
 normal/hover color so the ink supplies the pressed highlight.
-Colors follow the dark/light shade tokens; no brand color is implied.
+Colors follow the dark/light shade tokens; no brand color is implied. Set the
+[accent tokens](theme.md#accent) to give `solid` the color of your brand.
 Hover backgrounds ease in and out; reduced motion removes that transition.
 
 Customize the semantic tokens on a root or container:
@@ -75,6 +97,8 @@ Customize the semantic tokens on a root or container:
 | Solid background           | `--ui-button-solid-background`          |
 | Solid hover background     | `--ui-button-solid-hover-background`    |
 | Solid pressed background   | `--ui-button-solid-active-background`   |
+| Accent of solid            | `--ui-accent-background`                |
+| Text on the accent         | `--ui-accent-color`                     |
 | Outline border             | `--ui-button-outline-border`            |
 | Outline hover border       | `--ui-button-outline-hover-border`      |
 | Outline hover background   | `--ui-button-outline-hover-background`  |

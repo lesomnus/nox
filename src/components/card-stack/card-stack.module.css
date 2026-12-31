@@ -29,15 +29,14 @@
   visibility: visible;
 }
 .surface {
-  /* Fields and avatars have an outline on the page only. See theme/tokens.css. */
-  --nox-field-line: ;
+  /* An avatar has an outline on the page only. See theme/tokens.css. */
   --nox-avatar-line: none;
   border: var(--ui-card-stack-border-width) solid
     var(--ui-card-stack-border-color);
   border-radius: var(--ui-card-stack-radius);
   background: var(--ui-card-stack-background);
-  -webkit-backdrop-filter: blur(var(--ui-card-stack-blur));
-  backdrop-filter: blur(var(--ui-card-stack-blur));
+  -webkit-backdrop-filter: var(--nox-glass, blur(var(--ui-card-stack-blur)));
+  backdrop-filter: var(--nox-glass, blur(var(--ui-card-stack-blur)));
 }
 .backClip {
   position: absolute;

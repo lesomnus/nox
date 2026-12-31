@@ -163,6 +163,16 @@ function wrap(
   const width = extent(lines);
   if (width <= limit || (index < was.length && width <= extent(was)))
     return text;
+  // Somebody breaks these lines by hand, or at another width. The words around the change stay.
+  const isOver = (line: string, i: number) => {
+    const isLast = i === was.length - 1;
+    const words = (isLast ? line : bare(line)).replace(/^[ \t]+/, "");
+    const taken = columns(
+      (i ? "" : before) + line.slice(0, /^[ \t]*/.exec(line)![0].length),
+    );
+    return !!fill(style, words, limit - taken, isLast ? columns(after) : 0)[1];
+  };
+  if (was.some(isOver)) return text;
   const margin = /^[ \t]*/.exec(lines[index || 1] ?? "")![0];
   const own = indentOf(source, range.start);
   const indent = index || margin ? margin : own + style.step(own);
@@ -272,7 +282,10 @@ export function rewriteText(
     const rest = /^[^\r\n]*/.exec(source.slice(range.end))![0];
     const before = columns(source.slice(line, range.start)) + columns(rest);
     const length = before + columns(result);
-    if (length > width && length > before + columns(raw))
+    const had = before + columns(raw);
+    // One that was too long before is as somebody wants it.
+    const wasOver = had > width && raw.includes(" ");
+    if (length > width && length > had && !wasOver)
       result = open(source, element, result, style);
   }
   if (textOf(result) !== text) return quoted();

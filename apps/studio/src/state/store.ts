@@ -71,6 +71,7 @@ import { speakerOf } from "./speaker";
 import { load, save } from "./persist";
 import { textTaken } from "./guard";
 import { tellOpen } from "./circle";
+import { isAddressHere } from "../client/place";
 import { componentNamed, viewOf, type Focus } from "./component";
 import { closable, isExpanded, type Alone } from "../frame/protocol";
 import {
@@ -189,7 +190,10 @@ export type Stop = {
   revision: string;
 };
 /** How a component came to be open by itself. See `Alone`. */
-export type Opening = Pick<Alone, "key" | "sample" | "from">;
+export type Opening = Pick<Alone, "key" | "sample" | "from" | "place"> & {
+  /** What else the page shows that is a view of its own, by the names that the page has for it. */
+  beside?: readonly string[];
+};
 /** What of a file is open by itself, and the way there. */
 export type InFile = Pick<StudioState, "component" | "opening" | "trail">;
 /** A step that a message offers. */
@@ -279,6 +283,15 @@ export type StudioState = Focus & {
   previewStates: Readonly<Record<string, readonly PreviewState[]>>;
   /** The name of the one that is shown. Empty: only what the setup gives. Default: the first. */
   shownState?: string;
+  /** Where in the app the screen is, if somebody said so. A preview state can have another one. */
+  address?: string;
+  /** Pages are shown with what the app has around them, if its setup tells. */
+  shell: boolean;
+  /** What the frame says about both. */
+  place?: { path: string; route?: string };
+  hasShell?: boolean;
+  /** Which properties the screen got when it threw, if it is known. */
+  given?: readonly string[];
   /** The one of every frame, while they show several. */
   frameStates?: readonly string[];
   notice?: {
@@ -354,6 +367,8 @@ export type Wait = {
 export type PreviewState = {
   name: string;
   props: Readonly<Record<string, unknown>>;
+  /** Where in the app it is, such as `/assets?as=Mina`. */
+  address?: string;
 };
 /** Names what is on the canvas: a screen by its path, or a component of a file. */
 export const placeNow = (s: StudioState) =>
@@ -399,6 +414,8 @@ export function setState(patch: Partial<StudioState>) {
     patch.view ||
     patch.frameWidth ||
     "shownState" in patch ||
+    "address" in patch ||
+    patch.shell !== undefined ||
     "frameStates" in patch ||
     patch.rulers !== undefined ||
     "screenTheme" in patch ||
@@ -583,6 +600,7 @@ type SavedScreen = {
   frames: number[];
   frame: number;
   shownState: string;
+  address: string;
   frameStates: string[];
   selected: string;
   name: string;
@@ -590,17 +608,22 @@ type SavedScreen = {
 function persist(before: StudioState) {
   if (state.panels !== before.panels) save("panels", state.panels);
   if (state.split !== before.split) save("dock", { split: state.split });
-  const { rulers, screenTheme } = state;
-  if (rulers !== before.rulers || screenTheme !== before.screenTheme)
-    save("canvas", { rulers, screenTheme });
+  const { rulers, screenTheme, shell } = state;
+  if (
+    rulers !== before.rulers ||
+    screenTheme !== before.screenTheme ||
+    shell !== before.shell
+  )
+    save("canvas", { rulers, screenTheme, shell });
   const { view, viewReady, frameWidth, frames, frame, selected } = state;
-  const { shownState, frameStates } = state;
+  const { shownState, address, frameStates } = state;
   save("screen:" + placeNow(state), {
     view: viewReady ? view : undefined,
     frameWidth,
     frames,
     frame,
     shownState,
+    address,
     frameStates,
     selected,
     name: activeLayer(state)?.name,
@@ -955,19 +978,43 @@ function followHolder() {
 }
 listeners.add(followHolder);
 
+/**
+ * The commands of a choice for a later version. Whoever has the file goes on meanwhile, and each
+ * position of a drag is a version. Undefined if that one has something else where they are about.
+ */
+function asOf({ commands, at }: Choice, to: string) {
+  if (at === to) return commands;
+  const [then, now] = [modelAt(at), modelAt(to)];
+  const moved = flat(commands).flatMap((c) => {
+    if (c.type !== "set" && c.type !== "unset") return [];
+    const id = nameIn(c.id, at, to);
+    const valueIn = (model: Model | undefined, id: string) => {
+      const layer = model?.layers.find((l) => l.id === id);
+      const field = layer?.fields.find(
+        (f) => nameInSource(layer, f.name) === c.name,
+      );
+      return layer && JSON.stringify([layer.name, field]);
+    };
+    const before = valueIn(then, c.id);
+    return id && before && before === valueIn(now, id) ? [{ ...c, id }] : [];
+  });
+  return moved.length === flat(commands).length ? moved : undefined;
+}
 /** Runs commands once nobody else has the file. Several that wait are one step. */
 function choose(next: Choice): Promise<boolean> {
   const { choices } = state;
   const last = choices.at(-1);
-  const joins =
-    last?.at === next.at && !last.options.extend && !next.options.extend;
+  const before =
+    last && !last.options.extend && !next.options.extend
+      ? asOf(last, next.at)
+      : undefined;
   setState({
-    choices: joins
+    choices: before
       ? [
           ...choices.slice(0, -1),
           {
-            at: last.at,
-            commands: [...last.commands, ...next.commands],
+            at: next.at,
+            commands: [...before, ...next.commands],
             // The history finds words for all of them.
             options: {},
           },
@@ -1395,6 +1442,9 @@ function stateOf(model: Model, source: string, component?: string) {
     instance: 0,
     hovered: "",
     shownState: saved.shownState,
+    address: isAddressHere(saved.address ?? "") ? saved.address : undefined,
+    place: undefined,
+    given: undefined,
     frameStates:
       several && saved.frameStates?.length === frames.length
         ? saved.frameStates
@@ -1473,6 +1523,16 @@ export function showsExport(shows: string | undefined) {
   });
 }
 
+/** Where the frame has the screen, which it finds out from the router and the setup of the app. */
+export function showsPlace(place: StudioState["place"], hasShell = false) {
+  if (
+    place?.path !== state.place?.path ||
+    place?.route !== state.place?.route ||
+    hasShell !== !!state.hasShell
+  )
+    setState({ place, hasShell });
+}
+
 /** Show a version of the screen that is about to be, or already is, on the canvas. */
 export function showScreen({ model: shown, source }: ScreenVersion) {
   plain = shown;
@@ -1486,7 +1546,11 @@ export function showScreen({ model: shown, source }: ScreenVersion) {
   const model = viewed(shown);
   const edit = session.getState();
   if (!state) {
-    const canvas = load<{ rulers: boolean; screenTheme: Theme }>("canvas");
+    const canvas = load<{
+      rulers: boolean;
+      screenTheme: Theme;
+      shell: boolean;
+    }>("canvas");
     state = {
       ...stateOf(model, source),
       trail: [],
@@ -1498,6 +1562,7 @@ export function showScreen({ model: shown, source }: ScreenVersion) {
       previewStates: {},
       mode: "design",
       rulers: canvas.rulers ?? true,
+      shell: canvas.shell === true,
       screenTheme: (["light", "dark"] as const).find(
         (theme) => theme === canvas.screenTheme,
       ),

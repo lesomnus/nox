@@ -43,13 +43,22 @@ export const useIssues = () => useStudio(issuesOf);
 type Problems = EditState["diagnostics"];
 const none: Problems = [];
 const told = new WeakMap<Problems, Problems>();
-/** Every window tells what it ran into, which is mostly the same. */
+/**
+ * Every window tells what it ran into, which is mostly the same. That a screen throws in another one
+ * says nothing about this one, where it can have other data.
+ */
 export function different(problems: Problems) {
   let found = told.get(problems);
   if (!found) {
     const keyOf = (p: Problems[number]) =>
       JSON.stringify([p.stage, p.message, p.line]);
-    found = [...new Map(problems.map((p) => [keyOf(p), p])).values()];
+    found = [
+      ...new Map(
+        problems
+          .filter((p) => p.stage !== "render" || !p.elsewhere)
+          .map((p) => [keyOf(p), p]),
+      ).values(),
+    ];
     told.set(problems, found);
   }
   return found;

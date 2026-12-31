@@ -45,3 +45,19 @@ it("keeps the lines while it is pending", () => {
 it("shows a dash without a value", () => {
   expect(html(<Stat label="Time" />)).toContain("–");
 });
+it("is one link with the name of the label, which the value describes", () => {
+  const output = html(
+    <Stat variant="tile" href="/late" label="Late" value="3" />,
+  );
+  const link = /<a [^>]*>Late<\/a>/.exec(output)![0];
+  expect(link).toContain('href="/late"');
+  const id = /aria-describedby="([^"]+)"/.exec(link)![1];
+  expect(output).toMatch(new RegExp(`id="${id}"[^>]*>3<`));
+  expect(html(<Stat onClick={() => {}} label="Late" value="3" />)).toMatch(
+    /<button [^>]*type="button"[^>]*>Late<\/button>/,
+  );
+  expect(
+    html(<Stat onClick={() => {}} pressed label="Late" value="3" />),
+  ).toMatch(/<button [^>]*aria-pressed="true"/);
+  expect(html(<Stat label="Late" value="3" />)).not.toMatch(/<a |<button/);
+});

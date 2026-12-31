@@ -4,6 +4,7 @@ import { addressFor, screenOrigin } from "../frame/protocol";
 import { hiddenNow } from "../state/aside";
 import { getState, useStudio } from "../state/store";
 import { dom, frameStarts, useMeasured } from "./dom";
+import { allowedNow } from "./allowed";
 import { followFile, adoptActive, leaveScreen, linkEvents } from "./frames";
 import { useFollow } from "./follow";
 import { watchLayout } from "./layout-problems";
@@ -79,6 +80,7 @@ const Frame = memo(function Frame({
         // Without permission to replace this page or to open others. It has another origin than
         // Studio, so its own origin gives it nothing of Studio's.
         sandbox="allow-scripts allow-same-origin allow-forms allow-modals allow-downloads allow-pointer-lock"
+        allow={allowedNow()}
         inert={inert}
         style={{ width, height: viewport }}
       />
@@ -109,6 +111,8 @@ export function Artboard() {
   const opening = useStudio((s) => s.opening);
   const shown = useStudio((s) => s.shownState);
   const frameStates = useStudio((s) => s.frameStates);
+  const address = useStudio((s) => s.address);
+  const shell = useStudio((s) => s.shell);
   useLayoutEffect(draw, [
     edit,
     model,
@@ -123,6 +127,8 @@ export function Artboard() {
     opening,
     shown,
     frameStates,
+    address,
+    shell,
   ]);
   useLayoutEffect(adoptActive, [frame]);
   useEffect(watchLayout, []);
