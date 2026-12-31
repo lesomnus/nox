@@ -49,7 +49,22 @@ export default defineConfig({
 });
 ```
 
-A page is easier to work on in two files: `assets.tsx` reads the data and passes it on, and `assets.view.tsx` draws it from properties. The view then needs no server, and its properties can be anything. This is a suggestion. Studio shows pages that do both as well.
+### A page and its view
+
+A page is easier to work on in two files: `assets.tsx` reads the data and passes it on, and `assets.view.tsx` draws it from properties. The page then has only a few layers, and the view has the rest. This is a suggestion. Studio shows pages that do both as well.
+
+1. Open the page, with its data.
+2. Choose **Edit AssetsView** in Properties, or double-click the page. Studio opens the view with the properties that the page gives it **at this moment**, so you design with the real data.
+3. Change what you like. It is written to `assets.view.tsx`. **Esc** or the name of the page above the canvas goes back.
+
+The view keeps the properties that it was opened with. It does not follow the page any more, so what a button changes there does not show. The functions are still those of the page: in Preview, a button that deletes something **does call the server**. Go back to the page to try what the buttons do.
+
+A view that you open from the list of files gets the properties of the page if that page is on the canvas. Otherwise it gets the examples in the setup. Without any, Studio says that it **needs example properties** and names them. You can then:
+
+- Choose **Show it in assets**, and open the view from there.
+- Choose **Give examples…**. Studio fills in a value for every property by its type. Change them, and they are used on this machine. **Copy for the setup** copies them for `screens` in [the setup file](#the-setup-file), for everybody.
+
+Functions need no example. Studio passes some that do nothing.
 
 ### Addresses
 
@@ -66,14 +81,16 @@ Studio finds the routes in the code of React Router 6 and 7, TanStack Router and
 
 `ScreenRouter`, described below, is for React Router 7. For other routers, write the wrapper yourself. The frame has the address already when it runs, so a router that reads `location` works.
 
-| React Router 7                                                | On the canvas                                                               |
-| ------------------------------------------------------------- | --------------------------------------------------------------------------- |
-| `useParams`, `useNavigate`, `useLocation`, `Link`             | Work                                                                        |
-| Loaders and actions of route objects                          | Work if `ScreenRouter` gets `routes`. Those of the layouts run too          |
-| `lazy` of a route object                                      | Its loader works. The component comes from the file on the canvas           |
-| Layout routes with an `Outlet`                                | Drawn while **With the app around it** is on, from `routes` or from `shell` |
-| `errorElement`                                                | Not tested. A screen that throws is listed in Issues                        |
-| Framework mode (`routes.ts`, `+types`, rendering on a server) | Not supported                                                               |
+| React Router 7                                                                 | On the canvas                                                                            |
+| ------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------- |
+| `useParams`, `useNavigate`, `useLocation`, `Link`                              | Work                                                                                     |
+| Loaders and actions of route objects                                           | Work if `ScreenRouter` gets `routes`. Those of the layouts run too                       |
+| `lazy` of a route object                                                       | Its loader works. The component comes from the file on the canvas                        |
+| Guards and layouts without properties, such as `<Route element={<KnownId />}>` | Are around the page as in the app, also if the file of the router does not export them   |
+| Guards and layouts without properties, such as `<Route element={<KnownId />}>` | Are around the page as in the app, also if the file of the router does not export them   |
+| A layout with properties, such as `<Shell session={session}>`                  | Studio cannot know the properties. Put it into `shell` of the setup, or into the wrapper |
+| `errorElement`                                                                 | Not tested. A screen that throws is listed in Issues                                     |
+| Framework mode (`routes.ts`, `+types`, rendering on a server)                  | Not supported                                                                            |
 
 ## The setup file
 
@@ -110,9 +127,43 @@ It runs in the browser, in the same page as the screen, through the Vite configu
 - **`place`** is `{ path, route, params, shell }`: the address, the route that the app has for it, its parameters, and whether somebody wants to see the app around the page. `route` is missing for a file without one. The wrapper starts anew when the address changes.
 - **`shell`** is what the app has around its pages. Studio puts it inside of the wrapper while the switch is on. With `true`, the wrapper does that itself, by `place.shell`.
 - **`screens`** has an entry for each file that needs one: `props`, `address`, `export` for a file with several components, and `render` for properties that need hooks.
+- **Guards and layouts of the routes** are between the shell and the page without your doing, if they need no properties and the setup uses `ScreenRouter`. What the setup imports itself, Studio leaves to it. Those with properties belong into the setup. For one that only some pages have, look at `place.route`.
 - **Theme and language** are providers like the others. The styles of Nox are there without an import if the app uses Nox. Import the global style sheets of the app here.
 
-With route objects, `ScreenRouter` can take them, and a page has its loaders. The layouts come from the same place, so `shell` is `true`:
+### The start of the app
+
+Look through `main.tsx`, and repeat in the setup what it does besides rendering: imports that only do something, such as a registry of messages, the time zone and the language, and whose calls these are. A page that a route gives properties needs them from the setup as well:
+
+```tsx
+const Signed = createContext<Session | undefined>(undefined);
+const useSession = () => use(Signed)!;
+
+export default defineSetup({
+  // `Gate` signs in and provides `Signed`. See "The real server" below.
+  wrapper: ({ children, place }) => (
+    <ScreenRouter place={place}>
+      <Gate>{children}</Gate>
+    </ScreenRouter>
+  ),
+  // The shell is inside of the wrapper, so it can read its contexts.
+  shell: ({ children }) => (
+    <Shell session={useSession()} onSignOut={() => {}}>
+      {children}
+    </Shell>
+  ),
+  screens: {
+    "src/pages/settings.tsx": {
+      render: ({ Screen, props }) => (
+        <Screen {...props} session={useSession()} />
+      ),
+    },
+  },
+});
+```
+
+### Route objects
+
+With route objects, `ScreenRouter` can take them, and a page has its loaders. The guards and layouts come from the same place. The outermost one that draws something is the shell, so `shell` is `true`:
 
 ```tsx
 import { routes } from "../src/routes";
@@ -128,6 +179,22 @@ export default defineSetup({
 ```
 
 For routes in JSX, `routes={createRoutesFromElements(…)}` does the same.
+
+### Check its types
+
+The packages have the types of the setup, the router and the configuration. Add both files to the `tsconfig.json` of the app, and `tsc` checks them with everything else:
+
+```json
+{ "include": ["src", "studio", "nox-studio.config.ts"] }
+```
+
+Everybody who runs `tsc`, also CI, then needs `@lesomnus/nox-studio` in `devDependencies`. If only some people install it, leave `include` as it is and give Studio its own `studio/tsconfig.json`, which they check with `tsc -p studio`:
+
+```json
+{ "extends": "../tsconfig.json", "include": [".", "../nox-studio.config.ts"] }
+```
+
+### Without a setup
 
 Without a setup file, Studio looks at what `main.tsx` imports and wraps, says what a screen does not get, and offers to write the file.
 
@@ -199,7 +266,7 @@ export default defineSetup({
 - The frames have an origin of their own, `screen.localhost`. The data on the canvas is not that of the app in another tab.
 - After a change of the Go code, build the module again (`go tool pd sandbox build .`) and reload Studio.
 
-A server that links native database drivers, or needs a network, does not compile to a sandbox. `pd sandbox build` says which package is in the way. Use the real server until then.
+Not every payday app can do this. A server that links native database drivers, or needs a network, does not build for WebAssembly, and `pd sandbox build` names the package in the way. [Loft](https://github.com/lesomnus/loft) is such an app today, because its server has a whole identity server inside. Use [the real server](#the-real-server) until the server builds.
 
 ### The real server
 
@@ -209,11 +276,52 @@ If the Vite configuration has a `proxy`, screens reach the server through Studio
 LOFT_ADDR=http://127.0.0.1:8080 npx nox-studio   # whatever variable your vite.config.ts reads
 ```
 
-Sign in once on the canvas. Show the sign-in form in the setup when nobody is signed in, switch to **Preview** and use it. The browser keeps the cookie for the frames of Studio, also over a reload. Studio changes `Set-Cookie` of a proxied answer to `SameSite=None; Secure; Partitioned`, because the browser would drop it in a frame otherwise. The server gets the cookie as always.
+A designer then does this:
 
-- A sign-in that goes to another site (OIDC, SAML) does not work in a frame. Use a password account of the dev server.
+1. Start the server of the app, with example data.
+2. Start Studio as above.
+3. Choose **Preview** and **sign in with a password account** on the canvas. Go back to **Design**.
+
+The session stays over reloads. **Sign-in through another site (SSO, OIDC, SAML) does not work in a frame.** The dev server needs an account with a password.
+
+The setup has to show the form, since that of the app is usually in `main.tsx`. Ask the server who is signed in, and show a form if nobody is:
+
+```tsx
+function Gate({ children }: { children: ReactNode }) {
+  const [session, setSession] = useState<Session | "out">();
+  const check = async () => {
+    const answer = await fetch("/session");
+    setSession(answer.ok ? await answer.json() : "out");
+  };
+  useEffect(() => void check(), []);
+  if (!session) return null;
+  if (session !== "out") return <Signed value={session}>{children}</Signed>;
+  return (
+    <form
+      onSubmit={async (e) => {
+        e.preventDefault();
+        await fetch("/session", {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify(
+            Object.fromEntries(new FormData(e.currentTarget)),
+          ),
+        });
+        await check();
+      }}
+    >
+      <p>Choose Preview, and sign in to the dev server.</p>
+      <input name="login" autoComplete="username" />
+      <input name="password" type="password" autoComplete="current-password" />
+      <button>Sign in</button>
+    </form>
+  );
+}
+```
+
+- Studio changes `Set-Cookie` of a proxied answer to `SameSite=None; Secure; Partitioned`, because the browser would drop the cookie in a frame otherwise. The server gets it as always.
 - A server on another origin needs `frameNetwork` and `frameHosts`. Studio asks when a screen tries to reach it. A proxy is easier.
-- Use a dev server with example data. Preview really calls it.
+- Preview really calls the server. Never use one with data that matters.
 
 ### Do clicks write?
 
@@ -246,13 +354,39 @@ function clientAt(path: string): Call {
 }
 ```
 
-`Call` is however your app calls its server. With Connect, it is a `Transport`. A preview state can have such an address, and **Compare states** then shows the page for an admin, for a member, empty and with an error, next to each other.
+`Call` is however your app calls its server. The wrapper makes it from the address:
+
+```tsx
+wrapper: ({ children, place }) => (
+  <BackendProvider call={useMemo(() => clientAt(place.path), [place.path])}>
+    {children}
+  </BackendProvider>
+),
+```
+
+If the app makes its client in a module, there is nothing to pass. Replace `window.fetch` in the setup instead, and answer by the address of the page. For Connect with JSON, `{}` is an empty answer:
+
+```tsx
+let empty = false; // The wrapper sets it from `place.path`.
+const real = window.fetch.bind(window);
+window.fetch = async (input, init) => {
+  const url = new URL(
+    input instanceof Request ? input.url : input,
+    location.href,
+  );
+  return empty && /Service\/(List|Search)$/.test(url.pathname)
+    ? Response.json({})
+    : real(input, init);
+};
+```
+
+To keep such an address, press **Esc** so that nothing is selected, choose **Add a preview state…** in Properties, and fill in a name and the address. The menu with the name of the state, in the toolbar, switches between them. **Compare states** in the same menu shows the page for an admin, for a member, empty and with an error, next to each other.
 
 ## How a designer works
 
 1. **Start with `npm run studio`** and choose a screen in the menu or with `Ctrl/Cmd+O`.
 2. **Change it.** Click an element and use its handles or Properties. Drag, `Insert`, double-click a text. Each change is in the file at once, and `Ctrl/Cmd+Z` takes it back.
-3. **Work on a component alone.** Select it and press `Enter`, or choose **Edit component**. It opens by itself, with the properties of that place, and shows how many places use it. `Esc` goes back. A file with one component opens like a screen.
+3. **Go from the page to what you change.** A page that loads data often has only one layer, its view. Choose **Edit …** in Properties, double-click it or press `Enter`. The same opens any component of the app by itself, with the properties of that place, and says how many places use it. `Esc` goes back.
 4. **Make a component** of what repeats with **Create component…** in the menu of a layer.
 5. **Compare widths** next to the width of the frame shows a phone, a tablet and a desktop at once.
 6. **Try it in Preview** (`P`), and return with `Ctrl/Cmd+E`.
@@ -338,6 +472,8 @@ An agent can also work in Studio, on the screen that a designer has open. `npx n
 | `SharedArrayBuffer is not defined`                               | The headers are missing. Set `crossOriginIsolation: true`                                                  |
 | “The worker itself failed” with payday                           | Keep `optimizeDeps: { exclude: ["@lesomnus/grpc-dgram"] }` in `vite.config.ts`                             |
 | Every frame has other data                                       | The sandbox runs once for each tab. Use `mode: "shared"`                                                   |
+| “needs example properties”                                       | [A page and its view](#a-page-and-its-view)                                                                |
+| `react-router` is not found, with pnpm                           | Install `react-router` next to `react-router-dom`, in the same version                                     |
 | Studio asks about the network                                    | The page calls another origin. Allow the host, or add a proxy to `vite.config.ts`                          |
 | “outside of Vite serving allow list”, or a file is refused       | Studio does not serve apps in a directory below `node_modules/.cache`. Move the app                        |
 | The first start wants Rust                                       | The archive has no edit server for this computer. Install Rust, or name a built one in `NOX_STUDIO_SERVER` |

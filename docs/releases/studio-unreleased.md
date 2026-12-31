@@ -7,6 +7,9 @@ What comes after the last tag. Move it into the notes of the next version.
 - **Studio for any app, without a checkout** — A release has `nox.tgz` and `nox-studio.tgz`, which `npm install` takes by address. The edit server for Linux and macOS is built already, so Rust is only needed on other computers. [Use Studio in your app](../studio.md) says how, with screens, the setup file, data and troubleshooting.
 - **Pages at their addresses** — Properties has **Address** while nothing is selected. Studio reads the router of the app, opens a page at its route with its parameters, and **Open file** takes an address such as `/assets/a-1`. If the app goes to another page in Preview, Studio opens that one at the same address.
 - **With the app around it** — A switch shows a page inside of the navigation of the app. The setup says with `shell` what that is. `wrapper` gets `place`, with the address, the route and its parameters, and starts anew when the address changes.
+- **From a page to its view** — A page that only loads data names the component that draws it, with **Edit …** in Properties. A double-click goes there too. The view opens with the data that the page has at that moment, also from the list of files.
+- **Views that need properties** — Studio names them instead of showing the error of the code, leads to a page that uses the view, and fills in examples from the types. **Copy for the setup** makes them those of everybody.
+- **Guards and layouts** of the routes are around a page as in the app, if they need no properties.
 - **`ScreenRouter`** from `@lesomnus/nox-studio/react-router` gives a page of React Router 7 its route, with the loaders and layouts of the app if it gets the route objects.
 - **Preview states with an address** — So that a page can be shown as somebody else, empty or with an error, next to each other.
 - **A server inside of the page** — Workers, WebAssembly with threads and the private file system work on the canvas. Studio takes the headers for that from `server.headers` of the Vite configuration, or from the new option `crossOriginIsolation`.
@@ -67,6 +70,8 @@ What comes after the last tag. Move it into the notes of the next version.
 
 ## Fixed
 
+- A page that throws in one window does not put its error over the same page in another one, where it can have another address.
+- Issues does not miss a main heading that a component such as `PageHeader` draws, and does not take the handle of a scroll bar for something past the right edge, or an element in `columns` of a `ResourceTable` for one in a wrong place.
 - **On a slow connection**, the selection stays after **Discard** and after a click that follows Escape in a drag, undo says why a step is gone that somebody saved over, a second element from `/` goes in where the first one did, and a file that was saved outside during an edit is free again at once instead of after a minute.
 - A value that a component throws with counts as a problem once it is in the file. Before, undoing it could leave "This version could not render" there although the canvas showed the version that works.
 - An edit that is saved is not made a second time if Studio restarts right after it. That could overwrite what somebody else saved meanwhile.
