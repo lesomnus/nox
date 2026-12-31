@@ -11,6 +11,7 @@ import {
   ThemeProvider,
   type ThemePreference,
   type ThemeStorage,
+  UIProvider,
 } from "@lesomnus/nox";
 import { usesNox } from "@studio-nox";
 import type { Layer } from "../../../../tooling/catalog";
@@ -783,7 +784,11 @@ function Frame() {
     />
   );
   return usesNox ? (
-    <ThemeProvider storage={theme}>{shown}</ThemeProvider>
+    // How much Nox draws is for the whole document. Without a provider only some components find that
+    // out, and a screen would look different after another one than in a new document.
+    <ThemeProvider storage={theme}>
+      <UIProvider>{shown}</UIProvider>
+    </ThemeProvider>
   ) : (
     shown
   );
