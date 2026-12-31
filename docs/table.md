@@ -91,6 +91,9 @@ data has [the same two sizes](theme.md#the-scale-of-data). `density="compact"` o
 compares line by line. The rows keep their height, because their links and buttons are as
 large as a finger needs.
 
+A row is at least 44px high and grows with its content. A text of several lines keeps 8px
+to the lines above and below it. A button or a field has 2px, so the row does not grow for it.
+
 Theme tokens (override on a table or its scroll area):
 
 | Token                                  | Default                     |
@@ -108,7 +111,7 @@ Theme tokens (override on a table or its scroll area):
 | `--ui-table-row-height`                | `44px`                      |
 | `--ui-table-row-gap`                   | `--ui-control-inset`        |
 | `--ui-table-cell-padding`              | `--ui-space`                |
-| `--ui-table-cell-padding-block`        | `--ui-control-inset`        |
+| `--ui-table-cell-padding-block`        | `2 * --ui-space`            |
 | `--ui-table-cell-edge-padding`         | `2 * --ui-space`            |
 
 Storybook **Components/Table** includes plain, selectable, editable, scrolling,
