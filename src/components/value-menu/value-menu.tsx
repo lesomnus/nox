@@ -81,6 +81,7 @@ export function ValueMenu({
   searchable = false,
   searchLoading,
   searchError,
+  emptyMessage,
   onQueryChange,
   filterOptions = true,
   hideSelected = false,
@@ -130,6 +131,8 @@ export function ValueMenu({
   searchLoading?: boolean;
   /** Report a search failure in the results area. */
   searchError?: string;
+  /** Says something else than "No matches", such as how many letters a search needs. */
+  emptyMessage?: string;
   /** Receives edits and the reset when the menu closes. */
   onQueryChange?: (query: string) => void;
   /** Set false when options already contain the caller's search results. */
@@ -683,7 +686,9 @@ export function ValueMenu({
                       role={searchLoading ? undefined : "status"}
                       aria-hidden={searchLoading || undefined}
                     >
-                      {searchLoading ? null : searchError || t("No matches")}
+                      {searchLoading
+                        ? null
+                        : searchError || emptyMessage || t("No matches")}
                     </p>
                   )}
                   {visibleSections.map((section, sectionIndex) => (
