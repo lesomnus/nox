@@ -82,3 +82,36 @@ describe("a list to choose from", () => {
     expect(output.match(/data-checked="true"/g)).toHaveLength(1);
   });
 });
+describe("a list without rows", () => {
+  const states = { empty: "No members", error: "No answer", pending: true };
+  it("says that they are on their way, then that there are none", () => {
+    const waiting = html(<List {...states} error={undefined} />);
+    expect(waiting).toMatch(/^<ul role="list" aria-busy="true"/);
+    expect(waiting.match(/<li [^>]*aria-hidden="true"/g)).toHaveLength(3);
+    expect(waiting).not.toContain("No members");
+    const none = html(<List empty="No members">{[]}</List>);
+    expect(none).toMatch(/<li [^>]*>.*No members.*<\/li>/);
+    expect(none).not.toContain("aria-busy");
+    expect(html(<List>{[]}</List>)).toMatch(/^<ul[^>]*><\/ul>$/);
+  });
+  it("says what went wrong instead, with a way to try again", () => {
+    const failed = html(<List {...states} onRetry={nothing} />);
+    expect(failed).toMatch(/role="alert"[^>]*>.*No answer.*Retry/);
+    expect(failed).not.toContain("No members");
+    expect(html(<List error="No answer" />)).not.toContain("Retry");
+  });
+  it("keeps the rows that are there", () => {
+    const output = html(
+      <List {...states} error={undefined}>
+        <ListItem title="Lin" />
+      </List>,
+    );
+    expect(output).toContain('aria-busy="true"');
+    expect(output.match(/<li/g)).toHaveLength(1);
+    // Nothing to choose from is not a listbox, which needs options.
+    const choice = { selection: "single", value: null, onValueChange: nothing };
+    expect(html(<List {...(choice as object)} empty="None" />)).toMatch(
+      /^<ul role="list"/,
+    );
+  });
+});
