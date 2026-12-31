@@ -233,13 +233,33 @@ test("a page leads to its view, which keeps the data of the page", async ({
   ).toBeVisible();
   await studio.click(screen.getByRole("listitem").first(), { clickCount: 2 });
   await expect(path).toContainText("OrdersView");
+  const openView = async () => {
+    await page.keyboard.press("Control+o");
+    const find = page.getByRole("dialog", { name: "Open file" });
+    await find.getByRole("combobox").fill("orders.view");
+    await page.keyboard.press("Enter");
+  };
+  const rows = screen.getByRole("button");
+  // Also for somebody who is faster than the way back, or than the page on the canvas.
   await path.getByRole("button", { name: "orders" }).first().click();
-  await page.keyboard.press("Control+o");
-  const find = page.getByRole("dialog", { name: "Open file" });
-  await find.getByRole("combobox").fill("orders.view");
-  await page.keyboard.press("Enter");
+  await openView();
   await expect(path).toContainText("OrdersView");
-  await expect(screen.getByRole("button")).toHaveText(["o-1: 12", "o-2: 30"]);
+  await expect(rows).toHaveText(["o-1: 12", "o-2: 30"]);
+  await openView();
+  await expect(rows).toHaveText(["o-1: 12", "o-2: 30"]);
+  await page.route(/nox-screen/, async (route) => {
+    await new Promise((done) => setTimeout(done, 1000));
+    await route.continue();
+  });
+  await path.getByRole("button", { name: "orders" }).first().click();
+  await expect(path).toHaveCount(0);
+  // What the page showed is still there until the view has loaded.
+  const came = page.waitForResponse(/orders\.view\.tsx\?.*nox-screen/);
+  await openView();
+  await expect(path).toContainText("OrdersView");
+  await came;
+  await studio.loaded();
+  await expect(rows).toHaveText(["o-1: 12", "o-2: 30"]);
 });
 
 test("a page leads to a view that is deep in its file", async ({ studio }) => {

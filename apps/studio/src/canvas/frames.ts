@@ -103,6 +103,10 @@ export function screenSettles() {
   if (dom.link?.settled || Date.now() - came > SETTLE_MS) came = 0;
   return !!came;
 }
+/** Ends once the elements of the open screen have their place, or never get one. */
+export async function whenSettled() {
+  while (screenSettles()) await new Promise((done) => setTimeout(done, 20));
+}
 /** Every frame goes on with another screen. */
 export function resetFrames() {
   came = Date.now();

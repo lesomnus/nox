@@ -3,7 +3,7 @@
 // they load next.
 import { nodeOf } from "../canvas/dom";
 import { useSyncExternalStore } from "react";
-import { resetFrames } from "../canvas/frames";
+import { resetFrames, whenSettled } from "../canvas/frames";
 import { cancelGesture } from "../canvas/gesture";
 import { aloneIn, leavePreview } from "../canvas/preview";
 import { EditSession } from "../client";
@@ -293,6 +293,8 @@ async function asPart(
   const shown = screenOf(model);
   const [exported] = shown?.exports ?? [];
   if (!shown || !exported || (!led && !takesProps(source, shown))) return;
+  // The page has to be there to tell what it gives to its parts.
+  await whenSettled();
   const state = getState();
   const near = [state.model.file, ...state.trail.map((stop) => stop.file)];
   const query = new URLSearchParams([
@@ -435,8 +437,11 @@ export function editComponent(id = getState().selected) {
   screenComes(done);
   return done;
 }
-async function enterComponent(id: string) {
+async function enterComponent(given: string) {
+  const { revision } = getState().model;
+  await whenSettled();
   const state = getState();
+  const id = nameIn(given, revision, state.model.revision);
   const { model } = state;
   const own = model.layers.find((l) => l.id === id);
   // It can be inside of another component of the file.
