@@ -25,6 +25,9 @@ button. `onClose` requests a host state change for Escape or an outside click;
 setting `open={false}` itself does not call `onClose`. A click that began inside
 the dialog does not count as a backdrop dismissal.
 
+`width` is 480px without it, and a number is in pixels. A form with several columns or a
+table may need `width={720}`. The dialog is never wider than the window.
+
 Native modal behavior makes the background inert. Focus stays inside; closing
 returns focus to the opener when it still exists. Set `initialFocus` to a ref to
 choose the initial element. Without it, the browser selects the initial focus.

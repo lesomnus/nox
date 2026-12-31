@@ -6,6 +6,7 @@ import {
   useRef,
   useState,
   type ComponentProps,
+  type CSSProperties,
   type Dispatch,
   type RefObject,
   type ReactNode,
@@ -37,6 +38,8 @@ export type DialogProps = Omit<
   /** Allow Escape and backdrop dismissal. Business policy belongs to the caller. */
   dismissible?: boolean;
   initialFocus?: RefObject<HTMLElement | null>;
+  /** 480px without it, and never wider than the window. A number is in pixels. */
+  width?: CSSProperties["width"];
   /** Use the standard Card frame; false when children supply their own Card. */
   frame?: boolean;
   /** Keep surface motion anchored to its upper-left corner. */
@@ -55,6 +58,8 @@ export function Dialog({
   frame = true,
   anchored = false,
   decoration,
+  width,
+  style,
   children,
   className = "",
   ref,
@@ -145,6 +150,15 @@ export function Dialog({
         if (typeof ref === "function") return ref(node);
         if (ref) ref.current = node;
       }}
+      style={
+        width === undefined
+          ? style
+          : ({
+              "--nox-dialog-width":
+                typeof width === "number" ? `${width}px` : width,
+              ...style,
+            } as CSSProperties)
+      }
       tabIndex={-1}
       data-closing={!open}
       aria-hidden={!open || props["aria-hidden"]}
