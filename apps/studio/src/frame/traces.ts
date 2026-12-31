@@ -51,6 +51,8 @@ export class Traces {
   /** The screens that ran here. */
   private ran = new Set<string>();
   private found = false;
+  /** All of them are of the app, which shows them in one document as well. */
+  private together = true;
   private asked: Promise<void> | undefined;
   private timer = 0;
 
@@ -59,8 +61,9 @@ export class Traces {
     this.start ??= around();
   }
   /** A screen runs, or a module of it changed. Asks about it once nothing else is going on. */
-  runs(path: string) {
+  runs(path: string, app = this.together) {
     this.ran.add(path);
+    this.together &&= app;
     this.asked = undefined;
     clearTimeout(this.timer);
     this.timer = window.setTimeout(() => void this.ask(), IDLE_MS);
@@ -72,6 +75,13 @@ export class Traces {
         this.found ||= answers.includes(true);
       },
     ));
+  }
+  /**
+   * Whether the app itself goes from the screens so far to this one without a new document. What
+   * they keep is there in the app too, and a server that runs in the page goes on.
+   */
+  goesOn(app: boolean) {
+    return app && this.together;
   }
   /** Whether the modules of the screens so far can have left something. */
   async ofModules() {

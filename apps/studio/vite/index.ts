@@ -48,7 +48,7 @@ import {
   urlOf,
 } from "./screen-module";
 import { classesOfSheet } from "../src/source/sheet-names";
-import { AppRoutes, handleRoutes, routesOf } from "./routes";
+import { AppRoutes, filesOfApp, handleRoutes, routesOf } from "./routes";
 import { handleFormat, Screens } from "./screens";
 import { followChecks } from "./type-check";
 import { handleStyleUses, indexOf } from "./style-uses";
@@ -444,14 +444,16 @@ export function noxStudio({
           })
           .end(JSON.stringify(found ?? null));
       });
-      const routes = new AppRoutes(async () =>
-        routesOf(
-          resolve(workspace),
-          infoOf(app).project,
-          (await screens.offered()).filter((path) => !setup?.is(path)),
-          setup?.now &&
-            relative(resolve(workspace), setup.now).split(sep).join("/"),
-        ),
+      const routes = new AppRoutes(
+        async () =>
+          routesOf(
+            resolve(workspace),
+            infoOf(app).project,
+            (await screens.offered()).filter((path) => !setup?.is(path)),
+            setup?.now &&
+              relative(resolve(workspace), setup.now).split(sep).join("/"),
+          ),
+        (routes) => filesOfApp(resolve(workspace), infoOf(app).project, routes),
       );
       /** Where Vite has what the app puts around a screen. */
       const parentsOf = async (path: string) =>
@@ -534,7 +536,9 @@ export function noxStudio({
             }));
           return void res
             .writeHead(200, { "content-type": "application/json" })
-            .end(JSON.stringify(own));
+            .end(
+              JSON.stringify({ routes: own, app: await routes.has(placed) }),
+            );
         }
         const left = searchParams.get("left");
         const path = searchParams.get("path") ?? left ?? screens.latest ?? "";

@@ -4,7 +4,7 @@ import { join, posix, relative } from "node:path";
 import type * as TS from "typescript";
 import type { Project } from "../../../tooling/catalog";
 import type { Parent, Route } from "../src/client/place";
-import { Homes, type Home } from "./component-home";
+import { Homes, STARTS, type Home } from "./component-home";
 import { slashes } from "./components";
 import { codeAround } from "./style-uses";
 
@@ -251,8 +251,6 @@ export function guessedPath(file: string) {
 
 const declares = (source: string, name: string) =>
   new RegExp(`\\b(?:function|const|class)\\s+${name}\\b`).test(source);
-/** Code that starts an app, or a router of its own. */
-const STARTS = /\b(?:create(?:Browser|Hash)Router|createRoot|hydrateRoot)\s*\(/;
 const keyOf = ({ path, name }: Home) => `${path}#${name}`;
 /** The components of the app that the setup of Studio imports, also through files next to it. */
 async function namedBy(homes: Homes, setup: string) {
@@ -336,12 +334,44 @@ export async function routesOf(
   return [...routes.values()];
 }
 
+/**
+ * The files that the app shows in one document, because its router or what starts it leads to them.
+ * There are none without a router.
+ */
+export async function filesOfApp(
+  root: string,
+  project: Project,
+  routes: readonly Route[],
+): Promise<ReadonlySet<string>> {
+  const pages = routes.filter((r) => !r.guessed);
+  if (!pages.length) return new Set();
+  const homes = new Homes(root, project);
+  const starts: string[] = [];
+  for await (const file of codeAround(root, "index.tsx")) {
+    const path = slashes(relative(root, file));
+    if (await homes.starts(path)) starts.push(path);
+  }
+  return homes.reachedFrom([
+    ...starts,
+    ...pages.flatMap((r) => [r.file, ...(r.parents ?? []).map((p) => p.file)]),
+  ]);
+}
+
 /** Reads the addresses again only after a file changed. Every frame asks when it opens a screen. */
 export class AppRoutes {
   private known: Promise<Route[]> | undefined;
-  constructor(private read: () => Promise<Route[]>) {}
+  private files: Promise<ReadonlySet<string>> | undefined;
+  constructor(
+    private read: () => Promise<Route[]>,
+    private reached: (routes: readonly Route[]) => Promise<ReadonlySet<string>>,
+  ) {}
   changed(file: string) {
-    if (/\.[jt]sx?$/.test(file)) this.known = undefined;
+    if (/\.[jt]sx?$/.test(file)) this.known = this.files = undefined;
+  }
+  /** Whether the app has a file in the same document as its pages. */
+  async has(path: string) {
+    this.files ??= this.now().then((routes) => this.reached(routes));
+    return (await this.files.catch(() => undefined))?.has(path) ?? false;
   }
   now() {
     this.known ??= this.read().catch((e) => {

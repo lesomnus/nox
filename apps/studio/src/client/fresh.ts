@@ -26,11 +26,13 @@ export const stylesNow = async (path: string): Promise<StyleNow[]> =>
 export const screenNow = async (path: string): Promise<ScreenNow> =>
   (await fetch(`/__nox/screen?path=${encodeURIComponent(path)}`)).json();
 
-/** Where the app shows a screen. */
-export const routesOfScreen = (path: string): Promise<Route[]> =>
+/** Where the app shows a screen, and whether it has it in the same document as its pages. */
+export const placesOfScreen = (
+  path: string,
+): Promise<{ routes: Route[]; app: boolean }> =>
   fetch(`/__nox/screen?routes=${encodeURIComponent(path)}`)
     .then((answer) => answer.json())
-    .catch(() => []);
+    .catch(() => ({ routes: [], app: false }));
 
 /** Whether something of a screen may stay in the page after another one took its place. */
 export const leavesTraces = async (path: string): Promise<boolean> => {

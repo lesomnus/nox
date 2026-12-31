@@ -293,6 +293,11 @@ test("a page leads to its view, which keeps the data of the page", async ({
   const { page } = studio;
   const screen = studio.screen().locator("#root");
   await expect(screen).toContainText("Live orders");
+  const kept = studio.screen().locator("body[data-kept]");
+  await studio
+    .screen()
+    .locator("body")
+    .evaluate((body) => body.setAttribute("data-kept", ""));
   // The heading is that of the view.
   await page.getByRole("button", { name: /Issue/ }).first().click();
   await expect(page.getByText("no main heading")).toHaveCount(0);
@@ -304,6 +309,8 @@ test("a page leads to its view, which keeps the data of the page", async ({
   await expect(page.getByText("no main heading")).toHaveCount(0);
   await expect(page.getByText("past the right edge")).toHaveCount(0);
   await path.getByRole("button", { name: "orders" }).first().click();
+  // The app has all of them in one document, so nothing that runs in it starts again.
+  await expect(kept).toHaveCount(1);
   // The use of it is selected again.
   await expect(
     page.getByRole("button", { name: "Edit component" }),
