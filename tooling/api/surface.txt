@@ -1513,6 +1513,20 @@ type FileFieldProps
   ...HTMLAttributes without defaultValue
   ...InputHTMLAttributes without alt, autoComplete, checked, formAction, formEncType, formMethod, formNoValidate, formTarget, list, max, maxLength, min, minLength, onChange, pattern, placeholder, readOnly, size, src, step, type, value
   ...RefAttributes
+component FilterBar(FilterBarProps)
+  default active = 0
+  default collapseAt = 560
+type FilterBarProps
+  active?: number
+  children?: ReactNode
+  collapseAt?: number
+  label?: ReactNode
+  search?: ReactNode
+  ...AriaAttributes
+  ...Attributes
+  ...DOMAttributes
+  ...HTMLAttributes
+  ...RefAttributes
 component FindBar(FindBarProps)
   default motion = false
 component FindBarAction
@@ -1963,7 +1977,6 @@ type LiquidGaugeProps
   ...HTMLAttributes
 component List(ListProps)
   default dividers = false
-  default pending = false
   default size = "default"
 component ListDetailPages
   detail: ReactNode
@@ -2002,6 +2015,7 @@ type ListProps
   error?: ReactNode
   onRetry?: () => void
   pending?: boolean
+  query?: QueryState
   size?: "default" | "compact"
   ...AriaAttributes
   ...Attributes
@@ -2288,7 +2302,7 @@ type NumberFieldProps
   onValueChange?: (value: string) => void
   required?: boolean
   shrink?: number
-  step?: number | "any"
+  step?: number | string
   stepper?: boolean
   unit?: ReactNode
   value?: string | number
@@ -2366,6 +2380,7 @@ type PageTransitionProps
 component Pagination(PaginationProps)
   default disabled = false
   default numbers = false
+  default zeroBased = false
 type PaginationProps
   disabled?: boolean
   hasNext?: boolean
@@ -2375,6 +2390,7 @@ type PaginationProps
   page: number
   pages?: number
   previousLabel?: ReactNode
+  zeroBased?: boolean
   ...AriaAttributes
   ...Attributes
   ...DOMAttributes without children, onChange
@@ -2525,6 +2541,10 @@ type ProgressSparkleOptions
   duration?: number
   seed?: number
   sparkleColor?: readonly [ number, number, number, number ]
+type QueryState
+  data?: unknown
+  error?: unknown
+  refetch?: () => unknown
 component Radio(RadioProps)
 component RadioIndicator(RadioIndicatorProps)
   default checked = false
@@ -2654,16 +2674,19 @@ type ResourcePageProps
   ...HTMLAttributes
   ...RefAttributes
 component ResourceTable(ResourceTableProps)
+  default fillHeight = true
 type ResourceTableProps
   children?: ReactNode
   collapseAt?: number
   columns: readonly ResourceColumn[]
   empty?: ReactNode
   error?: ReactNode
+  fillHeight?: boolean
   label: string
   onMore?: () => void
   onRetry?: () => void
   pending?: boolean
+  query?: QueryState
   ...AriaAttributes
   ...Attributes
   ...DOMAttributes
@@ -2676,6 +2699,7 @@ component ResourceTableStatus
   onMore?: () => void
   onRetry?: () => void
   pending?: boolean
+  query?: QueryState
 component RevealPanel(RevealPanelProps)
 type RevealPanelProps
   content?: ReactNode
@@ -3077,6 +3101,14 @@ component Spacer
   ...HTMLAttributes
   ...RefAttributes
 type Spacing = number | ThemeToken<"space"> | Css
+component Spinner(SpinnerProps)
+type SpinnerProps
+  children?: ReactNode
+  ...AriaAttributes
+  ...Attributes
+  ...DOMAttributes
+  ...HTMLAttributes
+  ...RefAttributes
 component SplitLayout(SplitLayoutProps)
 type SplitLayoutProps
   junctionLabel?: string
@@ -3714,6 +3746,7 @@ type TreeItemProps
 type TreeProps
   defaultExpanded?: readonly string[] | "all"
   expanded?: readonly string[]
+  items?: readonly TreeRecord[]
   onExpandedChange?: (value: string, expanded: boolean) => void
   onValueChange?: (value: string) => void
   size?: "default" | "compact"
@@ -3723,7 +3756,22 @@ type TreeProps
   ...DOMAttributes without onChange
   ...HTMLAttributes without defaultValue
   ...RefAttributes
-type UIMessage = "Show comment actions" | "Comment actions" | "Hide replies" | "1 reply" | "{count} replies" | "React" | "React with {reaction}" | "Scroll reactions" | "Formatting" | "Daily activity" | "Activity intensity" | "Less" | "More" | "Search" | "Search options" | "Search results" | "Close search" | "Result {current} of {count}" | "Image preview" | "Drag to move the image when zoomed in." | "Loading image…" | "The image could not be loaded." | "Image zoom" | "Choose date" | "Calendar for {label}" | "Previous month" | "Next month" | "Today" | "Filter by {label}" | "Clear" | "Apply" | "Clear date" | "Done" | "{count} selected" | "Choose a start date" | "Choose an end date" | "This selection is unavailable." | "Search {label}" | "Scroll {label} choices" | "Scroll {label}" | "No matches" | "Recently selected" | "Loading…" | "Could not load choices" | "Clear {label}" | "Cancel" | "Confirm" | "Working…" | "Action failed" | "Dismiss error" | "Dismiss" | "Increase" | "Decrease" | "Notifications" | "Pages" | "Previous" | "Next" | "Page {page}" | "Page {page} of {count}" | "Breadcrumb" | "Choose file" | "Choose files" | "No file chosen" | "or drop it here" | "or drop them here" | "This kind of file is not accepted." | "Action failed. Please try again." | "Retry" | "Load more" | "Scroll" | "Scroll horizontally" | "Card content" | "Resize both axes" | "Remaining" | "Date unavailable" | "Invalid date" | "Duration unavailable" | "{count} milliseconds" | "Color field" | "Hue" | "Opacity" | "Saturation" | "Brightness" | "Use Left and Right for saturation, Up and Down for brightness. Hold Shift for larger steps. Home selects white; End selects black." | "Loading comparison…" | "{label}: before" | "{label}: after" | "Edit {label}" | "{label} choices" | "Inherited: {value}" | "Reset to inherited value" | "{label} custom value" | "Terminal {number}" | "Terminal tabs" | "Close {name}" | "New terminal" | "Hide terminal" | "Workspace terminal" | "Resize terminal" | "Resize panes" | "Reconnect" | "Copied" | "Copy" | "Remove tag {tag}" | "About {label}" | "Copy failed" | "Clipboard access failed. Use the terminal context menu to copy."
+type TreeRecord
+  description?: ReactNode
+  disabled?: boolean
+  id: string
+  leading?: ReactNode
+  onClick?: (event: MouseEvent<HTMLElement>) => void
+  parentId?: string | null
+  title: ReactNode
+  trailing?: ReactNode
+  ...AnchorHTMLAttributes without download, hrefLang, media, ping, referrerPolicy, type
+  ...AriaAttributes
+  ...Attributes
+  ...DOMAttributes without children
+  ...HTMLAttributes
+  ...RefAttributes
+type UIMessage = "Show comment actions" | "Comment actions" | "Hide replies" | "1 reply" | "{count} replies" | "React" | "React with {reaction}" | "Scroll reactions" | "Formatting" | "Daily activity" | "Activity intensity" | "Less" | "More" | "Search" | "Search options" | "Search results" | "Close search" | "Result {current} of {count}" | "Image preview" | "Drag to move the image when zoomed in." | "Loading image…" | "The image could not be loaded." | "Image zoom" | "Choose date" | "Calendar for {label}" | "Previous month" | "Next month" | "Today" | "Filter by {label}" | "Clear" | "Apply" | "Clear date" | "Done" | "{count} selected" | "Choose a start date" | "Choose an end date" | "This selection is unavailable." | "Search {label}" | "Scroll {label} choices" | "Scroll {label}" | "No matches" | "Recently selected" | "Loading…" | "Could not load choices" | "Clear {label}" | "Cancel" | "Confirm" | "Working…" | "Action failed" | "Dismiss error" | "Dismiss" | "Increase" | "Decrease" | "Notifications" | "Pages" | "Previous" | "Next" | "Page {page}" | "Page {page} of {count}" | "Breadcrumb" | "Choose file" | "Choose files" | "No file chosen" | "or drop it here" | "or drop them here" | "This kind of file is not accepted." | "Action failed. Please try again." | "Retry" | "Load more" | "Filters" | "Scroll" | "Scroll horizontally" | "Card content" | "Resize both axes" | "Remaining" | "Date unavailable" | "Invalid date" | "Duration unavailable" | "{count} milliseconds" | "Color field" | "Hue" | "Opacity" | "Saturation" | "Brightness" | "Use Left and Right for saturation, Up and Down for brightness. Hold Shift for larger steps. Home selects white; End selects black." | "Loading comparison…" | "{label}: before" | "{label}: after" | "Edit {label}" | "{label} choices" | "Inherited: {value}" | "Reset to inherited value" | "{label} custom value" | "Terminal {number}" | "Terminal tabs" | "Close {name}" | "New terminal" | "Hide terminal" | "Workspace terminal" | "Resize terminal" | "Resize panes" | "Reconnect" | "Copied" | "Copy" | "Remove tag {tag}" | "About {label}" | "Copy failed" | "Clipboard access failed. Use the terminal context menu to copy."
 component UIProvider
   children: ReactNode
   effects?: EffectsPreference
@@ -4292,6 +4340,7 @@ type TableStatus
   onMore?: () => void
   onRetry?: () => void
   pending?: boolean
+  query?: QueryState
 type ThemeSnapshot
   error: Error | null
   preference: ThemePreference
@@ -4493,6 +4542,7 @@ type WithSeconds
 --ui-scroll-area-transition-duration
 --ui-section-background
 --ui-section-content-gap
+--ui-section-description-font-size
 --ui-section-group-gap
 --ui-section-heading-action-gap
 --ui-section-heading-font-family

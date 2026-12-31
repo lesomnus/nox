@@ -66,6 +66,20 @@ The list says these itself, so a page needs no condition around it:
 - `error` comes before `empty` and looks like an [`Alert`](alert.md), after the rows that
   are there. `onRetry` adds a button.
 
+`query` does the same with one property, for what a hook such as `useQuery` returns:
+
+```tsx
+<List query={bookings} empty="No bookings this week">
+  {bookings.data?.map((booking) => (
+    <ListItem key={booking.id} title={booking.name} />
+  ))}
+</List>
+```
+
+It reads `{ data, error, refetch }`: without `data` and without `error` the list is
+`pending`, an `Error` shows its message, and `refetch` is behind "Retry". `pending`,
+`error` and `onRetry` win where they are given. `ResourceTable` takes `query` as well.
+
 It counts the children, so map the records in the list itself and not in a component of
 your own that may return nothing.
 

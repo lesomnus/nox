@@ -68,9 +68,9 @@
   align-items: center;
   height: 100%;
   border-radius: var(--ui-form-control-radius);
-  /* prettier-ignore */
-  box-shadow: inset 0 0 0 1px var(--ui-form-control-border)
-    var(--nox-field-line,, inset 0 0 0 1px var(--ui-form-control-outline));
+  box-shadow:
+    inset 0 0 0 1px var(--ui-form-control-border),
+    inset 0 0 0 1px var(--ui-form-control-outline);
 }
 
 .labelDetail {

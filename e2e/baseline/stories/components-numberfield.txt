@@ -1,7 +1,7 @@
-s0 box-sizing: border-box; margin-top: 173.42px; margin-right: 202px; margin-bottom: 173.42px; margin-left: 202px; padding-top: 16px; padding-right: 16px; padding-bottom: 16px; padding-left: 16px; font-family: "Geist Variable", system-ui, sans-serif
+s0 box-sizing: border-box; margin-top: 177.42px; margin-right: 202px; margin-bottom: 177.42px; margin-left: 202px; padding-top: 16px; padding-right: 16px; padding-bottom: 16px; padding-left: 16px; font-family: "Geist Variable", system-ui, sans-serif
 s1 color: rgb(237, 237, 237); font-family: "Geist Variable", system-ui, sans-serif; font-size: 14px; line-height: 19.6px
 s2 display: flex; box-sizing: border-box; color: rgb(237, 237, 237); font-family: "Geist Variable", system-ui, sans-serif; font-size: 14px; line-height: 19.6px; flex-direction: column; row-gap: 12px; column-gap: 12px
-s3 display: grid; padding-top: 2px; padding-right: 10px; padding-bottom: 2px; padding-left: 10px; color: rgb(237, 237, 237); font-family: "Geist Variable", system-ui, sans-serif; font-size: 14px; line-height: 19.6px; row-gap: 4px; column-gap: 2px
+s3 display: grid; padding-top: 2px; padding-right: 10px; padding-left: 10px; color: rgb(237, 237, 237); font-family: "Geist Variable", system-ui, sans-serif; font-size: 14px; line-height: 19.6px; row-gap: 4px; column-gap: 2px
 s4 display: flex; color: rgb(160, 160, 160); font-family: "Geist Variable", system-ui, sans-serif; font-size: 10px; line-height: 14px; overflow-wrap: anywhere; align-items: baseline; row-gap: 4px; column-gap: 4px
 s5 display: block; cursor: default; color: rgb(160, 160, 160); font-family: "Geist Variable", system-ui, sans-serif; font-size: 10px; line-height: 14px; overflow-wrap: anywhere
 s6 cursor: default; margin-left: 2px; color: rgb(153, 52, 62); fill: rgb(153, 52, 62); font-family: "Geist Variable", system-ui, sans-serif; font-size: 10px; line-height: 14px; overflow-wrap: anywhere
@@ -27,37 +27,37 @@ s25 display: block; box-sizing: border-box; cursor: default; color: rgb(160, 160
 s26 font-family: "Geist Variable", system-ui, sans-serif
 
 # components-numberfield--default
-div 202 173.4 572 373.2 s0
-  div 218 189.4 540 341.2 s1
-    div 218 189.4 480 341.2 s1
-      div 218 189.4 480 341.2 s2
-        div 218 189.4 480 87 s3
-          label 228 191.4 460 14 s4
-            span 228 191.4 50.5 14 s5
-              svg 270 191.4 8.5 8.5 s6
-          div 228 209.4 460 43.6 s7
-            span 218 209.4 480 43.6 s8
-              input 218 209.4 422 43.6 s9
-              span 640 219.2 58 24 s10
-                button 640 219.2 24 24 s11
-                  span 640 223.2 24 16 s12
-                    svg 644 223.2 16 16 s13
-                button 668 219.2 24 24 s11
-                  span 668 223.2 24 16 s12
-                    svg 672 223.2 16 16 s13
-          div 228 259 460 15.4 s14
-        div 218 288.4 480 65.6 s15
-          div 218 288.4 236 65.6 s3
-            label 228 290.4 216 14 s4
-            div 228 308.4 216 43.6 s7
-              input 218 308.4 236 43.6 s16
-          div 462 288.4 236 65.6 s3
-            label 472 290.4 216 14 s4
-            div 472 308.4 216 43.6 s7
-              span 462 308.4 236 43.6 s8
-                input 462 308.4 209 43.6 s9
-                span 671 320.4 27 19.6 s17
-        div 218 366 480 87 s3
+div 202 177.4 572 365.2 s0
+  div 218 193.4 540 333.2 s1
+    div 218 193.4 480 333.2 s1
+      div 218 193.4 480 333.2 s2
+        div 218 193.4 480 85 s3
+          label 228 195.4 460 14 s4
+            span 228 195.4 50.5 14 s5
+              svg 270 195.4 8.5 8.5 s6
+          div 228 213.4 460 43.6 s7
+            span 218 213.4 480 43.6 s8
+              input 218 213.4 422 43.6 s9
+              span 640 223.2 58 24 s10
+                button 640 223.2 24 24 s11
+                  span 640 227.2 24 16 s12
+                    svg 644 227.2 16 16 s13
+                button 668 223.2 24 24 s11
+                  span 668 227.2 24 16 s12
+                    svg 672 227.2 16 16 s13
+          div 228 263 460 15.4 s14
+        div 218 290.4 480 63.6 s15
+          div 218 290.4 236 63.6 s3
+            label 228 292.4 216 14 s4
+            div 228 310.4 216 43.6 s7
+              input 218 310.4 236 43.6 s16
+          div 462 290.4 236 63.6 s3
+            label 472 292.4 216 14 s4
+            div 472 310.4 216 43.6 s7
+              span 462 310.4 236 43.6 s8
+                input 462 310.4 209 43.6 s9
+                span 671 322.4 27 19.6 s17
+        div 218 366 480 85 s3
           label 228 368 460 14 s4
           div 228 386 460 43.6 s7
             span 218 386 480 43.6 s18
@@ -71,17 +71,17 @@ div 202 173.4 572 373.2 s0
                   span 668 399.8 24 16 s12
                     svg 672 399.8 16 16 s13
           div 228 435.6 460 15.4 s19
-        div 218 465 480 65.6 s3
-          label 228 467 460 14 s4
-          div 228 485 460 43.6 s7
-            span 218 485 480 43.6 s20
-              input 218 485 390 43.6 s21
-              span 608 497 32 19.6 s17
-              span 640 494.8 58 24 s22
-                button 640 494.8 24 24 s23
-                  span 640 498.8 24 16 s24
-                    svg 644 498.8 16 16 s25
-                button 668 494.8 24 24 s23
-                  span 668 498.8 24 16 s24
-                    svg 672 498.8 16 16 s25
+        div 218 463 480 63.6 s3
+          label 228 465 460 14 s4
+          div 228 483 460 43.6 s7
+            span 218 483 480 43.6 s20
+              input 218 483 390 43.6 s21
+              span 608 495 32 19.6 s17
+              span 640 492.8 58 24 s22
+                button 640 492.8 24 24 s23
+                  span 640 496.8 24 16 s24
+                    svg 644 496.8 16 16 s25
+                button 668 492.8 24 24 s23
+                  span 668 496.8 24 16 s24
+                    svg 672 496.8 16 16 s25
 div 976 360 0 0 s26

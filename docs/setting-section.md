@@ -23,6 +23,7 @@ The card takes two thirds of the width and goes below the title when the section
 `collapseAt` pixels wide or narrower, 640 by default. The fields are 12px apart.
 
 - Put several into a `Stack` with `gap="2xl"`. All cards start on the same line then.
+- The description is 13px, or what `--ui-section-description-font-size` says.
 - It has no form in it. Put a `<form>` around the sections, or one inside a section that
   is saved on its own.
 - For actions that destroy something, put a [DangerZone](danger-zone.md) after them.

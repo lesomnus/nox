@@ -15,8 +15,11 @@ import {
 } from "react";
 import styles from "./scroll-area.module.css";
 import { WheelScroller } from "./wheel-scroller";
+import { effectsLevel } from "../../effects/effects-store";
 import { useUI } from "../../providers/ui-provider";
 import { useMergedRef } from "../../primitives/use-below";
+const calm = () =>
+  window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 const clamp = (value: number, min: number, max: number) =>
   Math.max(min, Math.min(max, value));
 export type ScrollAreaSlot =
@@ -119,8 +122,10 @@ export function ScrollArea({
     x: number;
     left: number;
   } | null>(null);
-  const motion = useRef({ top: 0, time: 0, strength: 0 });
-  const motionRaf = useRef(0);
+  const motion = useRef({ top: 0, time: 0 });
+  const settle = useRef(0);
+  /** How much of its own height the edge of a fast scroll adds to a fade. */
+  const reach = useRef(3);
   const wheelScroller = useRef<WheelScroller | null>(null);
   const [near, setNear] = useState(false);
   const [horizontalNear, setHorizontalNear] = useState(false);
@@ -138,6 +143,9 @@ export function ScrollArea({
     const el = pane.current;
     if (!el || !rail.current) return;
     const style = getComputedStyle(rail.current);
+    const token = (name: string) =>
+      parseFloat(style.getPropertyValue(`--ui-scroll-area-fade-${name}`)) || 0;
+    reach.current = token("extension") / (token("depth") || 1);
     const available = el.clientHeight;
     const scrollHeight = el.scrollHeight;
     const max = Math.max(0, scrollHeight - available);
@@ -238,24 +246,19 @@ export function ScrollArea({
       max > top ? "1" : "0",
     );
   }
+  /** Extend the edge where content leaves the viewport. */
   function paintMotion(strength: number) {
-    // Extend the edge where content leaves the viewport, without re-rendering
-    // the session list on every animation frame.
-    topFade.current?.style.setProperty(
-      "--ui-scroll-area-top-motion",
-      `${Math.max(0, strength)}`,
-    );
-    bottomFade.current?.style.setProperty(
-      "--ui-scroll-area-bottom-motion",
-      `${Math.max(0, -strength)}`,
-    );
-  }
-  function settleMotion(time: number) {
-    const sample = motion.current;
-    const strength = sample.strength * Math.exp(-(time - sample.time) / 110);
-    paintMotion(Math.abs(strength) < 0.01 ? 0 : strength);
-    if (Math.abs(strength) >= 0.01)
-      motionRaf.current = requestAnimationFrame(settleMotion);
+    for (const [fade, value] of [
+      [topFade.current, strength],
+      [bottomFade.current, -strength],
+    ] as const) {
+      // In steps, so that most events of a scroll change nothing.
+      const scale = String(Math.round(Math.max(0, value) * 8) / 8);
+      if (fade && (fade.dataset.motion ?? "0") !== scale) {
+        fade.dataset.motion = scale;
+        fade.style.transform = `scaleY(${1 + reach.current * +scale})`;
+      }
+    }
   }
   function scrolled(event: UIEvent<HTMLDivElement>) {
     const el = pane.current;
@@ -266,15 +269,16 @@ export function ScrollArea({
     if (delta) {
       for (const fade of [topFade.current, bottomFade.current])
         if (fade && !fade.dataset.scrolled) fade.dataset.scrolled = "true";
-      sample.strength = clamp(
-        delta / clamp(time - sample.time, 16, 48) / 1.5,
-        -1,
-        1,
-      );
+      if (effectsLevel() === "full" && !calm()) {
+        paintMotion(
+          clamp(delta / clamp(time - sample.time, 16, 48) / 1.5, -1, 1),
+        );
+        // One change after the last event. The style sheet moves the edge back
+        // without a frame of the page.
+        clearTimeout(settle.current);
+        settle.current = window.setTimeout(paintMotion, 60, 0);
+      }
       sample.time = time;
-      paintMotion(sample.strength);
-      cancelAnimationFrame(motionRaf.current);
-      motionRaf.current = requestAnimationFrame(settleMotion);
     }
     sample.top = el.scrollTop;
     measure();
@@ -286,7 +290,7 @@ export function ScrollArea({
     observer.observe(content.current!);
     return () => {
       observer.disconnect();
-      cancelAnimationFrame(motionRaf.current);
+      clearTimeout(settle.current);
     };
   }, [horizontalScrollbar]);
   useEffect(() => {
@@ -570,6 +574,7 @@ export function ScrollArea({
         } as CSSProperties
       }
       data-horizontal-scrollbar={horizontalScrollbar || undefined}
+      data-overflow={view.max > 0 || undefined}
       data-near={near || undefined}
       data-horizontal-near={(horizontalOverflow && horizontalNear) || undefined}
       data-dragging={dragging || undefined}

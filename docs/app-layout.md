@@ -137,6 +137,58 @@ Without `narrow` the first column is primary and the others are secondary.
   write the word into the cell. Put a control that sorts or filters into a primary header.
 - Only the first 16 columns can be secondary or hidden.
 
+An app that asks the window if it is narrow, and then draws a `List` in place of the table,
+can drop both. The rows of the table become the list, with the same links and handlers:
+
+```tsx
+<ResourceTable
+  label="Assets"
+  query={assets}
+  empty="No assets"
+  collapseAt={760}
+  columns={[
+    { key: "name", header: "Name", width: 220, grow: true, narrow: "primary" },
+    { key: "state", header: "State", width: 80, narrow: "primary" },
+    { key: "place", header: "Place", width: 170 },
+    { key: "bought", header: "Bought", width: 110, narrow: "hidden" },
+  ]}
+>
+  {assets.data?.map((asset) => (
+    <TableRow key={asset.id} onClick={() => open(asset.id)}>
+      …
+    </TableRow>
+  ))}
+</ResourceTable>
+```
+
+`collapseAt` is the width of the table and not of the window: a page that is a phone's below
+800px, with 20px at both sides, has a table of 760px there.
+
+## A table in a page that scrolls
+
+A `ResourceTable` fills its place and scrolls in it, as a `ListPage` wants it. On a page with
+other parts that scrolls itself, `fillHeight={false}` makes it as high as its rows. It then
+scrolls only sideways, and its header goes with the page.
+
+```tsx
+<Stack gap="sm">
+  <SectionHeading title="Bookings" />
+  <ResourceTable
+    label="Bookings"
+    fillHeight={false}
+    columns={columns}
+    query={bookings}
+  >
+    {rows}
+  </ResourceTable>
+</Stack>
+```
+
+## Filters and tabs on a phone
+
+Put the filters above a list into a [`FilterBar`](filter-bar.md), which hides them behind a
+button in a narrow place. [`Tabs`](tabs.md) scroll sideways by themselves.
+
 ## Layout responsibilities
 
 | Nox supplies                                                | The app supplies                                            |
@@ -157,7 +209,8 @@ landmark to AppShell only while open, as in the List story. The workspace
 then fills the available width. The Long Detail story demonstrates scrolling
 a large group of sections while keeping the toolbar visible.
 
-Render ResourceTable directly under ListPage. Give at least one column
+Render ResourceTable directly under ListPage. It is as high as its rows, up to the height
+of the page, and what is below it, such as a `Pagination`, has a gap around it. Give at least one column
 `grow: true` to absorb surplus width. Each column retains its minimum width
 and the table scrolls horizontally on narrow screens. With no growing column,
 the table keeps its specified width. Use [TableSection](table.md) directly
@@ -172,9 +225,12 @@ name of a record that opens a dialog. `plain` leaves out its surface.
 
 ## Data states
 
+- Pass what reads the rows as `query`, with `data`, `error` and `refetch`. The table knows
+  from it when to show skeleton rows, the error and "Retry". `pending`, `error` and
+  `onRetry` do the same one by one, and win over `query`.
 - Keep columns mounted while loading. Pass `pending` for skeleton rows.
-- Pass `empty` only after a successful empty result. The component accepts
-  arbitrary row children and does not infer the result count from them.
+- `empty` is shown when nothing is pending or failed and there are no children. A
+  component that returns no row counts as a child, so map the rows in the table itself.
 - Pass a user-facing `error` and `onRetry` for failed reads. It is an
   [`Alert`](alert.md) in the table with a "Retry" button. Keep previously
   loaded rows mounted when a later page fails.

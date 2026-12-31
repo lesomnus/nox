@@ -70,9 +70,8 @@
   min-inline-size: 0;
   color: var(--ui-muted);
 }
-/* A surface like that of the Sections beside it. Fields are not on the page there. */
+/* A surface like that of the Sections beside it. */
 .stat[data-variant="tile"] {
-  --nox-field-line: ;
   --nox-avatar-line: none;
   padding: calc(4 * var(--ui-space));
   border-radius: var(--ui-section-radius);

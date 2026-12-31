@@ -1,4 +1,5 @@
 import styles from "./button.module.css";
+import { fitPress, fitPresses } from "./fit-press";
 import {
   useButtonSparkle,
   type ButtonEffectOptions,
@@ -221,37 +222,6 @@ type ButtonContentProps = {
 
 export function ButtonContent(props: ButtonContentProps) {
   return <PressContent {...props} />;
-}
-
-// A long label shrinks by 4px at most, and not by a share of its length.
-function fitPress(element: HTMLElement) {
-  const longest = Math.max(element.clientWidth, element.clientHeight);
-  element.style.setProperty(
-    "--press-scale",
-    String(Math.max(0.95, 1 - 4 / (longest || 1))),
-  );
-}
-
-// Measure when a press starts. An observer for every button measures all of them
-// after each change of a long list, and lays the list out twice. One listener for
-// the document, because a page can have hundreds of buttons.
-let listening = false;
-function fitPresses() {
-  if (listening) return;
-  listening = true;
-  const fit = ({ target }: Event) => {
-    const content =
-      target instanceof Element &&
-      target
-        .closest("button, a")
-        ?.querySelector<HTMLElement>(".button-content");
-    if (!content) return;
-    const inner = content.dataset.pressTarget;
-    const element = inner ? content.querySelector<HTMLElement>(inner) : content;
-    if (element) fitPress(element);
-  };
-  document.addEventListener("pointerdown", fit, true);
-  document.addEventListener("keydown", fit, true);
 }
 
 function PressContent({

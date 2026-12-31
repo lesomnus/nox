@@ -16,6 +16,11 @@
   gap: calc(2 * var(--ui-space));
   padding: var(--ui-section-padding);
 }
+/* One line in the place of rows, and not a heading. */
+.empty[data-size="compact"] .title {
+  color: inherit;
+  font-weight: 400;
+}
 .icon {
   display: flex;
   max-inline-size: 100%;
@@ -41,6 +46,8 @@
   text-wrap: pretty;
 }
 .actions {
+  /* See button.module.css. */
+  --nox-action-line: inset 0 0 0 1px var(--ui-button-outline-border);
   display: flex;
   flex-wrap: wrap;
   justify-content: center;

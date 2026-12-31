@@ -18,20 +18,24 @@ open and close, and one can be chosen.
 ```
 
 `TreeItem` elements are in each other as the records are. A list where each record names
-what it is in needs one function:
+what it is in goes into `items`:
 
 ```tsx
-const within = (parent?: string): ReactNode =>
-  places
-    .filter((place) => place.parent === parent)
-    .map((place) => (
-      <TreeItem key={place.id} value={place.id} title={place.name}>
-        {within(place.id)}
-      </TreeItem>
-    ));
-
-<Tree aria-label="Places">{within()}</Tree>;
+<Tree
+  aria-label="Places"
+  items={places.map((place) => ({
+    id: place.id,
+    parentId: place.parent,
+    title: place.name,
+    leading: <Icon name="place" />,
+  }))}
+/>
 ```
+
+`id` becomes the `value`, and the rest are the properties of a `TreeItem`. The order of the
+records is kept. One without a `parentId`, or whose parent is not in the list, is at the
+top. Records that are in each other in a circle are at the top as well, so none is lost.
+Make the list once with `useMemo` if it is long.
 
 ## Tree
 

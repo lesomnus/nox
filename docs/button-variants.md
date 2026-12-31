@@ -17,9 +17,13 @@
 </Button>
 ```
 
-- `default`: transparent until hovered, for quiet actions.
+- `default`: transparent until hovered, for quiet actions beside others, such as in a
+  toolbar or a row. In the actions of a `PageHeader`, an `EmptyState` or an `Alert` and in
+  the footer of a `Dialog` or a `Card` it has the thin border of `outline` by itself.
 - `solid`: neutral filled surface, for actions that need more presence.
-- `outline`: transparent surface with a thin inset border.
+- `outline`: transparent surface with a thin inset border. **Use it for a secondary action
+  that stands alone**, such as "Cancel" at the end of a form or "Export" above a list.
+  Without a border nobody sees that the word can be pressed.
 - `toolbar`: existing compact icon-button dimensions.
 
 `danger` is for an action that deletes or cannot be undone. It combines with every

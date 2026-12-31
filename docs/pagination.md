@@ -8,8 +8,8 @@ Goes from one page of a list to another. The app reads the page and keeps its nu
 <Pagination page={page} hasNext={next !== ""} onPageChange={setPage} />
 ```
 
-- `page` counts from 1. An app that counts from 0 writes `page={at + 1}` and
-  `onPageChange={(page) => go(page - 1)}`.
+- **`page` counts from 1.** With `zeroBased`, `page` and `onPageChange` count from 0, for
+  a server or an address that does. The texts say "Page 1" either way.
 - Without `numbers` there are two buttons and "2 / 24" between them. With it there is a
   button for the pages near this one, the first and the last. There are always seven
   places, so the arrows do not move under the pointer.

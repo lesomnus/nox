@@ -131,6 +131,8 @@ export const presets = {
   DangerZone: element('title="Danger zone"'),
   DangerZoneRow: empty('label="Delete this workspace"'),
   Pagination: empty("page={1} pages={3} onPageChange={() => {}}"),
+  FilterBar: element('label="Filters"'),
+  Spinner: element("", "Loading…"),
   Breadcrumbs: element(),
   Breadcrumb: element('href="#"', "Page"),
   Meter: empty('label="Storage" value={42} valueText="42 of 100 GB"'),

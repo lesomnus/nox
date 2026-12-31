@@ -9,6 +9,8 @@
      expands back across this inset; its own text padding is independent. */
   padding-inline: var(--ui-form-control-radius);
   row-gap: var(--ui-space);
+  /* The control ends where the field does, in line with a button beside it. */
+  padding-block-end: 0;
 }
 /* A size of a field is its outer size, as for a primitive. */
 .sized {
@@ -79,9 +81,9 @@
   ),
 .control > :global(.value-menu) :global(.setting-trigger) {
   border-radius: var(--ui-form-control-radius);
-  /* prettier-ignore */
-  --ui-control-shadow: inset 0 0 0 1px var(--ui-form-control-border)
-    var(--nox-field-line,, inset 0 0 0 1px var(--ui-form-control-outline));
+  --ui-control-shadow:
+    inset 0 0 0 1px var(--ui-form-control-border),
+    inset 0 0 0 1px var(--ui-form-control-outline);
 }
 .control > [data-nox-field-frame] {
   background: var(--ui-form-control-background);
@@ -102,6 +104,17 @@
 }
 .message[data-error] {
   color: var(--ui-action-error-color);
+}
+/* All as high as each other. A browser gives a select its own line height. */
+.control
+  > :is(
+    input:not([type="checkbox"], [type="radio"], [type="range"]),
+    select,
+    [data-nox-field-frame]
+  ) {
+  min-block-size: calc(
+    var(--nox-form-line) + 2 * var(--ui-form-control-padding-block)
+  );
 }
 .control > textarea {
   resize: vertical;

@@ -3837,12 +3837,14 @@
         { "name": "error", "kind": "text", "slot": true },
         { "name": "pending", "kind": "boolean", "default": false },
         { "name": "collapseAt", "kind": "number", "unit": "px" },
+        { "name": "fillHeight", "kind": "boolean", "default": true },
         { "name": "data-nox-name", "kind": "text" }
       ],
       "slots": ["children", "empty", "error"],
       "bindings": {
         "columns": { "type": "ResourceColumn[]", "required": true },
-        "pending": { "type": "boolean" }
+        "pending": { "type": "boolean" },
+        "query": { "type": "QueryState" }
       },
       "events": {
         "onRetry": { "signature": "() => void" },
@@ -4530,7 +4532,8 @@
       "slots": ["children", "empty", "error"],
       "bindings": {
         "pending": { "type": "boolean" },
-        "error": { "type": "ReactNode" }
+        "error": { "type": "ReactNode" },
+        "query": { "type": "QueryState" }
       },
       "events": {
         "onValueChange": { "signature": "(value) => void" },
@@ -4557,6 +4560,7 @@
       ],
       "slots": ["children"],
       "bindings": {
+        "items": { "type": "TreeRecord[]" },
         "expanded": { "type": "string[]" },
         "defaultExpanded": { "type": "string[] | \"all\"" }
       },
@@ -4941,6 +4945,7 @@
         },
         { "name": "pages", "kind": "number", "unit": "count", "min": 1 },
         { "name": "hasNext", "kind": "boolean", "default": false },
+        { "name": "zeroBased", "kind": "boolean", "default": false },
         {
           "name": "numbers",
           "kind": "boolean",
@@ -4976,6 +4981,42 @@
           "required": true
         }
       },
+      "omitted": []
+    },
+    {
+      "name": "FilterBar",
+      "container": true,
+      "open": true,
+      "text": true,
+      "interactive": true,
+      "fields": [
+        { "name": "active", "kind": "number", "unit": "count", "min": 1 },
+        { "name": "collapseAt", "kind": "number", "unit": "px" },
+        {
+          "name": "label",
+          "kind": "text",
+          "slot": true,
+          "accepts": ["Text", "Icon", "Skeleton"]
+        },
+        { "name": "aria-label", "kind": "text" },
+        { "name": "aria-labelledby", "kind": "text" },
+        { "name": "data-nox-name", "kind": "text" },
+        { "name": "search", "kind": "slot" }
+      ],
+      "slots": ["children", "search", "label"],
+      "bindings": { "active": { "type": "number" } },
+      "events": {},
+      "omitted": []
+    },
+    {
+      "name": "Spinner",
+      "container": true,
+      "open": false,
+      "text": true,
+      "fields": [{ "name": "data-nox-name", "kind": "text" }],
+      "slots": ["children"],
+      "bindings": {},
+      "events": {},
       "omitted": []
     },
     {
@@ -6494,7 +6535,8 @@
         "CommentThread",
         "Alert",
         "SettingSection",
-        "DangerZone"
+        "DangerZone",
+        "FilterBar"
       ]
     },
     {
@@ -6534,7 +6576,8 @@
         "CommentThread",
         "Alert",
         "SettingSection",
-        "DangerZone"
+        "DangerZone",
+        "FilterBar"
       ]
     },
     {
@@ -6574,7 +6617,8 @@
         "CommentThread",
         "Alert",
         "SettingSection",
-        "DangerZone"
+        "DangerZone",
+        "FilterBar"
       ]
     },
     {
@@ -6614,7 +6658,8 @@
         "CommentThread",
         "Alert",
         "SettingSection",
-        "DangerZone"
+        "DangerZone",
+        "FilterBar"
       ]
     },
     {
@@ -6654,7 +6699,8 @@
         "CommentThread",
         "Alert",
         "SettingSection",
-        "DangerZone"
+        "DangerZone",
+        "FilterBar"
       ]
     },
     {
@@ -6694,7 +6740,8 @@
         "CommentThread",
         "Alert",
         "SettingSection",
-        "DangerZone"
+        "DangerZone",
+        "FilterBar"
       ]
     },
     {
@@ -6734,7 +6781,8 @@
         "CommentThread",
         "Alert",
         "SettingSection",
-        "DangerZone"
+        "DangerZone",
+        "FilterBar"
       ]
     },
     {
@@ -6774,7 +6822,8 @@
         "CommentThread",
         "Alert",
         "SettingSection",
-        "DangerZone"
+        "DangerZone",
+        "FilterBar"
       ]
     },
     {
@@ -6814,7 +6863,8 @@
         "CommentThread",
         "Alert",
         "SettingSection",
-        "DangerZone"
+        "DangerZone",
+        "FilterBar"
       ]
     },
     {
@@ -6853,7 +6903,8 @@
         "CommentThread",
         "Alert",
         "SettingSection",
-        "DangerZone"
+        "DangerZone",
+        "FilterBar"
       ]
     },
     {
@@ -6894,7 +6945,8 @@
         "CommentThread",
         "Alert",
         "SettingSection",
-        "DangerZone"
+        "DangerZone",
+        "FilterBar"
       ]
     },
     {
@@ -6935,7 +6987,8 @@
         "CommentThread",
         "Alert",
         "SettingSection",
-        "DangerZone"
+        "DangerZone",
+        "FilterBar"
       ]
     },
     {
@@ -6987,6 +7040,8 @@
         "Alert",
         "SettingSection",
         "DangerZone",
+        "FilterBar",
+        "Spinner",
         "Breadcrumb"
       ]
     },
@@ -7026,7 +7081,8 @@
         "CommentThread",
         "Alert",
         "SettingSection",
-        "DangerZone"
+        "DangerZone",
+        "FilterBar"
       ]
     },
     {
@@ -7067,7 +7123,8 @@
         "CommentThread",
         "Alert",
         "SettingSection",
-        "DangerZone"
+        "DangerZone",
+        "FilterBar"
       ]
     },
     {
@@ -7119,6 +7176,8 @@
         "Alert",
         "SettingSection",
         "DangerZone",
+        "FilterBar",
+        "Spinner",
         "Breadcrumb"
       ]
     },
@@ -7171,6 +7230,8 @@
         "Alert",
         "SettingSection",
         "DangerZone",
+        "FilterBar",
+        "Spinner",
         "Breadcrumb"
       ]
     },
@@ -7370,7 +7431,8 @@
         "CommentThread",
         "Alert",
         "SettingSection",
-        "DangerZone"
+        "DangerZone",
+        "FilterBar"
       ]
     },
     {
@@ -7412,7 +7474,8 @@
         "CommentThread",
         "Alert",
         "SettingSection",
-        "DangerZone"
+        "DangerZone",
+        "FilterBar"
       ]
     },
     {
@@ -7452,7 +7515,8 @@
         "CommentThread",
         "Alert",
         "SettingSection",
-        "DangerZone"
+        "DangerZone",
+        "FilterBar"
       ]
     },
     {
@@ -7493,7 +7557,8 @@
         "CommentThread",
         "Alert",
         "SettingSection",
-        "DangerZone"
+        "DangerZone",
+        "FilterBar"
       ]
     },
     {
@@ -7531,7 +7596,8 @@
         "CommentThread",
         "Alert",
         "SettingSection",
-        "DangerZone"
+        "DangerZone",
+        "FilterBar"
       ]
     },
     {
@@ -7576,7 +7642,8 @@
         "CommentThread",
         "Alert",
         "SettingSection",
-        "DangerZone"
+        "DangerZone",
+        "FilterBar"
       ]
     },
     {
@@ -7614,7 +7681,8 @@
         "CommentThread",
         "Alert",
         "SettingSection",
-        "DangerZone"
+        "DangerZone",
+        "FilterBar"
       ]
     },
     {
@@ -7653,7 +7721,8 @@
         "CommentThread",
         "Alert",
         "SettingSection",
-        "DangerZone"
+        "DangerZone",
+        "FilterBar"
       ]
     },
     {
@@ -7692,7 +7761,8 @@
         "CommentThread",
         "Alert",
         "SettingSection",
-        "DangerZone"
+        "DangerZone",
+        "FilterBar"
       ]
     },
     {
@@ -7743,6 +7813,8 @@
         "Alert",
         "SettingSection",
         "DangerZone",
+        "FilterBar",
+        "Spinner",
         "Breadcrumb"
       ]
     },
@@ -7781,7 +7853,8 @@
         "CommentThread",
         "Alert",
         "SettingSection",
-        "DangerZone"
+        "DangerZone",
+        "FilterBar"
       ]
     },
     {
@@ -7833,7 +7906,8 @@
         "CommentThread",
         "Alert",
         "SettingSection",
-        "DangerZone"
+        "DangerZone",
+        "FilterBar"
       ]
     },
     {
@@ -7883,6 +7957,8 @@
         "Alert",
         "SettingSection",
         "DangerZone",
+        "FilterBar",
+        "Spinner",
         "Breadcrumb"
       ]
     },
@@ -7921,7 +7997,8 @@
         "CommentThread",
         "Alert",
         "SettingSection",
-        "DangerZone"
+        "DangerZone",
+        "FilterBar"
       ]
     },
     {
@@ -8497,7 +8574,8 @@
         "CommentThread",
         "Alert",
         "SettingSection",
-        "DangerZone"
+        "DangerZone",
+        "FilterBar"
       ]
     },
     {
@@ -8535,7 +8613,8 @@
         "CommentThread",
         "Alert",
         "SettingSection",
-        "DangerZone"
+        "DangerZone",
+        "FilterBar"
       ]
     },
     {
@@ -8611,7 +8690,8 @@
         "CommentThread",
         "Alert",
         "SettingSection",
-        "DangerZone"
+        "DangerZone",
+        "FilterBar"
       ]
     },
     {
@@ -8649,7 +8729,8 @@
         "CommentThread",
         "Alert",
         "SettingSection",
-        "DangerZone"
+        "DangerZone",
+        "FilterBar"
       ]
     },
     {
@@ -8687,7 +8768,8 @@
         "CommentThread",
         "Alert",
         "SettingSection",
-        "DangerZone"
+        "DangerZone",
+        "FilterBar"
       ]
     },
     {
@@ -8727,7 +8809,8 @@
         "CommentThread",
         "Alert",
         "SettingSection",
-        "DangerZone"
+        "DangerZone",
+        "FilterBar"
       ]
     },
     {
@@ -8776,7 +8859,8 @@
         "CommentThread",
         "Alert",
         "SettingSection",
-        "DangerZone"
+        "DangerZone",
+        "FilterBar"
       ]
     },
     {
@@ -8830,7 +8914,8 @@
         "CommentThread",
         "Alert",
         "SettingSection",
-        "DangerZone"
+        "DangerZone",
+        "FilterBar"
       ]
     },
     {
@@ -8869,7 +8954,8 @@
         "CommentThread",
         "Alert",
         "SettingSection",
-        "DangerZone"
+        "DangerZone",
+        "FilterBar"
       ]
     },
     {
@@ -8910,7 +8996,8 @@
         "CommentThread",
         "Alert",
         "SettingSection",
-        "DangerZone"
+        "DangerZone",
+        "FilterBar"
       ]
     },
     {
@@ -8997,7 +9084,8 @@
         "CommentThread",
         "Alert",
         "SettingSection",
-        "DangerZone"
+        "DangerZone",
+        "FilterBar"
       ]
     },
     {
@@ -9073,7 +9161,8 @@
         "CommentThread",
         "Alert",
         "SettingSection",
-        "DangerZone"
+        "DangerZone",
+        "FilterBar"
       ]
     },
     {
@@ -9111,7 +9200,8 @@
         "CommentThread",
         "Alert",
         "SettingSection",
-        "DangerZone"
+        "DangerZone",
+        "FilterBar"
       ]
     },
     {
@@ -9160,6 +9250,8 @@
         "Alert",
         "SettingSection",
         "DangerZone",
+        "FilterBar",
+        "Spinner",
         "Breadcrumb"
       ]
     },
@@ -9198,7 +9290,8 @@
         "CommentThread",
         "Alert",
         "SettingSection",
-        "DangerZone"
+        "DangerZone",
+        "FilterBar"
       ]
     },
     {
@@ -9236,7 +9329,8 @@
         "CommentThread",
         "Alert",
         "SettingSection",
-        "DangerZone"
+        "DangerZone",
+        "FilterBar"
       ]
     },
     {
@@ -9274,7 +9368,8 @@
         "CommentThread",
         "Alert",
         "SettingSection",
-        "DangerZone"
+        "DangerZone",
+        "FilterBar"
       ]
     },
     {
@@ -9312,7 +9407,8 @@
         "CommentThread",
         "Alert",
         "SettingSection",
-        "DangerZone"
+        "DangerZone",
+        "FilterBar"
       ]
     },
     {
@@ -9473,7 +9569,8 @@
         "CommentThread",
         "Alert",
         "SettingSection",
-        "DangerZone"
+        "DangerZone",
+        "FilterBar"
       ]
     },
     {
@@ -9512,7 +9609,8 @@
         "CommentThread",
         "Alert",
         "SettingSection",
-        "DangerZone"
+        "DangerZone",
+        "FilterBar"
       ]
     },
     {
@@ -9625,7 +9723,8 @@
         "CommentThread",
         "Alert",
         "SettingSection",
-        "DangerZone"
+        "DangerZone",
+        "FilterBar"
       ]
     },
     {
@@ -9663,7 +9762,8 @@
         "CommentThread",
         "Alert",
         "SettingSection",
-        "DangerZone"
+        "DangerZone",
+        "FilterBar"
       ]
     },
     {
@@ -9701,7 +9801,8 @@
         "CommentThread",
         "Alert",
         "SettingSection",
-        "DangerZone"
+        "DangerZone",
+        "FilterBar"
       ]
     },
     {
@@ -9739,7 +9840,8 @@
         "CommentThread",
         "Alert",
         "SettingSection",
-        "DangerZone"
+        "DangerZone",
+        "FilterBar"
       ]
     },
     {
@@ -9778,7 +9880,8 @@
         "CommentThread",
         "Alert",
         "SettingSection",
-        "DangerZone"
+        "DangerZone",
+        "FilterBar"
       ]
     },
     {
@@ -9817,7 +9920,8 @@
         "CommentThread",
         "Alert",
         "SettingSection",
-        "DangerZone"
+        "DangerZone",
+        "FilterBar"
       ]
     },
     {
@@ -9869,7 +9973,8 @@
         "CommentThread",
         "Alert",
         "SettingSection",
-        "DangerZone"
+        "DangerZone",
+        "FilterBar"
       ]
     },
     {
@@ -9907,7 +10012,8 @@
         "CommentThread",
         "Alert",
         "SettingSection",
-        "DangerZone"
+        "DangerZone",
+        "FilterBar"
       ]
     },
     {
@@ -10022,7 +10128,8 @@
         "CommentThread",
         "Alert",
         "SettingSection",
-        "DangerZone"
+        "DangerZone",
+        "FilterBar"
       ]
     },
     {
@@ -10061,7 +10168,8 @@
         "CommentThread",
         "Alert",
         "SettingSection",
-        "DangerZone"
+        "DangerZone",
+        "FilterBar"
       ]
     },
     {
@@ -10110,6 +10218,83 @@
       ]
     },
     {
+      "id": "nox.filter-bar",
+      "name": "FilterBar",
+      "template": "<{tag} label=\"Filters\" />",
+      "parents": [
+        "Layer",
+        "LayerItem",
+        "AspectRatio",
+        "Stack",
+        "Box",
+        "Grid",
+        "GridItem",
+        "Container",
+        "Form",
+        "Dialog",
+        "DialogHeader",
+        "DialogBody",
+        "DialogFooter",
+        "Drawer",
+        "AppShell",
+        "PageToolbar",
+        "ListPage",
+        "DetailPage",
+        "SectionLayout",
+        "Section",
+        "SectionScrollArea",
+        "TableHead",
+        "TableCell",
+        "ScrollArea",
+        "PageTransition",
+        "Comment",
+        "CommentActions",
+        "CommentThread",
+        "Alert",
+        "SettingSection",
+        "DangerZone"
+      ]
+    },
+    {
+      "id": "nox.spinner",
+      "name": "Spinner",
+      "template": "<{tag}>Loading…</{tag}>",
+      "parents": [
+        "Layer",
+        "LayerItem",
+        "AspectRatio",
+        "Stack",
+        "Box",
+        "Grid",
+        "GridItem",
+        "Container",
+        "Form",
+        "Dialog",
+        "DialogHeader",
+        "DialogBody",
+        "DialogFooter",
+        "Drawer",
+        "AppShell",
+        "PageToolbar",
+        "ListPage",
+        "DetailPage",
+        "SectionLayout",
+        "Section",
+        "SectionScrollArea",
+        "TableHead",
+        "TableCell",
+        "ScrollArea",
+        "PageTransition",
+        "Comment",
+        "CommentActions",
+        "CommentThread",
+        "Alert",
+        "SettingSection",
+        "DangerZone",
+        "FilterBar"
+      ]
+    },
+    {
       "id": "nox.breadcrumbs",
       "name": "Breadcrumbs",
       "template": "<{tag} />",
@@ -10145,7 +10330,8 @@
         "CommentThread",
         "Alert",
         "SettingSection",
-        "DangerZone"
+        "DangerZone",
+        "FilterBar"
       ]
     },
     {
@@ -10190,7 +10376,8 @@
         "CommentThread",
         "Alert",
         "SettingSection",
-        "DangerZone"
+        "DangerZone",
+        "FilterBar"
       ]
     },
     {
@@ -10228,7 +10415,8 @@
         "CommentThread",
         "Alert",
         "SettingSection",
-        "DangerZone"
+        "DangerZone",
+        "FilterBar"
       ]
     },
     {

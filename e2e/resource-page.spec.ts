@@ -34,12 +34,7 @@ test("keeps default table density and stable columns while loading", async ({
   expect(defaults).toEqual({ header: 28, row: 46, font: "11px", inset: "8px" });
   const title = page.getByText("Project 1", { exact: true });
   const link = page.getByRole("link").first();
-  await expect(title).toHaveCSS(
-    "font-size",
-    await page.evaluate(
-      () => getComputedStyle(document.documentElement).fontSize,
-    ),
-  );
+  await expect(title).toHaveCSS("font-size", defaults.font);
   expect((await link.boundingBox())!.height).toBe(40);
   const cell = page.locator("#storybook-root td").first();
   expect((await link.boundingBox())!.y - (await cell.boundingBox())!.y).toBe(

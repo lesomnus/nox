@@ -23,7 +23,7 @@ the number in. It is empty while there is no number, which `0` could not tell ap
 `Number(value)` when you send it.
 
 - `min`, `max` and `step` limit the value, and the form checks them. The step is 1, so
-  set `step={0.01}` or `step="any"` for fractions.
+  set `step={0.01}`, a text such as `step="0.01"` or `step="any"` for fractions.
 - `unit` is behind the number, such as "kg", and a screen reader reads it.
 - `stepper` adds two buttons, for small numbers on a touch screen. The arrow keys work
   without them.
@@ -40,6 +40,13 @@ browser and **its** language, not to the `locale` of the `UIProvider` or to `lan
 nothing can change that. Do not expect it to look like the same moment in a `DateTime`
 elsewhere on the page. Where that matters use a [`DatePicker`](date-picker.md). A `DateTimeField`
 has no time zone: the app decides which one is meant.
+
+**An app in one language**, such as Korean: Chromium writes `2026. 03. 09.` only if the
+browser itself runs in Korean. `lang="ko"` on the page does not do it. A browser in English
+shows `mm/dd/yyyy`, and so does a test runner: the `locale` of Playwright changes nothing
+here, but on Linux its browser starts in Korean with
+`launchOptions: { env: { ...process.env, LANGUAGE: "ko" } }`. If everybody has to see the
+same, use a `DatePicker`, which follows the `locale` of the `UIProvider`.
 
 `min` and `max` are written like the value. `step` is in seconds, such as `1800` for
 half an hour.

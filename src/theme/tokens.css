@@ -231,6 +231,7 @@
   --ui-section-heading-font-size: 0.9375rem;
   --ui-section-heading-font-weight: 600;
   --ui-section-heading-line-height: 1.4;
+  --ui-section-description-font-size: 0.8125rem;
   --ui-section-heading-min-height: 1.5rem;
   --ui-section-heading-inset: calc(2 * var(--ui-space));
   --ui-section-heading-action-gap: calc(2 * var(--ui-space));
@@ -358,9 +359,9 @@
   --ui-control-inline-inset: 6px;
   --ui-form-control-background: var(--ui-shade-17);
   --ui-form-control-border: transparent;
-  /* The fill of a field and of an avatar is almost the color of the page. On a
-     surface, such as a Card or a Section, they stand out as they are. There the
-     surface empties --nox-field-line and --nox-avatar-line. */
+  /* A field has a line around it on every surface, because its fill is almost
+     the color of the page and of a card. An avatar has one on the page only: a
+     surface, such as a Card or a Section, sets --nox-avatar-line. */
   --ui-form-control-outline: var(--ui-shade-115);
   --ui-avatar-outline: var(--ui-shade-115);
   --ui-form-control-radius: 10px;

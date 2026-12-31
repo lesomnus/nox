@@ -1,4 +1,5 @@
 import {
+  Children,
   useEffect,
   useRef,
   type ComponentPropsWithRef,
@@ -20,7 +21,9 @@ import {
   TableScrollArea,
   TableSection,
 } from "../table/table";
+import { NarrowTableContext } from "../table/narrow-context";
 import { Alert } from "../alert/alert";
+import { readQuery, type QueryState } from "../query-state";
 import styles from "./resource-table.module.css";
 
 export type ResourceLinkProps = Omit<
@@ -92,6 +95,8 @@ const shares = (columns: readonly ResourceColumn[]) =>
   );
 
 type TableStatus = {
+  /** What reads the rows, `{ data, error, refetch }`, in place of `pending`, `error` and `onRetry`. */
+  query?: QueryState;
   pending?: boolean;
   empty?: ReactNode;
   error?: ReactNode;
@@ -110,6 +115,11 @@ export type ResourceTableProps = Omit<
      * narrower. Without it the table scrolls sideways.
      */
     collapseAt?: number;
+    /**
+     * Without it the table is as high as its rows and scrolls only sideways, for
+     * a page that scrolls itself. The header is not sticky then.
+     */
+    fillHeight?: boolean;
     /** Native TableRow elements. Keep control of selection and row actions. */
     children?: ReactNode;
   };
@@ -118,15 +128,22 @@ export function ResourceTable({
   label,
   columns,
   collapseAt,
+  fillHeight = true,
   children,
-  pending,
+  query,
+  pending: waiting,
   empty,
-  error,
-  onRetry,
+  error: failure,
+  onRetry: retry,
   onMore,
   ref,
   ...props
 }: ResourceTableProps) {
+  const { pending, error, onRetry } = readQuery(query, {
+    pending: waiting,
+    error: failure,
+    onRetry: retry,
+  });
   const [section, attach] = useMergedRef(ref);
   const { narrow = false } = useBelow<{ narrow: boolean }>(
     collapseAt === undefined
@@ -137,71 +154,83 @@ export function ResourceTable({
   const minimum = columns.reduce((sum, column) => sum + column.width, 0);
   const flexible = columns.filter((c) => c.grow).length;
   return (
-    <TableSection {...props} ref={attach} fillHeight aria-label={label}>
-      <TableScrollArea scrollbarLabel={label} className={styles.scroll}>
-        <Table
-          aria-label={label}
-          aria-busy={pending}
-          className={narrow ? styles.narrow : undefined}
-          data-secondary={narrow ? numbers(columns, "secondary") : undefined}
-          data-hidden={narrow ? numbers(columns, "hidden") : undefined}
-          style={
-            narrow
-              ? shares(columns)
-              : {
-                  tableLayout: "fixed",
-                  minWidth: minimum,
-                  width: flexible ? "100%" : minimum,
-                }
-          }
+    <NarrowTableContext.Provider value={narrow}>
+      <TableSection
+        {...props}
+        ref={attach}
+        fillHeight={fillHeight}
+        aria-label={label}
+      >
+        <TableScrollArea
+          scrollbarLabel={label}
+          className={styles.scroll}
+          style={fillHeight ? undefined : { height: "auto" }}
         >
-          <colgroup>
-            {columns.map((c) => (
-              <col
-                key={c.key}
-                style={{
-                  width: c.grow
-                    ? `calc(${c.width}px + (100% - ${minimum}px) / ${flexible})`
-                    : c.width,
-                }}
-              />
-            ))}
-          </colgroup>
-          <TableHeader>
-            <TableRow>
+          <Table
+            stickyHeader={fillHeight}
+            aria-label={label}
+            aria-busy={pending}
+            className={narrow ? styles.narrow : undefined}
+            data-secondary={narrow ? numbers(columns, "secondary") : undefined}
+            data-hidden={narrow ? numbers(columns, "hidden") : undefined}
+            style={
+              narrow
+                ? shares(columns)
+                : {
+                    tableLayout: "fixed",
+                    minWidth: minimum,
+                    width: flexible ? "100%" : minimum,
+                  }
+            }
+          >
+            <colgroup>
               {columns.map((c) => (
-                <TableHead key={c.key}>{c.header}</TableHead>
+                <col
+                  key={c.key}
+                  style={{
+                    width: c.grow
+                      ? `calc(${c.width}px + (100% - ${minimum}px) / ${flexible})`
+                      : c.width,
+                  }}
+                />
               ))}
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {children}
-            <ResourceTableStatus
-              colSpan={columns.length}
-              pending={pending}
-              empty={empty}
-              error={error}
-              onRetry={onRetry}
-              onMore={onMore}
-            />
-          </TableBody>
-        </Table>
-      </TableScrollArea>
-    </TableSection>
+            </colgroup>
+            <TableHeader>
+              <TableRow>
+                {columns.map((c) => (
+                  <TableHead key={c.key}>{c.header}</TableHead>
+                ))}
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {children}
+              <ResourceTableStatus
+                colSpan={columns.length}
+                pending={pending}
+                empty={Children.toArray(children).length ? undefined : empty}
+                error={error}
+                onRetry={onRetry}
+                onMore={onMore}
+              />
+            </TableBody>
+          </Table>
+        </TableScrollArea>
+      </TableSection>
+    </NarrowTableContext.Provider>
   );
 }
 
 /** Also usable at the end of an independently fetched page of rows. */
 export function ResourceTableStatus({
   colSpan,
-  pending,
+  query,
   empty,
-  error,
-  onRetry,
   onMore,
+  ...given
 }: TableStatus & {
   colSpan: number;
 }) {
+  const { pending, error, onRetry } = readQuery(query, given);
   const { t } = useUI();
   if (pending)
     return (
