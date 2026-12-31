@@ -1,6 +1,7 @@
 .action_menu {
   box-sizing: border-box;
   display: inline-flex;
+  align-items: center;
 }
 .action_menu_popup {
   width: var(--ui-action-menu-width);

@@ -1,6 +1,6 @@
 import { useState } from "react";
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { ActionMenu, Button } from "@lesomnus/nox";
+import { ActionMenu, Button, Stack } from "@lesomnus/nox";
 
 const meta = {
   title: "Components/ActionMenu",
@@ -27,6 +27,35 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 export const More: Story = {};
+/** As high as the button beside it. On a phone the menu does not cover either of them. */
+export const BesideButtons: Story = {
+  render: (args) => (
+    <Stack gap="md">
+      {(["compact", "default", "large"] as const).map((size) => (
+        <Stack
+          key={size}
+          direction="row"
+          gap="sm"
+          align="center"
+          data-size={size}
+        >
+          <Button size={size} variant="solid">
+            Add
+          </Button>
+          <ActionMenu
+            {...args}
+            label={`More, ${size}`}
+            size={size}
+            variant="outline"
+          />
+        </Stack>
+      ))}
+      <Stack direction="row" gap="sm" align="center" data-size="toolbar">
+        <ActionMenu {...args} label="More, toolbar" variant="toolbar" />
+      </Stack>
+    </Stack>
+  ),
+};
 export const Controlled: Story = {
   render: function Controlled(args) {
     const [open, setOpen] = useState(false);

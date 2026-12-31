@@ -92,7 +92,10 @@
 }
 /* Where a page or a dialog puts its actions, a quiet button has a line as well.
    Beside a title or a solid button it would look like a text. */
-.button[data-variant="default"]:not([data-icon-only], [data-table-link]) {
+.button[data-variant="default"]:not(
+    :where([data-icon-only]:not([data-action-trigger])),
+    [data-table-link]
+  ) {
   --ui-control-shadow: var(--nox-action-line, 0 0 0 transparent);
 }
 .button[data-variant="outline"] {
@@ -220,15 +223,16 @@
   padding: 10px 18px;
   border-radius: var(--ui-form-control-radius);
 }
+/* As high as a button with a text beside it, whatever the text of the page is. */
 .button[data-icon-only] {
-  --button-size: 32px;
+  --button-size: max(32px, calc(1lh + 12px));
   flex: none;
   width: var(--button-size);
   height: var(--button-size);
   padding: 0;
 }
 .button[data-icon-only][data-size="compact"] {
-  --button-size: 28px;
+  --button-size: max(28px, calc(1lh + 8px));
   min-height: 0;
   padding: 0;
 }

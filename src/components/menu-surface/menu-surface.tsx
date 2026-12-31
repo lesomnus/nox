@@ -34,7 +34,7 @@ export function snapMenuPosition(node: HTMLElement) {
 export type MenuSurfaceProps = ComponentPropsWithRef<"div"> & {
   /** Trigger whose typography, button corners and nearest open dialog the popup should use. */
   anchor: HTMLElement | null | undefined;
-  /** Fill viewport widths up to 850px with a 2px inset at each side. */
+  /** Fill viewport widths up to 480px, a phone, with a 2px inset at each side. */
   fillOnNarrow?: boolean;
 };
 

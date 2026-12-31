@@ -194,3 +194,47 @@ test("More and language menus use separate popups with keyboard navigation", asy
     page.getByRole("menuitemcheckbox", { name: "한국어", exact: true }),
   ).toHaveAttribute("aria-checked", "true");
 });
+
+test("its button is as high as the button beside it", async ({ page }) => {
+  await page.goto(
+    "/iframe.html?id=components-actionmenu--beside-buttons&viewMode=story",
+  );
+  await expect(page.locator("[data-size=toolbar] button")).toBeVisible();
+  for (const size of ["compact", "default", "large"]) {
+    const boxes = await page
+      .locator(`[data-size=${size}] button`)
+      .evaluateAll((nodes) =>
+        nodes.map((node) => {
+          const { top, height } = node.getBoundingClientRect();
+          return { top, height };
+        }),
+      );
+    expect(boxes).toHaveLength(2);
+    expect(boxes[1], size).toEqual(boxes[0]);
+  }
+  const toolbar = page.locator("[data-size=toolbar] button");
+  expect((await toolbar.boundingBox())!.height).toBe(24);
+});
+
+test("on a phone the menu does not cover the button beside it", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 360, height: 700 });
+  await page.goto(
+    "/iframe.html?id=components-actionmenu--beside-buttons&viewMode=story",
+  );
+  // The button of the menu is lower than the one beside it.
+  await page
+    .locator("[data-size=default]")
+    .evaluate(
+      (node) =>
+        ((node.firstElementChild as HTMLElement).style.minHeight = "56px"),
+    );
+  await page.getByRole("button", { name: "More, default" }).click();
+  const menu = await page.getByRole("menu").boundingBox();
+  const add = await page
+    .locator("[data-size=default] button")
+    .first()
+    .boundingBox();
+  expect(menu!.y).toBeGreaterThanOrEqual(add!.y + add!.height);
+});
