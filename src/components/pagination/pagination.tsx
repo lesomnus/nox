@@ -8,10 +8,12 @@ export type PaginationProps = Omit<
   ComponentPropsWithRef<"nav">,
   "children" | "onChange"
 > & {
-  /** The page that is shown. The first one is 1. */
+  /** The page that is shown. The first one is 1, or 0 with `zeroBased`. */
   page: number;
   /** How many there are. Leave it out if nobody knows, and give `hasNext`. */
   pages?: number;
+  /** `page` and `onPageChange` count from 0, as many servers do. The texts still say "Page 1". */
+  zeroBased?: boolean;
   /** Whether there is another page, for a list without a known end. */
   hasNext?: boolean;
   onPageChange: (page: number) => void;
@@ -41,10 +43,11 @@ export function pageNumbers(page: number, pages: number): number[] {
 
 /** Goes from one page of a list to another. Shows nothing if there is only one. */
 export function Pagination({
-  page,
+  page: shown,
   pages,
+  zeroBased = false,
   hasNext,
-  onPageChange,
+  onPageChange: change,
   numbers = false,
   disabled = false,
   previousLabel,
@@ -53,6 +56,8 @@ export function Pagination({
   ...props
 }: PaginationProps) {
   const { t, locale } = useUI();
+  const page = zeroBased ? shown + 1 : shown;
+  const onPageChange = (to: number) => change(zeroBased ? to - 1 : to);
   const first = page <= 1;
   const last = pages === undefined ? !hasNext : page >= pages;
   if (pages === undefined ? first && last : pages <= 1) return null;

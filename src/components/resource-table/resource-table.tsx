@@ -1,4 +1,5 @@
 import {
+  Children,
   useEffect,
   useRef,
   type ComponentPropsWithRef,
@@ -22,6 +23,7 @@ import {
 } from "../table/table";
 import { NarrowTableContext } from "../table/narrow-context";
 import { Alert } from "../alert/alert";
+import { readQuery, type QueryState } from "../query-state";
 import styles from "./resource-table.module.css";
 
 export type ResourceLinkProps = Omit<
@@ -93,6 +95,8 @@ const shares = (columns: readonly ResourceColumn[]) =>
   );
 
 type TableStatus = {
+  /** What reads the rows, `{ data, error, refetch }`, in place of `pending`, `error` and `onRetry`. */
+  query?: QueryState;
   pending?: boolean;
   empty?: ReactNode;
   error?: ReactNode;
@@ -111,6 +115,11 @@ export type ResourceTableProps = Omit<
      * narrower. Without it the table scrolls sideways.
      */
     collapseAt?: number;
+    /**
+     * Without it the table is as high as its rows and scrolls only sideways, for
+     * a page that scrolls itself. The header is not sticky then.
+     */
+    fillHeight?: boolean;
     /** Native TableRow elements. Keep control of selection and row actions. */
     children?: ReactNode;
   };
@@ -119,15 +128,22 @@ export function ResourceTable({
   label,
   columns,
   collapseAt,
+  fillHeight = true,
   children,
-  pending,
+  query,
+  pending: waiting,
   empty,
-  error,
-  onRetry,
+  error: failure,
+  onRetry: retry,
   onMore,
   ref,
   ...props
 }: ResourceTableProps) {
+  const { pending, error, onRetry } = readQuery(query, {
+    pending: waiting,
+    error: failure,
+    onRetry: retry,
+  });
   const [section, attach] = useMergedRef(ref);
   const { narrow = false } = useBelow<{ narrow: boolean }>(
     collapseAt === undefined
@@ -139,9 +155,19 @@ export function ResourceTable({
   const flexible = columns.filter((c) => c.grow).length;
   return (
     <NarrowTableContext.Provider value={narrow}>
-      <TableSection {...props} ref={attach} fillHeight aria-label={label}>
-        <TableScrollArea scrollbarLabel={label} className={styles.scroll}>
+      <TableSection
+        {...props}
+        ref={attach}
+        fillHeight={fillHeight}
+        aria-label={label}
+      >
+        <TableScrollArea
+          scrollbarLabel={label}
+          className={styles.scroll}
+          style={fillHeight ? undefined : { height: "auto" }}
+        >
           <Table
+            stickyHeader={fillHeight}
             aria-label={label}
             aria-busy={pending}
             className={narrow ? styles.narrow : undefined}
@@ -181,7 +207,7 @@ export function ResourceTable({
               <ResourceTableStatus
                 colSpan={columns.length}
                 pending={pending}
-                empty={empty}
+                empty={Children.toArray(children).length ? undefined : empty}
                 error={error}
                 onRetry={onRetry}
                 onMore={onMore}
@@ -197,14 +223,14 @@ export function ResourceTable({
 /** Also usable at the end of an independently fetched page of rows. */
 export function ResourceTableStatus({
   colSpan,
-  pending,
+  query,
   empty,
-  error,
-  onRetry,
   onMore,
+  ...given
 }: TableStatus & {
   colSpan: number;
 }) {
+  const { pending, error, onRetry } = readQuery(query, given);
   const { t } = useUI();
   if (pending)
     return (

@@ -37,7 +37,7 @@ export type NumberFieldProps = FieldPart &
     onValueChange?: (value: string) => void;
     onChange?: ChangeEventHandler<HTMLInputElement>;
     /** The distance between two values, 1 without it. `"any"` allows every fraction. */
-    step?: number | "any";
+    step?: number | string;
     /** Behind the number, such as "kg" or "days". */
     unit?: ReactNode;
     /** Buttons for one step less and one more, which help on a touch screen. */
@@ -50,7 +50,7 @@ export type NumberFieldProps = FieldPart &
 const keyboard = ({ min, step }: Pick<NumberFieldProps, "min" | "step">) =>
   min === undefined || Number(min) < 0
     ? undefined
-    : step === undefined || Number.isInteger(step)
+    : step === undefined || Number.isInteger(Number(step))
       ? "numeric"
       : "decimal";
 

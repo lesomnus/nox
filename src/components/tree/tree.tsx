@@ -19,10 +19,20 @@ import type { PressTargetProps } from "../press-target/press-target";
 import { filled } from "../tone/tone";
 import styles from "./tree.module.css";
 
+/** A record of a flat list for `items` of a Tree, which tells what it is in. */
+export type TreeRecord = Omit<TreeItemProps, "value" | "children" | "id"> & {
+  /** Becomes the `value` of the item. */
+  id: string;
+  /** The `id` of the record that this one is in. Null, undefined and an unknown one are the top. */
+  parentId?: string | null;
+};
+
 export type TreeProps = Omit<
   ComponentPropsWithRef<"ul">,
   "onChange" | "defaultValue"
 > & {
+  /** The records as a server lists them, in place of TreeItems. Those in one record keep their order. */
+  items?: readonly TreeRecord[];
   /** Compact rows are lower. */
   size?: "default" | "compact";
   /** The `value` of the chosen TreeItem, or null. Without it nothing can be chosen. */
@@ -83,8 +93,35 @@ const rowsOf = (tree: HTMLElement) =>
   );
 const levelOf = (row: HTMLElement) => Number(row.ariaLevel);
 
+/** The records that are in each other as TreeItems. One in a circle has no top and is at the top. */
+function nested(items: readonly TreeRecord[]): ReactNode {
+  const known = new Map(items.map((item) => [item.id, item]));
+  const inside = new Map<string | undefined, TreeRecord[]>();
+  for (const item of items) {
+    let above = known.get(item.parentId ?? "");
+    const seen = new Set<TreeRecord>();
+    while (above && above !== item && !seen.has(above)) {
+      seen.add(above);
+      above = known.get(above.parentId ?? "");
+    }
+    const parent =
+      above === item ? undefined : known.get(item.parentId ?? "")?.id;
+    const siblings = inside.get(parent);
+    if (siblings) siblings.push(item);
+    else inside.set(parent, [item]);
+  }
+  const within = (parent?: string): ReactNode =>
+    inside.get(parent)?.map(({ id, parentId: _, ...item }) => (
+      <TreeItem key={id} {...item} value={id}>
+        {within(id)}
+      </TreeItem>
+    ));
+  return within();
+}
+
 /** Records in records, such as rooms in buildings. Items open and close, and one can be chosen. */
 export function Tree({
+  items,
   size = "default",
   value,
   onValueChange,
@@ -214,6 +251,10 @@ export function Tree({
     next?.focus();
   }
 
+  const content = useMemo(
+    () => (items ? nested(items) : children),
+    [items, children],
+  );
   const shared = useMemo<Shared>(
     () => ({ chosen: value, stop, isOpen, toggle, choose, update }),
     [value, stop, isOpen, toggle, choose, update],
@@ -235,7 +276,7 @@ export function Tree({
       }}
     >
       <LevelContext.Provider value={1}>
-        <TreeContext.Provider value={shared}>{children}</TreeContext.Provider>
+        <TreeContext.Provider value={shared}>{content}</TreeContext.Provider>
       </LevelContext.Provider>
     </ul>
   );

@@ -19,6 +19,15 @@ function Pages({
   return <Pagination {...props} page={page} onPageChange={setPage} />;
 }
 
+/** The app keeps 0 for the first page, and the texts say 1. */
+export const ZeroBased: Story = {
+  render: ({ width }) => (
+    <Frame width={width}>
+      <Pages pages={3} first={0} zeroBased numbers />
+    </Frame>
+  ),
+};
+
 export const Default: Story = {
   render: ({ width }) => (
     <Frame width={width}>

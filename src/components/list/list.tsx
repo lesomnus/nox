@@ -24,6 +24,7 @@ import {
   PressTarget,
   type PressTargetProps,
 } from "../press-target/press-target";
+import { readQuery, type QueryState } from "../query-state";
 import { filled } from "../tone/tone";
 import styles from "./list.module.css";
 
@@ -55,6 +56,8 @@ export type ListProps = Omit<
   size?: "default" | "compact";
   /** Lines between the rows. */
   dividers?: boolean;
+  /** What reads the rows, `{ data, error, refetch }`, in place of `pending`, `error` and `onRetry`. */
+  query?: QueryState;
   /** Placeholders until there are rows. Rows that are there already stay. */
   pending?: boolean;
   /** What the list says without rows. A text gets the look of an EmptyState. */
@@ -110,10 +113,8 @@ const optionsOf = (list: HTMLElement) =>
 export function List({
   size = "default",
   dividers = false,
-  pending = false,
+  query,
   empty,
-  error,
-  onRetry,
   selection,
   value,
   onValueChange,
@@ -122,8 +123,16 @@ export function List({
   onFocus,
   children,
   ref,
+  pending: waiting,
+  error: failure,
+  onRetry: retry,
   ...props
 }: ListProps) {
+  const { pending, error, onRetry } = readQuery(query, {
+    pending: waiting,
+    error: failure,
+    onRetry: retry,
+  });
   const [element, attach] = useMergedRef(ref);
   const { t } = useUI();
   const filledList = Children.toArray(children).length > 0;

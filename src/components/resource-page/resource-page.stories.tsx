@@ -7,6 +7,7 @@ import {
   Checkbox,
   DetailPage,
   Dialog,
+  Pagination,
   DialogBody,
   ListPage,
   PageToolbar,
@@ -240,6 +241,81 @@ export const Failed: Story = {
           onRetry={() => setTries(tries + 1)}
         />
         <output>Tries: {tries}</output>
+      </div>
+    );
+  },
+};
+/** As high as its rows, in a page that scrolls itself. A press anywhere on a row opens it, once. */
+export const InPage: Story = {
+  render: function InPage() {
+    const [opened, setOpened] = useState<string[]>([]);
+    const [picked, setPicked] = useState(0);
+    return (
+      <div style={{ width: 480, maxWidth: "100%" }}>
+        <ResourceTable
+          label="Bookings"
+          fillHeight={false}
+          collapseAt={400}
+          columns={[
+            { key: "pick", header: "", width: 32, narrow: "primary" },
+            { key: "name", header: "Name", width: 180, narrow: "primary" },
+            { key: "state", header: "State", width: 140 },
+          ]}
+        >
+          {["Meeting", "A name that is much too long for its column"].map(
+            (name) => (
+              <TableRow
+                key={name}
+                onClick={() => setOpened([...opened, "row " + name])}
+              >
+                <TableCell>
+                  <Checkbox
+                    aria-label={"Pick " + name}
+                    onChange={() => setPicked(picked + 1)}
+                  />
+                </TableCell>
+                <TableCell>
+                  <ResourceLink
+                    plain
+                    onClick={() => setOpened([...opened, "link " + name])}
+                  >
+                    {name}
+                  </ResourceLink>
+                </TableCell>
+                <TableCell>Open</TableCell>
+              </TableRow>
+            ),
+          )}
+        </ResourceTable>
+        <output>
+          Opened: {opened.join(", ")}. Picked: {picked}
+        </output>
+      </div>
+    );
+  },
+};
+/** Few rows, and the pages below them. */
+export const Paged: Story = {
+  render: function Paged() {
+    const [page, setPage] = useState(0);
+    return (
+      <div style={{ height: 480 }}>
+        <ListPage toolbar={<PageToolbar>Assets</PageToolbar>}>
+          <ResourceTable label="Assets" columns={columns}>
+            {[1, 2, 3].map((n) => (
+              <TableRow key={n}>
+                <TableCell>
+                  <ResourceLink href={"#" + n}>
+                    Asset {page * 3 + n}
+                  </ResourceLink>
+                </TableCell>
+                <TableCell>Open</TableCell>
+                <TableCell>Today</TableCell>
+              </TableRow>
+            ))}
+          </ResourceTable>
+          <Pagination zeroBased page={page} pages={4} onPageChange={setPage} />
+        </ListPage>
       </div>
     );
   },
