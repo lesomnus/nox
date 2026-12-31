@@ -32,6 +32,10 @@ happens.
 `aria-label` or `aria-labelledby`. Without a name the console shows a warning.
 ButtonAnchor takes both properties as well.
 
+`size="compact"` is 28px high with smaller text and less padding, between the 24px of
+`toolbar` and the default of 32px. Use it for an action beside a heading, in a row of a
+list or in a table. A button at the end of a form or a dialog keeps the default size.
+
 Button has `type="button"` by default, so it does not submit the form around it. Write
 `type="submit"` on the one that does. A form with several fields also needs that one
 for Enter in a field to submit.
@@ -63,7 +67,8 @@ preserved.
 Filled and outlined variants have distinct hover and, with `effect="none"`,
 pressed backgrounds. With sparkle, the background stays at its existing
 normal/hover color so the ink supplies the pressed highlight.
-Colors follow the dark/light shade tokens; no brand color is implied.
+Colors follow the dark/light shade tokens; no brand color is implied. Set the
+[accent tokens](theme.md#accent) to give `solid` the color of your brand.
 Hover backgrounds ease in and out; reduced motion removes that transition.
 
 Customize the semantic tokens on a root or container:
@@ -75,6 +80,8 @@ Customize the semantic tokens on a root or container:
 | Solid background           | `--ui-button-solid-background`          |
 | Solid hover background     | `--ui-button-solid-hover-background`    |
 | Solid pressed background   | `--ui-button-solid-active-background`   |
+| Accent of solid            | `--ui-accent-background`                |
+| Text on the accent         | `--ui-accent-color`                     |
 | Outline border             | `--ui-button-outline-border`            |
 | Outline hover border       | `--ui-button-outline-hover-border`      |
 | Outline hover background   | `--ui-button-outline-hover-background`  |

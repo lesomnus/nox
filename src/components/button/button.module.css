@@ -14,7 +14,7 @@
     --nox-row-button-background,
     var(--button-background, transparent)
   );
-  color: inherit;
+  color: var(--nox-button-color, inherit);
   padding: 6px 10px;
   cursor: pointer;
   touch-action: manipulation;
@@ -65,9 +65,30 @@
   );
 }
 .button[data-variant="solid"] {
-  --button-background: var(--ui-button-solid-background);
-  --button-hover-background: var(--ui-button-solid-hover-background);
-  --button-active-background: var(--ui-button-solid-active-background);
+  /* Without an accent both mixes are invalid, and the neutral colors take their place. */
+  --nox-accent-hover: color-mix(
+    in srgb,
+    var(--ui-accent-background) 88%,
+    var(--ui-accent-color, currentColor)
+  );
+  --nox-accent-active: color-mix(
+    in srgb,
+    var(--ui-accent-background) 78%,
+    var(--ui-accent-color, currentColor)
+  );
+  --button-background: var(
+    --ui-accent-background,
+    var(--ui-button-solid-background)
+  );
+  --button-hover-background: var(
+    --nox-accent-hover,
+    var(--ui-button-solid-hover-background)
+  );
+  --button-active-background: var(
+    --nox-accent-active,
+    var(--ui-button-solid-active-background)
+  );
+  --nox-button-color: var(--ui-accent-color);
 }
 .button[data-variant="outline"] {
   --button-hover-background: var(--ui-button-outline-hover-background);
@@ -181,11 +202,21 @@
   min-height: 24px;
   padding: 3px 6px;
 }
+.button[data-size="compact"]:not([data-variant="toolbar"]) {
+  min-height: 28px;
+  padding: 4px 8px;
+  font-size: 0.9em;
+}
 .button[data-icon-only] {
   --button-size: 32px;
   flex: none;
   width: var(--button-size);
   height: var(--button-size);
+  padding: 0;
+}
+.button[data-icon-only][data-size="compact"] {
+  --button-size: 28px;
+  min-height: 0;
   padding: 0;
 }
 .button[data-icon-only][data-variant="toolbar"] {

@@ -6,7 +6,7 @@ import {
   PanelItemAnchor,
   Stack,
 } from "@lesomnus/nox";
-import { useRef, useState } from "react";
+import { useRef, useState, type CSSProperties } from "react";
 
 const meta = {
   title: "Components/Button",
@@ -291,6 +291,59 @@ export const LinkInteraction: Story = {
       </nav>
     );
   },
+};
+/** For an action beside a heading or in a row. */
+export const Compact: Story = {
+  render: () => (
+    <Stack gap="sm">
+      {(["default", "compact"] as const).map((size) => (
+        <Stack key={size} direction="row" align="center" gap="sm" wrap>
+          {(["default", "outline", "solid"] as const).map((variant) => (
+            <Button key={variant} size={size} variant={variant}>
+              View all
+            </Button>
+          ))}
+          <Button size={size} iconOnly aria-label="Edit">
+            <Icon name="edit" />
+          </Button>
+          <ButtonAnchor size={size} href="#all">
+            View all
+          </ButtonAnchor>
+        </Stack>
+      ))}
+    </Stack>
+  ),
+};
+/** An app sets the two tokens once, on `:root`. */
+export const Accent: Story = {
+  render: () => (
+    <Stack
+      direction="row"
+      gap="sm"
+      wrap
+      style={
+        {
+          "--ui-accent-background": "#2563eb",
+          "--ui-accent-color": "#ffffff",
+        } as CSSProperties
+      }
+    >
+      <Button variant="solid">Save changes</Button>
+      <Button variant="solid" size="compact">
+        Save changes
+      </Button>
+      <Button variant="solid" disabled>
+        Save changes
+      </Button>
+      <Button variant="solid" loading>
+        Save changes
+      </Button>
+      <Button variant="solid" danger>
+        Delete project
+      </Button>
+      <Button variant="outline">Cancel</Button>
+    </Stack>
+  ),
 };
 /** For an action that deletes. */
 export const Danger: Story = {
