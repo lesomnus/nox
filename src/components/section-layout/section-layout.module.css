@@ -34,8 +34,7 @@
   grid-auto-rows: var(--ui-section-group-row-size, auto);
 }
 .section {
-  /* Fields and avatars have an outline on the page only. See theme/tokens.css. */
-  --nox-field-line: ;
+  /* An avatar has an outline on the page only. See theme/tokens.css. */
   --nox-avatar-line: none;
   --nox-section-inline-padding: var(--ui-section-padding);
   padding: var(--ui-section-padding) var(--nox-section-inline-padding);

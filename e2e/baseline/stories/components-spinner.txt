@@ -1,0 +1,37 @@
+s0 box-sizing: border-box; margin-top: 332.8px; margin-right: 202px; margin-bottom: 332.8px; margin-left: 202px; padding-top: 16px; padding-right: 16px; padding-bottom: 16px; padding-left: 16px; font-family: "Geist Variable", system-ui, sans-serif
+s1 color: rgb(237, 237, 237); font-family: "Geist Variable", system-ui, sans-serif; font-size: 14px; line-height: 19.6px
+s2 display: inline-flex; position: relative; color: rgb(160, 160, 160); font-family: "Geist Variable", system-ui, sans-serif; font-size: 14px; line-height: 19.6px; align-items: center; row-gap: 8px; column-gap: 8px
+s3 display: block; box-sizing: border-box; border-top: 1px solid rgb(160, 160, 160); border-right: 1px solid color(srgb 0.63 0.63 0.63 / 0.25); border-bottom: 1px solid color(srgb 0.63 0.63 0.63 / 0.25); border-left: 1px solid color(srgb 0.63 0.63 0.63 / 0.25); border-top-left-radius: 50%; border-top-right-radius: 50%; border-bottom-right-radius: 50%; border-bottom-left-radius: 50%; color: rgb(160, 160, 160); font-family: "Geist Variable", system-ui, sans-serif; font-size: 14px; line-height: 19.6px; flex-shrink: 0
+s4 font-family: "Geist Variable", system-ui, sans-serif
+s5 box-sizing: border-box; margin-top: 328px; margin-right: 202px; margin-bottom: 328px; margin-left: 202px; padding-top: 16px; padding-right: 16px; padding-bottom: 16px; padding-left: 16px; font-family: "Geist Variable", system-ui, sans-serif
+s6 display: flex; box-sizing: border-box; color: rgb(237, 237, 237); font-family: "Geist Variable", system-ui, sans-serif; font-size: 14px; line-height: 19.6px; align-items: center; row-gap: 16px; column-gap: 16px
+s7 display: flex; position: relative; color: rgb(160, 160, 160); font-family: "Geist Variable", system-ui, sans-serif; font-size: 12px; line-height: 16.8px; align-items: center; row-gap: 8px; column-gap: 8px
+s8 display: block; box-sizing: border-box; border-top: 1px solid rgb(160, 160, 160); border-right: 1px solid color(srgb 0.63 0.63 0.63 / 0.25); border-bottom: 1px solid color(srgb 0.63 0.63 0.63 / 0.25); border-left: 1px solid color(srgb 0.63 0.63 0.63 / 0.25); border-top-left-radius: 50%; border-top-right-radius: 50%; border-bottom-right-radius: 50%; border-bottom-left-radius: 50%; color: rgb(160, 160, 160); font-family: "Geist Variable", system-ui, sans-serif; font-size: 12px; line-height: 16.8px; flex-shrink: 0
+s9 display: block; position: absolute; color: rgb(160, 160, 160); clip-path: inset(50%); font-family: "Geist Variable", system-ui, sans-serif; font-size: 12px; line-height: 16.8px; text-wrap: nowrap; overflow-x: hidden; overflow-y: hidden
+s10 display: flex; position: relative; color: rgb(160, 160, 160); font-family: "Geist Variable", system-ui, sans-serif; font-size: 14px; line-height: 19.6px; align-items: center; row-gap: 8px; column-gap: 8px
+s11 display: block; position: absolute; color: rgb(160, 160, 160); clip-path: inset(50%); font-family: "Geist Variable", system-ui, sans-serif; font-size: 14px; line-height: 19.6px; text-wrap: nowrap; overflow-x: hidden; overflow-y: hidden
+s12 display: flex; position: relative; color: rgb(160, 160, 160); font-family: "Geist Variable", system-ui, sans-serif; font-size: 32px; line-height: 44.8px; align-items: center; row-gap: 8px; column-gap: 8px
+s13 display: block; box-sizing: border-box; border-top: 3px solid rgb(160, 160, 160); border-right: 3px solid color(srgb 0.63 0.63 0.63 / 0.25); border-bottom: 3px solid color(srgb 0.63 0.63 0.63 / 0.25); border-left: 3px solid color(srgb 0.63 0.63 0.63 / 0.25); border-top-left-radius: 50%; border-top-right-radius: 50%; border-bottom-right-radius: 50%; border-bottom-left-radius: 50%; color: rgb(160, 160, 160); font-family: "Geist Variable", system-ui, sans-serif; font-size: 32px; line-height: 44.8px; flex-shrink: 0
+s14 display: block; position: absolute; color: rgb(160, 160, 160); clip-path: inset(50%); font-family: "Geist Variable", system-ui, sans-serif; font-size: 32px; line-height: 44.8px; text-wrap: nowrap; overflow-x: hidden; overflow-y: hidden
+
+# components-spinner--default
+div 202 332.8 572 54.4 s0
+  div 218 348.8 540 22.4 s1
+    span 218 348.8 80 19.6 s2
+      span 218 351.6 14 14 s3
+div 976 360 0 0 s4
+
+# components-spinner--sizes
+div 202 328 572 64 s5
+  div 218 344 540 32 s1
+    div 218 344 540 32 s6
+      span 218 354 12 12 s7
+        span 218 354 12 12 s8
+        span 218 359.5 1 1 s9
+      span 246 353 14 14 s10
+        span 246 353 14 14 s3
+        span 246 359.5 1 1 s11
+      span 276 344 32 32 s12
+        span 276 344 32 32 s13
+        span 276 359.5 1 1 s14
+div 976 360 0 0 s4

@@ -23,12 +23,14 @@
   font-weight: var(--ui-section-heading-font-weight);
   line-height: var(--ui-section-heading-line-height);
 }
+/* Smaller than the title, whatever the text of the page is. */
 .description {
+  font-size: var(--ui-section-description-font-size);
+  line-height: 1.5;
   color: var(--ui-muted);
 }
 .card {
-  /* Fields and avatars have an outline on the page only. See theme/tokens.css. */
-  --nox-field-line: ;
+  /* An avatar has an outline on the page only. See theme/tokens.css. */
   --nox-avatar-line: none;
   display: grid;
   grid-template-columns: minmax(0, 1fr);

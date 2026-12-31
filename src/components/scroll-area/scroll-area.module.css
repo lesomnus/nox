@@ -80,9 +80,12 @@
 .area[data-scrollbar-side="left"][data-scrollbar-offset] > .rail {
   left: calc(var(--scrollbar-offset) - var(--ui-scroll-area-hit-size) / 2);
 }
-.area[data-horizontal-overflow] > .viewport {
-  height: calc(
-    100% - var(--scrollbar-horizontal-inset, var(--ui-scroll-area-hit-size))
+/* Around the viewport and not taken from it, so that an area as high as its
+   content still shows the last line. */
+.area[data-horizontal-overflow] {
+  padding-block-end: var(
+    --scrollbar-horizontal-inset,
+    var(--ui-scroll-area-hit-size)
   );
 }
 .area[data-horizontal-scrollbar] > .viewport > .content {

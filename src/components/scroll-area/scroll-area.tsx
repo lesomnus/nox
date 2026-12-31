@@ -574,6 +574,7 @@ export function ScrollArea({
         } as CSSProperties
       }
       data-horizontal-scrollbar={horizontalScrollbar || undefined}
+      data-overflow={view.max > 0 || undefined}
       data-near={near || undefined}
       data-horizontal-near={(horizontalOverflow && horizontalNear) || undefined}
       data-dragging={dragging || undefined}

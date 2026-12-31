@@ -51,6 +51,8 @@
   font-weight: 600;
 }
 .actions {
+  /* See button.module.css. */
+  --nox-action-line: inset 0 0 0 1px var(--ui-button-outline-border);
   display: flex;
   flex: 0 1 auto;
   flex-wrap: wrap;

@@ -63,8 +63,6 @@ export function TableFooter({ className = "", ...props }: TableFooterProps) {
 export type TableRowProps = ComponentPropsWithRef<"tr"> & {
   /** Visual selection only. The caller owns selection and its controls. */
   selected?: boolean;
-  /** A press on the row. One on a link, a button or a field in it belongs to that one alone. */
-  onClick?: ComponentPropsWithRef<"tr">["onClick"];
 };
 
 const controls =

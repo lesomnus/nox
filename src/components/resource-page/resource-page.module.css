@@ -25,10 +25,22 @@
     --nox-toolbar-gutter: var(--ui-section-padding);
   }
 }
+/* As high as its rows. With more of them it goes to the edge of the page, or to
+   what is below it. */
 .body[data-list-page] > [data-table-section] {
+  --nox-table-section-scroll-flex: 0 1 auto;
+  flex: 0 1 auto;
+  height: auto;
   padding-block: 0;
+}
+.body[data-list-page]
+  > [data-table-section]:last-child:has(> [data-scroll-area][data-overflow]) {
   border-end-start-radius: 0;
   border-end-end-radius: 0;
+}
+.body[data-list-page] > [data-table-section] ~ * {
+  flex: none;
+  margin-block: var(--nox-page-gap);
 }
 .body[data-list-page] > [data-table-section] > [data-scroll-area] {
   border-radius: inherit;

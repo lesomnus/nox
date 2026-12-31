@@ -8,9 +8,9 @@
   outline-offset: var(--ui-control-inset);
 }
 .hint {
-  /* Fields and avatars have an outline on the page only. See theme/tokens.css. */
-  --nox-field-line: ;
+  /* An avatar has an outline on the page only. See theme/tokens.css. */
   --nox-avatar-line: none;
+  --nox-action-line: initial;
   box-sizing: border-box;
   --hint-max-width: 620px;
   --hint-inset: calc(2 * var(--ui-space));

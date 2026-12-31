@@ -43,6 +43,8 @@
   padding: var(--ui-dialog-padding);
 }
 .card.card :global(.card-footer) {
+  /* See button.module.css. */
+  --nox-action-line: inset 0 0 0 1px var(--ui-button-outline-border);
   padding: var(--ui-space);
 }
 .card.card :global(.card-footer) button {
@@ -113,7 +115,13 @@
 .card.card
   :global(.card-body)
   :where(
-    input:not([type="checkbox"], [type="radio"], [type="range"]),
+    input:not(
+      [type="checkbox"],
+      [type="radio"],
+      [type="range"],
+      [data-nox-field-frame] *,
+      [data-tag-input] *
+    ),
     textarea,
     select
   ) {

@@ -90,6 +90,11 @@
   );
   --nox-button-color: var(--ui-accent-color);
 }
+/* Where a page or a dialog puts its actions, a quiet button has a line as well.
+   Beside a title or a solid button it would look like a text. */
+.button[data-variant="default"]:not([data-icon-only], [data-table-link]) {
+  --ui-control-shadow: var(--nox-action-line, 0 0 0 transparent);
+}
 .button[data-variant="outline"] {
   --button-hover-background: var(--ui-button-outline-hover-background);
   --button-active-background: var(--ui-button-outline-active-background);

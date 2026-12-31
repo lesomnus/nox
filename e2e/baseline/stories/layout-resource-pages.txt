@@ -17,7 +17,7 @@ s15 display: block; padding-top: 0px; padding-right: 0px; padding-bottom: 0px; p
 s16 display: flex; box-sizing: border-box; color: rgb(204, 204, 204); font-family: "Geist Variable", system-ui, sans-serif; font-size: 14px; line-height: 19.6px; flex-shrink: 0; align-items: center; justify-self: end; row-gap: 4px; column-gap: 4px
 s17 display: flex; padding-top: 8px; padding-right: 36px; padding-left: 36px; color: rgb(204, 204, 204); font-family: "Geist Variable", system-ui, sans-serif; font-size: 14px; line-height: 19.6px; flex-direction: column; flex-grow: 1; flex-basis: 0%
 s18 display: flex; box-sizing: border-box; border-top-left-radius: 10px; border-top-right-radius: 10px; background-color: rgb(24, 24, 24); color: rgb(204, 204, 204); font-family: "Geist Variable", system-ui, sans-serif; font-size: 14px; line-height: 19.6px; flex-direction: column; row-gap: 4px; column-gap: 4px
-s19 position: relative; box-sizing: border-box; border-top-left-radius: 10px; border-top-right-radius: 10px; background-color: rgb(24, 24, 24); color: rgb(204, 204, 204); font-family: "Geist Variable", system-ui, sans-serif; font-size: 14px; line-height: 19.6px; flex-grow: 1; flex-basis: 0%
+s19 position: relative; box-sizing: border-box; border-top-left-radius: 10px; border-top-right-radius: 10px; background-color: rgb(24, 24, 24); color: rgb(204, 204, 204); font-family: "Geist Variable", system-ui, sans-serif; font-size: 14px; line-height: 19.6px
 s20 box-sizing: border-box; border-top-left-radius: 10px; border-top-right-radius: 10px; color: rgb(204, 204, 204); font-family: "Geist Variable", system-ui, sans-serif; font-size: 14px; line-height: 19.6px; overflow-x: auto; overflow-y: auto
 s21 display: flow-root; box-sizing: border-box; color: rgb(204, 204, 204); font-family: "Geist Variable", system-ui, sans-serif; font-size: 14px; line-height: 19.6px
 s22 color: rgb(204, 204, 204); font-family: "Geist Variable", system-ui, sans-serif; font-size: 11px; line-height: 15.4px
@@ -27,10 +27,10 @@ s25 box-sizing: border-box; padding-top: 0px; padding-right: 4px; padding-bottom
 s26 box-sizing: border-box; padding-top: 0px; padding-right: 4px; padding-bottom: 0px; padding-left: 4px; color: rgb(160, 160, 160); font-family: "Geist Variable", system-ui, sans-serif; font-size: 11px; font-weight: 400; line-height: 15.4px; text-align: left
 s27 box-sizing: border-box; padding-top: 0px; padding-right: 8px; padding-bottom: 0px; padding-left: 4px; color: rgb(160, 160, 160); font-family: "Geist Variable", system-ui, sans-serif; font-size: 11px; font-weight: 400; line-height: 15.4px; text-align: left
 s28 box-sizing: border-box; padding-top: 2px; padding-right: 4px; padding-bottom: 2px; padding-left: 8px; border-bottom: 1px solid rgb(36, 36, 36); color: rgb(204, 204, 204); font-family: "Geist Variable", system-ui, sans-serif; font-size: 11px; line-height: 15.4px
-s29 display: flex; position: relative; box-sizing: border-box; cursor: pointer; padding-right: 6px; padding-left: 6px; border-top-left-radius: 4px; border-top-right-radius: 4px; border-bottom-right-radius: 4px; border-bottom-left-radius: 4px; background-color: color(srgb 0.13 0.13 0.13); box-shadow: rgb(237, 237, 237) 0px 0px 0px 0px, color(srgb 0.93 0.93 0.93 / 0.28) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px; color: rgb(204, 204, 204); font-family: "Geist Variable", system-ui, sans-serif; font-size: 11px; line-height: 15.4px; text-align: left
-s30 display: flex; position: relative; box-sizing: border-box; z-index: 1; cursor: pointer; color: rgb(204, 204, 204); font-family: "Geist Variable", system-ui, sans-serif; font-size: 11px; line-height: 15.4px; text-align: left; align-items: center; justify-content: space-between; row-gap: 4px; column-gap: 4px
+s29 display: flex; position: relative; box-sizing: border-box; cursor: pointer; padding-right: 6px; padding-left: 6px; border-top-left-radius: 4px; border-top-right-radius: 4px; border-bottom-right-radius: 4px; border-bottom-left-radius: 4px; background-color: color(srgb 0.13 0.13 0.13); box-shadow: rgb(237, 237, 237) 0px 0px 0px 0px, color(srgb 0.93 0.93 0.93 / 0.28) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px; color: rgb(204, 204, 204); font-family: "Geist Variable", system-ui, sans-serif; font-size: 11px; line-height: 15.4px; text-align: left; align-items: center; row-gap: 4px; column-gap: 4px
+s30 display: flex; position: relative; box-sizing: border-box; z-index: 1; cursor: pointer; color: rgb(204, 204, 204); font-family: "Geist Variable", system-ui, sans-serif; font-size: 11px; line-height: 15.4px; text-align: left; flex-grow: 1; flex-basis: 0%; align-items: center; justify-content: space-between; row-gap: 4px; column-gap: 4px
 s31 display: grid; box-sizing: border-box; cursor: pointer; color: rgb(204, 204, 204); font-family: "Geist Variable", system-ui, sans-serif; font-size: 11px; line-height: 14.3px; text-align: left; flex-grow: 1; flex-basis: 0%
-s32 display: block; box-sizing: border-box; cursor: pointer; color: rgb(204, 204, 204); font-family: "Geist Variable", system-ui, sans-serif; line-height: 20.8px; text-align: left; text-overflow: ellipsis; text-wrap: nowrap; overflow-x: hidden; overflow-y: hidden; flex-grow: 1; flex-basis: 0%
+s32 display: block; box-sizing: border-box; cursor: pointer; color: rgb(204, 204, 204); font-family: "Geist Variable", system-ui, sans-serif; font-size: 11px; line-height: 14.3px; text-align: left; text-overflow: ellipsis; text-wrap: nowrap; overflow-x: hidden; overflow-y: hidden; flex-grow: 1; flex-basis: 0%
 s33 display: block; box-sizing: border-box; cursor: pointer; color: rgb(160, 160, 160); font-family: "Geist Mono Variable", ui-monospace, SFMono-Regular, Consolas, monospace; font-size: 10px; line-height: 13px; text-align: left; text-overflow: ellipsis; text-wrap: nowrap; overflow-x: hidden; overflow-y: hidden; flex-grow: 1; flex-basis: 0%
 s34 display: block; box-sizing: border-box; cursor: pointer; color: rgb(160, 160, 160); font-family: "Geist Mono Variable", ui-monospace, SFMono-Regular, Consolas, monospace; font-size: 11px; line-height: 14.3px; text-align: left; text-overflow: ellipsis; text-wrap: nowrap; overflow-x: hidden; overflow-y: hidden
 s35 box-sizing: border-box; padding-top: 2px; padding-right: 4px; padding-bottom: 2px; padding-left: 4px; border-bottom: 1px solid rgb(36, 36, 36); color: rgb(204, 204, 204); font-family: "Geist Variable", system-ui, sans-serif; font-size: 11px; line-height: 15.4px
@@ -44,74 +44,96 @@ s42 position: absolute; box-sizing: border-box; z-index: 1; pointer-events: none
 s43 position: absolute; box-sizing: border-box; z-index: 2; color: rgb(204, 204, 204); font-family: "Geist Variable", system-ui, sans-serif; font-size: 14px; line-height: 19.6px
 s44 position: absolute; box-sizing: border-box; z-index: 1; cursor: grab; color: rgb(204, 204, 204); font-family: "Geist Variable", system-ui, sans-serif; font-size: 14px; line-height: 19.6px
 s45 display: block; position: absolute; box-sizing: border-box; opacity: 0; cursor: grab; border-top-left-radius: 3px; border-top-right-radius: 3px; border-bottom-right-radius: 3px; border-bottom-left-radius: 3px; background-color: rgb(122, 122, 122); color: rgb(204, 204, 204); font-family: "Geist Variable", system-ui, sans-serif; font-size: 14px; line-height: 19.6px
-s46 display: block; position: relative; box-sizing: border-box; pointer-events: none; border-top-left-radius: 4px; border-top-right-radius: 4px; border-bottom-right-radius: 4px; border-bottom-left-radius: 4px; background-color: rgb(36, 36, 36); color: rgb(204, 204, 204); font-family: "Geist Variable", system-ui, sans-serif; font-size: 11px; line-height: 15.4px; overflow-x: hidden; overflow-y: hidden
-s47 box-sizing: border-box; padding-top: 2px; padding-right: 4px; padding-bottom: 2px; padding-left: 8px; border-bottom: 1px solid rgba(0, 0, 0, 0); color: rgb(204, 204, 204); font-family: "Geist Variable", system-ui, sans-serif; font-size: 11px; line-height: 15.4px
-s48 box-sizing: border-box; padding-top: 2px; padding-right: 4px; padding-bottom: 2px; padding-left: 4px; border-bottom: 1px solid rgba(0, 0, 0, 0); color: rgb(204, 204, 204); font-family: "Geist Variable", system-ui, sans-serif; font-size: 11px; line-height: 15.4px
-s49 box-sizing: border-box; padding-top: 2px; padding-right: 8px; padding-bottom: 2px; padding-left: 4px; border-bottom: 1px solid rgba(0, 0, 0, 0); color: rgb(204, 204, 204); font-family: "Geist Variable", system-ui, sans-serif; font-size: 11px; line-height: 15.4px
-s50 position: absolute; box-sizing: border-box; opacity: 0; z-index: 1; pointer-events: none; background-image: linear-gradient(to top, rgb(24, 24, 24), rgba(0, 0, 0, 0)); color: rgb(204, 204, 204); font-family: "Geist Variable", system-ui, sans-serif; font-size: 14px; line-height: 19.6px
-s51 position: absolute; box-sizing: border-box; z-index: 2; pointer-events: none; color: rgb(204, 204, 204); font-family: "Geist Variable", system-ui, sans-serif; font-size: 14px; line-height: 19.6px
-s52 position: sticky; box-sizing: border-box; padding-top: 8px; padding-bottom: 8px; color: rgb(204, 204, 204); font-family: "Geist Variable", system-ui, sans-serif; font-size: 11px; line-height: 15.4px
-s53 display: flex; box-sizing: border-box; padding-top: 12px; padding-right: 12px; padding-bottom: 12px; padding-left: 12px; border-top: 1px solid color(srgb 0.86 0.44 0.44 / 0.4); border-right: 1px solid color(srgb 0.86 0.44 0.44 / 0.4); border-bottom: 1px solid color(srgb 0.86 0.44 0.44 / 0.4); border-left: 1px solid color(srgb 0.86 0.44 0.44 / 0.4); border-top-left-radius: 10px; border-top-right-radius: 10px; border-bottom-right-radius: 10px; border-bottom-left-radius: 10px; background-color: color(srgb 0.86 0.44 0.44 / 0.08); color: rgb(237, 237, 237); font-family: "Geist Variable", system-ui, sans-serif; font-size: 11px; line-height: 15.4px; overflow-wrap: anywhere; align-items: baseline; row-gap: 8px; column-gap: 8px
-s54 display: flex; box-sizing: border-box; color: rgb(219, 112, 112); font-family: "Geist Variable", system-ui, sans-serif; font-size: 11px; line-height: 15.4px; overflow-wrap: anywhere; flex-shrink: 0; align-items: center
-s55 display: block; box-sizing: border-box; color: rgb(219, 112, 112); fill: none; stroke: rgb(219, 112, 112); stroke-width: 1.5px; font-family: "Geist Variable", system-ui, sans-serif; font-size: 11px; line-height: 15.4px; overflow-wrap: anywhere
-s56 display: flex; box-sizing: border-box; color: rgb(237, 237, 237); font-family: "Geist Variable", system-ui, sans-serif; font-size: 11px; line-height: 15.4px; overflow-wrap: anywhere; flex-wrap: wrap; flex-grow: 1; flex-basis: 0px; align-items: center; row-gap: 8px; column-gap: 12px
-s57 display: grid; box-sizing: border-box; color: rgb(237, 237, 237); font-family: "Geist Variable", system-ui, sans-serif; font-size: 11px; line-height: 15.4px; overflow-wrap: anywhere; flex-grow: 1; flex-basis: min(100%, 176px)
-s58 box-sizing: border-box; color: rgb(237, 237, 237); font-family: "Geist Variable", system-ui, sans-serif; font-size: 11px; line-height: 15.4px; overflow-wrap: anywhere
-s59 display: flex; box-sizing: border-box; color: rgb(237, 237, 237); font-family: "Geist Variable", system-ui, sans-serif; font-size: 11px; line-height: 15.4px; overflow-wrap: anywhere; flex-wrap: wrap; row-gap: 8px; column-gap: 8px
-s60 display: block; position: relative; cursor: pointer; padding-top: 6px; padding-right: 10px; padding-bottom: 6px; padding-left: 10px; border-top-left-radius: 6px; border-top-right-radius: 6px; border-bottom-right-radius: 6px; border-bottom-left-radius: 6px; background-color: color(srgb 0.13 0.13 0.13); box-shadow: rgb(237, 237, 237) 0px 0px 0px 0px, color(srgb 0.93 0.93 0.93 / 0.28) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px; color: rgb(237, 237, 237); font-family: "Geist Variable", system-ui, sans-serif; font-size: 11px; line-height: 15.4px; overflow-wrap: anywhere
-s61 display: flex; position: relative; box-sizing: border-box; z-index: 1; cursor: pointer; color: rgb(237, 237, 237); font-family: "Geist Variable", system-ui, sans-serif; font-size: 11px; line-height: 15.4px; text-align: center; overflow-wrap: anywhere; align-items: center; justify-content: center; row-gap: 4px; column-gap: 4px
-s62 display: block; box-sizing: border-box; color: rgb(204, 204, 204); font-family: "Geist Variable", system-ui, sans-serif; font-size: 14px; line-height: 19.6px; text-align: center; overflow-wrap: anywhere
-s63 position: relative; box-sizing: border-box; background-color: rgb(16, 16, 16); color: rgb(204, 204, 204); font-family: "Geist Variable", system-ui, sans-serif; font-size: 14px; line-height: 19.6px; flex-grow: 1; flex-basis: 0%
-s64 box-sizing: border-box; color: rgb(204, 204, 204); font-family: "Geist Variable", system-ui, sans-serif; font-size: 14px; line-height: 19.6px; overflow-x: auto; overflow-y: auto
-s65 display: grid; box-sizing: border-box; padding-bottom: 8px; color: rgb(204, 204, 204); font-family: "Geist Variable", system-ui, sans-serif; font-size: 14px; line-height: 19.6px; row-gap: 32px; column-gap: 32px
-s66 display: grid; box-sizing: border-box; color: rgb(204, 204, 204); font-family: "Geist Variable", system-ui, sans-serif; font-size: 14px; line-height: 19.6px; row-gap: 4px; column-gap: 4px
-s67 display: grid; box-sizing: border-box; padding-top: 12px; padding-right: 12px; padding-bottom: 12px; padding-left: 12px; border-top-left-radius: 10px; border-top-right-radius: 10px; border-bottom-right-radius: 2px; border-bottom-left-radius: 2px; background-color: rgb(24, 24, 24); color: rgb(204, 204, 204); font-family: "Geist Variable", system-ui, sans-serif; font-size: 14px; line-height: 19.6px; row-gap: 4px; column-gap: 4px
-s68 display: grid; box-sizing: border-box; padding-top: 12px; padding-right: 12px; padding-bottom: 12px; padding-left: 12px; border-top-left-radius: 2px; border-top-right-radius: 2px; border-bottom-right-radius: 10px; border-bottom-left-radius: 10px; background-color: rgb(24, 24, 24); color: rgb(204, 204, 204); font-family: "Geist Variable", system-ui, sans-serif; font-size: 14px; line-height: 19.6px; row-gap: 4px; column-gap: 4px
-s69 position: absolute; box-sizing: border-box; opacity: 0; z-index: 1; pointer-events: none; background-image: linear-gradient(rgb(16, 16, 16), rgba(0, 0, 0, 0)); color: rgb(204, 204, 204); font-family: "Geist Variable", system-ui, sans-serif; font-size: 14px; line-height: 19.6px
-s70 position: absolute; box-sizing: border-box; opacity: 0; z-index: 1; pointer-events: none; background-image: linear-gradient(to top, rgb(16, 16, 16), rgba(0, 0, 0, 0)); color: rgb(204, 204, 204); font-family: "Geist Variable", system-ui, sans-serif; font-size: 14px; line-height: 19.6px
-s71 display: grid; box-sizing: border-box; padding-top: 12px; padding-right: 12px; padding-bottom: 12px; padding-left: 12px; border-top-left-radius: 2px; border-top-right-radius: 2px; border-bottom-right-radius: 2px; border-bottom-left-radius: 2px; background-color: rgb(24, 24, 24); color: rgb(204, 204, 204); font-family: "Geist Variable", system-ui, sans-serif; font-size: 14px; line-height: 19.6px; row-gap: 4px; column-gap: 4px
-s72 position: absolute; box-sizing: border-box; z-index: 1; pointer-events: none; background-image: linear-gradient(to top, rgb(16, 16, 16), rgba(0, 0, 0, 0)); color: rgb(204, 204, 204); font-family: "Geist Variable", system-ui, sans-serif; font-size: 14px; line-height: 19.6px
-s73 display: flex; box-sizing: border-box; padding-top: 4px; padding-bottom: 12px; border-top-left-radius: 10px; border-top-right-radius: 10px; border-bottom-right-radius: 10px; border-bottom-left-radius: 10px; background-color: rgb(24, 24, 24); color: rgb(237, 237, 237); font-family: "Geist Variable", system-ui, sans-serif; font-size: 14px; line-height: 19.6px; flex-direction: column; row-gap: 4px; column-gap: 4px
-s74 position: relative; box-sizing: border-box; border-top-left-radius: 10px; border-top-right-radius: 10px; border-bottom-right-radius: 10px; border-bottom-left-radius: 10px; background-color: rgb(24, 24, 24); color: rgb(237, 237, 237); font-family: "Geist Variable", system-ui, sans-serif; font-size: 14px; line-height: 19.6px; flex-grow: 1; flex-basis: 0%
-s75 box-sizing: border-box; border-top-left-radius: 10px; border-top-right-radius: 10px; border-bottom-right-radius: 10px; border-bottom-left-radius: 10px; color: rgb(237, 237, 237); font-family: "Geist Variable", system-ui, sans-serif; font-size: 14px; line-height: 19.6px; overflow-x: auto; overflow-y: auto
-s76 display: flow-root; box-sizing: border-box; color: rgb(237, 237, 237); font-family: "Geist Variable", system-ui, sans-serif; font-size: 14px; line-height: 19.6px
-s77 display: block; color: rgb(204, 204, 204); font-family: "Geist Variable", system-ui, sans-serif; font-size: 11px; line-height: 15.4px
-s78 display: block; position: sticky; box-sizing: border-box; z-index: 2; background-color: rgb(24, 24, 24); color: rgb(204, 204, 204); font-family: "Geist Variable", system-ui, sans-serif; font-size: 11px; line-height: 15.4px
-s79 display: flex; box-sizing: border-box; padding-right: 8px; padding-left: 8px; color: rgb(204, 204, 204); font-family: "Geist Variable", system-ui, sans-serif; font-size: 11px; line-height: 15.4px; flex-wrap: wrap; align-items: center; column-gap: 12px
-s80 display: block; box-sizing: border-box; padding-top: 0px; padding-right: 0px; padding-bottom: 0px; padding-left: 0px; color: rgb(160, 160, 160); font-family: "Geist Variable", system-ui, sans-serif; font-size: 11px; font-weight: 400; line-height: 15.4px; text-align: left; flex-basis: 24px
-s81 display: inline-flex; position: relative; box-sizing: border-box; color: rgb(160, 160, 160); font-family: "Geist Variable", system-ui, sans-serif; font-size: 11px; line-height: 15.4px; text-align: left; align-items: center; justify-content: center
-s82 display: block; position: absolute; opacity: 0; cursor: pointer; padding-top: 0px; padding-right: 0px; padding-bottom: 0px; padding-left: 0px; background-color: rgba(0, 0, 0, 0); overflow-x: visible; overflow-y: visible
-s83 display: block; box-sizing: border-box; pointer-events: none; border-top: 1px solid rgb(72, 72, 72); border-right: 1px solid rgb(72, 72, 72); border-bottom: 1px solid rgb(72, 72, 72); border-left: 1px solid rgb(72, 72, 72); border-top-left-radius: 4px; border-top-right-radius: 4px; border-bottom-right-radius: 4px; border-bottom-left-radius: 4px; box-shadow: rgb(237, 237, 237) 0px 0px 0px 0px, color(srgb 0.93 0.93 0.93 / 0.28) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px; color: rgb(16, 16, 16); font-family: "Geist Variable", system-ui, sans-serif; font-size: 11px; line-height: 15.4px; text-align: left; flex-shrink: 0
-s84 display: block; box-sizing: border-box; padding-top: 0px; padding-right: 0px; padding-bottom: 0px; padding-left: 0px; color: rgb(160, 160, 160); font-family: "Geist Variable", system-ui, sans-serif; font-size: 11px; font-weight: 400; line-height: 15.4px; text-align: left; flex-grow: 1; flex-basis: 0px
-s85 display: block; box-sizing: border-box; padding-top: 0px; padding-right: 0px; padding-bottom: 0px; padding-left: 0px; color: rgb(160, 160, 160); font-family: "Geist Variable", system-ui, sans-serif; font-size: 11px; font-weight: 400; line-height: 15.4px; text-align: left; flex-basis: 72px
-s86 display: block; box-sizing: border-box; color: rgb(204, 204, 204); font-family: "Geist Variable", system-ui, sans-serif; font-size: 11px; line-height: 15.4px
-s87 display: flex; box-sizing: border-box; padding-top: 2px; padding-right: 8px; padding-bottom: 2px; padding-left: 8px; border-bottom: 1px solid rgb(36, 36, 36); color: rgb(204, 204, 204); font-family: "Geist Variable", system-ui, sans-serif; font-size: 11px; line-height: 15.4px; flex-wrap: wrap; align-items: center; column-gap: 12px
-s88 display: block; box-sizing: border-box; padding-top: 0px; padding-right: 0px; padding-bottom: 0px; padding-left: 0px; color: rgb(204, 204, 204); font-family: "Geist Variable", system-ui, sans-serif; font-size: 11px; line-height: 15.4px; flex-basis: 24px
-s89 display: inline-flex; position: relative; box-sizing: border-box; color: rgb(204, 204, 204); font-family: "Geist Variable", system-ui, sans-serif; font-size: 11px; line-height: 15.4px; align-items: center; justify-content: center
-s90 display: block; box-sizing: border-box; pointer-events: none; border-top: 1px solid rgb(72, 72, 72); border-right: 1px solid rgb(72, 72, 72); border-bottom: 1px solid rgb(72, 72, 72); border-left: 1px solid rgb(72, 72, 72); border-top-left-radius: 4px; border-top-right-radius: 4px; border-bottom-right-radius: 4px; border-bottom-left-radius: 4px; box-shadow: rgb(237, 237, 237) 0px 0px 0px 0px, color(srgb 0.93 0.93 0.93 / 0.28) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px; color: rgb(16, 16, 16); font-family: "Geist Variable", system-ui, sans-serif; font-size: 11px; line-height: 15.4px; flex-shrink: 0
-s91 display: block; box-sizing: border-box; padding-top: 0px; padding-right: 0px; padding-bottom: 0px; padding-left: 0px; color: rgb(160, 160, 160); font-family: "Geist Variable", system-ui, sans-serif; font-size: 11px; line-height: 15.4px; overflow-wrap: anywhere
-s92 display: block; box-sizing: border-box; padding-top: 0px; padding-right: 0px; padding-bottom: 0px; padding-left: 0px; color: rgb(204, 204, 204); font-family: "Geist Variable", system-ui, sans-serif; font-size: 11px; line-height: 15.4px; flex-grow: 1; flex-basis: 0px
-s93 display: block; box-sizing: border-box; padding-top: 0px; padding-right: 0px; padding-bottom: 0px; padding-left: 0px; color: rgb(204, 204, 204); font-family: "Geist Variable", system-ui, sans-serif; font-size: 11px; line-height: 15.4px; flex-basis: 72px
-s94 display: inline-block; box-sizing: border-box; padding-top: 2px; padding-right: 8px; padding-bottom: 2px; padding-left: 8px; border-top-left-radius: 9999px; border-top-right-radius: 9999px; border-bottom-right-radius: 9999px; border-bottom-left-radius: 9999px; background-color: color(srgb 0.14 0.18 0.15); color: color(srgb 0.55 0.77 0.61); font-family: "Geist Variable", system-ui, sans-serif; font-size: 12px; font-weight: 500; line-height: 16px; text-overflow: ellipsis; text-wrap: nowrap; overflow-x: hidden; overflow-y: hidden; align-items: center; row-gap: 4.8px; column-gap: 4.8px
-s95 display: flex; box-sizing: border-box; padding-top: 2px; padding-right: 8px; padding-bottom: 2px; padding-left: 8px; border-bottom: 1px solid rgb(36, 36, 36); background-color: rgb(48, 48, 48); color: rgb(204, 204, 204); font-family: "Geist Variable", system-ui, sans-serif; font-size: 11px; line-height: 15.4px; flex-wrap: wrap; align-items: center; column-gap: 12px
-s96 display: block; box-sizing: border-box; pointer-events: none; border-top: 1px solid rgb(237, 237, 237); border-right: 1px solid rgb(237, 237, 237); border-bottom: 1px solid rgb(237, 237, 237); border-left: 1px solid rgb(237, 237, 237); border-top-left-radius: 4px; border-top-right-radius: 4px; border-bottom-right-radius: 4px; border-bottom-left-radius: 4px; background-color: rgb(237, 237, 237); box-shadow: rgb(237, 237, 237) 0px 0px 0px 0px, color(srgb 0.93 0.93 0.93 / 0.28) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px; color: rgb(16, 16, 16); font-family: "Geist Variable", system-ui, sans-serif; font-size: 11px; line-height: 15.4px; flex-shrink: 0
-s97 display: flex; position: relative; box-sizing: border-box; cursor: pointer; padding-right: 6px; padding-left: 6px; border-top-left-radius: 4px; border-top-right-radius: 4px; border-bottom-right-radius: 4px; border-bottom-left-radius: 4px; background-color: color(srgb 0.24 0.24 0.24); box-shadow: rgb(237, 237, 237) 0px 0px 0px 0px, color(srgb 0.93 0.93 0.93 / 0.28) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px; color: rgb(204, 204, 204); font-family: "Geist Variable", system-ui, sans-serif; font-size: 11px; line-height: 15.4px; text-align: left
-s98 display: flex; box-sizing: border-box; padding-top: 2px; padding-right: 8px; padding-bottom: 2px; padding-left: 8px; color: rgb(204, 204, 204); font-family: "Geist Variable", system-ui, sans-serif; font-size: 11px; line-height: 15.4px; flex-wrap: wrap; align-items: center; column-gap: 12px
-s99 display: block; box-sizing: border-box; padding-top: 0px; padding-right: 0px; padding-bottom: 0px; padding-left: 0px; color: rgb(204, 204, 204); font-family: "Geist Variable", system-ui, sans-serif; font-size: 11px; line-height: 15.4px; flex-grow: 1; flex-shrink: 0; flex-basis: 100%
-s100 position: absolute; box-sizing: border-box; opacity: 0; z-index: 1; pointer-events: none; border-top-left-radius: 10px; border-top-right-radius: 10px; background-image: linear-gradient(rgb(24, 24, 24), rgba(0, 0, 0, 0)); color: rgb(237, 237, 237); font-family: "Geist Variable", system-ui, sans-serif; font-size: 14px; line-height: 19.6px
-s101 position: absolute; box-sizing: border-box; z-index: 1; pointer-events: none; border-bottom-right-radius: 10px; border-bottom-left-radius: 10px; background-image: linear-gradient(to top, rgb(24, 24, 24), rgba(0, 0, 0, 0)); color: rgb(237, 237, 237); font-family: "Geist Variable", system-ui, sans-serif; font-size: 14px; line-height: 19.6px
-s102 position: absolute; box-sizing: border-box; z-index: 2; color: rgb(237, 237, 237); font-family: "Geist Variable", system-ui, sans-serif; font-size: 14px; line-height: 19.6px
-s103 position: absolute; box-sizing: border-box; z-index: 1; cursor: grab; color: rgb(237, 237, 237); font-family: "Geist Variable", system-ui, sans-serif; font-size: 14px; line-height: 19.6px
-s104 display: block; position: absolute; box-sizing: border-box; opacity: 0; cursor: grab; border-top-left-radius: 3px; border-top-right-radius: 3px; border-bottom-right-radius: 3px; border-bottom-left-radius: 3px; background-color: rgb(122, 122, 122); color: rgb(237, 237, 237); font-family: "Geist Variable", system-ui, sans-serif; font-size: 14px; line-height: 19.6px
-s105 display: block; position: relative; box-sizing: border-box; pointer-events: none; margin-top: 2.2px; margin-bottom: 2.2px; border-top-left-radius: 4px; border-top-right-radius: 4px; border-bottom-right-radius: 4px; border-bottom-left-radius: 4px; background-color: rgb(36, 36, 36); color: rgb(204, 204, 204); font-family: "Geist Variable", system-ui, sans-serif; font-size: 11px; line-height: 15.4px; overflow-x: hidden; overflow-y: hidden
-s106 display: block; position: relative; box-sizing: border-box; pointer-events: none; margin-top: 2.2px; margin-bottom: 2.2px; border-top-left-radius: 4px; border-top-right-radius: 4px; border-bottom-right-radius: 4px; border-bottom-left-radius: 4px; background-color: rgb(36, 36, 36); color: rgb(160, 160, 160); font-family: "Geist Variable", system-ui, sans-serif; font-size: 11px; line-height: 15.4px; overflow-wrap: anywhere; overflow-x: hidden; overflow-y: hidden
-s107 position: absolute; box-sizing: border-box; opacity: 0; z-index: 1; pointer-events: none; border-bottom-right-radius: 10px; border-bottom-left-radius: 10px; background-image: linear-gradient(to top, rgb(24, 24, 24), rgba(0, 0, 0, 0)); color: rgb(237, 237, 237); font-family: "Geist Variable", system-ui, sans-serif; font-size: 14px; line-height: 19.6px
-s108 position: absolute; box-sizing: border-box; z-index: 2; pointer-events: none; color: rgb(237, 237, 237); font-family: "Geist Variable", system-ui, sans-serif; font-size: 14px; line-height: 19.6px
-s109 display: block; position: absolute; box-sizing: border-box; opacity: 0.7; cursor: grab; border-top-left-radius: 3px; border-top-right-radius: 3px; border-bottom-right-radius: 3px; border-bottom-left-radius: 3px; background-color: rgb(122, 122, 122); color: rgb(237, 237, 237); font-family: "Geist Variable", system-ui, sans-serif; font-size: 14px; line-height: 19.6px
-s110 display: flex; position: relative; cursor: pointer; margin-right: -6px; margin-left: -6px; padding-top: 0px; padding-bottom: 0px; border-top-left-radius: 4px; border-top-right-radius: 4px; border-bottom-right-radius: 4px; border-bottom-left-radius: 4px; background-color: rgba(0, 0, 0, 0); box-shadow: rgb(237, 237, 237) 0px 0px 0px 0px, color(srgb 0.93 0.93 0.93 / 0.28) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px; color: rgb(204, 204, 204); font-family: "Geist Variable", system-ui, sans-serif; font-size: 11px; line-height: 15.4px; text-align: left
-s111 display: grid; color: rgb(237, 237, 237); font-family: "Geist Variable", system-ui, sans-serif; font-size: 14px; line-height: 19.6px; row-gap: 16px; column-gap: 16px
-s112 box-sizing: border-box; padding-top: 0px; padding-right: 8px; padding-bottom: 0px; padding-left: 8px; color: rgb(160, 160, 160); font-family: "Geist Variable", system-ui, sans-serif; font-size: 11px; font-weight: 400; line-height: 15.4px; text-align: left
-s113 position: sticky; box-sizing: border-box; z-index: 2; color: rgb(204, 204, 204); backdrop-filter: blur(16px); font-family: "Geist Variable", system-ui, sans-serif; font-size: 11px; line-height: 15.4px
+s46 display: flex; box-sizing: border-box; border-top-left-radius: 10px; border-top-right-radius: 10px; border-bottom-right-radius: 10px; border-bottom-left-radius: 10px; background-color: rgb(24, 24, 24); color: rgb(204, 204, 204); font-family: "Geist Variable", system-ui, sans-serif; font-size: 14px; line-height: 19.6px; flex-direction: column; row-gap: 4px; column-gap: 4px
+s47 position: relative; box-sizing: border-box; border-top-left-radius: 10px; border-top-right-radius: 10px; border-bottom-right-radius: 10px; border-bottom-left-radius: 10px; background-color: rgb(24, 24, 24); color: rgb(204, 204, 204); font-family: "Geist Variable", system-ui, sans-serif; font-size: 14px; line-height: 19.6px
+s48 box-sizing: border-box; border-top-left-radius: 10px; border-top-right-radius: 10px; border-bottom-right-radius: 10px; border-bottom-left-radius: 10px; color: rgb(204, 204, 204); font-family: "Geist Variable", system-ui, sans-serif; font-size: 14px; line-height: 19.6px; overflow-x: auto; overflow-y: auto
+s49 display: block; position: relative; box-sizing: border-box; pointer-events: none; border-top-left-radius: 4px; border-top-right-radius: 4px; border-bottom-right-radius: 4px; border-bottom-left-radius: 4px; background-color: rgb(36, 36, 36); color: rgb(204, 204, 204); font-family: "Geist Variable", system-ui, sans-serif; font-size: 11px; line-height: 15.4px; overflow-x: hidden; overflow-y: hidden
+s50 box-sizing: border-box; padding-top: 2px; padding-right: 4px; padding-bottom: 2px; padding-left: 8px; border-bottom: 1px solid rgba(0, 0, 0, 0); color: rgb(204, 204, 204); font-family: "Geist Variable", system-ui, sans-serif; font-size: 11px; line-height: 15.4px
+s51 box-sizing: border-box; padding-top: 2px; padding-right: 4px; padding-bottom: 2px; padding-left: 4px; border-bottom: 1px solid rgba(0, 0, 0, 0); color: rgb(204, 204, 204); font-family: "Geist Variable", system-ui, sans-serif; font-size: 11px; line-height: 15.4px
+s52 box-sizing: border-box; padding-top: 2px; padding-right: 8px; padding-bottom: 2px; padding-left: 4px; border-bottom: 1px solid rgba(0, 0, 0, 0); color: rgb(204, 204, 204); font-family: "Geist Variable", system-ui, sans-serif; font-size: 11px; line-height: 15.4px
+s53 position: absolute; box-sizing: border-box; opacity: 0; z-index: 1; pointer-events: none; border-bottom-right-radius: 10px; border-bottom-left-radius: 10px; background-image: linear-gradient(to top, rgb(24, 24, 24), rgba(0, 0, 0, 0)); color: rgb(204, 204, 204); font-family: "Geist Variable", system-ui, sans-serif; font-size: 14px; line-height: 19.6px
+s54 position: absolute; box-sizing: border-box; z-index: 2; pointer-events: none; color: rgb(204, 204, 204); font-family: "Geist Variable", system-ui, sans-serif; font-size: 14px; line-height: 19.6px
+s55 position: sticky; box-sizing: border-box; padding-top: 8px; padding-bottom: 8px; color: rgb(204, 204, 204); font-family: "Geist Variable", system-ui, sans-serif; font-size: 11px; line-height: 15.4px
+s56 display: flex; box-sizing: border-box; padding-top: 12px; padding-right: 12px; padding-bottom: 12px; padding-left: 12px; border-top: 1px solid color(srgb 0.86 0.44 0.44 / 0.4); border-right: 1px solid color(srgb 0.86 0.44 0.44 / 0.4); border-bottom: 1px solid color(srgb 0.86 0.44 0.44 / 0.4); border-left: 1px solid color(srgb 0.86 0.44 0.44 / 0.4); border-top-left-radius: 10px; border-top-right-radius: 10px; border-bottom-right-radius: 10px; border-bottom-left-radius: 10px; background-color: color(srgb 0.86 0.44 0.44 / 0.08); color: rgb(237, 237, 237); font-family: "Geist Variable", system-ui, sans-serif; font-size: 11px; line-height: 15.4px; overflow-wrap: anywhere; align-items: baseline; row-gap: 8px; column-gap: 8px
+s57 display: flex; box-sizing: border-box; color: rgb(219, 112, 112); font-family: "Geist Variable", system-ui, sans-serif; font-size: 11px; line-height: 15.4px; overflow-wrap: anywhere; flex-shrink: 0; align-items: center
+s58 display: block; box-sizing: border-box; color: rgb(219, 112, 112); fill: none; stroke: rgb(219, 112, 112); stroke-width: 1.5px; font-family: "Geist Variable", system-ui, sans-serif; font-size: 11px; line-height: 15.4px; overflow-wrap: anywhere
+s59 display: flex; box-sizing: border-box; color: rgb(237, 237, 237); font-family: "Geist Variable", system-ui, sans-serif; font-size: 11px; line-height: 15.4px; overflow-wrap: anywhere; flex-wrap: wrap; flex-grow: 1; flex-basis: 0px; align-items: center; row-gap: 8px; column-gap: 12px
+s60 display: grid; box-sizing: border-box; color: rgb(237, 237, 237); font-family: "Geist Variable", system-ui, sans-serif; font-size: 11px; line-height: 15.4px; overflow-wrap: anywhere; flex-grow: 1; flex-basis: min(100%, 176px)
+s61 box-sizing: border-box; color: rgb(237, 237, 237); font-family: "Geist Variable", system-ui, sans-serif; font-size: 11px; line-height: 15.4px; overflow-wrap: anywhere
+s62 display: flex; box-sizing: border-box; color: rgb(237, 237, 237); font-family: "Geist Variable", system-ui, sans-serif; font-size: 11px; line-height: 15.4px; overflow-wrap: anywhere; flex-wrap: wrap; row-gap: 8px; column-gap: 8px
+s63 display: block; position: relative; cursor: pointer; padding-top: 6px; padding-right: 10px; padding-bottom: 6px; padding-left: 10px; border-top-left-radius: 6px; border-top-right-radius: 6px; border-bottom-right-radius: 6px; border-bottom-left-radius: 6px; background-color: color(srgb 0.13 0.13 0.13); box-shadow: rgb(237, 237, 237) 0px 0px 0px 0px, color(srgb 0.93 0.93 0.93 / 0.28) 0px 0px 0px 0px, rgb(72, 72, 72) 0px 0px 0px 1px inset; color: rgb(237, 237, 237); font-family: "Geist Variable", system-ui, sans-serif; font-size: 11px; line-height: 15.4px; overflow-wrap: anywhere
+s64 display: flex; position: relative; box-sizing: border-box; z-index: 1; cursor: pointer; color: rgb(237, 237, 237); font-family: "Geist Variable", system-ui, sans-serif; font-size: 11px; line-height: 15.4px; text-align: center; overflow-wrap: anywhere; align-items: center; justify-content: center; row-gap: 4px; column-gap: 4px
+s65 display: block; box-sizing: border-box; color: rgb(204, 204, 204); font-family: "Geist Variable", system-ui, sans-serif; font-size: 14px; line-height: 19.6px; text-align: center; overflow-wrap: anywhere
+s66 position: relative; box-sizing: border-box; background-color: rgb(16, 16, 16); color: rgb(204, 204, 204); font-family: "Geist Variable", system-ui, sans-serif; font-size: 14px; line-height: 19.6px; flex-grow: 1; flex-basis: 0%
+s67 box-sizing: border-box; color: rgb(204, 204, 204); font-family: "Geist Variable", system-ui, sans-serif; font-size: 14px; line-height: 19.6px; overflow-x: auto; overflow-y: auto
+s68 display: grid; box-sizing: border-box; padding-bottom: 8px; color: rgb(204, 204, 204); font-family: "Geist Variable", system-ui, sans-serif; font-size: 14px; line-height: 19.6px; row-gap: 32px; column-gap: 32px
+s69 display: grid; box-sizing: border-box; color: rgb(204, 204, 204); font-family: "Geist Variable", system-ui, sans-serif; font-size: 14px; line-height: 19.6px; row-gap: 4px; column-gap: 4px
+s70 display: grid; box-sizing: border-box; padding-top: 12px; padding-right: 12px; padding-bottom: 12px; padding-left: 12px; border-top-left-radius: 10px; border-top-right-radius: 10px; border-bottom-right-radius: 2px; border-bottom-left-radius: 2px; background-color: rgb(24, 24, 24); color: rgb(204, 204, 204); font-family: "Geist Variable", system-ui, sans-serif; font-size: 14px; line-height: 19.6px; row-gap: 4px; column-gap: 4px
+s71 display: grid; box-sizing: border-box; padding-top: 12px; padding-right: 12px; padding-bottom: 12px; padding-left: 12px; border-top-left-radius: 2px; border-top-right-radius: 2px; border-bottom-right-radius: 10px; border-bottom-left-radius: 10px; background-color: rgb(24, 24, 24); color: rgb(204, 204, 204); font-family: "Geist Variable", system-ui, sans-serif; font-size: 14px; line-height: 19.6px; row-gap: 4px; column-gap: 4px
+s72 position: absolute; box-sizing: border-box; opacity: 0; z-index: 1; pointer-events: none; background-image: linear-gradient(rgb(16, 16, 16), rgba(0, 0, 0, 0)); color: rgb(204, 204, 204); font-family: "Geist Variable", system-ui, sans-serif; font-size: 14px; line-height: 19.6px
+s73 position: absolute; box-sizing: border-box; opacity: 0; z-index: 1; pointer-events: none; background-image: linear-gradient(to top, rgb(16, 16, 16), rgba(0, 0, 0, 0)); color: rgb(204, 204, 204); font-family: "Geist Variable", system-ui, sans-serif; font-size: 14px; line-height: 19.6px
+s74 display: grid; box-sizing: border-box; padding-top: 12px; padding-right: 12px; padding-bottom: 12px; padding-left: 12px; border-top-left-radius: 2px; border-top-right-radius: 2px; border-bottom-right-radius: 2px; border-bottom-left-radius: 2px; background-color: rgb(24, 24, 24); color: rgb(204, 204, 204); font-family: "Geist Variable", system-ui, sans-serif; font-size: 14px; line-height: 19.6px; row-gap: 4px; column-gap: 4px
+s75 position: absolute; box-sizing: border-box; z-index: 1; pointer-events: none; background-image: linear-gradient(to top, rgb(16, 16, 16), rgba(0, 0, 0, 0)); color: rgb(204, 204, 204); font-family: "Geist Variable", system-ui, sans-serif; font-size: 14px; line-height: 19.6px
+s76 display: flex; box-sizing: border-box; padding-top: 4px; padding-bottom: 12px; border-top-left-radius: 10px; border-top-right-radius: 10px; border-bottom-right-radius: 10px; border-bottom-left-radius: 10px; background-color: rgb(24, 24, 24); color: rgb(237, 237, 237); font-family: "Geist Variable", system-ui, sans-serif; font-size: 14px; line-height: 19.6px; flex-direction: column; row-gap: 4px; column-gap: 4px
+s77 position: relative; box-sizing: border-box; border-top-left-radius: 10px; border-top-right-radius: 10px; border-bottom-right-radius: 10px; border-bottom-left-radius: 10px; background-color: rgb(24, 24, 24); color: rgb(237, 237, 237); font-family: "Geist Variable", system-ui, sans-serif; font-size: 14px; line-height: 19.6px; flex-grow: 1; flex-basis: 0%
+s78 box-sizing: border-box; border-top-left-radius: 10px; border-top-right-radius: 10px; border-bottom-right-radius: 10px; border-bottom-left-radius: 10px; color: rgb(237, 237, 237); font-family: "Geist Variable", system-ui, sans-serif; font-size: 14px; line-height: 19.6px; overflow-x: auto; overflow-y: auto
+s79 display: flow-root; box-sizing: border-box; color: rgb(237, 237, 237); font-family: "Geist Variable", system-ui, sans-serif; font-size: 14px; line-height: 19.6px
+s80 display: block; color: rgb(204, 204, 204); font-family: "Geist Variable", system-ui, sans-serif; font-size: 11px; line-height: 15.4px
+s81 display: block; position: sticky; box-sizing: border-box; z-index: 2; background-color: rgb(24, 24, 24); color: rgb(204, 204, 204); font-family: "Geist Variable", system-ui, sans-serif; font-size: 11px; line-height: 15.4px
+s82 display: flex; box-sizing: border-box; padding-right: 8px; padding-left: 8px; color: rgb(204, 204, 204); font-family: "Geist Variable", system-ui, sans-serif; font-size: 11px; line-height: 15.4px; flex-wrap: wrap; align-items: center; column-gap: 12px
+s83 display: block; box-sizing: border-box; padding-top: 0px; padding-right: 0px; padding-bottom: 0px; padding-left: 0px; color: rgb(160, 160, 160); font-family: "Geist Variable", system-ui, sans-serif; font-size: 11px; font-weight: 400; line-height: 15.4px; text-align: left; flex-basis: 24px
+s84 display: inline-flex; position: relative; box-sizing: border-box; color: rgb(160, 160, 160); font-family: "Geist Variable", system-ui, sans-serif; font-size: 11px; line-height: 15.4px; text-align: left; align-items: center; justify-content: center
+s85 display: block; position: absolute; opacity: 0; cursor: pointer; padding-top: 0px; padding-right: 0px; padding-bottom: 0px; padding-left: 0px; background-color: rgba(0, 0, 0, 0); overflow-x: visible; overflow-y: visible
+s86 display: block; box-sizing: border-box; pointer-events: none; border-top: 1px solid rgb(72, 72, 72); border-right: 1px solid rgb(72, 72, 72); border-bottom: 1px solid rgb(72, 72, 72); border-left: 1px solid rgb(72, 72, 72); border-top-left-radius: 4px; border-top-right-radius: 4px; border-bottom-right-radius: 4px; border-bottom-left-radius: 4px; box-shadow: rgb(237, 237, 237) 0px 0px 0px 0px, color(srgb 0.93 0.93 0.93 / 0.28) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px; color: rgb(16, 16, 16); font-family: "Geist Variable", system-ui, sans-serif; font-size: 11px; line-height: 15.4px; text-align: left; flex-shrink: 0
+s87 display: block; box-sizing: border-box; padding-top: 0px; padding-right: 0px; padding-bottom: 0px; padding-left: 0px; color: rgb(160, 160, 160); font-family: "Geist Variable", system-ui, sans-serif; font-size: 11px; font-weight: 400; line-height: 15.4px; text-align: left; flex-grow: 1; flex-basis: 0px
+s88 display: block; box-sizing: border-box; padding-top: 0px; padding-right: 0px; padding-bottom: 0px; padding-left: 0px; color: rgb(160, 160, 160); font-family: "Geist Variable", system-ui, sans-serif; font-size: 11px; font-weight: 400; line-height: 15.4px; text-align: left; flex-basis: 72px
+s89 display: block; box-sizing: border-box; color: rgb(204, 204, 204); font-family: "Geist Variable", system-ui, sans-serif; font-size: 11px; line-height: 15.4px
+s90 display: flex; box-sizing: border-box; padding-top: 2px; padding-right: 8px; padding-bottom: 2px; padding-left: 8px; border-bottom: 1px solid rgb(36, 36, 36); color: rgb(204, 204, 204); font-family: "Geist Variable", system-ui, sans-serif; font-size: 11px; line-height: 15.4px; flex-wrap: wrap; align-items: center; column-gap: 12px
+s91 display: block; box-sizing: border-box; padding-top: 0px; padding-right: 0px; padding-bottom: 0px; padding-left: 0px; color: rgb(204, 204, 204); font-family: "Geist Variable", system-ui, sans-serif; font-size: 11px; line-height: 15.4px; flex-basis: 24px
+s92 display: inline-flex; position: relative; box-sizing: border-box; color: rgb(204, 204, 204); font-family: "Geist Variable", system-ui, sans-serif; font-size: 11px; line-height: 15.4px; align-items: center; justify-content: center
+s93 display: block; box-sizing: border-box; pointer-events: none; border-top: 1px solid rgb(72, 72, 72); border-right: 1px solid rgb(72, 72, 72); border-bottom: 1px solid rgb(72, 72, 72); border-left: 1px solid rgb(72, 72, 72); border-top-left-radius: 4px; border-top-right-radius: 4px; border-bottom-right-radius: 4px; border-bottom-left-radius: 4px; box-shadow: rgb(237, 237, 237) 0px 0px 0px 0px, color(srgb 0.93 0.93 0.93 / 0.28) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px; color: rgb(16, 16, 16); font-family: "Geist Variable", system-ui, sans-serif; font-size: 11px; line-height: 15.4px; flex-shrink: 0
+s94 display: block; box-sizing: border-box; padding-top: 0px; padding-right: 0px; padding-bottom: 0px; padding-left: 0px; color: rgb(160, 160, 160); font-family: "Geist Variable", system-ui, sans-serif; font-size: 11px; line-height: 15.4px; overflow-wrap: anywhere
+s95 display: block; box-sizing: border-box; padding-top: 0px; padding-right: 0px; padding-bottom: 0px; padding-left: 0px; color: rgb(204, 204, 204); font-family: "Geist Variable", system-ui, sans-serif; font-size: 11px; line-height: 15.4px; flex-grow: 1; flex-basis: 0px
+s96 display: block; position: relative; box-sizing: border-box; z-index: 1; cursor: pointer; color: rgb(204, 204, 204); font-family: "Geist Variable", system-ui, sans-serif; font-size: 11px; line-height: 14.3px; text-align: left; text-overflow: ellipsis; text-wrap: nowrap; overflow-x: hidden; overflow-y: hidden; flex-grow: 1; flex-basis: 0%; align-items: center; justify-content: space-between; row-gap: 4px; column-gap: 4px
+s97 display: block; box-sizing: border-box; padding-top: 0px; padding-right: 0px; padding-bottom: 0px; padding-left: 0px; color: rgb(204, 204, 204); font-family: "Geist Variable", system-ui, sans-serif; font-size: 11px; line-height: 15.4px; flex-basis: 72px
+s98 display: inline-block; box-sizing: border-box; padding-top: 2px; padding-right: 8px; padding-bottom: 2px; padding-left: 8px; border-top-left-radius: 9999px; border-top-right-radius: 9999px; border-bottom-right-radius: 9999px; border-bottom-left-radius: 9999px; background-color: color(srgb 0.14 0.18 0.15); color: color(srgb 0.55 0.77 0.61); font-family: "Geist Variable", system-ui, sans-serif; font-size: 12px; font-weight: 500; line-height: 16px; text-overflow: ellipsis; text-wrap: nowrap; overflow-x: hidden; overflow-y: hidden; align-items: center; row-gap: 4.8px; column-gap: 4.8px
+s99 display: flex; box-sizing: border-box; padding-top: 2px; padding-right: 8px; padding-bottom: 2px; padding-left: 8px; border-bottom: 1px solid rgb(36, 36, 36); background-color: rgb(48, 48, 48); color: rgb(204, 204, 204); font-family: "Geist Variable", system-ui, sans-serif; font-size: 11px; line-height: 15.4px; flex-wrap: wrap; align-items: center; column-gap: 12px
+s100 display: block; box-sizing: border-box; pointer-events: none; border-top: 1px solid rgb(237, 237, 237); border-right: 1px solid rgb(237, 237, 237); border-bottom: 1px solid rgb(237, 237, 237); border-left: 1px solid rgb(237, 237, 237); border-top-left-radius: 4px; border-top-right-radius: 4px; border-bottom-right-radius: 4px; border-bottom-left-radius: 4px; background-color: rgb(237, 237, 237); box-shadow: rgb(237, 237, 237) 0px 0px 0px 0px, color(srgb 0.93 0.93 0.93 / 0.28) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px; color: rgb(16, 16, 16); font-family: "Geist Variable", system-ui, sans-serif; font-size: 11px; line-height: 15.4px; flex-shrink: 0
+s101 display: flex; position: relative; box-sizing: border-box; cursor: pointer; padding-right: 6px; padding-left: 6px; border-top-left-radius: 4px; border-top-right-radius: 4px; border-bottom-right-radius: 4px; border-bottom-left-radius: 4px; background-color: color(srgb 0.24 0.24 0.24); box-shadow: rgb(237, 237, 237) 0px 0px 0px 0px, color(srgb 0.93 0.93 0.93 / 0.28) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px; color: rgb(204, 204, 204); font-family: "Geist Variable", system-ui, sans-serif; font-size: 11px; line-height: 15.4px; text-align: left; align-items: center; row-gap: 4px; column-gap: 4px
+s102 display: flex; box-sizing: border-box; padding-top: 2px; padding-right: 8px; padding-bottom: 2px; padding-left: 8px; color: rgb(204, 204, 204); font-family: "Geist Variable", system-ui, sans-serif; font-size: 11px; line-height: 15.4px; flex-wrap: wrap; align-items: center; column-gap: 12px
+s103 display: block; box-sizing: border-box; padding-top: 0px; padding-right: 0px; padding-bottom: 0px; padding-left: 0px; color: rgb(204, 204, 204); font-family: "Geist Variable", system-ui, sans-serif; font-size: 11px; line-height: 15.4px; flex-grow: 1; flex-shrink: 0; flex-basis: 100%
+s104 position: absolute; box-sizing: border-box; opacity: 0; z-index: 1; pointer-events: none; border-top-left-radius: 10px; border-top-right-radius: 10px; background-image: linear-gradient(rgb(24, 24, 24), rgba(0, 0, 0, 0)); color: rgb(237, 237, 237); font-family: "Geist Variable", system-ui, sans-serif; font-size: 14px; line-height: 19.6px
+s105 position: absolute; box-sizing: border-box; z-index: 1; pointer-events: none; border-bottom-right-radius: 10px; border-bottom-left-radius: 10px; background-image: linear-gradient(to top, rgb(24, 24, 24), rgba(0, 0, 0, 0)); color: rgb(237, 237, 237); font-family: "Geist Variable", system-ui, sans-serif; font-size: 14px; line-height: 19.6px
+s106 position: absolute; box-sizing: border-box; z-index: 2; color: rgb(237, 237, 237); font-family: "Geist Variable", system-ui, sans-serif; font-size: 14px; line-height: 19.6px
+s107 position: absolute; box-sizing: border-box; z-index: 1; cursor: grab; color: rgb(237, 237, 237); font-family: "Geist Variable", system-ui, sans-serif; font-size: 14px; line-height: 19.6px
+s108 display: block; position: absolute; box-sizing: border-box; opacity: 0; cursor: grab; border-top-left-radius: 3px; border-top-right-radius: 3px; border-bottom-right-radius: 3px; border-bottom-left-radius: 3px; background-color: rgb(122, 122, 122); color: rgb(237, 237, 237); font-family: "Geist Variable", system-ui, sans-serif; font-size: 14px; line-height: 19.6px
+s109 display: block; position: relative; box-sizing: border-box; pointer-events: none; margin-top: 2.2px; margin-bottom: 2.2px; border-top-left-radius: 4px; border-top-right-radius: 4px; border-bottom-right-radius: 4px; border-bottom-left-radius: 4px; background-color: rgb(36, 36, 36); color: rgb(204, 204, 204); font-family: "Geist Variable", system-ui, sans-serif; font-size: 11px; line-height: 15.4px; overflow-x: hidden; overflow-y: hidden
+s110 display: block; position: relative; box-sizing: border-box; pointer-events: none; margin-top: 2.2px; margin-bottom: 2.2px; border-top-left-radius: 4px; border-top-right-radius: 4px; border-bottom-right-radius: 4px; border-bottom-left-radius: 4px; background-color: rgb(36, 36, 36); color: rgb(160, 160, 160); font-family: "Geist Variable", system-ui, sans-serif; font-size: 11px; line-height: 15.4px; overflow-wrap: anywhere; overflow-x: hidden; overflow-y: hidden
+s111 position: absolute; box-sizing: border-box; opacity: 0; z-index: 1; pointer-events: none; border-bottom-right-radius: 10px; border-bottom-left-radius: 10px; background-image: linear-gradient(to top, rgb(24, 24, 24), rgba(0, 0, 0, 0)); color: rgb(237, 237, 237); font-family: "Geist Variable", system-ui, sans-serif; font-size: 14px; line-height: 19.6px
+s112 position: absolute; box-sizing: border-box; z-index: 2; pointer-events: none; color: rgb(237, 237, 237); font-family: "Geist Variable", system-ui, sans-serif; font-size: 14px; line-height: 19.6px
+s113 position: relative; box-sizing: border-box; padding-bottom: 24px; border-top-left-radius: 10px; border-top-right-radius: 10px; border-bottom-right-radius: 10px; border-bottom-left-radius: 10px; background-color: rgb(24, 24, 24); color: rgb(237, 237, 237); font-family: "Geist Variable", system-ui, sans-serif; font-size: 14px; line-height: 19.6px; flex-grow: 1; flex-basis: 0%
+s114 display: block; position: absolute; box-sizing: border-box; opacity: 0.7; cursor: grab; border-top-left-radius: 3px; border-top-right-radius: 3px; border-bottom-right-radius: 3px; border-bottom-left-radius: 3px; background-color: rgb(122, 122, 122); color: rgb(237, 237, 237); font-family: "Geist Variable", system-ui, sans-serif; font-size: 14px; line-height: 19.6px
+s115 position: relative; box-sizing: border-box; border-top-left-radius: 10px; border-top-right-radius: 10px; border-bottom-right-radius: 10px; border-bottom-left-radius: 10px; background-color: rgb(24, 24, 24); color: rgb(237, 237, 237); font-family: "Geist Variable", system-ui, sans-serif; font-size: 14px; line-height: 19.6px; flex-shrink: 0
+s116 box-sizing: border-box; background-color: rgb(24, 24, 24); color: rgb(204, 204, 204); font-family: "Geist Variable", system-ui, sans-serif; font-size: 11px; line-height: 15.4px
+s117 display: flex; position: relative; cursor: pointer; margin-left: -6px; padding-top: 0px; padding-bottom: 0px; border-top-left-radius: 4px; border-top-right-radius: 4px; border-bottom-right-radius: 4px; border-bottom-left-radius: 4px; background-color: rgba(0, 0, 0, 0); box-shadow: rgb(237, 237, 237) 0px 0px 0px 0px, color(srgb 0.93 0.93 0.93 / 0.28) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px; color: rgb(204, 204, 204); font-family: "Geist Variable", system-ui, sans-serif; font-size: 11px; line-height: 15.4px; text-align: left; align-items: center; row-gap: 4px; column-gap: 4px
+s118 display: block; position: relative; box-sizing: border-box; z-index: 1; cursor: pointer; color: rgb(204, 204, 204); font-family: "Geist Variable", system-ui, sans-serif; font-size: 11px; line-height: 14.3px; text-align: left; text-overflow: ellipsis; text-wrap: nowrap; overflow-x: hidden; overflow-y: hidden; align-items: center; justify-content: space-between; row-gap: 4px; column-gap: 4px
+s119 display: flex; color: rgb(237, 237, 237); font-family: "Geist Variable", system-ui, sans-serif; font-size: 14px; line-height: 19.6px; flex-direction: column; flex-grow: 1; flex-basis: 0%
+s120 display: flex; box-sizing: border-box; padding-top: 4px; padding-right: 36px; padding-bottom: 4px; padding-left: 36px; border-bottom: 1px solid rgb(36, 36, 36); background-color: rgb(16, 16, 16); color: rgb(237, 237, 237); font-family: "Geist Variable", system-ui, sans-serif; font-size: 14px; line-height: 19.6px; flex-shrink: 0; align-items: center; row-gap: 8px; column-gap: 8px
+s121 display: flex; box-sizing: border-box; color: rgb(237, 237, 237); font-family: "Geist Variable", system-ui, sans-serif; font-size: 14px; line-height: 19.6px; flex-grow: 1; flex-basis: 0%; align-items: center; row-gap: 4px; column-gap: 4px
+s122 display: flex; padding-top: 8px; padding-right: 36px; padding-left: 36px; color: rgb(237, 237, 237); font-family: "Geist Variable", system-ui, sans-serif; font-size: 14px; line-height: 19.6px; flex-direction: column; flex-grow: 1; flex-basis: 0%
+s123 display: flex; box-sizing: border-box; border-top-left-radius: 10px; border-top-right-radius: 10px; border-bottom-right-radius: 10px; border-bottom-left-radius: 10px; background-color: rgb(24, 24, 24); color: rgb(237, 237, 237); font-family: "Geist Variable", system-ui, sans-serif; font-size: 14px; line-height: 19.6px; flex-direction: column; row-gap: 4px; column-gap: 4px
+s124 position: relative; box-sizing: border-box; border-top-left-radius: 10px; border-top-right-radius: 10px; border-bottom-right-radius: 10px; border-bottom-left-radius: 10px; background-color: rgb(24, 24, 24); color: rgb(237, 237, 237); font-family: "Geist Variable", system-ui, sans-serif; font-size: 14px; line-height: 19.6px
+s125 display: flex; margin-top: 8px; margin-bottom: 8px; color: rgb(237, 237, 237); font-family: "Geist Variable", system-ui, sans-serif; font-size: 14px; font-variant-numeric: tabular-nums; line-height: 19.6px; flex-wrap: wrap; flex-shrink: 0; align-items: center; justify-content: center; row-gap: 8px; column-gap: 8px
+s126 display: block; position: relative; opacity: 0.4; padding-top: 6px; padding-right: 10px; padding-bottom: 6px; padding-left: 10px; border-top-left-radius: 6px; border-top-right-radius: 6px; border-bottom-right-radius: 6px; border-bottom-left-radius: 6px; background-color: rgba(0, 0, 0, 0); box-shadow: rgb(237, 237, 237) 0px 0px 0px 0px, color(srgb 0.93 0.93 0.93 / 0.28) 0px 0px 0px 0px, rgb(72, 72, 72) 0px 0px 0px 1px inset; color: rgb(237, 237, 237); font-family: "Geist Variable", system-ui, sans-serif; font-size: 14px; font-variant-numeric: tabular-nums; line-height: 19.6px
+s127 display: flex; position: relative; box-sizing: border-box; z-index: 1; cursor: default; color: rgb(237, 237, 237); font-family: "Geist Variable", system-ui, sans-serif; font-size: 14px; font-variant-numeric: tabular-nums; line-height: 19.6px; text-align: center; align-items: center; justify-content: center; row-gap: 4px; column-gap: 4px
+s128 display: block; position: relative; color: rgb(237, 237, 237); font-family: "Geist Variable", system-ui, sans-serif; font-size: 14px; font-variant-numeric: tabular-nums; line-height: 19.6px; text-align: center
+s129 color: rgb(237, 237, 237); font-family: "Geist Variable", system-ui, sans-serif; font-size: 14px; font-variant-numeric: tabular-nums; line-height: 19.6px; text-align: center
+s130 display: block; position: absolute; color: rgb(237, 237, 237); clip-path: inset(50%); font-family: "Geist Variable", system-ui, sans-serif; font-size: 14px; font-variant-numeric: tabular-nums; line-height: 19.6px; text-align: center; text-wrap: nowrap; overflow-x: hidden; overflow-y: hidden
+s131 display: block; position: relative; cursor: pointer; padding-top: 6px; padding-right: 10px; padding-bottom: 6px; padding-left: 10px; border-top-left-radius: 6px; border-top-right-radius: 6px; border-bottom-right-radius: 6px; border-bottom-left-radius: 6px; background-color: rgba(0, 0, 0, 0); box-shadow: rgb(237, 237, 237) 0px 0px 0px 0px, color(srgb 0.93 0.93 0.93 / 0.28) 0px 0px 0px 0px, rgb(72, 72, 72) 0px 0px 0px 1px inset; color: rgb(237, 237, 237); font-family: "Geist Variable", system-ui, sans-serif; font-size: 14px; font-variant-numeric: tabular-nums; line-height: 19.6px
+s132 display: flex; position: relative; box-sizing: border-box; z-index: 1; cursor: pointer; color: rgb(237, 237, 237); font-family: "Geist Variable", system-ui, sans-serif; font-size: 14px; font-variant-numeric: tabular-nums; line-height: 19.6px; text-align: center; align-items: center; justify-content: center; row-gap: 4px; column-gap: 4px
+s133 display: grid; color: rgb(237, 237, 237); font-family: "Geist Variable", system-ui, sans-serif; font-size: 14px; line-height: 19.6px; row-gap: 16px; column-gap: 16px
+s134 box-sizing: border-box; padding-top: 0px; padding-right: 8px; padding-bottom: 0px; padding-left: 8px; color: rgb(160, 160, 160); font-family: "Geist Variable", system-ui, sans-serif; font-size: 11px; font-weight: 400; line-height: 15.4px; text-align: left
+s135 position: sticky; box-sizing: border-box; z-index: 2; color: rgb(204, 204, 204); backdrop-filter: blur(16px); font-family: "Geist Variable", system-ui, sans-serif; font-size: 11px; line-height: 15.4px
 
 # layout-resource-pages--list
 div 0 0 1280 720 s0
@@ -154,401 +176,401 @@ div 0 0 1280 720 s0
                         tr 93 78 1151 46 s23
                           td 93 78 208 46 s28
                             a 101 80.5 196 40 s29
-                              span 107 80.5 184 40 s30
-                                span 107 83 166 35.1 s31
-                                  span 107 83 166 20.8 s32
-                                  span 107 103.8 166 14.3 s33
-                                    span 107 103.8 166 14.3 s34
+                              span 107 86.2 166 28.6 s30
+                                span 107 86.2 166 28.6 s31
+                                  span 107 86.2 166 14.3 s32
+                                  span 107 100.5 166 14.3 s33
+                                    span 107 100.5 166 14.3 s34
                           td 301 78 759 46 s35
                           td 1060 78 184 46 s36
                         tr 93 124 1151 46 s23
                           td 93 124 208 46 s28
                             a 101 126.5 196 40 s29
-                              span 107 126.5 184 40 s30
-                                span 107 129 166 35.1 s31
-                                  span 107 129 166 20.8 s32
-                                  span 107 149.8 166 14.3 s33
-                                    span 107 149.8 166 14.3 s34
+                              span 107 132.2 166 28.6 s30
+                                span 107 132.2 166 28.6 s31
+                                  span 107 132.2 166 14.3 s32
+                                  span 107 146.5 166 14.3 s33
+                                    span 107 146.5 166 14.3 s34
                           td 301 124 759 46 s35
                           td 1060 124 184 46 s36
                         tr 93 170 1151 46 s23
                           td 93 170 208 46 s28
                             a 101 172.5 196 40 s29
-                              span 107 172.5 184 40 s30
-                                span 107 175 166 35.1 s31
-                                  span 107 175 166 20.8 s32
-                                  span 107 195.8 166 14.3 s33
-                                    span 107 195.8 166 14.3 s34
+                              span 107 178.2 166 28.6 s30
+                                span 107 178.2 166 28.6 s31
+                                  span 107 178.2 166 14.3 s32
+                                  span 107 192.5 166 14.3 s33
+                                    span 107 192.5 166 14.3 s34
                           td 301 170 759 46 s35
                           td 1060 170 184 46 s36
                         tr 93 216 1151 46 s23
                           td 93 216 208 46 s28
                             a 101 218.5 196 40 s29
-                              span 107 218.5 184 40 s30
-                                span 107 221 166 35.1 s31
-                                  span 107 221 166 20.8 s32
-                                  span 107 241.8 166 14.3 s33
-                                    span 107 241.8 166 14.3 s34
+                              span 107 224.2 166 28.6 s30
+                                span 107 224.2 166 28.6 s31
+                                  span 107 224.2 166 14.3 s32
+                                  span 107 238.5 166 14.3 s33
+                                    span 107 238.5 166 14.3 s34
                           td 301 216 759 46 s35
                           td 1060 216 184 46 s36
                         tr 93 262 1151 46 s23
                           td 93 262 208 46 s28
                             a 101 264.5 196 40 s29
-                              span 107 264.5 184 40 s30
-                                span 107 267 166 35.1 s31
-                                  span 107 267 166 20.8 s32
-                                  span 107 287.8 166 14.3 s33
-                                    span 107 287.8 166 14.3 s34
+                              span 107 270.2 166 28.6 s30
+                                span 107 270.2 166 28.6 s31
+                                  span 107 270.2 166 14.3 s32
+                                  span 107 284.5 166 14.3 s33
+                                    span 107 284.5 166 14.3 s34
                           td 301 262 759 46 s35
                           td 1060 262 184 46 s36
                         tr 93 308 1151 46 s23
                           td 93 308 208 46 s28
                             a 101 310.5 196 40 s29
-                              span 107 310.5 184 40 s30
-                                span 107 313 166 35.1 s31
-                                  span 107 313 166 20.8 s32
-                                  span 107 333.8 166 14.3 s33
-                                    span 107 333.8 166 14.3 s34
+                              span 107 316.2 166 28.6 s30
+                                span 107 316.2 166 28.6 s31
+                                  span 107 316.2 166 14.3 s32
+                                  span 107 330.5 166 14.3 s33
+                                    span 107 330.5 166 14.3 s34
                           td 301 308 759 46 s35
                           td 1060 308 184 46 s36
                         tr 93 354 1151 46 s23
                           td 93 354 208 46 s28
                             a 101 356.5 196 40 s29
-                              span 107 356.5 184 40 s30
-                                span 107 359 166 35.1 s31
-                                  span 107 359 166 20.8 s32
-                                  span 107 379.8 166 14.3 s33
-                                    span 107 379.8 166 14.3 s34
+                              span 107 362.2 166 28.6 s30
+                                span 107 362.2 166 28.6 s31
+                                  span 107 362.2 166 14.3 s32
+                                  span 107 376.5 166 14.3 s33
+                                    span 107 376.5 166 14.3 s34
                           td 301 354 759 46 s35
                           td 1060 354 184 46 s36
                         tr 93 400 1151 46 s23
                           td 93 400 208 46 s28
                             a 101 402.5 196 40 s29
-                              span 107 402.5 184 40 s30
-                                span 107 405 166 35.1 s31
-                                  span 107 405 166 20.8 s32
-                                  span 107 425.8 166 14.3 s33
-                                    span 107 425.8 166 14.3 s34
+                              span 107 408.2 166 28.6 s30
+                                span 107 408.2 166 28.6 s31
+                                  span 107 408.2 166 14.3 s32
+                                  span 107 422.5 166 14.3 s33
+                                    span 107 422.5 166 14.3 s34
                           td 301 400 759 46 s35
                           td 1060 400 184 46 s36
                         tr 93 446 1151 46 s23
                           td 93 446 208 46 s28
                             a 101 448.5 196 40 s29
-                              span 107 448.5 184 40 s30
-                                span 107 451 166 35.1 s31
-                                  span 107 451 166 20.8 s32
-                                  span 107 471.8 166 14.3 s33
-                                    span 107 471.8 166 14.3 s34
+                              span 107 454.2 166 28.6 s30
+                                span 107 454.2 166 28.6 s31
+                                  span 107 454.2 166 14.3 s32
+                                  span 107 468.5 166 14.3 s33
+                                    span 107 468.5 166 14.3 s34
                           td 301 446 759 46 s35
                           td 1060 446 184 46 s36
                         tr 93 492 1151 46 s23
                           td 93 492 208 46 s28
                             a 101 494.5 196 40 s29
-                              span 107 494.5 184 40 s30
-                                span 107 497 166 35.1 s31
-                                  span 107 497 166 20.8 s32
-                                  span 107 517.8 166 14.3 s33
-                                    span 107 517.8 166 14.3 s34
+                              span 107 500.2 166 28.6 s30
+                                span 107 500.2 166 28.6 s31
+                                  span 107 500.2 166 14.3 s32
+                                  span 107 514.5 166 14.3 s33
+                                    span 107 514.5 166 14.3 s34
                           td 301 492 759 46 s35
                           td 1060 492 184 46 s36
                         tr 93 538 1151 46 s23
                           td 93 538 208 46 s28
                             a 101 540.5 196 40 s29
-                              span 107 540.5 184 40 s30
-                                span 107 543 166 35.1 s31
-                                  span 107 543 166 20.8 s32
-                                  span 107 563.8 166 14.3 s33
-                                    span 107 563.8 166 14.3 s34
+                              span 107 546.2 166 28.6 s30
+                                span 107 546.2 166 28.6 s31
+                                  span 107 546.2 166 14.3 s32
+                                  span 107 560.5 166 14.3 s33
+                                    span 107 560.5 166 14.3 s34
                           td 301 538 759 46 s35
                           td 1060 538 184 46 s36
                         tr 93 584 1151 46 s23
                           td 93 584 208 46 s28
                             a 101 586.5 196 40 s29
-                              span 107 586.5 184 40 s30
-                                span 107 589 166 35.1 s31
-                                  span 107 589 166 20.8 s32
-                                  span 107 609.8 166 14.3 s33
-                                    span 107 609.8 166 14.3 s34
+                              span 107 592.2 166 28.6 s30
+                                span 107 592.2 166 28.6 s31
+                                  span 107 592.2 166 14.3 s32
+                                  span 107 606.5 166 14.3 s33
+                                    span 107 606.5 166 14.3 s34
                           td 301 584 759 46 s35
                           td 1060 584 184 46 s36
                         tr 93 630 1151 46 s23
                           td 93 630 208 46 s28
                             a 101 632.5 196 40 s29
-                              span 107 632.5 184 40 s30
-                                span 107 635 166 35.1 s31
-                                  span 107 635 166 20.8 s32
-                                  span 107 655.8 166 14.3 s33
-                                    span 107 655.8 166 14.3 s34
+                              span 107 638.2 166 28.6 s30
+                                span 107 638.2 166 28.6 s31
+                                  span 107 638.2 166 14.3 s32
+                                  span 107 652.5 166 14.3 s33
+                                    span 107 652.5 166 14.3 s34
                           td 301 630 759 46 s35
                           td 1060 630 184 46 s36
                         tr 93 676 1151 46 s23
                           td 93 676 208 46 s28
                             a 101 678.5 196 40 s29
-                              span 107 678.5 184 40 s30
-                                span 107 681 166 35.1 s31
-                                  span 107 681 166 20.8 s32
-                                  span 107 701.8 166 14.3 s33
-                                    span 107 701.8 166 14.3 s34
+                              span 107 684.2 166 28.6 s30
+                                span 107 684.2 166 28.6 s31
+                                  span 107 684.2 166 14.3 s32
+                                  span 107 698.5 166 14.3 s33
+                                    span 107 698.5 166 14.3 s34
                           td 301 676 759 46 s35
                           td 1060 676 184 46 s36
                         tr 93 722 1151 46 s23
                           td 93 722 208 46 s28
                             a 101 724.5 196 40 s29
-                              span 107 724.5 184 40 s30
-                                span 107 727 166 35.1 s31
-                                  span 107 727 166 20.8 s32
-                                  span 107 747.8 166 14.3 s33
-                                    span 107 747.8 166 14.3 s34
+                              span 107 730.2 166 28.6 s30
+                                span 107 730.2 166 28.6 s31
+                                  span 107 730.2 166 14.3 s32
+                                  span 107 744.5 166 14.3 s33
+                                    span 107 744.5 166 14.3 s34
                           td 301 722 759 46 s35
                           td 1060 722 184 46 s36
                         tr 93 768 1151 46 s23
                           td 93 768 208 46 s28
                             a 101 770.5 196 40 s29
-                              span 107 770.5 184 40 s30
-                                span 107 773 166 35.1 s31
-                                  span 107 773 166 20.8 s32
-                                  span 107 793.8 166 14.3 s33
-                                    span 107 793.8 166 14.3 s34
+                              span 107 776.2 166 28.6 s30
+                                span 107 776.2 166 28.6 s31
+                                  span 107 776.2 166 14.3 s32
+                                  span 107 790.5 166 14.3 s33
+                                    span 107 790.5 166 14.3 s34
                           td 301 768 759 46 s35
                           td 1060 768 184 46 s36
                         tr 93 814 1151 46 s23
                           td 93 814 208 46 s28
                             a 101 816.5 196 40 s29
-                              span 107 816.5 184 40 s30
-                                span 107 819 166 35.1 s31
-                                  span 107 819 166 20.8 s32
-                                  span 107 839.8 166 14.3 s33
-                                    span 107 839.8 166 14.3 s34
+                              span 107 822.2 166 28.6 s30
+                                span 107 822.2 166 28.6 s31
+                                  span 107 822.2 166 14.3 s32
+                                  span 107 836.5 166 14.3 s33
+                                    span 107 836.5 166 14.3 s34
                           td 301 814 759 46 s35
                           td 1060 814 184 46 s36
                         tr 93 860 1151 46 s23
                           td 93 860 208 46 s28
                             a 101 862.5 196 40 s29
-                              span 107 862.5 184 40 s30
-                                span 107 865 166 35.1 s31
-                                  span 107 865 166 20.8 s32
-                                  span 107 885.8 166 14.3 s33
-                                    span 107 885.8 166 14.3 s34
+                              span 107 868.2 166 28.6 s30
+                                span 107 868.2 166 28.6 s31
+                                  span 107 868.2 166 14.3 s32
+                                  span 107 882.5 166 14.3 s33
+                                    span 107 882.5 166 14.3 s34
                           td 301 860 759 46 s35
                           td 1060 860 184 46 s36
                         tr 93 906 1151 46 s23
                           td 93 906 208 46 s28
                             a 101 908.5 196 40 s29
-                              span 107 908.5 184 40 s30
-                                span 107 911 166 35.1 s31
-                                  span 107 911 166 20.8 s32
-                                  span 107 931.8 166 14.3 s33
-                                    span 107 931.8 166 14.3 s34
+                              span 107 914.2 166 28.6 s30
+                                span 107 914.2 166 28.6 s31
+                                  span 107 914.2 166 14.3 s32
+                                  span 107 928.5 166 14.3 s33
+                                    span 107 928.5 166 14.3 s34
                           td 301 906 759 46 s35
                           td 1060 906 184 46 s36
                         tr 93 952 1151 46 s23
                           td 93 952 208 46 s28
                             a 101 954.5 196 40 s29
-                              span 107 954.5 184 40 s30
-                                span 107 957 166 35.1 s31
-                                  span 107 957 166 20.8 s32
-                                  span 107 977.8 166 14.3 s33
-                                    span 107 977.8 166 14.3 s34
+                              span 107 960.2 166 28.6 s30
+                                span 107 960.2 166 28.6 s31
+                                  span 107 960.2 166 14.3 s32
+                                  span 107 974.5 166 14.3 s33
+                                    span 107 974.5 166 14.3 s34
                           td 301 952 759 46 s35
                           td 1060 952 184 46 s36
                         tr 93 998 1151 46 s23
                           td 93 998 208 46 s28
                             a 101 1000.5 196 40 s29
-                              span 107 1000.5 184 40 s30
-                                span 107 1003 166 35.1 s31
-                                  span 107 1003 166 20.8 s32
-                                  span 107 1023.8 166 14.3 s33
-                                    span 107 1023.8 166 14.3 s34
+                              span 107 1006.2 166 28.6 s30
+                                span 107 1006.2 166 28.6 s31
+                                  span 107 1006.2 166 14.3 s32
+                                  span 107 1020.5 166 14.3 s33
+                                    span 107 1020.5 166 14.3 s34
                           td 301 998 759 46 s35
                           td 1060 998 184 46 s36
                         tr 93 1044 1151 46 s23
                           td 93 1044 208 46 s28
                             a 101 1046.5 196 40 s29
-                              span 107 1046.5 184 40 s30
-                                span 107 1049 166 35.1 s31
-                                  span 107 1049 166 20.8 s32
-                                  span 107 1069.8 166 14.3 s33
-                                    span 107 1069.8 166 14.3 s34
+                              span 107 1052.2 166 28.6 s30
+                                span 107 1052.2 166 28.6 s31
+                                  span 107 1052.2 166 14.3 s32
+                                  span 107 1066.5 166 14.3 s33
+                                    span 107 1066.5 166 14.3 s34
                           td 301 1044 759 46 s35
                           td 1060 1044 184 46 s36
                         tr 93 1090 1151 46 s23
                           td 93 1090 208 46 s28
                             a 101 1092.5 196 40 s29
-                              span 107 1092.5 184 40 s30
-                                span 107 1095 166 35.1 s31
-                                  span 107 1095 166 20.8 s32
-                                  span 107 1115.8 166 14.3 s33
-                                    span 107 1115.8 166 14.3 s34
+                              span 107 1098.2 166 28.6 s30
+                                span 107 1098.2 166 28.6 s31
+                                  span 107 1098.2 166 14.3 s32
+                                  span 107 1112.5 166 14.3 s33
+                                    span 107 1112.5 166 14.3 s34
                           td 301 1090 759 46 s35
                           td 1060 1090 184 46 s36
                         tr 93 1136 1151 46 s23
                           td 93 1136 208 46 s28
                             a 101 1138.5 196 40 s29
-                              span 107 1138.5 184 40 s30
-                                span 107 1141 166 35.1 s31
-                                  span 107 1141 166 20.8 s32
-                                  span 107 1161.8 166 14.3 s33
-                                    span 107 1161.8 166 14.3 s34
+                              span 107 1144.2 166 28.6 s30
+                                span 107 1144.2 166 28.6 s31
+                                  span 107 1144.2 166 14.3 s32
+                                  span 107 1158.5 166 14.3 s33
+                                    span 107 1158.5 166 14.3 s34
                           td 301 1136 759 46 s35
                           td 1060 1136 184 46 s36
                         tr 93 1182 1151 46 s23
                           td 93 1182 208 46 s28
                             a 101 1184.5 196 40 s29
-                              span 107 1184.5 184 40 s30
-                                span 107 1187 166 35.1 s31
-                                  span 107 1187 166 20.8 s32
-                                  span 107 1207.8 166 14.3 s33
-                                    span 107 1207.8 166 14.3 s34
+                              span 107 1190.2 166 28.6 s30
+                                span 107 1190.2 166 28.6 s31
+                                  span 107 1190.2 166 14.3 s32
+                                  span 107 1204.5 166 14.3 s33
+                                    span 107 1204.5 166 14.3 s34
                           td 301 1182 759 46 s35
                           td 1060 1182 184 46 s36
                         tr 93 1228 1151 46 s23
                           td 93 1228 208 46 s28
                             a 101 1230.5 196 40 s29
-                              span 107 1230.5 184 40 s30
-                                span 107 1233 166 35.1 s31
-                                  span 107 1233 166 20.8 s32
-                                  span 107 1253.8 166 14.3 s33
-                                    span 107 1253.8 166 14.3 s34
+                              span 107 1236.2 166 28.6 s30
+                                span 107 1236.2 166 28.6 s31
+                                  span 107 1236.2 166 14.3 s32
+                                  span 107 1250.5 166 14.3 s33
+                                    span 107 1250.5 166 14.3 s34
                           td 301 1228 759 46 s35
                           td 1060 1228 184 46 s36
                         tr 93 1274 1151 46 s23
                           td 93 1274 208 46 s28
                             a 101 1276.5 196 40 s29
-                              span 107 1276.5 184 40 s30
-                                span 107 1279 166 35.1 s31
-                                  span 107 1279 166 20.8 s32
-                                  span 107 1299.8 166 14.3 s33
-                                    span 107 1299.8 166 14.3 s34
+                              span 107 1282.2 166 28.6 s30
+                                span 107 1282.2 166 28.6 s31
+                                  span 107 1282.2 166 14.3 s32
+                                  span 107 1296.5 166 14.3 s33
+                                    span 107 1296.5 166 14.3 s34
                           td 301 1274 759 46 s35
                           td 1060 1274 184 46 s36
                         tr 93 1320 1151 46 s23
                           td 93 1320 208 46 s28
                             a 101 1322.5 196 40 s29
-                              span 107 1322.5 184 40 s30
-                                span 107 1325 166 35.1 s31
-                                  span 107 1325 166 20.8 s32
-                                  span 107 1345.8 166 14.3 s33
-                                    span 107 1345.8 166 14.3 s34
+                              span 107 1328.2 166 28.6 s30
+                                span 107 1328.2 166 28.6 s31
+                                  span 107 1328.2 166 14.3 s32
+                                  span 107 1342.5 166 14.3 s33
+                                    span 107 1342.5 166 14.3 s34
                           td 301 1320 759 46 s35
                           td 1060 1320 184 46 s36
                         tr 93 1366 1151 46 s23
                           td 93 1366 208 46 s28
                             a 101 1368.5 196 40 s29
-                              span 107 1368.5 184 40 s30
-                                span 107 1371 166 35.1 s31
-                                  span 107 1371 166 20.8 s32
-                                  span 107 1391.8 166 14.3 s33
-                                    span 107 1391.8 166 14.3 s34
+                              span 107 1374.2 166 28.6 s30
+                                span 107 1374.2 166 28.6 s31
+                                  span 107 1374.2 166 14.3 s32
+                                  span 107 1388.5 166 14.3 s33
+                                    span 107 1388.5 166 14.3 s34
                           td 301 1366 759 46 s35
                           td 1060 1366 184 46 s36
                         tr 93 1412 1151 46 s23
                           td 93 1412 208 46 s28
                             a 101 1414.5 196 40 s29
-                              span 107 1414.5 184 40 s30
-                                span 107 1417 166 35.1 s31
-                                  span 107 1417 166 20.8 s32
-                                  span 107 1437.8 166 14.3 s33
-                                    span 107 1437.8 166 14.3 s34
+                              span 107 1420.2 166 28.6 s30
+                                span 107 1420.2 166 28.6 s31
+                                  span 107 1420.2 166 14.3 s32
+                                  span 107 1434.5 166 14.3 s33
+                                    span 107 1434.5 166 14.3 s34
                           td 301 1412 759 46 s35
                           td 1060 1412 184 46 s36
                         tr 93 1458 1151 46 s23
                           td 93 1458 208 46 s28
                             a 101 1460.5 196 40 s29
-                              span 107 1460.5 184 40 s30
-                                span 107 1463 166 35.1 s31
-                                  span 107 1463 166 20.8 s32
-                                  span 107 1483.8 166 14.3 s33
-                                    span 107 1483.8 166 14.3 s34
+                              span 107 1466.2 166 28.6 s30
+                                span 107 1466.2 166 28.6 s31
+                                  span 107 1466.2 166 14.3 s32
+                                  span 107 1480.5 166 14.3 s33
+                                    span 107 1480.5 166 14.3 s34
                           td 301 1458 759 46 s35
                           td 1060 1458 184 46 s36
                         tr 93 1504 1151 46 s23
                           td 93 1504 208 46 s28
                             a 101 1506.5 196 40 s29
-                              span 107 1506.5 184 40 s30
-                                span 107 1509 166 35.1 s31
-                                  span 107 1509 166 20.8 s32
-                                  span 107 1529.8 166 14.3 s33
-                                    span 107 1529.8 166 14.3 s34
+                              span 107 1512.2 166 28.6 s30
+                                span 107 1512.2 166 28.6 s31
+                                  span 107 1512.2 166 14.3 s32
+                                  span 107 1526.5 166 14.3 s33
+                                    span 107 1526.5 166 14.3 s34
                           td 301 1504 759 46 s35
                           td 1060 1504 184 46 s36
                         tr 93 1550 1151 46 s23
                           td 93 1550 208 46 s28
                             a 101 1552.5 196 40 s29
-                              span 107 1552.5 184 40 s30
-                                span 107 1555 166 35.1 s31
-                                  span 107 1555 166 20.8 s32
-                                  span 107 1575.8 166 14.3 s33
-                                    span 107 1575.8 166 14.3 s34
+                              span 107 1558.2 166 28.6 s30
+                                span 107 1558.2 166 28.6 s31
+                                  span 107 1558.2 166 14.3 s32
+                                  span 107 1572.5 166 14.3 s33
+                                    span 107 1572.5 166 14.3 s34
                           td 301 1550 759 46 s35
                           td 1060 1550 184 46 s36
                         tr 93 1596 1151 46 s23
                           td 93 1596 208 46 s28
                             a 101 1598.5 196 40 s29
-                              span 107 1598.5 184 40 s30
-                                span 107 1601 166 35.1 s31
-                                  span 107 1601 166 20.8 s32
-                                  span 107 1621.8 166 14.3 s33
-                                    span 107 1621.8 166 14.3 s34
+                              span 107 1604.2 166 28.6 s30
+                                span 107 1604.2 166 28.6 s31
+                                  span 107 1604.2 166 14.3 s32
+                                  span 107 1618.5 166 14.3 s33
+                                    span 107 1618.5 166 14.3 s34
                           td 301 1596 759 46 s35
                           td 1060 1596 184 46 s36
                         tr 93 1642 1151 46 s23
                           td 93 1642 208 46 s28
                             a 101 1644.5 196 40 s29
-                              span 107 1644.5 184 40 s30
-                                span 107 1647 166 35.1 s31
-                                  span 107 1647 166 20.8 s32
-                                  span 107 1667.8 166 14.3 s33
-                                    span 107 1667.8 166 14.3 s34
+                              span 107 1650.2 166 28.6 s30
+                                span 107 1650.2 166 28.6 s31
+                                  span 107 1650.2 166 14.3 s32
+                                  span 107 1664.5 166 14.3 s33
+                                    span 107 1664.5 166 14.3 s34
                           td 301 1642 759 46 s35
                           td 1060 1642 184 46 s36
                         tr 93 1688 1151 46 s23
                           td 93 1688 208 46 s28
                             a 101 1690.5 196 40 s29
-                              span 107 1690.5 184 40 s30
-                                span 107 1693 166 35.1 s31
-                                  span 107 1693 166 20.8 s32
-                                  span 107 1713.8 166 14.3 s33
-                                    span 107 1713.8 166 14.3 s34
+                              span 107 1696.2 166 28.6 s30
+                                span 107 1696.2 166 28.6 s31
+                                  span 107 1696.2 166 14.3 s32
+                                  span 107 1710.5 166 14.3 s33
+                                    span 107 1710.5 166 14.3 s34
                           td 301 1688 759 46 s35
                           td 1060 1688 184 46 s36
                         tr 93 1734 1151 46 s23
                           td 93 1734 208 46 s28
                             a 101 1736.5 196 40 s29
-                              span 107 1736.5 184 40 s30
-                                span 107 1739 166 35.1 s31
-                                  span 107 1739 166 20.8 s32
-                                  span 107 1759.8 166 14.3 s33
-                                    span 107 1759.8 166 14.3 s34
+                              span 107 1742.2 166 28.6 s30
+                                span 107 1742.2 166 28.6 s31
+                                  span 107 1742.2 166 14.3 s32
+                                  span 107 1756.5 166 14.3 s33
+                                    span 107 1756.5 166 14.3 s34
                           td 301 1734 759 46 s35
                           td 1060 1734 184 46 s36
                         tr 93 1780 1151 46 s23
                           td 93 1780 208 46 s28
                             a 101 1782.5 196 40 s29
-                              span 107 1782.5 184 40 s30
-                                span 107 1785 166 35.1 s31
-                                  span 107 1785 166 20.8 s32
-                                  span 107 1805.8 166 14.3 s33
-                                    span 107 1805.8 166 14.3 s34
+                              span 107 1788.2 166 28.6 s30
+                                span 107 1788.2 166 28.6 s31
+                                  span 107 1788.2 166 14.3 s32
+                                  span 107 1802.5 166 14.3 s33
+                                    span 107 1802.5 166 14.3 s34
                           td 301 1780 759 46 s35
                           td 1060 1780 184 46 s36
                         tr 93 1826 1151 46 s23
                           td 93 1826 208 46 s28
                             a 101 1828.5 196 40 s29
-                              span 107 1828.5 184 40 s30
-                                span 107 1831 166 35.1 s31
-                                  span 107 1831 166 20.8 s32
-                                  span 107 1851.8 166 14.3 s33
-                                    span 107 1851.8 166 14.3 s34
+                              span 107 1834.2 166 28.6 s30
+                                span 107 1834.2 166 28.6 s31
+                                  span 107 1834.2 166 14.3 s32
+                                  span 107 1848.5 166 14.3 s33
+                                    span 107 1848.5 166 14.3 s34
                           td 301 1826 759 46 s35
                           td 1060 1826 184 46 s36
                         tr 93 1872 1151 46 s23
                           td 93 1872 208 46 s28
                             a 101 1874.5 196 40 s29
-                              span 107 1874.5 184 40 s30
-                                span 107 1877 166 35.1 s31
-                                  span 107 1877 166 20.8 s32
-                                  span 107 1897.8 166 14.3 s33
-                                    span 107 1897.8 166 14.3 s34
+                              span 107 1880.2 166 28.6 s30
+                                span 107 1880.2 166 28.6 s31
+                                  span 107 1880.2 166 14.3 s32
+                                  span 107 1894.5 166 14.3 s33
+                                    span 107 1894.5 166 14.3 s34
                           td 301 1872 759 46 s35
                           td 1060 1872 184 46 s36
                         tr 93 1918 1151 61 s23
@@ -586,9 +608,9 @@ div 0 0 1280 720 s0
               button 1174 4.5 70 32 s10
                 span 1184 10.7 50 19.6 s6
           main 57 42 1223 678 s17
-            section 93 50 1151 670 s18
-              div 93 50 1151 670 s19
-                div 93 50 1151 670 s20
+            section 93 50 1151 212 s46
+              div 93 50 1151 212 s47
+                div 93 50 1151 212 s48
                   div 93 50 1151 212 s21
                     table 93 50 1151 212 s22
                       colgroup 93 50 1151 212 s23
@@ -603,35 +625,35 @@ div 0 0 1280 720 s0
                       tbody 93 78 1151 184 s23
                         tr 93 78 1151 46 s23
                           td 93 78 208 46 s28
-                            span 101 95 127.4 11 s46
+                            span 101 95 127.4 11 s49
                           td 301 78 759 46 s35
-                            span 305 95 488.1 11 s46
+                            span 305 95 488.1 11 s49
                           td 1060 78 184 46 s36
-                            span 1064 95 111.8 11 s46
+                            span 1064 95 111.8 11 s49
                         tr 93 124 1151 46 s23
                           td 93 124 208 46 s28
-                            span 101 141 127.4 11 s46
+                            span 101 141 127.4 11 s49
                           td 301 124 759 46 s35
-                            span 305 141 488.1 11 s46
+                            span 305 141 488.1 11 s49
                           td 1060 124 184 46 s36
-                            span 1064 141 111.8 11 s46
+                            span 1064 141 111.8 11 s49
                         tr 93 170 1151 46 s23
                           td 93 170 208 46 s28
-                            span 101 187 127.4 11 s46
+                            span 101 187 127.4 11 s49
                           td 301 170 759 46 s35
-                            span 305 187 488.1 11 s46
+                            span 305 187 488.1 11 s49
                           td 1060 170 184 46 s36
-                            span 1064 187 111.8 11 s46
+                            span 1064 187 111.8 11 s49
                         tr 93 216 1151 46 s23
-                          td 93 216 208 46 s47
-                            span 101 233 127.4 11 s46
-                          td 301 216 759 46 s48
-                            span 305 233 488.1 11 s46
-                          td 1060 216 184 46 s49
-                            span 1064 233 111.8 11 s46
+                          td 93 216 208 46 s50
+                            span 101 233 127.4 11 s49
+                          td 301 216 759 46 s51
+                            span 305 233 488.1 11 s49
+                          td 1060 216 184 46 s52
+                            span 1064 233 111.8 11 s49
                 div 93 78 1151 0 s41
-                div 93 720 1151 0 s50
-                div 1240 321 24 128 s51
+                div 93 262 1151 0 s53
+                div 1240 92 24 128 s54
 div 0 720 1280 0 s0
 
 # layout-resource-pages--empty
@@ -657,9 +679,9 @@ div 0 0 1280 720 s0
               button 1174 4.5 70 32 s10
                 span 1184 10.7 50 19.6 s6
           main 57 42 1223 678 s17
-            section 93 50 1151 670 s18
-              div 93 50 1151 670 s19
-                div 93 50 1151 670 s20
+            section 93 50 1151 74 s46
+              div 93 50 1151 74 s47
+                div 93 50 1151 74 s48
                   div 93 50 1151 74 s21
                     table 93 50 1151 74 s22
                       colgroup 93 50 1151 74 s23
@@ -676,8 +698,8 @@ div 0 0 1280 720 s0
                           td 93 78 1151 46 s37
                             div 101 80.8 1135 39.4 s38
                 div 93 78 1151 0 s41
-                div 93 720 1151 0 s50
-                div 1240 321 24 128 s51
+                div 93 124 1151 0 s53
+                div 1240 59 24 56 s54
 div 0 720 1280 0 s0
 
 # layout-resource-pages--error-state
@@ -703,9 +725,9 @@ div 0 0 1280 720 s0
               button 1174 4.5 70 32 s10
                 span 1184 10.7 50 19.6 s6
           main 57 42 1223 678 s17
-            section 93 50 1151 670 s18
-              div 93 50 1151 670 s19
-                div 93 50 1151 670 s20
+            section 93 50 1151 130.4 s46
+              div 93 50 1151 130.4 s47
+                div 93 50 1151 130.4 s48
                   div 93 50 1151 130.4 s21
                     table 93 50 1151 130.4 s22
                       colgroup 93 50 1151 130.4 s23
@@ -720,19 +742,19 @@ div 0 0 1280 720 s0
                       tbody 93 78 1151 102.4 s23
                         tr 93 78 1151 102.4 s23
                           td 93 78 1151 102.4 s37
-                            div 101 80 228 97.4 s52
-                              div 101 88 228 81.4 s53
-                                span 114 101 16 15.4 s54
-                                  svg 114 100.7 16 16 s55
-                                div 138 101 178 55.4 s56
-                                  div 138 101 178 15.4 s57
-                                    div 138 101 178 15.4 s58
-                                  div 138 124.4 47 32 s59
-                                    button 138 124.4 47 32 s60
-                                      span 148 132.7 27 15.4 s61
+                            div 101 80 228 97.4 s55
+                              div 101 88 228 81.4 s56
+                                span 114 101 16 15.4 s57
+                                  svg 114 100.7 16 16 s58
+                                div 138 101 178 55.4 s59
+                                  div 138 101 178 15.4 s60
+                                    div 138 101 178 15.4 s61
+                                  div 138 124.4 47 32 s62
+                                    button 138 124.4 47 32 s63
+                                      span 148 132.7 27 15.4 s64
                 div 93 78 1151 0 s41
-                div 93 720 1151 0 s50
-                div 1240 321 24 128 s51
+                div 93 180.4 1151 0 s53
+                div 1240 66.2 24 98 s54
 div 0 720 1280 0 s0
 
 # layout-resource-pages--detail
@@ -750,21 +772,21 @@ div 0 0 1280 720 s0
               button 93 4.5 54 32 s10
                 span 103 10.7 34 19.6 s6
             div 458.5 10.7 420 19.6 s11
-              span 458.5 10.7 420 19.6 s62
+              span 458.5 10.7 420 19.6 s65
             div 1174 4.5 70 32 s16
               button 1174 4.5 70 32 s10
                 span 1184 10.7 50 19.6 s6
           main 57 42 1223 678 s17
-            div 93 50 1151 670 s63
-              div 93 50 1151 670 s64
+            div 93 50 1151 670 s66
+              div 93 50 1151 670 s67
                 div 93 50 1151 99.2 s21
-                  div 93 50 1151 99.2 s65
-                    div 93 50 1151 91.2 s66
-                      section 93 50 1151 43.6 s67
-                      section 93 97.6 1151 43.6 s68
-              div 93 50 1151 0 s69
-              div 93 720 1151 0 s70
-              div 1240 321 24 128 s51
+                  div 93 50 1151 99.2 s68
+                    div 93 50 1151 91.2 s69
+                      section 93 50 1151 43.6 s70
+                      section 93 97.6 1151 43.6 s71
+              div 93 50 1151 0 s72
+              div 93 720 1151 0 s73
+              div 1240 321 24 128 s54
 div 0 720 1280 0 s0
 
 # layout-resource-pages--long-detail
@@ -782,60 +804,60 @@ div 0 0 1280 720 s0
               button 93 4.5 54 32 s10
                 span 103 10.7 34 19.6 s6
             div 458.5 10.7 420 19.6 s11
-              span 458.5 10.7 420 19.6 s62
+              span 458.5 10.7 420 19.6 s65
             div 1174 4.5 70 32 s16
               button 1174 4.5 70 32 s10
                 span 1184 10.7 50 19.6 s6
           main 57 42 1223 678 s17
-            div 93 50 1151 670 s63
-              div 93 50 1151 670 s64
+            div 93 50 1151 670 s66
+              div 93 50 1151 670 s67
                 div 93 50 1151 2002.9 s21
-                  div 93 50 1151 2002.9 s65
-                    div 93 50 1151 1994.9 s66
-                      section 93 50 1151 43.6 s67
-                      section 93 97.6 1151 43.6 s71
-                      section 93 145.2 1151 43.6 s71
-                      section 93 192.8 1151 43.6 s71
-                      section 93 240.4 1151 43.6 s71
-                      section 93 288 1151 43.6 s71
-                      section 93 335.6 1151 43.6 s71
-                      section 93 383.2 1151 43.6 s71
-                      section 93 430.8 1151 43.6 s71
-                      section 93 478.3 1151 43.6 s71
-                      section 93 525.9 1151 43.6 s71
-                      section 93 573.5 1151 43.6 s71
-                      section 93 621.1 1151 43.6 s71
-                      section 93 668.7 1151 43.6 s71
-                      section 93 716.3 1151 43.6 s71
-                      section 93 763.9 1151 43.6 s71
-                      section 93 811.5 1151 43.6 s71
-                      section 93 859.1 1151 43.6 s71
-                      section 93 906.7 1151 43.6 s71
-                      section 93 954.3 1151 43.6 s71
-                      section 93 1001.9 1151 43.6 s71
-                      section 93 1049.5 1151 43.6 s71
-                      section 93 1097.1 1151 43.6 s71
-                      section 93 1144.7 1151 43.6 s71
-                      section 93 1192.3 1151 43.6 s71
-                      section 93 1239.8 1151 43.6 s71
-                      section 93 1287.4 1151 43.6 s71
-                      section 93 1335 1151 43.6 s71
-                      section 93 1382.6 1151 43.6 s71
-                      section 93 1430.2 1151 43.6 s71
-                      section 93 1477.8 1151 43.6 s71
-                      section 93 1525.4 1151 43.6 s71
-                      section 93 1573 1151 43.6 s71
-                      section 93 1620.6 1151 43.6 s71
-                      section 93 1668.2 1151 43.6 s71
-                      section 93 1715.8 1151 43.6 s71
-                      section 93 1763.4 1151 43.6 s71
-                      section 93 1811 1151 43.6 s71
-                      section 93 1858.6 1151 43.6 s71
-                      section 93 1906.2 1151 43.6 s71
-                      section 93 1953.8 1151 43.6 s71
-                      section 93 2001.3 1151 43.6 s68
-              div 93 50 1151 0 s69
-              div 93 696 1151 24 s72
+                  div 93 50 1151 2002.9 s68
+                    div 93 50 1151 1994.9 s69
+                      section 93 50 1151 43.6 s70
+                      section 93 97.6 1151 43.6 s74
+                      section 93 145.2 1151 43.6 s74
+                      section 93 192.8 1151 43.6 s74
+                      section 93 240.4 1151 43.6 s74
+                      section 93 288 1151 43.6 s74
+                      section 93 335.6 1151 43.6 s74
+                      section 93 383.2 1151 43.6 s74
+                      section 93 430.8 1151 43.6 s74
+                      section 93 478.3 1151 43.6 s74
+                      section 93 525.9 1151 43.6 s74
+                      section 93 573.5 1151 43.6 s74
+                      section 93 621.1 1151 43.6 s74
+                      section 93 668.7 1151 43.6 s74
+                      section 93 716.3 1151 43.6 s74
+                      section 93 763.9 1151 43.6 s74
+                      section 93 811.5 1151 43.6 s74
+                      section 93 859.1 1151 43.6 s74
+                      section 93 906.7 1151 43.6 s74
+                      section 93 954.3 1151 43.6 s74
+                      section 93 1001.9 1151 43.6 s74
+                      section 93 1049.5 1151 43.6 s74
+                      section 93 1097.1 1151 43.6 s74
+                      section 93 1144.7 1151 43.6 s74
+                      section 93 1192.3 1151 43.6 s74
+                      section 93 1239.8 1151 43.6 s74
+                      section 93 1287.4 1151 43.6 s74
+                      section 93 1335 1151 43.6 s74
+                      section 93 1382.6 1151 43.6 s74
+                      section 93 1430.2 1151 43.6 s74
+                      section 93 1477.8 1151 43.6 s74
+                      section 93 1525.4 1151 43.6 s74
+                      section 93 1573 1151 43.6 s74
+                      section 93 1620.6 1151 43.6 s74
+                      section 93 1668.2 1151 43.6 s74
+                      section 93 1715.8 1151 43.6 s74
+                      section 93 1763.4 1151 43.6 s74
+                      section 93 1811 1151 43.6 s74
+                      section 93 1858.6 1151 43.6 s74
+                      section 93 1906.2 1151 43.6 s74
+                      section 93 1953.8 1151 43.6 s74
+                      section 93 2001.3 1151 43.6 s71
+              div 93 50 1151 0 s72
+              div 93 696 1151 24 s75
               div 1240 225 24 320 s43
                 div 1240 225 24 96 s44
                   span 1250 225 4 96 s45
@@ -845,283 +867,271 @@ div 0 720 1280 0 s0
 div 0 0 1280 480 s0
   div 0 0 1280 480 s1
     div 0 0 360 480 s1
-      section 0 0 360 480 s73
-        div 0 4 360 464 s74
-          div 0 4 360 464 s75
-            div 0 4 360 812.7 s76
-              table 0 4 360 812.7 s77
-                thead 0 4 360 28 s78
-                  tr 0 4 360 28 s79
-                    th 8 9 24 18 s80
-                      span 8 9 18 18 s81
-                        input 8 9 18 18 s82
-                        span 8 9 18 18 s83
-                    th 44 10.3 224 15.4 s84
-                    th 280 10.3 72 15.4 s85
-                tbody 0 32 360 784.7 s86
-                  tr 0 32 360 60.4 s87
-                    td 8 45 24 18 s88
-                      span 8 45 18 18 s89
-                        input 8 45 18 18 s82
-                        span 8 45 18 18 s90
-                    td 8 74 38 15.4 s91
-                    td 44 34 224 40 s92
+      section 0 0 360 480 s76
+        div 0 4 360 464 s77
+          div 0 4 360 464 s78
+            div 0 4 360 812.7 s79
+              table 0 4 360 812.7 s80
+                thead 0 4 360 28 s81
+                  tr 0 4 360 28 s82
+                    th 8 9 24 18 s83
+                      span 8 9 18 18 s84
+                        input 8 9 18 18 s85
+                        span 8 9 18 18 s86
+                    th 44 10.3 224 15.4 s87
+                    th 280 10.3 72 15.4 s88
+                tbody 0 32 360 784.7 s89
+                  tr 0 32 360 60.4 s90
+                    td 8 45 24 18 s91
+                      span 8 45 18 18 s92
+                        input 8 45 18 18 s85
+                        span 8 45 18 18 s93
+                    td 8 74 38 15.4 s94
+                    td 44 34 224 40 s95
                       a 44 34 224 40 s29
-                        span 50 34 212 40 s30
-                          span 50 43.6 194 20.8 s32
-                    td 280 44 72 20 s93
-                      span 280 44 49 20 s94
-                    td 58 74 160 15.4 s91
-                    td 230 74 20 15.4 s91
-                  tr 0 92.4 360 60.4 s87
-                    td 8 105.4 24 18 s88
-                      span 8 105.4 18 18 s89
-                        input 8 105.4 18 18 s82
-                        span 8 105.4 18 18 s90
-                    td 8 134.4 35 15.4 s91
-                    td 44 94.4 224 40 s92
+                        span 50 46.8 194 14.3 s96
+                    td 280 44 72 20 s97
+                      span 280 44 49 20 s98
+                    td 58 74 160 15.4 s94
+                    td 230 74 20 15.4 s94
+                  tr 0 92.4 360 60.4 s90
+                    td 8 105.4 24 18 s91
+                      span 8 105.4 18 18 s92
+                        input 8 105.4 18 18 s85
+                        span 8 105.4 18 18 s93
+                    td 8 134.4 35 15.4 s94
+                    td 44 94.4 224 40 s95
                       a 44 94.4 224 40 s29
-                        span 50 94.4 212 40 s30
-                          span 50 104 194 20.8 s32
-                    td 280 104.4 72 20 s93
-                      span 280 104.4 49 20 s94
-                    td 55 134.4 160 15.4 s91
-                    td 227 134.4 18 15.4 s91
-                  tr 0 152.8 360 60.4 s95
-                    td 8 165.8 24 18 s88
-                      span 8 165.8 18 18 s89
-                        input 8 165.8 18 18 s82
-                        span 8 165.8 18 18 s96
-                    td 8 194.8 38 15.4 s91
-                    td 44 154.8 224 40 s92
-                      a 44 154.8 224 40 s97
-                        span 50 154.8 212 40 s30
-                          span 50 164.4 194 20.8 s32
-                    td 280 164.8 72 20 s93
-                      span 280 164.8 49 20 s94
-                    td 58 194.8 160 15.4 s91
-                    td 230 194.8 23 15.4 s91
-                  tr 0 213.2 360 60.4 s87
-                    td 8 226.2 24 18 s88
-                      span 8 226.2 18 18 s89
-                        input 8 226.2 18 18 s82
-                        span 8 226.2 18 18 s90
-                    td 8 255.2 38 15.4 s91
-                    td 44 215.2 224 40 s92
+                        span 50 107.2 194 14.3 s96
+                    td 280 104.4 72 20 s97
+                      span 280 104.4 49 20 s98
+                    td 55 134.4 160 15.4 s94
+                    td 227 134.4 18 15.4 s94
+                  tr 0 152.8 360 60.4 s99
+                    td 8 165.8 24 18 s91
+                      span 8 165.8 18 18 s92
+                        input 8 165.8 18 18 s85
+                        span 8 165.8 18 18 s100
+                    td 8 194.8 38 15.4 s94
+                    td 44 154.8 224 40 s95
+                      a 44 154.8 224 40 s101
+                        span 50 167.6 194 14.3 s96
+                    td 280 164.8 72 20 s97
+                      span 280 164.8 49 20 s98
+                    td 58 194.8 160 15.4 s94
+                    td 230 194.8 23 15.4 s94
+                  tr 0 213.2 360 60.4 s90
+                    td 8 226.2 24 18 s91
+                      span 8 226.2 18 18 s92
+                        input 8 226.2 18 18 s85
+                        span 8 226.2 18 18 s93
+                    td 8 255.2 38 15.4 s94
+                    td 44 215.2 224 40 s95
                       a 44 215.2 224 40 s29
-                        span 50 215.2 212 40 s30
-                          span 50 224.8 194 20.8 s32
-                    td 280 225.2 72 20 s93
-                      span 280 225.2 49 20 s94
-                    td 58 255.2 160 15.4 s91
-                    td 230 255.2 20 15.4 s91
-                  tr 0 273.6 360 60.4 s87
-                    td 8 286.6 24 18 s88
-                      span 8 286.6 18 18 s89
-                        input 8 286.6 18 18 s82
-                        span 8 286.6 18 18 s90
-                    td 8 315.6 38 15.4 s91
-                    td 44 275.6 224 40 s92
+                        span 50 228 194 14.3 s96
+                    td 280 225.2 72 20 s97
+                      span 280 225.2 49 20 s98
+                    td 58 255.2 160 15.4 s94
+                    td 230 255.2 20 15.4 s94
+                  tr 0 273.6 360 60.4 s90
+                    td 8 286.6 24 18 s91
+                      span 8 286.6 18 18 s92
+                        input 8 286.6 18 18 s85
+                        span 8 286.6 18 18 s93
+                    td 8 315.6 38 15.4 s94
+                    td 44 275.6 224 40 s95
                       a 44 275.6 224 40 s29
-                        span 50 275.6 212 40 s30
-                          span 50 285.2 194 20.8 s32
-                    td 280 285.6 72 20 s93
-                      span 280 285.6 49 20 s94
-                    td 58 315.6 160 15.4 s91
-                    td 230 315.6 18 15.4 s91
-                  tr 0 334 360 60.4 s87
-                    td 8 347 24 18 s88
-                      span 8 347 18 18 s89
-                        input 8 347 18 18 s82
-                        span 8 347 18 18 s90
-                    td 8 376 38 15.4 s91
-                    td 44 336 224 40 s92
+                        span 50 288.4 194 14.3 s96
+                    td 280 285.6 72 20 s97
+                      span 280 285.6 49 20 s98
+                    td 58 315.6 160 15.4 s94
+                    td 230 315.6 18 15.4 s94
+                  tr 0 334 360 60.4 s90
+                    td 8 347 24 18 s91
+                      span 8 347 18 18 s92
+                        input 8 347 18 18 s85
+                        span 8 347 18 18 s93
+                    td 8 376 38 15.4 s94
+                    td 44 336 224 40 s95
                       a 44 336 224 40 s29
-                        span 50 336 212 40 s30
-                          span 50 345.5 194 20.8 s32
-                    td 280 346 72 20 s93
-                      span 280 346 49 20 s94
-                    td 58 376 160 15.4 s91
-                    td 230 376 23 15.4 s91
-                  tr 0 394.3 360 60.4 s87
-                    td 8 407.3 24 18 s88
-                      span 8 407.3 18 18 s89
-                        input 8 407.3 18 18 s82
-                        span 8 407.3 18 18 s90
-                    td 8 436.3 38 15.4 s91
-                    td 44 396.3 224 40 s92
+                        span 50 348.8 194 14.3 s96
+                    td 280 346 72 20 s97
+                      span 280 346 49 20 s98
+                    td 58 376 160 15.4 s94
+                    td 230 376 23 15.4 s94
+                  tr 0 394.3 360 60.4 s90
+                    td 8 407.3 24 18 s91
+                      span 8 407.3 18 18 s92
+                        input 8 407.3 18 18 s85
+                        span 8 407.3 18 18 s93
+                    td 8 436.3 38 15.4 s94
+                    td 44 396.3 224 40 s95
                       a 44 396.3 224 40 s29
-                        span 50 396.3 212 40 s30
-                          span 50 405.9 194 20.8 s32
-                    td 280 406.3 72 20 s93
-                      span 280 406.3 49 20 s94
-                    td 58 436.3 160 15.4 s91
-                    td 230 436.3 20 15.4 s91
-                  tr 0 454.7 360 60.4 s87
-                    td 8 467.7 24 18 s88
-                      span 8 467.7 18 18 s89
-                        input 8 467.7 18 18 s82
-                        span 8 467.7 18 18 s90
-                    td 8 496.7 37 15.4 s91
-                    td 44 456.7 224 40 s92
+                        span 50 409.2 194 14.3 s96
+                    td 280 406.3 72 20 s97
+                      span 280 406.3 49 20 s98
+                    td 58 436.3 160 15.4 s94
+                    td 230 436.3 20 15.4 s94
+                  tr 0 454.7 360 60.4 s90
+                    td 8 467.7 24 18 s91
+                      span 8 467.7 18 18 s92
+                        input 8 467.7 18 18 s85
+                        span 8 467.7 18 18 s93
+                    td 8 496.7 37 15.4 s94
+                    td 44 456.7 224 40 s95
                       a 44 456.7 224 40 s29
-                        span 50 456.7 212 40 s30
-                          span 50 466.3 194 20.8 s32
-                    td 280 466.7 72 20 s93
-                      span 280 466.7 49 20 s94
-                    td 57 496.7 160 15.4 s91
-                    td 229 496.7 18 15.4 s91
-                  tr 0 515.1 360 60.4 s87
-                    td 8 528.1 24 18 s88
-                      span 8 528.1 18 18 s89
-                        input 8 528.1 18 18 s82
-                        span 8 528.1 18 18 s90
-                    td 8 557.1 38 15.4 s91
-                    td 44 517.1 224 40 s92
+                        span 50 469.6 194 14.3 s96
+                    td 280 466.7 72 20 s97
+                      span 280 466.7 49 20 s98
+                    td 57 496.7 160 15.4 s94
+                    td 229 496.7 18 15.4 s94
+                  tr 0 515.1 360 60.4 s90
+                    td 8 528.1 24 18 s91
+                      span 8 528.1 18 18 s92
+                        input 8 528.1 18 18 s85
+                        span 8 528.1 18 18 s93
+                    td 8 557.1 38 15.4 s94
+                    td 44 517.1 224 40 s95
                       a 44 517.1 224 40 s29
-                        span 50 517.1 212 40 s30
-                          span 50 526.7 194 20.8 s32
-                    td 280 527.1 72 20 s93
-                      span 280 527.1 49 20 s94
-                    td 58 557.1 160 15.4 s91
-                    td 230 557.1 23 15.4 s91
-                  tr 0 575.5 360 60.4 s87
-                    td 8 588.5 24 18 s88
-                      span 8 588.5 18 18 s89
-                        input 8 588.5 18 18 s82
-                        span 8 588.5 18 18 s90
-                    td 8 617.5 38 15.4 s91
-                    td 44 577.5 224 40 s92
+                        span 50 530 194 14.3 s96
+                    td 280 527.1 72 20 s97
+                      span 280 527.1 49 20 s98
+                    td 58 557.1 160 15.4 s94
+                    td 230 557.1 23 15.4 s94
+                  tr 0 575.5 360 60.4 s90
+                    td 8 588.5 24 18 s91
+                      span 8 588.5 18 18 s92
+                        input 8 588.5 18 18 s85
+                        span 8 588.5 18 18 s93
+                    td 8 617.5 38 15.4 s94
+                    td 44 577.5 224 40 s95
                       a 44 577.5 224 40 s29
-                        span 50 577.5 212 40 s30
-                          span 50 587.1 194 20.8 s32
-                    td 280 587.5 72 20 s93
-                      span 280 587.5 49 20 s94
-                    td 58 617.5 160 15.4 s91
-                    td 230 617.5 20 15.4 s91
-                  tr 0 635.9 360 60.4 s87
-                    td 8 648.9 24 18 s88
-                      span 8 648.9 18 18 s89
-                        input 8 648.9 18 18 s82
-                        span 8 648.9 18 18 s90
-                    td 8 677.9 35 15.4 s91
-                    td 44 637.9 224 40 s92
+                        span 50 590.4 194 14.3 s96
+                    td 280 587.5 72 20 s97
+                      span 280 587.5 49 20 s98
+                    td 58 617.5 160 15.4 s94
+                    td 230 617.5 20 15.4 s94
+                  tr 0 635.9 360 60.4 s90
+                    td 8 648.9 24 18 s91
+                      span 8 648.9 18 18 s92
+                        input 8 648.9 18 18 s85
+                        span 8 648.9 18 18 s93
+                    td 8 677.9 35 15.4 s94
+                    td 44 637.9 224 40 s95
                       a 44 637.9 224 40 s29
-                        span 50 637.9 212 40 s30
-                          span 50 647.5 194 20.8 s32
-                    td 280 647.9 72 20 s93
-                      span 280 647.9 49 20 s94
-                    td 55 677.9 160 15.4 s91
-                    td 227 677.9 18 15.4 s91
-                  tr 0 696.3 360 60.4 s87
-                    td 8 709.3 24 18 s88
-                      span 8 709.3 18 18 s89
-                        input 8 709.3 18 18 s82
-                        span 8 709.3 18 18 s90
-                    td 8 738.3 32 15.4 s91
-                    td 44 698.3 224 40 s92
+                        span 50 650.8 194 14.3 s96
+                    td 280 647.9 72 20 s97
+                      span 280 647.9 49 20 s98
+                    td 55 677.9 160 15.4 s94
+                    td 227 677.9 18 15.4 s94
+                  tr 0 696.3 360 60.4 s90
+                    td 8 709.3 24 18 s91
+                      span 8 709.3 18 18 s92
+                        input 8 709.3 18 18 s85
+                        span 8 709.3 18 18 s93
+                    td 8 738.3 32 15.4 s94
+                    td 44 698.3 224 40 s95
                       a 44 698.3 224 40 s29
-                        span 50 698.3 212 40 s30
-                          span 50 707.9 194 20.8 s32
-                    td 280 708.3 72 20 s93
-                      span 280 708.3 49 20 s94
-                    td 52 738.3 160 15.4 s91
-                    td 224 738.3 23 15.4 s91
-                  tr 0 756.7 360 60 s98
-                    td 8 758.7 344 56 s99
+                        span 50 711.1 194 14.3 s96
+                    td 280 708.3 72 20 s97
+                      span 280 708.3 49 20 s98
+                    td 52 738.3 160 15.4 s94
+                    td 224 738.3 23 15.4 s94
+                  tr 0 756.7 360 60 s102
+                    td 8 758.7 344 56 s103
                       div 8 758.7 344 56 s38
                         button 143 770.7 74 32 s39
                           span 153 779 54 15.4 s40
-          div 0 32 360 0 s100
-          div 0 444 360 24 s101
-          div 356 111 24 250 s102
-            div 356 111 24 88 s103
-              span 366 111 4 88 s104
+          div 0 32 360 0 s104
+          div 0 444 360 24 s105
+          div 356 111 24 250 s106
+            div 356 111 24 88 s107
+              span 366 111 4 88 s108
 div 0 480 1280 0 s0
 
 # layout-resource-pages--narrow-loading
 div 0 0 1280 480 s0
   div 0 0 1280 480 s1
     div 0 0 360 480 s1
-      section 0 0 360 480 s73
-        div 0 4 360 464 s74
-          div 0 4 360 464 s75
-            div 0 4 360 268.5 s76
-              table 0 4 360 268.5 s77
-                thead 0 4 360 28 s78
-                  tr 0 4 360 28 s79
-                    th 8 9 24 18 s80
-                      span 8 9 18 18 s81
-                        input 8 9 18 18 s82
-                        span 8 9 18 18 s83
-                    th 44 10.3 224 15.4 s84
-                    th 280 10.3 72 15.4 s85
-                tbody 0 32 360 240.5 s86
-                  tr 0 32 360 60.4 s87
-                    td 8 46.3 24 15.4 s88
-                      span 8 48.5 15.6 11 s105
-                    td 8 74 33 15.4 s91
-                      span 8 76.2 33 11 s106
-                    td 44 46.3 224 15.4 s92
-                      span 44 48.5 145.6 11 s105
-                    td 280 46.3 72 15.4 s93
-                      span 280 48.5 46.8 11 s105
-                    td 53 74 33 15.4 s91
-                      span 53 76.2 33 11 s106
-                    td 98 74 33 15.4 s91
-                      span 98 76.2 33 11 s106
-                  tr 0 92.4 360 60.4 s87
-                    td 8 106.7 24 15.4 s88
-                      span 8 108.9 15.6 11 s105
-                    td 8 134.4 33 15.4 s91
-                      span 8 136.6 33 11 s106
-                    td 44 106.7 224 15.4 s92
-                      span 44 108.9 145.6 11 s105
-                    td 280 106.7 72 15.4 s93
-                      span 280 108.9 46.8 11 s105
-                    td 53 134.4 33 15.4 s91
-                      span 53 136.6 33 11 s106
-                    td 98 134.4 33 15.4 s91
-                      span 98 136.6 33 11 s106
-                  tr 0 152.8 360 60.4 s87
-                    td 8 167.1 24 15.4 s88
-                      span 8 169.3 15.6 11 s105
-                    td 8 194.8 33 15.4 s91
-                      span 8 196.9 33 11 s106
-                    td 44 167.1 224 15.4 s92
-                      span 44 169.3 145.6 11 s105
-                    td 280 167.1 72 15.4 s93
-                      span 280 169.3 46.8 11 s105
-                    td 53 194.8 33 15.4 s91
-                      span 53 196.9 33 11 s106
-                    td 98 194.8 33 15.4 s91
-                      span 98 196.9 33 11 s106
-                  tr 0 213.1 360 59.4 s98
-                    td 8 227.4 24 15.4 s88
-                      span 8 229.6 15.6 11 s105
-                    td 8 255.1 33 15.4 s91
-                      span 8 257.3 33 11 s106
-                    td 44 227.4 224 15.4 s92
-                      span 44 229.6 145.6 11 s105
-                    td 280 227.4 72 15.4 s93
-                      span 280 229.6 46.8 11 s105
-                    td 53 255.1 33 15.4 s91
-                      span 53 257.3 33 11 s106
-                    td 98 255.1 33 15.4 s91
-                      span 98 257.3 33 11 s106
-          div 0 32 360 0 s100
-          div 0 468 360 0 s107
-          div 356 172 24 128 s108
+      section 0 0 360 480 s76
+        div 0 4 360 464 s77
+          div 0 4 360 464 s78
+            div 0 4 360 268.5 s79
+              table 0 4 360 268.5 s80
+                thead 0 4 360 28 s81
+                  tr 0 4 360 28 s82
+                    th 8 9 24 18 s83
+                      span 8 9 18 18 s84
+                        input 8 9 18 18 s85
+                        span 8 9 18 18 s86
+                    th 44 10.3 224 15.4 s87
+                    th 280 10.3 72 15.4 s88
+                tbody 0 32 360 240.5 s89
+                  tr 0 32 360 60.4 s90
+                    td 8 46.3 24 15.4 s91
+                      span 8 48.5 15.6 11 s109
+                    td 8 74 33 15.4 s94
+                      span 8 76.2 33 11 s110
+                    td 44 46.3 224 15.4 s95
+                      span 44 48.5 145.6 11 s109
+                    td 280 46.3 72 15.4 s97
+                      span 280 48.5 46.8 11 s109
+                    td 53 74 33 15.4 s94
+                      span 53 76.2 33 11 s110
+                    td 98 74 33 15.4 s94
+                      span 98 76.2 33 11 s110
+                  tr 0 92.4 360 60.4 s90
+                    td 8 106.7 24 15.4 s91
+                      span 8 108.9 15.6 11 s109
+                    td 8 134.4 33 15.4 s94
+                      span 8 136.6 33 11 s110
+                    td 44 106.7 224 15.4 s95
+                      span 44 108.9 145.6 11 s109
+                    td 280 106.7 72 15.4 s97
+                      span 280 108.9 46.8 11 s109
+                    td 53 134.4 33 15.4 s94
+                      span 53 136.6 33 11 s110
+                    td 98 134.4 33 15.4 s94
+                      span 98 136.6 33 11 s110
+                  tr 0 152.8 360 60.4 s90
+                    td 8 167.1 24 15.4 s91
+                      span 8 169.3 15.6 11 s109
+                    td 8 194.8 33 15.4 s94
+                      span 8 196.9 33 11 s110
+                    td 44 167.1 224 15.4 s95
+                      span 44 169.3 145.6 11 s109
+                    td 280 167.1 72 15.4 s97
+                      span 280 169.3 46.8 11 s109
+                    td 53 194.8 33 15.4 s94
+                      span 53 196.9 33 11 s110
+                    td 98 194.8 33 15.4 s94
+                      span 98 196.9 33 11 s110
+                  tr 0 213.1 360 59.4 s102
+                    td 8 227.4 24 15.4 s91
+                      span 8 229.6 15.6 11 s109
+                    td 8 255.1 33 15.4 s94
+                      span 8 257.3 33 11 s110
+                    td 44 227.4 224 15.4 s95
+                      span 44 229.6 145.6 11 s109
+                    td 280 227.4 72 15.4 s97
+                      span 280 229.6 46.8 11 s109
+                    td 53 255.1 33 15.4 s94
+                      span 53 257.3 33 11 s110
+                    td 98 255.1 33 15.4 s94
+                      span 98 257.3 33 11 s110
+          div 0 32 360 0 s104
+          div 0 468 360 0 s111
+          div 356 172 24 128 s112
 div 0 480 1280 0 s0
 
 # layout-resource-pages--failed
 div 0 0 1280 360 s0
   div 0 0 1280 360 s1
     div 0 0 640 360 s1
-      section 0 0 640 360 s73
-        div 0 4 640 344 s74
-          div 0 4 640 320 s75
-            div 0 4 672 130.4 s76
+      section 0 0 640 360 s76
+        div 0 4 640 344 s113
+          div 0 4 640 320 s78
+            div 0 4 672 130.4 s79
               table 0 4 672 130.4 s22
                 colgroup 0 4 672 130.4 s23
                   col 0 4 208 130.4 s23
@@ -1135,33 +1145,130 @@ div 0 0 1280 360 s0
                 tbody 0 32 672 102.4 s23
                   tr 0 32 672 102.4 s23
                     td 0 32 672 102.4 s37
-                      div 8 34 270 97.4 s52
-                        div 8 42 270 81.4 s53
-                          span 21 55 16 15.4 s54
-                            svg 21 54.7 16 16 s55
-                          div 45 55 220 55.4 s56
-                            div 45 55 220 15.4 s57
-                              div 45 55 220 15.4 s58
-                            div 45 78.4 47 32 s59
-                              button 45 78.4 47 32 s60
-                                span 55 86.7 27 15.4 s61
-          div 0 32 640 0 s100
-          div 0 324 640 0 s107
-          div 636 112 24 128 s108
-          div 250.5 324 139 24 s102
-            div 250.5 324 49 24 s103
-              span 250.5 334 49 4 s109
+                      div 8 34 270 97.4 s55
+                        div 8 42 270 81.4 s56
+                          span 21 55 16 15.4 s57
+                            svg 21 54.7 16 16 s58
+                          div 45 55 220 55.4 s59
+                            div 45 55 220 15.4 s60
+                              div 45 55 220 15.4 s61
+                            div 45 78.4 47 32 s62
+                              button 45 78.4 47 32 s63
+                                span 55 86.7 27 15.4 s64
+          div 0 32 640 0 s104
+          div 0 324 640 0 s111
+          div 636 112 24 128 s112
+          div 250.5 324 139 24 s106
+            div 250.5 324 49 24 s107
+              span 250.5 334 49 4 s114
       output 0 360 47 18 s1
 div 0 360 1280 0 s0
+
+# layout-resource-pages--in-page
+div 0 0 1280 155.6 s0
+  div 0 0 1280 155.6 s1
+    div 0 0 480 155.6 s1
+      section 0 0 480 136 s76
+        div 0 4 480 120 s115
+          div 0 4 480 120 s78
+            div 0 4 480 120 s79
+              table 0 4 352 120 s22
+                colgroup 0 4 352 120 s23
+                  col 0 4 32 120 s23
+                  col 32 4 180 120 s23
+                  col 212 4 140 120 s23
+                thead 0 4 352 28 s116
+                  tr 0 4 352 28 s23
+                    th 0 4 32 28 s25
+                    th 32 4 180 28 s26
+                    th 212 4 140 28 s27
+                tbody 0 32 352 92 s23
+                  tr 0 32 352 46 s23
+                    td 0 32 32 46 s28
+                      span 8 45.5 18 18 s92
+                        input 8 45.5 18 18 s85
+                        span 8 45.5 18 18 s93
+                    td 32 32 180 46 s35
+                      button 30 34.5 178 40 s117
+                        span 36 47.3 42 14.3 s118
+                    td 212 32 140 46 s36
+                  tr 0 78 352 46 s23
+                    td 0 78 32 46 s50
+                      span 8 91.5 18 18 s92
+                        input 8 91.5 18 18 s85
+                        span 8 91.5 18 18 s93
+                    td 32 78 180 46 s51
+                      button 30 80.5 178 40 s117
+                        span 36 93.3 166 14.3 s118
+                    td 212 78 140 46 s52
+          div 0 4 480 0 s104
+          div 0 124 480 0 s111
+          div 476 19 24 90 s112
+      output 0 136 125 18 s1
+div 0 155.6 1280 0 s0
+
+# layout-resource-pages--paged
+div 0 0 1280 480 s0
+  div 0 0 1280 480 s1
+    div 0 0 1280 480 s1
+      div 0 0 1280 480 s119
+        header 0 0 1280 42 s120
+          div 36 10.7 1208 19.6 s121
+        main 0 42 1280 438 s122
+          section 36 50 1208 166 s123
+            div 36 50 1208 166 s124
+              div 36 50 1208 166 s78
+                div 36 50 1208 166 s79
+                  table 36 50 1208 166 s22
+                    colgroup 36 50 1208 166 s23
+                      col 36 50 208 166 s23
+                      col 244 50 816 166 s23
+                      col 1060 50 184 166 s23
+                    thead 36 50 1208 28 s24
+                      tr 36 50 1208 28 s23
+                        th 36 50 208 28 s25
+                        th 244 50 816 28 s26
+                        th 1060 50 184 28 s27
+                    tbody 36 78 1208 138 s23
+                      tr 36 78 1208 46 s23
+                        td 36 78 208 46 s28
+                          a 44 80.5 196 40 s29
+                            span 50 93.3 166 14.3 s96
+                        td 244 78 816 46 s35
+                        td 1060 78 184 46 s36
+                      tr 36 124 1208 46 s23
+                        td 36 124 208 46 s28
+                          a 44 126.5 196 40 s29
+                            span 50 139.3 166 14.3 s96
+                        td 244 124 816 46 s35
+                        td 1060 124 184 46 s36
+                      tr 36 170 1208 46 s23
+                        td 36 170 208 46 s50
+                          a 44 172.5 196 40 s29
+                            span 50 185.3 166 14.3 s96
+                        td 244 170 816 46 s51
+                        td 1060 170 184 46 s52
+              div 36 78 1208 0 s104
+              div 36 216 1208 0 s111
+              div 1240 70.5 24 125 s112
+          nav 36 224 1208 32 s125
+            button 535 224 75 32 s126
+              span 545 230.2 55 19.6 s127
+            span 618 230.2 70 19.6 s128
+              span 637.5 230.2 31 18 s129
+              span 668.5 230.2 1 1 s130
+            button 696 224 49 32 s131
+              span 706 230.2 29 19.6 s132
+div 0 480 1280 0 s0
 
 # layout-resource-pages--dialog-rows
 div 0 0 1280 360 s0
   div 0 0 1280 360 s1
     div 0 0 640 360 s1
-      section 0 0 640 360 s73
-        div 0 4 640 344 s74
-          div 0 4 640 320 s75
-            div 0 4 672 120 s76
+      section 0 0 640 360 s76
+        div 0 4 640 344 s113
+          div 0 4 640 320 s78
+            div 0 4 672 120 s79
               table 0 4 672 120 s22
                 colgroup 0 4 672 120 s23
                   col 0 4 208 120 s23
@@ -1175,84 +1282,82 @@ div 0 0 1280 360 s0
                 tbody 0 32 672 92 s23
                   tr 0 32 672 46 s23
                     td 0 32 208 46 s28
-                      button 2 34.5 208 40 s110
-                        span 8 34.5 196 40 s30
-                          span 8 44.1 196 20.8 s32
+                      button 2 34.5 202 40 s117
+                        span 8 47.3 36 14.3 s118
                     td 208 32 280 46 s35
                     td 488 32 184 46 s36
                   tr 0 78 672 46 s23
-                    td 0 78 208 46 s47
-                      button 2 80.5 208 40 s110
-                        span 8 80.5 196 40 s30
-                          span 8 90.1 196 20.8 s32
-                    td 208 78 280 46 s48
-                    td 488 78 184 46 s49
-          div 0 32 640 0 s100
-          div 0 324 640 0 s107
-          div 636 112 24 128 s108
-          div 250.5 324 139 24 s102
-            div 250.5 324 49 24 s103
-              span 250.5 334 49 4 s109
+                    td 0 78 208 46 s50
+                      button 2 80.5 202 40 s117
+                        span 8 93.3 39 14.3 s118
+                    td 208 78 280 46 s51
+                    td 488 78 184 46 s52
+          div 0 32 640 0 s104
+          div 0 324 640 0 s111
+          div 636 112 24 128 s112
+          div 250.5 324 139 24 s106
+            div 250.5 324 49 24 s107
+              span 250.5 334 49 4 s114
 div 0 360 1280 0 s0
 
 # layout-resource-pages--translated
 div 0 0 1280 146.4 s0
   div 0 0 1280 146.4 s1
-    div 0 0 1280 146.4 s111
-      section 0 0 632 146.4 s73
-        div 0 4 632 130.4 s74
-          div 0 4 632 130.4 s75
-            div 0 4 632 130.4 s76
+    div 0 0 1280 146.4 s133
+      section 0 0 632 146.4 s76
+        div 0 4 632 130.4 s77
+          div 0 4 632 130.4 s78
+            div 0 4 632 130.4 s79
               table 0 4 160 130.4 s22
                 colgroup 0 4 160 130.4 s23
                   col 0 4 160 130.4 s23
                 thead 0 4 160 28 s24
                   tr 0 4 160 28 s23
-                    th 0 4 160 28 s112
+                    th 0 4 160 28 s134
                 tbody 0 32 160 102.4 s23
                   tr 0 32 160 102.4 s23
                     td 0 32 160 102.4 s37
-                      div 8 34 144 97.4 s52
-                        div 8 42 144 81.4 s53
-                          span 21 55 16 15.4 s54
-                            svg 21 54.7 16 16 s55
-                          div 45 55 94 55.4 s56
-                            div 45 55 94 15.4 s57
-                              div 45 55 94 15.4 s58
-                            div 45 78.4 47 32 s59
-                              button 45 78.4 47 32 s60
-                                span 55 86.7 27 15.4 s61
-          div 0 32 632 0 s100
-          div 0 134.4 632 0 s107
-          div 628 20.2 24 98 s108
-      section 648 0 632 146.4 s73
-        div 648 4 632 130.4 s74
-          div 648 4 632 130.4 s75
-            div 648 4 632 89 s76
+                      div 8 34 144 97.4 s55
+                        div 8 42 144 81.4 s56
+                          span 21 55 16 15.4 s57
+                            svg 21 54.7 16 16 s58
+                          div 45 55 94 55.4 s59
+                            div 45 55 94 15.4 s60
+                              div 45 55 94 15.4 s61
+                            div 45 78.4 47 32 s62
+                              button 45 78.4 47 32 s63
+                                span 55 86.7 27 15.4 s64
+          div 0 32 632 0 s104
+          div 0 134.4 632 0 s111
+          div 628 20.2 24 98 s112
+      section 648 0 632 146.4 s76
+        div 648 4 632 130.4 s77
+          div 648 4 632 130.4 s78
+            div 648 4 632 89 s79
               table 648 4 160 89 s22
                 colgroup 648 4 160 89 s23
                   col 648 4 160 89 s23
                 thead 648 4 160 28 s24
                   tr 648 4 160 28 s23
-                    th 648 4 160 28 s112
+                    th 648 4 160 28 s134
                 tbody 648 32 160 61 s23
                   tr 648 32 160 61 s23
                     td 648 32 160 61 s37
                       div 656 34 144 56 s38
                         button 707.5 46 41 32 s39
                           span 717.5 54.3 21 15.4 s40
-          div 648 32 632 0 s100
-          div 648 134.4 632 0 s107
-          div 1276 20.2 24 98 s108
+          div 648 32 632 0 s104
+          div 648 134.4 632 0 s111
+          div 1276 20.2 24 98 s112
 div 0 146.4 1280 0 s0
 
 # layout-resource-pages--reference
 div 0 0 1280 74 s0
   div 0 0 1280 74 s1
     table 0 0 1280 74 s22
-      thead 0 0 1280 28 s113
+      thead 0 0 1280 28 s135
         tr 0 0 1280 28 s23
-          th 0 0 1280 28 s112
+          th 0 0 1280 28 s134
       tbody 0 28 1280 46 s23
         tr 0 28 1280 46 s23
           td 0 28 1280 46 s37
