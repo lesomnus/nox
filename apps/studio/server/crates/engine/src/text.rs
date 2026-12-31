@@ -273,7 +273,9 @@ fn wrap(source: &str, range: Range, old: &str, text: String, at: usize, style: &
         let words = words.trim_start_matches(BLANKS);
         let taken = columns(indent) + if i > 0 { 0 } else { columns(before) };
         let after = if is_last { columns(after) } else { 0 };
-        !fill(style, words, limit.saturating_sub(taken), after).1.is_empty()
+        !fill(style, words, limit.saturating_sub(taken), after)
+            .1
+            .is_empty()
     };
     if was.iter().enumerate().any(is_over) {
         return text;
