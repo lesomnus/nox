@@ -115,35 +115,40 @@ The model of the layout:
 The usual ones. The [component index](components.md) has all of them, and
 [what Nox does not have](components.md#what-nox-does-not-have).
 
-| Part of a page                                       | Use                                                                                 |
-| ---------------------------------------------------- | ----------------------------------------------------------------------------------- |
-| A button                                             | `Button` with `variant` `default`, `solid`, `outline` or `toolbar`                  |
-| Commands behind a "more" button                      | `ActionMenu`                                                                        |
-| A labelled input, textarea or select                 | [`FormField`](form.md) around the native element                                    |
-| A menu to choose a value                             | `ValueMenu`, with `name` if a form sends the value                                  |
-| On and off                                           | [`SwitchField`](control-field.md), also in a form. `Switch` without a visible label |
-| Consent, or several of a few                         | [`CheckboxField`](control-field.md)                                                 |
-| A question before a deletion                         | [`Dialog`](dialog.md), or `ConfirmButton` for something small                       |
-| Actions that destroy something, on a page            | [`DangerZone`](danger-zone.md)                                                      |
-| A panel from the side                                | [`Drawer`](drawer.md) with a `Card fill`                                            |
-| A card with a title bar, a close button or a footer  | [`Card`](card.md). Not for pictures or plain surfaces                               |
-| Settings about one subject, with a title beside them | [`SettingSection`](setting-section.md)                                              |
-| Titled sections, one below the other                 | [`SectionLayout`, `SectionGroup`, `Section`, `SectionHeading`](section-layout.md)   |
-| The title of a page with its actions                 | [`PageHeader`](page-header.md)                                                      |
-| Records in rows                                      | [`List`, `ListItem`](list.md)                                                       |
-| Records in columns                                   | `ResourceTable` in [an app layout](app-layout.md), or [`Table`](table.md)           |
-| Label and value pairs                                | `DescriptionList`                                                                   |
-| A person                                             | `Avatar`                                                                            |
-| A status                                             | [`Badge`](badge.md)                                                                 |
-| A number with its name                               | [`Stat`](stat.md)                                                                   |
-| A picture with a title                               | [`MediaCard`](media-card.md)                                                        |
-| Nothing to show                                      | [`EmptyState`](empty-state.md)                                                      |
-| A message in the page                                | [`Alert`](alert.md)                                                                 |
-| Dates                                                | `DateTime`, `RelativeTime`                                                          |
-| Tabs, or one of a few                                | [`Tabs`](tabs.md), `SegmentedControl`                                               |
-| A part that scrolls                                  | [`ScrollArea`](scroll-area.md)                                                      |
-| Loading                                              | [`Skeleton`](skeleton.md), [`Progress`](progress.md)                                |
-| A failed action                                      | [`ActionError`](handler-failures.md)                                                |
+| Part of a page                                       | Use                                                                                      |
+| ---------------------------------------------------- | ---------------------------------------------------------------------------------------- |
+| A button                                             | `Button` with `variant` `default`, `solid`, `outline` or `toolbar`                       |
+| Commands behind a "more" button                      | `ActionMenu`                                                                             |
+| A labelled input, textarea or select                 | [`FormField`](form.md) around the native element                                         |
+| A menu to choose a value                             | `ValueMenu`, with `name` if a form sends the value                                       |
+| On and off                                           | [`SwitchField`](control-field.md), also in a form. `Switch` without a visible label      |
+| Consent, or several of a few                         | [`CheckboxField`](control-field.md)                                                      |
+| A number, a date, a time or a file                   | [`NumberField`, `DateField`, `TimeField`, `DateTimeField`, `FileField`](input-fields.md) |
+| A question before a deletion                         | [`Dialog`](dialog.md), or `ConfirmButton` for something small                            |
+| Actions that destroy something, on a page            | [`DangerZone`](danger-zone.md)                                                           |
+| A panel from the side                                | [`Drawer`](drawer.md) with a `Card fill`                                                 |
+| A card with a title bar, a close button or a footer  | [`Card`](card.md). Not for pictures or plain surfaces                                    |
+| Settings about one subject, with a title beside them | [`SettingSection`](setting-section.md)                                                   |
+| Titled sections, one below the other                 | [`SectionLayout`, `SectionGroup`, `Section`, `SectionHeading`](section-layout.md)        |
+| The title of a page with its actions                 | [`PageHeader`](page-header.md)                                                           |
+| The way to the pages above                           | [`Breadcrumbs`, `Breadcrumb`](breadcrumbs.md) in its `breadcrumb`                        |
+| Records in rows                                      | [`List`, `ListItem`](list.md)                                                            |
+| Records in columns                                   | `ResourceTable` in [an app layout](app-layout.md), or [`Table`](table.md)                |
+| Pages of records                                     | [`Pagination`](pagination.md)                                                            |
+| Label and value pairs                                | `DescriptionList`                                                                        |
+| A person                                             | `Avatar`                                                                                 |
+| A status                                             | [`Badge`](badge.md)                                                                      |
+| A number with its name                               | [`Stat`](stat.md)                                                                        |
+| A bar for an amount, or one per type                 | [`Meter`, `BarList`](meter.md)                                                           |
+| A picture with a title                               | [`MediaCard`](media-card.md)                                                             |
+| Nothing to show                                      | [`EmptyState`](empty-state.md)                                                           |
+| A message in the page                                | [`Alert`](alert.md)                                                                      |
+| A message that goes by itself                        | [`useToast`](toast.md) with a `ToastProvider`                                            |
+| Dates                                                | `DateTime`, `RelativeTime`                                                               |
+| Tabs, or one of a few                                | [`Tabs`](tabs.md), `SegmentedControl`                                                    |
+| A part that scrolls                                  | [`ScrollArea`](scroll-area.md)                                                           |
+| Loading                                              | [`Skeleton`](skeleton.md), [`Progress`](progress.md)                                     |
+| A failed action                                      | [`ActionError`](handler-failures.md)                                                     |
 
 How those without an example in their guide are used:
 
@@ -995,31 +1000,70 @@ type ImageProps = {
 ```ts
 type IconName =
   | "add"
+  | "archive"
   | "arrow-left"
+  | "arrow-up-right"
+  | "arrows-left-right"
+  | "asset"
   | "back"
   | "ban"
+  | "bell"
+  | "box"
+  | "building"
+  | "calendar"
   | "cancel"
+  | "chart"
   | "check"
+  | "chevron-left"
+  | "chevron-right"
+  | "clipboard-check"
   | "close"
   | "confirm"
+  | "contrast"
+  | "count"
+  | "dashboard"
+  | "dot"
   | "edit"
   | "ellipsis"
   | "enable"
   | "erase"
+  | "external"
+  | "file"
   | "filter"
   | "funnel"
   | "hamburger"
+  | "label"
+  | "link"
   | "magnifying-glass"
   | "menu"
   | "more"
+  | "notification"
   | "pause"
   | "pencil"
+  | "people"
+  | "person"
+  | "place"
   | "play"
   | "plus"
+  | "purchase"
+  | "receipt"
+  | "report"
   | "revoke"
+  | "scan"
   | "search"
+  | "settings"
+  | "sliders"
+  | "stock"
   | "suspend"
+  | "tag"
+  | "theme"
+  | "tiles"
+  | "transfer"
   | "trash"
+  | "user"
+  | "users"
+  | "work"
+  | "wrench"
   | "x";
 type IconProps = {
   name: IconName;
@@ -1029,8 +1073,30 @@ type IconProps = {
 };
 ```
 
-There are no other icons. For another shape render your own `svg` with
-`fill="currentColor"`.
+The names are shapes, such as `"box"`, and meanings of them, such as `"asset"`. There
+are no other icons. For another shape make [your own icon](#your-own-icons).
+
+#### Your own icons
+
+`IconFrame` from `@lesomnus/nox/icons` is the frame of every icon of Nox. A shape in it
+gets the size, the color and the stroke of the others, takes the same props, and is
+decorative unless it has an `aria-label`. Draw on a square of 24 units, with 3 or 4
+units left free around the shape:
+
+```tsx
+import { IconFrame, type IconProps } from "@lesomnus/nox/icons";
+
+export function RackIcon(props: IconProps) {
+  return (
+    <IconFrame viewBox="0 0 24 24" strokeWidth={1.6} {...props}>
+      <path d="M5 3h14v18H5zm0 6h14M5 15h14" />
+    </IconFrame>
+  );
+}
+```
+
+Use it like the ones of Nox, such as `<RackIcon size={18} />` in a
+`NavigationPanelItem`. `Icon` takes only the names above.
 
 ### Divider and Spacer
 
