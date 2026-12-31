@@ -26,9 +26,12 @@ it("does not submit unless it says so", () => {
     ),
   ).toBe("submit");
 });
-it("has a compact size", () => {
+it("has a compact and a large size", () => {
   expect(renderToStaticMarkup(<Button size="compact">A</Button>)).toContain(
     'data-size="compact"',
+  );
+  expect(renderToStaticMarkup(<Button size="large">A</Button>)).toContain(
+    'data-size="large"',
   );
   expect(renderToStaticMarkup(<Button>A</Button>)).not.toContain("data-size");
 });

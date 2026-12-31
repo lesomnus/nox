@@ -2,6 +2,7 @@ import type { Meta, StoryObj } from "@storybook/react-vite";
 import {
   Button,
   ButtonAnchor,
+  FormField,
   Icon,
   PanelItemAnchor,
   Stack,
@@ -311,6 +312,32 @@ export const Compact: Story = {
           </ButtonAnchor>
         </Stack>
       ))}
+    </Stack>
+  ),
+};
+/** For a finger, such as on a page to scan or to count. An input beside it is as high. */
+export const Large: Story = {
+  render: () => (
+    <Stack gap="md">
+      <Stack direction="row" align="end" gap="sm" wrap>
+        <FormField label="Tag" width="fill" minWidth={160} grow={1}>
+          <input placeholder="Scan or type a tag" />
+        </FormField>
+        <Button size="large" variant="solid">
+          Find
+        </Button>
+        <Button size="large" iconOnly variant="outline" aria-label="Scan">
+          <Icon name="scan" />
+        </Button>
+      </Stack>
+      <Stack direction="row" gap="sm">
+        <Button size="large" variant="outline" style={{ flex: 1 }}>
+          Extend
+        </Button>
+        <ButtonAnchor size="large" variant="solid" href="#return">
+          Return
+        </ButtonAnchor>
+      </Stack>
     </Stack>
   ),
 };

@@ -28,13 +28,26 @@ and `--ui-confirm-button-color`), the others the text color
 `--ui-action-error-color`. Color is not enough for everybody, so the label says what
 happens.
 
-`iconOnly` makes a square for one icon: 32px, and 24px with `toolbar`. It needs an
+`iconOnly` makes a square for one icon: 32px, or what `size` says, and 24px with
+`toolbar`. It needs an
 `aria-label` or `aria-labelledby`. Without a name the console shows a warning.
 ButtonAnchor takes both properties as well.
 
 `size="compact"` is 28px high with smaller text and less padding, between the 24px of
 `toolbar` and the default of 32px. Use it for an action beside a heading, in a row of a
 list or in a table. A button at the end of a form or a dialog keeps the default size.
+
+`size="large"` is 44px high, or as high as an input beside it if the text of the app is
+larger. Use it on a screen that is used with a finger, such as to scan or to count. The
+inputs of a [`FormField`](form.md) are that high in every app, and so are the
+[number, date and file fields](input-fields.md), so there is no size to set for them and
+no provider for touch. A page that is large only on a phone chooses the size itself:
+
+```tsx
+<Button size={narrow ? "large" : "default"} variant="solid">
+  Hand over
+</Button>
+```
 
 Button has `type="button"` by default, so it does not submit the form around it. Write
 `type="submit"` on the one that does. A form with several fields also needs that one

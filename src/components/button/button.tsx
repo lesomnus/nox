@@ -21,8 +21,11 @@ type ButtonAppearance = {
   /** @deprecated TableRow applies its button tones automatically. */
   rowAware?: boolean;
   variant?: "default" | "solid" | "outline" | "toolbar";
-  /** Compact is 28px high with smaller text, for an action beside a heading or in a row. */
-  size?: "default" | "compact";
+  /**
+   * Compact is 28px high with smaller text, for an action beside a heading or in a row. Large is
+   * 44px, as high as an input, for a screen that is used with a finger.
+   */
+  size?: "default" | "compact" | "large";
   /** For an action that deletes or cannot be undone. Combines with every variant. */
   danger?: boolean;
   /** A square for one icon. The button needs an aria-label, or aria-labelledby. */

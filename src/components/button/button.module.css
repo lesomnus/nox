@@ -207,6 +207,15 @@
   padding: 4px 8px;
   font-size: 0.9em;
 }
+/* As high as an input of a FormField beside it. */
+.button[data-size="large"]:not([data-variant="toolbar"]) {
+  min-height: max(
+    44px,
+    calc(max(20px, 1lh) + 2 * var(--ui-form-control-padding-block))
+  );
+  padding: 10px 18px;
+  border-radius: var(--ui-form-control-radius);
+}
 .button[data-icon-only] {
   --button-size: 32px;
   flex: none;
@@ -216,6 +225,14 @@
 }
 .button[data-icon-only][data-size="compact"] {
   --button-size: 28px;
+  min-height: 0;
+  padding: 0;
+}
+.button[data-icon-only][data-size="large"]:not([data-variant="toolbar"]) {
+  --button-size: max(
+    44px,
+    calc(max(20px, 1lh) + 2 * var(--ui-form-control-padding-block))
+  );
   min-height: 0;
   padding: 0;
 }
@@ -230,4 +247,8 @@
 .anchor[data-icon-only] {
   display: inline-grid;
   place-items: center;
+}
+.anchor[data-size="large"] {
+  display: inline-grid;
+  align-items: center;
 }
