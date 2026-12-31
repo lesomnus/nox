@@ -975,19 +975,43 @@ function followHolder() {
 }
 listeners.add(followHolder);
 
+/**
+ * The commands of a choice for a later version. Whoever has the file goes on meanwhile, and each
+ * position of a drag is a version. Undefined if that one has something else where they are about.
+ */
+function asOf({ commands, at }: Choice, to: string) {
+  if (at === to) return commands;
+  const [then, now] = [modelAt(at), modelAt(to)];
+  const moved = flat(commands).flatMap((c) => {
+    if (c.type !== "set" && c.type !== "unset") return [];
+    const id = nameIn(c.id, at, to);
+    const valueIn = (model: Model | undefined, id: string) => {
+      const layer = model?.layers.find((l) => l.id === id);
+      const field = layer?.fields.find(
+        (f) => nameInSource(layer, f.name) === c.name,
+      );
+      return layer && JSON.stringify([layer.name, field]);
+    };
+    const before = valueIn(then, c.id);
+    return id && before && before === valueIn(now, id) ? [{ ...c, id }] : [];
+  });
+  return moved.length === flat(commands).length ? moved : undefined;
+}
 /** Runs commands once nobody else has the file. Several that wait are one step. */
 function choose(next: Choice): Promise<boolean> {
   const { choices } = state;
   const last = choices.at(-1);
-  const joins =
-    last?.at === next.at && !last.options.extend && !next.options.extend;
+  const before =
+    last && !last.options.extend && !next.options.extend
+      ? asOf(last, next.at)
+      : undefined;
   setState({
-    choices: joins
+    choices: before
       ? [
           ...choices.slice(0, -1),
           {
-            at: last.at,
-            commands: [...last.commands, ...next.commands],
+            at: next.at,
+            commands: [...before, ...next.commands],
             // The history finds words for all of them.
             options: {},
           },

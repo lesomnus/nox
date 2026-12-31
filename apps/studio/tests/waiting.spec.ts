@@ -84,6 +84,34 @@ test("a choice waits for another window, and shows that it does", async ({
   await other.page.context().close();
 });
 
+test("choices are one step, also if the drag they wait for goes on between them", async ({
+  studio,
+  page,
+}) => {
+  await studio.selectLayer(1);
+  const other = await dragging(studio);
+  const width = () =>
+    studio
+      .screen()
+      .getByText("Delta")
+      .locator("..")
+      .evaluate((box) => box.getBoundingClientRect().width);
+  await studio.choose("align", "center");
+  const before = await width();
+  const { x, y } = (await other.button("Resize right").boundingBox())!;
+  await other.page.mouse.move(x - 40, y);
+  await expect.poll(width).toBeLessThan(before - 10);
+  await studio.choose("justify", "end");
+  await expect(page.locator(".field[data-waiting]")).toHaveCount(2);
+  await other.page.mouse.up();
+  await expect.poll(studio.read).toContain('align="center"');
+  expect(studio.read()).toContain('justify="end"');
+  await page.keyboard.press("Control+z");
+  await expect.poll(studio.read).toContain('align="start"');
+  expect(studio.read()).not.toContain("justify");
+  await other.page.context().close();
+});
+
 test("a choice waits as long as it takes, unless it is cancelled", async ({
   studio,
   page,
