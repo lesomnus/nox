@@ -31,8 +31,7 @@ s29 display: flex; cursor: pointer; color: rgb(237, 237, 237); font-family: "Gei
 s30 display: flex; position: relative; cursor: pointer; color: rgb(237, 237, 237); font-family: "Geist Variable", system-ui, sans-serif; font-size: 14px; line-height: 19.6px; align-items: center; justify-content: center
 s31 display: block; position: absolute; opacity: 0; cursor: pointer; padding-top: 0px; padding-right: 0px; padding-bottom: 0px; padding-left: 0px; background-color: rgba(0, 0, 0, 0); overflow-x: visible; overflow-y: visible
 s32 display: block; box-sizing: border-box; cursor: pointer; pointer-events: none; border-top: 1px solid rgb(237, 237, 237); border-right: 1px solid rgb(237, 237, 237); border-bottom: 1px solid rgb(237, 237, 237); border-left: 1px solid rgb(237, 237, 237); border-top-left-radius: 4px; border-top-right-radius: 4px; border-bottom-right-radius: 4px; border-bottom-left-radius: 4px; background-color: rgb(237, 237, 237); box-shadow: rgb(237, 237, 237) 0px 0px 0px 0px, color(srgb 0.93 0.93 0.93 / 0.28) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px; color: rgb(16, 16, 16); font-family: "Geist Variable", system-ui, sans-serif; font-size: 14px; line-height: 19.6px; flex-shrink: 0
-s33 display: block; cursor: pointer; pointer-events: none; color: rgb(16, 16, 16); fill: none; stroke: rgb(16, 16, 16); stroke-width: 1.6px; font-family: "Geist Variable", system-ui, sans-serif; font-size: 14px; line-height: 19.6px
-s34 display: block; box-sizing: border-box; cursor: pointer; pointer-events: none; border-top: 1px solid rgb(72, 72, 72); border-right: 1px solid rgb(72, 72, 72); border-bottom: 1px solid rgb(72, 72, 72); border-left: 1px solid rgb(72, 72, 72); border-top-left-radius: 4px; border-top-right-radius: 4px; border-bottom-right-radius: 4px; border-bottom-left-radius: 4px; box-shadow: rgb(237, 237, 237) 0px 0px 0px 0px, color(srgb 0.93 0.93 0.93 / 0.28) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px; color: rgb(16, 16, 16); font-family: "Geist Variable", system-ui, sans-serif; font-size: 14px; line-height: 19.6px; flex-shrink: 0
+s33 display: block; box-sizing: border-box; cursor: pointer; pointer-events: none; border-top: 1px solid rgb(72, 72, 72); border-right: 1px solid rgb(72, 72, 72); border-bottom: 1px solid rgb(72, 72, 72); border-left: 1px solid rgb(72, 72, 72); border-top-left-radius: 4px; border-top-right-radius: 4px; border-bottom-right-radius: 4px; border-bottom-left-radius: 4px; box-shadow: rgb(237, 237, 237) 0px 0px 0px 0px, color(srgb 0.93 0.93 0.93 / 0.28) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px; color: rgb(16, 16, 16); font-family: "Geist Variable", system-ui, sans-serif; font-size: 14px; line-height: 19.6px; flex-shrink: 0
 
 # components-settingsection--default
 div 202 177.6 572 364.8 s0
@@ -88,7 +87,6 @@ div 202 259.6 572 200.8 s26
                 span 556 292.4 18 18 s30
                   input 556 292.4 18 18 s31
                   span 556 292.4 18 18 s32
-                    svg 557 293.4 16 16 s33
         div 218 359.2 900 85.2 s3
           div 218 359.2 292 85.2 s4
             h2 218 359.2 292 42 s5
@@ -100,6 +98,5 @@ div 202 259.6 572 200.8 s26
               span 556 375.2 18 19.6 s29
                 span 556 376 18 18 s30
                   input 556 376 18 18 s31
-                  span 556 376 18 18 s34
-                    svg 557 377 16 16 s33
+                  span 556 376 18 18 s33
 div 976 360 0 0 s25

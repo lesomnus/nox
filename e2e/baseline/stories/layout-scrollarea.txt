@@ -32,6 +32,8 @@ s30 padding-top: 24px; padding-right: 24px; padding-bottom: 24px; padding-left: 
 s31 position: absolute; box-sizing: border-box; opacity: 0; z-index: 1; pointer-events: none; border-bottom-right-radius: 12px; border-bottom-left-radius: 12px; background-image: linear-gradient(to top, rgb(24, 24, 24), rgba(0, 0, 0, 0)); color: rgb(237, 237, 237); font-family: "Geist Variable", system-ui, sans-serif; font-size: 14px; line-height: 19.6px
 s32 display: flow-root; box-sizing: border-box; padding-right: 6px; color: rgb(237, 237, 237); font-family: "Geist Variable", system-ui, sans-serif; font-size: 14px; line-height: 19.6px
 s33 display: flow-root; box-sizing: border-box; padding-right: 22px; color: rgb(237, 237, 237); font-family: "Geist Variable", system-ui, sans-serif; font-size: 14px; line-height: 19.6px
+s34 box-sizing: border-box; margin-top: 194px; margin-right: 202px; margin-bottom: 194px; margin-left: 202px; padding-top: 16px; padding-right: 16px; padding-bottom: 16px; padding-left: 16px; font-family: "Geist Variable", system-ui, sans-serif
+s35 display: flex; color: rgb(237, 237, 237); font-family: "Geist Variable", system-ui, sans-serif; font-size: 14px; line-height: 19.6px; flex-direction: column
 
 # layout-scrollarea--long-list
 div 202 184 572 352 s0
@@ -717,4 +719,79 @@ div 202 248 572 224 s16
         div 343.5 456 289 24 s8
           div 343.5 456 96 24 s9
             span 343.5 466 96 4 s20
+div 976 360 0 0 s11
+
+# layout-scrollarea--height-in-column
+div 202 194 572 332 s34
+  div 218 210 540 300 s1
+    div 218 210 540 300 s35
+      div 218 210 540 120 s2
+        div 218 210 540 120 s3
+          div 218 210 540 2400 s4
+            div 218 210 540 40 s5
+            div 218 250 540 40 s5
+            div 218 290 540 40 s5
+            div 218 330 540 40 s5
+            div 218 370 540 40 s5
+            div 218 410 540 40 s5
+            div 218 450 540 40 s5
+            div 218 490 540 40 s5
+            div 218 530 540 40 s5
+            div 218 570 540 40 s5
+            div 218 610 540 40 s5
+            div 218 650 540 40 s5
+            div 218 690 540 40 s5
+            div 218 730 540 40 s5
+            div 218 770 540 40 s5
+            div 218 810 540 40 s5
+            div 218 850 540 40 s5
+            div 218 890 540 40 s5
+            div 218 930 540 40 s5
+            div 218 970 540 40 s5
+            div 218 1010 540 40 s5
+            div 218 1050 540 40 s5
+            div 218 1090 540 40 s5
+            div 218 1130 540 40 s5
+            div 218 1170 540 40 s5
+            div 218 1210 540 40 s5
+            div 218 1250 540 40 s5
+            div 218 1290 540 40 s5
+            div 218 1330 540 40 s5
+            div 218 1370 540 40 s5
+            div 218 1410 540 40 s5
+            div 218 1450 540 40 s5
+            div 218 1490 540 40 s5
+            div 218 1530 540 40 s5
+            div 218 1570 540 40 s5
+            div 218 1610 540 40 s5
+            div 218 1650 540 40 s5
+            div 218 1690 540 40 s5
+            div 218 1730 540 40 s5
+            div 218 1770 540 40 s5
+            div 218 1810 540 40 s5
+            div 218 1850 540 40 s5
+            div 218 1890 540 40 s5
+            div 218 1930 540 40 s5
+            div 218 1970 540 40 s5
+            div 218 2010 540 40 s5
+            div 218 2050 540 40 s5
+            div 218 2090 540 40 s5
+            div 218 2130 540 40 s5
+            div 218 2170 540 40 s5
+            div 218 2210 540 40 s5
+            div 218 2250 540 40 s5
+            div 218 2290 540 40 s5
+            div 218 2330 540 40 s5
+            div 218 2370 540 40 s5
+            div 218 2410 540 40 s5
+            div 218 2450 540 40 s5
+            div 218 2490 540 40 s5
+            div 218 2530 540 40 s5
+            div 218 2570 540 40 s5
+        div 218 210 540 0 s6
+        div 218 306 540 24 s7
+        div 754 225 24 90 s8
+          div 754 225 24 32 s9
+            span 764 225 4 32 s10
+      span 218 330 540 19.6 s23
 div 976 360 0 0 s11

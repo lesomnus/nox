@@ -52,7 +52,7 @@ function nameTaken(
 const dependent: Record<string, readonly string[]> = {
   DatePicker: ["defaultValue", "value"],
   Form: ["action", "disabled", "method"],
-  LinkButton: ["detail", "inactive"],
+  LinkButton: ["detail", "inactive", "plain"],
   Section: ["disabled"],
 };
 export const dependsOnOthers = (component: string, name: string) =>

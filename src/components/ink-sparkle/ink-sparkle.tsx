@@ -4,7 +4,7 @@ import {
   inkSparklePlayback,
   type InkSparkleCenterMotion,
 } from "./ink-sparkle-model";
-import { openSharedRenderer } from "./shared-renderer";
+import { drawInk, inkIsReady, openSharedRenderer } from "./shared-renderer";
 import { useEffectsLevel } from "../../effects/use-effects";
 import styles from "./ink-sparkle.module.css";
 
@@ -81,7 +81,6 @@ export function InkSparkle({
     if (level !== "full") return;
     const canvas = ref.current!;
     const media = matchMedia("(prefers-reduced-motion: reduce)");
-    let renderer: ReturnType<typeof openSharedRenderer> | undefined;
     let request = 0;
     let wait = 0;
     let visible = true;
@@ -106,7 +105,7 @@ export function InkSparkle({
       completeRef.current?.();
     };
     const draw = (now: number, finish = false) => {
-      if (!renderer || !started) return;
+      if (!inkIsReady() || !started) return;
       const width = canvas.clientWidth;
       const height = canvas.clientHeight;
       if (width <= 0 || height <= 0) return;
@@ -127,7 +126,7 @@ export function InkSparkle({
         cycle = playback.cycle;
         cycleSeed = seed ?? Math.random() * 1000;
       }
-      renderer.draw(
+      drawInk(
         canvas,
         progress,
         cycleSeed,
@@ -162,7 +161,7 @@ export function InkSparkle({
     };
     const resume = () => {
       stop();
-      if (!renderer || document.hidden || !started) return;
+      if (!inkIsReady() || document.hidden || !started) return;
       if (completed) return;
       if (pressedRef.current !== undefined) offset = playhead * lifetime;
       start = performance.now();
@@ -181,12 +180,14 @@ export function InkSparkle({
         resume();
       }
     };
-    const unavailable = (error?: unknown) => {
+    const lost = (error?: unknown) => {
       stop();
       canvas.dataset.renderer = "unavailable";
-      if (error !== undefined) canvas.dataset.error = String(error);
+      if (error === undefined) return;
+      canvas.dataset.error = String(error);
+      if (!loop || pressedRef.current !== undefined) complete();
     };
-    const available = () => {
+    const ready = () => {
       canvas.dataset.renderer = "webgl2";
       delete canvas.dataset.error;
       resume();
@@ -199,13 +200,7 @@ export function InkSparkle({
       visible = entries.at(-1)!.isIntersecting;
     });
     view.observe(canvas);
-    try {
-      renderer = openSharedRenderer({ lost: unavailable, restored: available });
-      available();
-    } catch (error) {
-      unavailable(error);
-      if (!loop || pressedRef.current !== undefined) complete();
-    }
+    const release = openSharedRenderer({ ready, lost });
     if (pressedRef.current === false) pressChange.current?.();
     return () => {
       stop();
@@ -214,7 +209,7 @@ export function InkSparkle({
       view.disconnect();
       media.removeEventListener("change", resume);
       document.removeEventListener("visibilitychange", resume);
-      renderer?.release();
+      release();
     };
   }, [
     level,

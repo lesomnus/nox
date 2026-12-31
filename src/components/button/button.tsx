@@ -232,6 +232,28 @@ function fitPress(element: HTMLElement) {
   );
 }
 
+// Measure when a press starts. An observer for every button measures all of them
+// after each change of a long list, and lays the list out twice. One listener for
+// the document, because a page can have hundreds of buttons.
+let listening = false;
+function fitPresses() {
+  if (listening) return;
+  listening = true;
+  const fit = ({ target }: Event) => {
+    const content =
+      target instanceof Element &&
+      target
+        .closest("button, a")
+        ?.querySelector<HTMLElement>(".button-content");
+    if (!content) return;
+    const inner = content.dataset.pressTarget;
+    const element = inner ? content.querySelector<HTMLElement>(inner) : content;
+    if (element) fitPress(element);
+  };
+  document.addEventListener("pointerdown", fit, true);
+  document.addEventListener("keydown", fit, true);
+}
+
 function PressContent({
   children,
   pressTarget,
@@ -240,6 +262,7 @@ function PressContent({
 }: ButtonContentProps & { busy?: boolean }) {
   const content = useRef<HTMLSpanElement>(null);
   useEffect(() => {
+    fitPresses();
     if (!iconOnly) return;
     const control = content.current?.closest("button, a");
     if (
@@ -252,25 +275,6 @@ function PressContent({
     )
       console.warn("A Button with iconOnly needs an aria-label.", control);
   }, [iconOnly]);
-  // Measure when a press starts. An observer for every button measures all of
-  // them after each change of a long list, and lays the list out twice.
-  useEffect(() => {
-    const element = content.current;
-    const control = element?.closest<HTMLElement>("button, a") ?? element;
-    if (!element || !control) return;
-    const fit = () => {
-      const target = pressTarget
-        ? element.querySelector<HTMLElement>(pressTarget)
-        : element;
-      if (target) fitPress(target);
-    };
-    control.addEventListener("pointerdown", fit);
-    control.addEventListener("keydown", fit);
-    return () => {
-      control.removeEventListener("pointerdown", fit);
-      control.removeEventListener("keydown", fit);
-    };
-  }, [pressTarget]);
   // A busy button stays pressed, also without a press and while it resizes.
   useLayoutEffect(() => {
     const element = pressTarget
@@ -282,7 +286,11 @@ function PressContent({
     return () => resize.disconnect();
   }, [busy, pressTarget]);
   return (
-    <span ref={content} className={`${styles.button_content} button-content`}>
+    <span
+      ref={content}
+      className={`${styles.button_content} button-content`}
+      data-press-target={pressTarget}
+    >
       {children}
     </span>
   );

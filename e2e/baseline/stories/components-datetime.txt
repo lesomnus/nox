@@ -16,6 +16,10 @@ s14 position: relative; box-sizing: border-box; z-index: 1; color: rgb(204, 204,
 s15 display: inline-block; position: relative; box-sizing: border-box; color: rgb(136, 136, 136); font-family: "Geist Variable", system-ui, sans-serif; font-size: 14px; font-variant-numeric: tabular-nums; line-height: 19.6px; text-wrap: nowrap; white-space-collapse: preserve
 s16 display: inline-block; position: relative; box-sizing: border-box; border-top-left-radius: 1.68px; border-top-right-radius: 1.68px; border-bottom-right-radius: 1.68px; border-bottom-left-radius: 1.68px; background-color: rgb(28, 28, 28); color: rgb(136, 136, 136); font-family: "Geist Variable", system-ui, sans-serif; font-size: 14px; font-variant-numeric: tabular-nums; line-height: 19.6px; text-align: center; text-wrap: nowrap; white-space-collapse: preserve
 s17 position: relative; box-sizing: border-box; z-index: 1; color: rgb(136, 136, 136); font-family: "Geist Variable", system-ui, sans-serif; font-size: 14px; font-variant-numeric: tabular-nums; line-height: 19.6px; text-align: center; text-wrap: nowrap; white-space-collapse: preserve
+s18 box-sizing: border-box; margin-top: 320.41px; margin-right: 202px; margin-bottom: 320.41px; margin-left: 202px; padding-top: 16px; padding-right: 16px; padding-bottom: 16px; padding-left: 16px; font-family: "Geist Variable", system-ui, sans-serif
+s19 display: grid; color: rgb(237, 237, 237); font-family: "Geist Variable", system-ui, sans-serif; font-size: 14px; line-height: 19.6px; row-gap: 8px; column-gap: 8px
+s20 display: block; color: rgb(204, 204, 204); font-family: "Geist Variable", system-ui, sans-serif; font-size: 14px; font-variant-numeric: tabular-nums; line-height: 19.6px
+s21 box-sizing: border-box; margin-top: 306.61px; margin-right: 202px; margin-bottom: 306.61px; margin-left: 202px; padding-top: 16px; padding-right: 16px; padding-bottom: 16px; padding-left: 16px; font-family: "Geist Variable", system-ui, sans-serif
 
 # components-datetime--local-offset
 div 202 334.2 572 51.6 s0
@@ -255,4 +259,74 @@ div 202 334.2 572 51.6 s0
             span 386 350.2 8 18 s14
           span 394 350.2 8 19.6 s13
             span 394 350.2 8 18 s14
+div 976 360 0 0 s6
+
+# components-datetime--date-only
+div 202 334.2 572 51.6 s0
+  div 218 350.2 540 19.6 s1
+    time 218 350.2 76 18 s2
+      span 218 350.2 76 19.6 s3
+        span 218 350.2 76 18 s4
+          span 218 350.2 32 18 s4
+          span 250 350.2 6 18 s5
+          span 256 350.2 16 18 s4
+          span 272 350.2 6 18 s5
+          span 278 350.2 16 18 s4
+div 976 360 0 0 s6
+
+# components-datetime--time-zone
+div 202 320.4 572 79.2 s18
+  div 218 336.4 540 47.2 s1
+    div 218 336.4 540 47.2 s19
+      time 218 336.4 540 19.6 s20
+        span 218 336.4 184 19.6 s3
+          span 218 336.4 184 18 s4
+            span 218 336.4 32 18 s4
+            span 250 336.4 6 18 s5
+            span 256 336.4 16 18 s4
+            span 272 336.4 6 18 s5
+            span 278 336.4 16 18 s4
+            span 294 336.4 8 18 s5
+            span 302 336.4 16 18 s4
+            span 318 336.4 4 18 s5
+            span 322 336.4 16 18 s4
+            span 338 336.4 4 18 s5
+            span 342 336.4 16 18 s4
+            span 358 336.4 8 18 s5
+            span 366 336.4 16 18 s4
+            span 382 336.4 4 18 s5
+            span 386 336.4 16 18 s4
+      time 218 364 540 19.6 s20
+        span 218 364 182 19.6 s3
+          span 218 364 182 18 s4
+            span 218 364 32 18 s4
+            span 250 364 6 18 s5
+            span 256 364 16 18 s4
+            span 272 364 6 18 s5
+            span 278 364 16 18 s4
+            span 294 364 8 18 s5
+            span 302 364 16 18 s4
+            span 318 364 4 18 s5
+            span 322 364 16 18 s4
+            span 338 364 4 18 s5
+            span 342 364 16 18 s4
+            span 358 364 6 18 s5
+            span 364 364 16 18 s4
+            span 380 364 4 18 s5
+            span 384 364 16 18 s4
+div 976 360 0 0 s6
+
+# components-datetime--localized
+div 202 306.6 572 106.8 s21
+  div 218 322.6 540 74.8 s1
+    div 218 322.6 540 74.8 s19
+      time 218 322.6 540 19.6 s20
+        span 218 322.6 141 19.6 s3
+          span 218 322.6 141 18 s4
+            span 218 322.6 141 18 s4
+      time 218 350.2 540 19.6 s20
+        span 218 350.2 122 19.6 s3
+          span 218 350.2 122 18 s4
+            span 218 350.2 122 18 s4
+      span 218 377.8 540 19.6 s20
 div 976 360 0 0 s6

@@ -59,6 +59,7 @@ export function LinkButtonBase(props: LinkButtonProps & Internal) {
         data-table-link=""
         data-inactive={inactive || undefined}
         data-plain={plain || undefined}
+        data-with-icon={hasIcon || undefined}
         data-arrow={trailing === undefined && !button ? arrow : undefined}
         data-link-label-press={pressLabel || undefined}
       >

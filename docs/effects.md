@@ -39,7 +39,7 @@ for that, and keeps the blur.
 
 The browser is asked for a WebGL context without a "major performance caveat", and for the
 name of what draws it. No such context, or a name such as SwiftShader or llvmpipe, means that
-the processor draws. The context is closed at once. A browser without any WebGL counts as
+the processor draws. The context is closed a few seconds later. A browser without any WebGL counts as
 one without a graphics card. Use `effects="full"` if you know better.
 
 ## What it costs
@@ -48,9 +48,14 @@ one without a graphics card. Use `effects="full"` if you know better.
 a graphics card, and fails if a dialog or a press costs much more, or if anything is still
 drawn a second after an effect.
 
-One WebGL context draws all ink of a document. It opens with the first press and closes five
-seconds after the last ink. Ink stops when a modal dialog covers it or when it is scrolled
-out of view, because the blur of the dialog would be drawn again for each of its frames.
+One WebGL context draws all ink of a document. The first context of a page and the shader can
+hold it up for 400ms with a graphics card, so Nox makes them when the page has nothing else to
+do, and lets the driver compile beside the page. A press before that has no ink and waits for
+nothing. The context stays while somebody looks at the page, draws nothing without ink, and
+closes a minute after the page is hidden.
+
+Ink stops when a modal dialog covers it or when it is scrolled out of view, because the blur
+of the dialog would be drawn again for each of its frames.
 `Button` has `effect="none"` for a single button.
 
 In your own tests, `effects="off"` or Playwright's `reducedMotion: "reduce"` leaves less to
