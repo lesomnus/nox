@@ -36,8 +36,11 @@ toast("Invoice 42 is in the archive.", {
 `toast()` gives back the id. `toast.dismiss(id)` takes one message away, and
 `toast.dismiss()` all of them.
 
-`ToastProvider` takes `placement` (`bottom-end`, `bottom`, `top-end` or `top`) and
-`limit`, 4 without it. A new message takes the place of the oldest, and the ones with
+`ToastProvider` takes `placement`: `bottom-end`, `bottom`, `top-end`, `top`, or `auto`
+without it. That is the bottom end, and the top on a window up to 600px wide, where the
+actions of a page, its input and the keyboard of a phone are often below. The messages
+stay inside of the safe area of the screen, if the page has `viewport-fit=cover`.
+`limit` is 4 without it. A new message takes the place of the oldest, and the ones with
 the tone `danger` stay the longest. `--ui-toast-width`, `--ui-toast-inset`,
 `--ui-toast-background` and `--ui-toast-shadow` change the look.
 

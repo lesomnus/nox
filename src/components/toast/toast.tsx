@@ -41,8 +41,12 @@ export type Toast = {
 
 export type ToastProviderProps = {
   children?: ReactNode;
-  /** The corner or the edge of the window. The ends follow the direction of the text. */
-  placement?: "bottom-end" | "bottom" | "top-end" | "top";
+  /**
+   * The corner or the edge of the window. The ends follow the direction of the text. Auto is the
+   * bottom end, and the top on a window up to 600px wide, where a page often has its actions and
+   * the keyboard below.
+   */
+  placement?: "auto" | "bottom-end" | "bottom" | "top-end" | "top";
   /** How many there are at a time. A new one takes the place of the oldest. */
   limit?: number;
 };
@@ -84,7 +88,7 @@ const reduced = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 /** Shows the messages of `useToast`. Put it once around the app, inside of the UIProvider. */
 export function ToastProvider({
   children,
-  placement = "bottom-end",
+  placement = "auto",
   limit = 4,
 }: ToastProviderProps) {
   const [items, setItems] = useState<readonly Item[]>([]);
@@ -304,11 +308,14 @@ function Message({
 
   // Not an animation of the style sheet, which would start again in another dialog.
   useLayoutEffect(() => {
-    if (!reduced())
-      node.current?.animate(
-        [{ opacity: 0, transform: "translateY(8px) scale(0.98)" }, {}],
-        { duration: 200, easing: "cubic-bezier(0.22, 0.61, 0.36, 1)" },
-      );
+    if (reduced() || !node.current) return;
+    // It comes from the edge that it is at.
+    const { flexDirection } = getComputedStyle(node.current.parentElement!);
+    const from = flexDirection === "column-reverse" ? -8 : 8;
+    node.current.animate(
+      [{ opacity: 0, transform: `translateY(${from}px) scale(0.98)` }, {}],
+      { duration: 200, easing: "cubic-bezier(0.22, 0.61, 0.36, 1)" },
+    );
   }, []);
   useLayoutEffect(() => {
     if (!leaving) return;

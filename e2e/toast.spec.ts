@@ -120,3 +120,18 @@ for (const dir of ["ltr", "rtl"])
       expect(box.x + box.width).toBeLessThanOrEqual(345);
     }
   });
+
+test("a narrow window has the messages at the top, clear of what is below", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 360, height: 640 });
+  await open(page, "default");
+  await button(page, "Pay").click();
+  const box = (await toasts(page).boundingBox())!;
+  expect(box.y).toBeLessThan(24);
+  expect(box.x).toBeCloseTo(360 - box.x - box.width, 0);
+  await page.setViewportSize({ width: 900, height: 640 });
+  await expect
+    .poll(async () => (await toasts(page).boundingBox())!.y)
+    .toBeGreaterThan(400);
+});

@@ -16,7 +16,7 @@ import { useEffect, useState } from "react";
 const meta = {
   title: "Components/Toast",
   component: ToastProvider,
-  args: { placement: "bottom-end", limit: 4 },
+  args: { placement: "auto", limit: 4 },
 } satisfies Meta<typeof ToastProvider>;
 export default meta;
 type Story = StoryObj<typeof meta>;

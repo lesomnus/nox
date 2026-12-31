@@ -22,11 +22,20 @@
   flex-direction: column;
   gap: calc(2 * var(--ui-space));
   box-sizing: border-box;
+  --nox-toast-side: max(
+    env(safe-area-inset-left, 0px),
+    env(safe-area-inset-right, 0px)
+  );
   inline-size: var(--ui-toast-width);
-  max-inline-size: calc(100% - 2 * var(--nox-toast-inset));
-  max-block-size: calc(100% - 2 * var(--nox-toast-inset));
+  max-inline-size: calc(
+    100% - 2 * (var(--nox-toast-inset) + var(--nox-toast-side))
+  );
+  max-block-size: calc(
+    100% - 2 * var(--nox-toast-inset) - env(safe-area-inset-top, 0px) -
+      env(safe-area-inset-bottom, 0px)
+  );
 }
-.corner[data-placement^="bottom"] {
+.corner:is([data-placement^="bottom"], [data-placement="auto"]) {
   inset-block-end: calc(
     var(--nox-toast-inset) + env(safe-area-inset-bottom, 0px)
   );
@@ -38,12 +47,21 @@
   /* The newest is at the edge, where the eye is. */
   flex-direction: column-reverse;
 }
-.corner[data-placement$="end"] {
-  inset-inline-end: var(--nox-toast-inset);
+.corner:is([data-placement$="end"], [data-placement="auto"]) {
+  inset-inline-end: calc(var(--nox-toast-inset) + var(--nox-toast-side));
 }
 .corner:is([data-placement="bottom"], [data-placement="top"]) {
   inset-inline: 0;
   margin-inline: auto;
+}
+@media (max-width: 600px) {
+  .corner[data-placement="auto"] {
+    inset-block: calc(var(--nox-toast-inset) + env(safe-area-inset-top, 0px))
+      auto;
+    inset-inline: 0;
+    flex-direction: column-reverse;
+    margin-inline: auto;
+  }
 }
 .toast.toast {
   flex: none;
