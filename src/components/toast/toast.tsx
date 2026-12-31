@@ -179,6 +179,8 @@ function Corner({
           ? (document.activeElement as HTMLElement)
           : null;
         target.append(host);
+        // A dialog on its way out makes all that is in it inert, see `leaveModal`.
+        host.inert = false;
         focused?.focus({ preventScroll: true });
       }
       // A popover is in front of everything that was opened before it, and is not cut off.
