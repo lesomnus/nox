@@ -9,9 +9,11 @@ import {
   DateField,
   DateTimeField,
   FileField,
+  FilterBar,
   Meter,
   NumberField,
   Pagination,
+  Spinner,
   TimeField,
   Tree,
   TreeItem,
@@ -884,6 +886,16 @@ export const handwritten: Record<string, () => ReactNode> = {
       <Tree aria-label="Places" defaultExpanded="all">
         <TreeItem value="item" title="Title" />
       </Tree>
+    </>
+  ),
+  spinner: () => <Spinner>Loading…</Spinner>,
+  "filter bar": () => (
+    <>
+      <FilterBar label="Filters" />
+      <FilterBar label="Filters">
+        <div style={{ width: 120, height: 32 }} />
+        <div style={{ width: 120, height: 32 }} />
+      </FilterBar>
     </>
   ),
   meter: () => <Meter label="Storage" value={42} valueText="42 of 100 GB" />,

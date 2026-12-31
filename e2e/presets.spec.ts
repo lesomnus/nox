@@ -59,7 +59,11 @@ async function layout(page: Page, side: string, name: string, width: number) {
     await document.fonts.ready;
     for (let i = 0; i < 3; i++)
       await new Promise((done) => requestAnimationFrame(done));
-    for (const animation of document.getAnimations()) animation.finish();
+    // One that never ends, such as of a Spinner, has no last picture.
+    for (const animation of document.getAnimations())
+      if (animation.effect?.getComputedTiming().endTime === Infinity)
+        animation.cancel();
+      else animation.finish();
     const lines: string[] = [];
     const visit = (node: Element, depth: number) => {
       if (/^(style|script)$/.test(node.localName)) return;
