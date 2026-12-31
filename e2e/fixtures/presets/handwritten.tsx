@@ -9,7 +9,10 @@ import {
   DateField,
   DateTimeField,
   FileField,
+  Actions as ButtonActions,
+  Disclosure,
   FilterBar,
+  StatGroup,
   Meter,
   NumberField,
   Pagination,
@@ -897,6 +900,27 @@ export const handwritten: Record<string, () => ReactNode> = {
         <div style={{ width: 120, height: 32 }} />
       </FilterBar>
     </>
+  ),
+  actions: () => (
+    <ButtonActions
+      items={[
+        { label: "Edit", variant: "solid" },
+        { label: "Duplicate" },
+        { label: "Archive" },
+      ]}
+    />
+  ),
+  disclosure: () => (
+    <Disclosure summary="What it is about." label="Details">
+      What few people need.
+    </Disclosure>
+  ),
+  "stat group": () => (
+    <StatGroup aria-label="Overview">
+      <div style={{ width: 150, height: 32 }} />
+      <div style={{ width: 150, height: 32 }} />
+      <div style={{ width: 150, height: 32 }} />
+    </StatGroup>
   ),
   meter: () => <Meter label="Storage" value={42} valueText="42 of 100 GB" />,
   "bar list": () => (
