@@ -38,7 +38,19 @@
   position: sticky;
   top: 0;
   z-index: 2;
-  backdrop-filter: blur(16px);
+  backdrop-filter: var(--nox-glass, blur(16px));
+}
+/* The rows go through below it, so without a blur it needs a color. */
+:where(:global(:root[data-nox-effects])) .table[data-sticky-header] > .header {
+  background: color-mix(
+    in srgb,
+    var(--ui-table-background),
+    var(--ui-shade-17) 92%
+  );
+}
+.section .table[data-sticky-header] > .header {
+  background: var(--ui-section-background);
+  backdrop-filter: none;
 }
 .head {
   height: var(--ui-table-header-height);

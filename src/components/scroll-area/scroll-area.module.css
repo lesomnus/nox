@@ -104,8 +104,11 @@
   position: absolute;
   border-radius: var(--ui-scroll-area-handle-radius);
   background: var(--ui-scroll-area-rail-background);
-  -webkit-backdrop-filter: blur(var(--ui-scroll-area-rail-blur));
-  backdrop-filter: blur(var(--ui-scroll-area-rail-blur));
+  -webkit-backdrop-filter: var(
+    --nox-glass,
+    blur(var(--ui-scroll-area-rail-blur))
+  );
+  backdrop-filter: var(--nox-glass, blur(var(--ui-scroll-area-rail-blur)));
 }
 .horizontalRail::before {
   left: 0;
@@ -191,6 +194,10 @@
   z-index: 1;
   pointer-events: none;
   max-height: 40%;
+}
+/* Not before somebody scrolls. The first measure of a long page would lay it
+   out again for every frame of a fade that nobody asked for. */
+.fade[data-scrolled] {
   transition:
     height 180ms ease-out,
     opacity 180ms ease-out;
@@ -276,8 +283,11 @@
   outline-offset: 2px;
   border-radius: var(--ui-scroll-area-handle-radius);
 }
+:global(:root[data-nox-effects]) .fade {
+  transition: none;
+}
 @media (prefers-reduced-motion: reduce) {
-  .fade,
+  .fade[data-scrolled],
   .handle,
   .horizontalHandle,
   .rail::before {

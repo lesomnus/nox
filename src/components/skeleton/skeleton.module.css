@@ -66,3 +66,7 @@
   mask-size: 100% 100%;
   z-index: 1;
 }
+:global(:root[data-nox-effects]) .skeleton[data-wave]::after {
+  transform: translateX(-40%);
+  animation: none;
+}

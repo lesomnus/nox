@@ -35,8 +35,9 @@ colors the sparkles, which only a canvas has. Colors follow the dark/light theme
 
 `sparkleOptions` accepts the same normalized RGBA `color`/`sparkleColor`, millisecond
 `duration`, `seed` and `origin` as InkSparkle, overriding these defaults. On a Skeleton
-outside a group it draws an InkSparkle for that one placeholder. Each of these opens a
-WebGL context, and a browser allows only about 16 on a page, so use it for a few at most.
+outside a group it draws an InkSparkle for that one placeholder. All ink shares one WebGL
+context, but each of these is a canvas that is drawn for every frame, so use it for a few at
+most.
 
 ## A continuous group
 

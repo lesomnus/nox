@@ -1,4 +1,17 @@
-import { createContext, useContext, useMemo, type ReactNode } from "react";
+import {
+  createContext,
+  useContext,
+  useLayoutEffect,
+  useMemo,
+  type ReactNode,
+} from "react";
+import {
+  detectEffects,
+  requestEffects,
+  type EffectsPreference,
+} from "../effects/effects-store";
+
+export type { EffectsLevel, EffectsPreference } from "../effects/effects-store";
 
 export type UIMessage =
   | "Show comment actions"
@@ -112,18 +125,31 @@ export function UIProvider({
   translate = english,
   locale,
   timeZone,
+  effects,
   children,
 }: {
   translate?: UITranslate;
   locale?: string;
   /** An IANA name such as "Asia/Seoul". Without it dates are in the zone of the browser. */
   timeZone?: string;
+  /**
+   * How much Nox draws in the whole document. "reduced" has no ink on a press, no
+   * blur behind a surface, no endless decoration and no opening and closing motion.
+   * "off" has no feedback in motion either, such as a button that shrinks. Without it, or with "auto", it
+   * is "full", or "reduced" without a graphics card.
+   */
+  effects?: EffectsPreference;
   children: ReactNode;
 }) {
   const value = useMemo(
     () => ({ t: translate, locale, timeZone }),
     [translate, locale, timeZone],
   );
+  useLayoutEffect(() => {
+    const release = effects && requestEffects(effects);
+    detectEffects();
+    return release;
+  }, [effects]);
   return <UIContext.Provider value={value}>{children}</UIContext.Provider>;
 }
 export function useUI() {

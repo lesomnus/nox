@@ -118,12 +118,9 @@ export function createInkSparkleRenderer(canvas: HTMLCanvasElement) {
         centerMotion: InkSparkleCenterMotion = "to-center",
         sparkleColor: readonly [number, number, number, number] = [1, 1, 1, 1],
       ) {
+        // The lower left corner of the canvas, which can be larger.
         const rasterWidth = Math.max(1, Math.round(width * ratio));
         const rasterHeight = Math.max(1, Math.round(height * ratio));
-        if (canvas.width !== rasterWidth || canvas.height !== rasterHeight) {
-          canvas.width = rasterWidth;
-          canvas.height = rasterHeight;
-        }
         const frame = inkSparkleFrame(
           progress,
           width,
@@ -133,7 +130,7 @@ export function createInkSparkleRenderer(canvas: HTMLCanvasElement) {
           centerMotion,
         );
         gl.useProgram(program);
-        gl.viewport(0, 0, canvas.width, canvas.height);
+        gl.viewport(0, 0, rasterWidth, rasterHeight);
         gl.uniform4f(uniform.u_color, ...color);
         gl.uniform4f(uniform.u_sparkle_color, ...sparkleColor);
         gl.uniform4f(
@@ -155,7 +152,7 @@ export function createInkSparkleRenderer(canvas: HTMLCanvasElement) {
         gl.uniform2f(uniform.u_rotation2, ...frame.rotation2);
         gl.uniform2f(uniform.u_rotation3, ...frame.rotation3);
         gl.uniform1f(uniform.u_device_pixel_ratio, ratio);
-        gl.uniform1f(uniform.u_viewport_height, canvas.height);
+        gl.uniform1f(uniform.u_viewport_height, rasterHeight);
         gl.drawArrays(gl.TRIANGLES, 0, 3);
       },
       dispose,

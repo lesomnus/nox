@@ -493,6 +493,12 @@ const translate: UITranslate = (message, values = {}) =>
 
 A property such as `scrollbarLabel` or `retryLabel` wins over the provider.
 
+## Effects
+
+Without a graphics card Nox leaves out the ink of a press, the blur behind menus and
+dialogs, and their motion. `effects` of `UIProvider` chooses it for everybody. See
+[Effects](docs/effects.md).
+
 ## Popover
 
 `Popover` provides shared hover/focus overlays for text and React content, with

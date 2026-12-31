@@ -1,12 +1,12 @@
 .card {
   --card-background: var(--ui-dialog-background);
-  --card-backdrop-filter: blur(var(--ui-dialog-blur));
+  --card-backdrop-filter: var(--nox-glass, blur(var(--ui-dialog-blur)));
   --card-radius: var(--ui-dialog-radius);
   --card-heading-gap: 0px;
   background: var(--card-background);
   border-radius: var(--card-radius);
-  -webkit-backdrop-filter: var(--card-backdrop-filter);
-  backdrop-filter: var(--card-backdrop-filter);
+  -webkit-backdrop-filter: var(--nox-glass, var(--card-backdrop-filter));
+  backdrop-filter: var(--nox-glass, var(--card-backdrop-filter));
 }
 .card.card {
   position: relative;

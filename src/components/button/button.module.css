@@ -199,3 +199,17 @@
   display: inline-grid;
   place-items: center;
 }
+:global(:root[data-nox-effects="off"]) .button {
+  transition: none;
+}
+:global(:root[data-nox-effects]) .button > .button_content {
+  transition: none;
+}
+:global(:root[data-nox-effects="off"]) .button > .button_content {
+  transform: none;
+}
+:global(:root[data-nox-effects]) .button[data-loading] > .button_content {
+  animation: none;
+  background-image: none;
+  -webkit-text-fill-color: currentColor;
+}

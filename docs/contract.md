@@ -34,7 +34,7 @@ Existing components kept their exports and properties. The primitives changed no
 | `DateTime`                                      | `showTime`, `timeZone`, `format` and `locale`                                                 |
 | `DescriptionList`, `DescriptionListRoot`        | `collapseAt`, elements as labels, and `mono` for a value                                      |
 | `LinkButton`                                    | `variant="text"`, and `plain` for a table                                                     |
-| `UIProvider`                                    | `timeZone`                                                                                    |
+| `UIProvider`                                    | `timeZone`, `effects`                                                                         |
 | `ScrollArea`                                    | `ref`                                                                                         |
 
 Some things work differently. `Button` has `type="button"` by default, so the button that submits a form has to say `type="submit"`. Form controls and avatars that are directly on the page have an outline, `--ui-form-control-outline` and `--ui-avatar-outline`. And `FormField` now labels an `input`, `textarea`, `select`, `Checkbox` or `ValueMenu` that is its only child: it renders a `label` instead of a `span` and gives the control an `id` if it has none. Before, that took `htmlFor`. Fields with `htmlFor`, and controls with `aria-label` or `aria-labelledby`, are as before.

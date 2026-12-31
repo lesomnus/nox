@@ -1,4 +1,5 @@
-import { expect, test } from "@playwright/test";
+import { expect } from "@playwright/test";
+import { test } from "./sparkle-gl";
 import { holdTimers } from "./held-timers";
 
 test("pending transitions retain the confirmed state and block repeat input", async ({

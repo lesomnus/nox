@@ -1310,6 +1310,8 @@ component EditableValue
   validate?: (value: string) => string | undefined
   value: string
   default monospace = false
+type EffectsLevel = "full" | "reduced" | "off"
+type EffectsPreference = EffectsLevel | "auto"
 component ElapsedTime(ElapsedTimeProps)
   default motion = "none"
 type ElapsedTimeProps
@@ -3411,6 +3413,7 @@ type Tone = "neutral" | "info" | "success" | "warning" | "danger"
 type UIMessage = "Show comment actions" | "Comment actions" | "Hide replies" | "1 reply" | "{count} replies" | "React" | "React with {reaction}" | "Scroll reactions" | "Formatting" | "Daily activity" | "Activity intensity" | "Less" | "More" | "Search" | "Search options" | "Search results" | "Close search" | "Result {current} of {count}" | "Image preview" | "Drag to move the image when zoomed in." | "Loading image…" | "The image could not be loaded." | "Image zoom" | "Choose date" | "Calendar for {label}" | "Previous month" | "Next month" | "Today" | "Filter by {label}" | "Clear" | "Apply" | "Clear date" | "Done" | "{count} selected" | "Choose a start date" | "Choose an end date" | "This selection is unavailable." | "Search {label}" | "Scroll {label} choices" | "Scroll {label}" | "No matches" | "Recently selected" | "Loading…" | "Could not load choices" | "Clear {label}" | "Cancel" | "Confirm" | "Working…" | "Action failed" | "Dismiss error" | "Dismiss" | "Increase" | "Decrease" | "Action failed. Please try again." | "Retry" | "Load more" | "Scroll" | "Scroll horizontally" | "Card content" | "Resize both axes" | "Remaining" | "Date unavailable" | "Invalid date" | "Duration unavailable" | "{count} milliseconds" | "Color field" | "Hue" | "Opacity" | "Saturation" | "Brightness" | "Use Left and Right for saturation, Up and Down for brightness. Hold Shift for larger steps. Home selects white; End selects black." | "Loading comparison…" | "{label}: before" | "{label}: after" | "Edit {label}" | "{label} choices" | "Inherited: {value}" | "Reset to inherited value" | "{label} custom value" | "Terminal {number}" | "Terminal tabs" | "Close {name}" | "New terminal" | "Hide terminal" | "Workspace terminal" | "Resize terminal" | "Resize panes" | "Reconnect" | "Copied" | "Copy" | "Remove tag {tag}" | "About {label}" | "Copy failed" | "Clipboard access failed. Use the terminal context menu to copy."
 component UIProvider
   children: ReactNode
+  effects?: EffectsPreference
   locale?: string
   timeZone?: string
   translate?: UITranslate
@@ -3900,6 +3903,9 @@ type Timestamp = Date | string | number
 
 ## Custom properties of ./styles.css
 
+--nox-dialog-exit
+--nox-glass
+--nox-glass-fill
 --ui-action-error-background
 --ui-action-error-blur
 --ui-action-error-border
@@ -4050,7 +4056,9 @@ type Timestamp = Date | string | number
 --ui-menu-selected-background
 --ui-menu-shortcut-character-width
 --ui-menu-viewport-inset
+--ui-modal-enter-duration
 --ui-muted
+--ui-page-sheet-duration
 --ui-pin-input-error-color
 --ui-pin-input-gap
 --ui-pin-input-radius

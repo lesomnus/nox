@@ -35,6 +35,7 @@ From building the first app with Nox:
 
 - `ResourceTable`: `collapseAt` makes list items of the rows in a narrow place, and `narrow` of a column says if it is on the first line, below it or hidden. See [Tables on a phone](docs/app-layout.md#tables-on-a-phone).
 - `LinkButton`: `variant="text"` for a link inside a text, a breadcrumb or a value. `plain` leaves out the surface of a table link, also for `ResourceLink`.
+- [Effects](docs/effects.md): `effects` of `UIProvider` is `"full"`, `"reduced"` or `"off"` for the whole document. Without it Nox finds out if the processor draws the page, and leaves out the ink, the blur and the opening motion then.
 - `ResourceLink` without `href` and with `onClick` is a button, for the name of a row that opens a dialog.
 - `DateTime`: `timeZone`, and `format` with `locale` for the date as a language writes it. `UIProvider` has a `timeZone` for the whole app. `CommentDateDivider` takes one as well, and `formatLocalDateTime` and `formatOffsetDateTime` have it as their second argument.
 - `DescriptionList` and `FieldLabel` take elements as labels. `mono` shows one value in the monospace font.
@@ -57,6 +58,8 @@ From building the first app with Nox:
 
 - **Breaking:** the text of a `DescriptionList` is in the text font and not in the monospace font. Most values are words, and in a language such as Korean the two fonts mixed within a word. **Migration:** set `mono: true` on a row with an identifier or code, or `mono` on `DescriptionListDetails`. `IdentifierValue` has its own font.
 - **Breaking:** a `Skeleton` outside a `SkeletonGroup` draws its wave with CSS and not with `InkSparkle`. Each one opened a WebGL context: a page with 40 of them needed seconds to be ready, and a browser gives up on contexts after about 16. The wave looks the same but for its fine sparkles, which `--ui-skeleton-highlight` colored. **Migration:** none for most. Set `sparkleOptions={{}}` for the old drawing of one placeholder.
+- Without a graphics card, such as in a virtual machine or a test runner, Nox looks plainer: menus and dialogs are even surfaces and open at once. **Migration:** none. Set `effects="full"` on `UIProvider` for the old look on every machine.
+- One WebGL context draws all ink of a document, where each press opened one. The canvas of an `InkSparkle` is a 2D canvas now, so code that asked it for its WebGL context gets none.
 - The `error` of a `ResourceTable` is an `Alert` with "Retry" in it. It was small grey text.
 - `DatePicker` and `Calendar` use the `locale` of `UIProvider` when they have none, and "today" is the day in its `timeZone`. They used `en-US` and the zone of the browser.
 
@@ -65,6 +68,8 @@ From building the first app with Nox:
 From building the first app with Nox:
 
 - `ResourceTable`: a change of all rows takes about a third less time. A button no longer has a size observer, and the arrow of a table link, the marks of `Checkbox` and a `Badge` with only a word have fewer elements.
+- Opening a `Dialog` without a graphics card costs a tenth of the processor time that it did, and a press almost nothing. Ink no longer goes on behind a modal dialog, where its blur was drawn again for each frame.
+- `ScrollArea` lays out a long page once when it appears. The fade at its end changed its height for 180ms, and the page was laid out for each frame.
 - `Dialog` and `Drawer` give the focus and the keys back to the page when they start to close, and not after the motion. A key pressed in between was lost. They still cover the page for the pointer until they are gone.
 - A link or a button in the `description`, `metadata`, `trailing` or `leading` of a `ListItem`, or in the text of a `MediaCard`, works when the row or the card is a link itself. The row took its press.
 - Escape on a closed `ValueMenu` closes the `Dialog` around it. The menu took the key for itself.

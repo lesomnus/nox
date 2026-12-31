@@ -188,7 +188,7 @@ Only when somebody asks for it. `AnimatedText` `AnimatedCompactNumber`
 ## Around the app
 
 `ThemeProvider` sets light, dark or the theme of the system ([Themes](theme.md)).
-`UIProvider` has the language, the time zone and the texts inside of components
+`UIProvider` has the [effects](effects.md), the language, the time zone and the texts inside of components
 ([Translation](../README.md#translation)).
 
 ## What Nox does not have

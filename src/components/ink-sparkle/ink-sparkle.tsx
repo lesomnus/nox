@@ -4,7 +4,8 @@ import {
   inkSparklePlayback,
   type InkSparkleCenterMotion,
 } from "./ink-sparkle-model";
-import { createInkSparkleRenderer } from "./ink-sparkle-renderer";
+import { openSharedRenderer } from "./shared-renderer";
+import { useEffectsLevel } from "../../effects/use-effects";
 import styles from "./ink-sparkle.module.css";
 
 export type { InkSparkleCenterMotion } from "./ink-sparkle-model";
@@ -31,6 +32,12 @@ export interface InkSparkleProps {
   style?: CSSProperties;
 }
 
+/** A modal dialog that the ink is not in covers it. */
+const behindModal = (canvas: HTMLElement) => {
+  const modals = document.querySelectorAll("dialog:modal");
+  return modals.length > 0 && !modals[modals.length - 1].contains(canvas);
+};
+
 /** Flutter InkSparkle, with its original shader and animation, in a web canvas. */
 export function InkSparkle({
   className,
@@ -45,6 +52,7 @@ export function InkSparkle({
   pressed,
   onComplete,
 }: InkSparkleProps) {
+  const level = useEffectsLevel();
   const ref = useRef<HTMLCanvasElement>(null);
   const completeRef = useRef(onComplete);
   const pressedRef = useRef(pressed);
@@ -57,10 +65,26 @@ export function InkSparkle({
   const originX = origin?.[0];
   const originY = origin?.[1];
   useEffect(() => {
+    if (level === "full") return;
+    // Nothing moves, so a burst is over as soon as nobody holds it.
+    const end = () => {
+      if (pressedRef.current ?? loop) return;
+      completeRef.current?.();
+    };
+    pressChange.current = end;
+    end();
+    return () => {
+      pressChange.current = undefined;
+    };
+  }, [level, loop]);
+  useEffect(() => {
+    if (level !== "full") return;
     const canvas = ref.current!;
     const media = matchMedia("(prefers-reduced-motion: reduce)");
-    let renderer: ReturnType<typeof createInkSparkleRenderer> | undefined;
+    let renderer: ReturnType<typeof openSharedRenderer> | undefined;
     let request = 0;
+    let wait = 0;
+    let visible = true;
     let start = performance.now();
     let cycle = -1;
     let completed = false;
@@ -71,7 +95,15 @@ export function InkSparkle({
     const lifetime =
       Number.isFinite(duration) && duration > 0 ? duration : inkSparkleDuration;
     let cycleSeed = seed ?? Math.random() * 1000;
-    const stop = () => cancelAnimationFrame(request);
+    const stop = () => {
+      cancelAnimationFrame(request);
+      clearTimeout(wait);
+    };
+    const complete = () => {
+      if (completed) return;
+      completed = true;
+      completeRef.current?.();
+    };
     const draw = (now: number, finish = false) => {
       if (!renderer || !started) return;
       const width = canvas.clientWidth;
@@ -95,6 +127,7 @@ export function InkSparkle({
         cycleSeed = seed ?? Math.random() * 1000;
       }
       renderer.draw(
+        canvas,
         progress,
         cycleSeed,
         width,
@@ -105,16 +138,19 @@ export function InkSparkle({
         centerMotion,
         [sparkleRed, sparkleGreen, sparkleBlue, sparkleAlpha],
       );
-      if (
-        !holding &&
-        !completed &&
-        (playback.complete || (media.matches && !looping))
-      ) {
-        completed = true;
-        completeRef.current?.();
-      }
+      if (!holding && (playback.complete || (media.matches && !looping)))
+        complete();
     };
     const tick = (now: number) => {
+      // Whatever is drawn behind a modal makes its blur be drawn again too.
+      if (!visible || behindModal(canvas)) {
+        if (pressedRef.current === undefined && loop)
+          wait = window.setTimeout(() => {
+            request = requestAnimationFrame(tick);
+          }, 250);
+        else complete();
+        return;
+      }
       draw(now);
       if (!completed && !resting) request = requestAnimationFrame(tick);
     };
@@ -130,11 +166,8 @@ export function InkSparkle({
     };
     pressChange.current = () => {
       if (pressedRef.current === false) {
-        if (!started) {
-          if (completed) return;
-          completed = true;
-          completeRef.current?.();
-        } else resume();
+        if (!started) complete();
+        else resume();
       } else {
         started = true;
         playhead = offset = 0;
@@ -142,54 +175,43 @@ export function InkSparkle({
         resume();
       }
     };
-    const initialize = () => {
-      try {
-        renderer = createInkSparkleRenderer(canvas);
-        canvas.dataset.renderer = "webgl2";
-        delete canvas.dataset.error;
-        resume();
-      } catch (error) {
-        canvas.dataset.renderer = "unavailable";
-        canvas.dataset.error = String(error);
-        if ((!loop || pressedRef.current !== undefined) && !completed) {
-          completed = true;
-          completeRef.current?.();
-        }
-      }
-    };
-    const lost = (event: Event) => {
-      event.preventDefault();
+    const unavailable = (error?: unknown) => {
       stop();
-      renderer = undefined;
       canvas.dataset.renderer = "unavailable";
+      if (error !== undefined) canvas.dataset.error = String(error);
     };
-    canvas.addEventListener("webglcontextlost", lost);
-    canvas.addEventListener("webglcontextrestored", initialize);
+    const available = () => {
+      canvas.dataset.renderer = "webgl2";
+      delete canvas.dataset.error;
+      resume();
+    };
     document.addEventListener("visibilitychange", resume);
     media.addEventListener("change", resume);
     const observer = new ResizeObserver(() => draw(performance.now()));
     observer.observe(canvas);
-    initialize();
+    const view = new IntersectionObserver((entries) => {
+      visible = entries.at(-1)!.isIntersecting;
+    });
+    view.observe(canvas);
+    try {
+      renderer = openSharedRenderer({ lost: unavailable, restored: available });
+      available();
+    } catch (error) {
+      unavailable(error);
+      if (!loop || pressedRef.current !== undefined) complete();
+    }
     if (pressedRef.current === false) pressChange.current?.();
     return () => {
       stop();
       pressChange.current = undefined;
       observer.disconnect();
+      view.disconnect();
       media.removeEventListener("change", resume);
       document.removeEventListener("visibilitychange", resume);
-      canvas.removeEventListener("webglcontextlost", lost);
-      canvas.removeEventListener("webglcontextrestored", initialize);
-      renderer?.dispose();
-      // Prop changes and StrictMode reuse the mounted canvas. Lose the context
-      // only after removal; an intentionally lost context cannot be recreated
-      // synchronously by the next effect setup.
-      if (!canvas.isConnected)
-        canvas
-          .getContext("webgl2")
-          ?.getExtension("WEBGL_lose_context")
-          ?.loseContext();
+      renderer?.release();
     };
   }, [
+    level,
     red,
     green,
     blue,
@@ -214,7 +236,14 @@ export function InkSparkle({
     <canvas
       ref={ref}
       className={`${styles.canvas} ${className ?? ""}`}
-      style={style}
+      style={
+        level === "reduced"
+          ? {
+              backgroundColor: `rgb(${[red, green, blue].map((channel) => channel * 255).join(" ")} / ${alpha / 2})`,
+              ...style,
+            }
+          : style
+      }
       aria-hidden="true"
       data-ink-sparkle=""
       data-pressed={pressed}

@@ -29,13 +29,13 @@
 }
 /* Only Dialog has a closing lifecycle. EditableValue shares the base class. */
 .dialog[data-closing] {
-  --ui-dialog-exit-duration: 200ms;
+  --ui-dialog-exit-duration: var(--nox-dialog-exit, 200ms);
   --ui-dialog-exit-easing: cubic-bezier(0.6, 0, 0.76, 0);
   --ui-dialog-backdrop: rgb(0 0 0 / 80%);
 }
 .dialog[data-closing]::backdrop {
   animation: none;
-  backdrop-filter: blur(2px);
+  backdrop-filter: var(--nox-glass, blur(2px));
 }
 .dialog[data-closing="true"]::backdrop {
   animation: backdrop-exit var(--ui-dialog-exit-duration)
@@ -50,8 +50,8 @@
 }
 .appearance {
   background: var(--ui-dialog-background);
-  -webkit-backdrop-filter: blur(var(--ui-dialog-blur));
-  backdrop-filter: blur(var(--ui-dialog-blur));
+  -webkit-backdrop-filter: var(--nox-glass, blur(var(--ui-dialog-blur)));
+  backdrop-filter: var(--nox-glass, blur(var(--ui-dialog-blur)));
   border-radius: var(--ui-dialog-radius);
 }
 .surface {

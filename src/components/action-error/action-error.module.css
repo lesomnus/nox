@@ -8,8 +8,8 @@
   border-radius: var(--ui-space);
   color: var(--ui-shade-237);
   background: var(--ui-action-error-background);
-  -webkit-backdrop-filter: blur(var(--ui-action-error-blur));
-  backdrop-filter: blur(var(--ui-action-error-blur));
+  -webkit-backdrop-filter: var(--nox-glass, blur(var(--ui-action-error-blur)));
+  backdrop-filter: var(--nox-glass, blur(var(--ui-action-error-blur)));
   box-shadow: none;
   font: inherit;
   overflow-wrap: anywhere;
