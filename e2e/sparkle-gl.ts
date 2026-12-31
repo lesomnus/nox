@@ -8,6 +8,29 @@ import { test as base } from "@playwright/test";
 export const test = base.extend({
   page: async ({ page }, use) => {
     await page.addInitScript(() => {
+      // The context is ready with the page, also while a test holds the clock.
+      const work = (run: (deadline: object) => void) => {
+        queueMicrotask(() =>
+          run({ didTimeout: false, timeRemaining: () => 50 }),
+        );
+        return 0;
+      };
+      Object.defineProperty(window, "requestIdleCallback", {
+        configurable: true,
+        get: () => work,
+        set: () => {},
+      });
+      const extension = WebGL2RenderingContext.prototype.getExtension as (
+        name: string,
+      ) => unknown;
+      WebGL2RenderingContext.prototype.getExtension = function (
+        this: WebGL2RenderingContext,
+        name: string,
+      ) {
+        return name === "KHR_parallel_shader_compile"
+          ? null
+          : extension.call(this, name);
+      } as never;
       type Frame = {
         width: number;
         height: number;

@@ -9,6 +9,7 @@ import {
 } from "react";
 import { InkSparkle, type InkSparkleProps } from "../ink-sparkle/ink-sparkle";
 import { detectEffects, effectsLevel } from "../../effects/effects-store";
+import { inkIsReady, warmInk } from "../ink-sparkle/shared-renderer";
 import styles from "./button.module.css";
 
 export type ButtonEffectOptions = Pick<
@@ -65,6 +66,7 @@ export function useButtonSparkle<T extends HTMLElement>(
   ) => {
     if (!enabled || blocked || held.current || effectsLevel() !== "full")
       return;
+    if (!inkIsReady()) return warmInk();
     const id = ++serial.current;
     held.current = { id, ...source };
     const color = options?.color ?? neutralColor(button);
@@ -96,6 +98,7 @@ export function useButtonSparkle<T extends HTMLElement>(
   };
   useEffect(() => {
     detectEffects();
+    if (enabled) warmInk();
     return () => detach.current?.();
   }, []);
   useEffect(() => {

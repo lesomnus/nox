@@ -187,7 +187,8 @@ test("all ink comes from one WebGL context, and stops behind a dialog", async ({
   const ink = page.locator("canvas[data-ink-sparkle]");
   const button = page.getByRole("button", { name: "Press" });
   await expect(ink).toHaveCount(0);
-  expect((await counts()).contexts).toBe(0);
+  await page.waitForTimeout(1500);
+  expect((await counts()).contexts).toBe(1);
   for (let press = 0; press < 4; press++) await button.click();
   await expect(ink.first()).toHaveAttribute("data-renderer", "webgl2");
   await expect(ink).toHaveCount(0);
@@ -213,6 +214,7 @@ test("an app chooses the effects, and the blur and the ink follow", async ({
     );
     const button = page.getByRole("button", { name: "Open" });
     await button.hover();
+    await page.waitForTimeout(1500);
     await page.mouse.down();
     const ink = await page.locator("canvas[data-ink-sparkle]").count();
     await page.mouse.up();
@@ -229,4 +231,37 @@ test("an app chooses the effects, and the blur and the ink follow", async ({
   expect(await open("reduced")).toEqual({ ink: 0, blur: "none" });
   expect(await open("off")).toEqual({ ink: 0, blur: "none" });
   await expect(page.locator("html")).toHaveAttribute("data-nox-effects", "off");
+});
+
+test("the first press waits for no graphics card", async ({ page }) => {
+  await page.addInitScript(() => {
+    // Nobody is idle, as on a page that has just started.
+    Object.defineProperty(window, "requestIdleCallback", {
+      value: () => 0,
+    });
+    const log = Object.assign(window, { contexts: 0 });
+    const get = HTMLCanvasElement.prototype.getContext as (
+      ...args: unknown[]
+    ) => unknown;
+    HTMLCanvasElement.prototype.getContext = function (
+      this: HTMLCanvasElement,
+      ...args: unknown[]
+    ) {
+      if (String(args[0]).startsWith("webgl")) log.contexts++;
+      return get.apply(this, args);
+    } as never;
+  });
+  await page.goto(
+    "/iframe.html?id=tests-effects-cost--nox-press&viewMode=story&globals=effects:full",
+  );
+  const button = page.getByRole("button", { name: "Press" });
+  await button.hover();
+  await page.mouse.down();
+  await expect(page.locator("canvas[data-ink-sparkle]")).toHaveCount(0);
+  expect(
+    await page.evaluate(
+      () => (window as unknown as { contexts: number }).contexts,
+    ),
+  ).toBe(0);
+  await page.mouse.up();
 });

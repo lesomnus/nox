@@ -63,10 +63,18 @@ export function drawsInSoftware() {
     gl.getParameter(gl.RENDERER),
     info && gl.getParameter(info.UNMASKED_RENDERER_WEBGL),
   ].join(" ");
-  gl.getExtension("WEBGL_lose_context")?.loseContext();
+  // Not at once. While one context is there, the next takes 10ms and not 160ms.
+  setTimeout(() => gl.getExtension("WEBGL_lose_context")?.loseContext(), 5000);
   return /swiftshader|llvmpipe|softpipe|swrast|software|basic render/i.test(
     names,
   );
+}
+
+/** After what the page has to do now, in the order of the calls. */
+export function whenIdle(work: () => void) {
+  if (typeof requestIdleCallback === "function")
+    requestIdleCallback(work, { timeout: 1000 });
+  else setTimeout(work, 50);
 }
 
 /** Ask the browser once for each document, after the first paint. */
@@ -86,7 +94,5 @@ export function detectEffects() {
     }
     update();
   };
-  if (typeof requestIdleCallback === "function")
-    requestIdleCallback(check, { timeout: 500 });
-  else setTimeout(check, 50);
+  whenIdle(check);
 }
