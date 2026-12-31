@@ -71,3 +71,37 @@ it("shows the local date alone", () => {
   expect(output).toMatch(/datetime="2026-10-20"/i);
   expect(output.replace(/<[^>]*>/g, "")).toBe("2026-10-20");
 });
+
+describe("dates in the time zone of the app", () => {
+  const show = (props: object) =>
+    renderToStaticMarkup(
+      createElement(DateTime, { value: "2026-10-20T02:38:19Z", ...props }),
+    ).replace(/<[^>]*>/g, "");
+  it.each([
+    ["Asia/Seoul", "2026-10-20T11:38:19+09:00"],
+    ["America/New_York", "2026-10-19T22:38:19-04:00"],
+    ["Asia/Kathmandu", "2026-10-20T08:23:19+05:45"],
+    ["America/St_Johns", "2026-10-20T00:08:19-02:30"],
+    ["UTC", "2026-10-20T02:38:19+00:00"],
+  ])("writes %s as %s", (timeZone, expected) => {
+    expect(show({ timeZone })).toBe(expected);
+    expect(show({ timeZone, showOffset: false })).toBe(expected.slice(0, 19));
+    expect(show({ timeZone, showTime: false })).toBe(expected.slice(0, 10));
+  });
+  it("follows daylight saving, midnight and milliseconds", () => {
+    const zone = "America/New_York";
+    expect(
+      formatOffsetDateTime(new Date("2026-01-20T05:00:00.900Z"), zone),
+    ).toBe("2026-01-20T00:00:00-05:00");
+  });
+  it("writes the date as the language does", () => {
+    const format = { dateStyle: "long" } as const;
+    expect(show({ timeZone: "Asia/Seoul", locale: "ko", format })).toBe(
+      "2026년 10월 20일",
+    );
+    expect(show({ timeZone: "America/New_York", format })).toBe(
+      "October 19, 2026",
+    );
+    expect(show({ value: null, format })).toBe("–");
+  });
+});

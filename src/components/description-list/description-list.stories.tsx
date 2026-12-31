@@ -130,3 +130,21 @@ export const Collapsed: Story = {
     ),
   ],
 };
+/** A label can be an element, and a value can ask for the monospace font. */
+export const LabelsAndFonts: Story = {
+  args: {
+    rows: [
+      {
+        id: "place",
+        label: (
+          <>
+            Place <em>today</em>
+          </>
+        ),
+        value: "Head office",
+        description: "Where it was seen last.",
+      },
+      { label: "Serial", value: "SN31000000", mono: true },
+    ],
+  },
+};

@@ -9,6 +9,7 @@ import {
   type PointerEvent,
   type ReactNode,
 } from "react";
+import { useUI } from "../../providers/ui-provider";
 import { useMergedRef } from "../../primitives/use-below";
 import {
   boundRatio,
@@ -99,12 +100,15 @@ export function SplitLayout({
   renderPane,
   onResize,
   onChange,
-  separatorLabel = "Resize panes",
-  junctionLabel = "Resize both axes",
+  separatorLabel: separator,
+  junctionLabel: junction,
   ref,
   className = "",
   ...props
 }: SplitLayoutProps) {
+  const { t } = useUI();
+  const separatorLabel = separator ?? t("Resize panes");
+  const junctionLabel = junction ?? t("Resize both axes");
   const [root, attach] = useMergedRef<HTMLDivElement>(ref);
   const elements = useRef(new Map<string, Elements>());
   const observer = useRef<ResizeObserver | undefined>(undefined);

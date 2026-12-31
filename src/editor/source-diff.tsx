@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import type * as Monaco from "monaco-editor/esm/vs/editor/editor.api.js";
 import { monospaceFont } from "../theme/fonts";
+import { useUI } from "../providers/ui-provider";
 import { defaultEditorSettings, type EditorSettings } from "./settings";
 import { loadEditor } from "./load-editor";
 import editorStyles from "./source-editor.module.css";
@@ -26,6 +27,9 @@ export function SourceDiff({
   theme?: "light" | "dark";
   sideBySide?: boolean;
 }) {
+  const { t } = useUI();
+  const translate = useRef(t);
+  translate.current = t;
   const host = useRef<HTMLDivElement>(null);
   const sync = useRef<(() => void) | undefined>(undefined);
   const settings = {
@@ -107,8 +111,12 @@ export function SourceDiff({
           diffAlgorithm: "advanced",
           experimental: { useTrueInlineView: true },
           diffWordWrap: initial.settings.wordWrap ? "on" : "off",
-          originalAriaLabel: `${initial.ariaLabel}: before`,
-          modifiedAriaLabel: `${initial.ariaLabel}: after`,
+          originalAriaLabel: translate.current("{label}: before", {
+            label: initial.ariaLabel,
+          }),
+          modifiedAriaLabel: translate.current("{label}: after", {
+            label: initial.ariaLabel,
+          }),
           hideUnchangedRegions: {
             enabled: true,
             contextLineCount: 3,
@@ -203,7 +211,7 @@ export function SourceDiff({
       ) : (
         busy && (
           <p role="status" className={styles.status}>
-            Loading comparison…
+            {t("Loading comparison…")}
           </p>
         )
       )}

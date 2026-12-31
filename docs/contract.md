@@ -16,7 +16,7 @@ What an app can rely on when it takes a commit of Nox, and what may still change
 | `@lesomnus/nox/styles.css`     | Theme tokens, fonts and focus rings. In `dist` also the component styles | Token names are stable                           |
 | `@lesomnus/nox/catalog.json`   | What an editor can offer for this version                                | For tools. Has its own version, `catalogVersion` |
 
-“Stable” means that nothing listed under [Breaking changes](#breaking-changes) is planned, and that it is announced if it has to happen. Nox is at 0.1.0 without a tag, so no version number carries this promise yet.
+“Stable” means that nothing listed under [Breaking changes](#breaking-changes) is planned, and that it is announced if it has to happen. No version has been published yet. `package.json` says 0.1.0, which has no tag and is not a release, so no version number carries this promise.
 
 ### What changed since the primitives were added
 
@@ -28,14 +28,18 @@ Existing components kept their exports and properties. The primitives changed no
 | `SegmentedControl`                              | Attributes of a `div`, `ref`, `className` and `style`                                         |
 | `ValueMenu`, `IconValueMenu`, `PrefixValueMenu` | Attributes of the `div` around the button, `ref`, `className`, and `name` for a form          |
 | `SplitLayout`                                   | Attributes of a `div`, `ref` and `className`. The pointer events that it handles are left out |
-| `ResourceTable`                                 | Attributes of a `section`, `ref` and `className`                                              |
+| `ResourceTable`                                 | Attributes of a `section`, `ref`, `className`, and `collapseAt` for a narrow layout           |
 | `FormField`                                     | The sizing properties of the primitives, such as `width="fill"`, and `hint` and `error`       |
 | `Button`, `ButtonAnchor`                        | `danger` and `iconOnly`                                                                       |
-| `DateTime`                                      | `showTime`                                                                                    |
-| `DescriptionList`, `DescriptionListRoot`        | `collapseAt`                                                                                  |
+| `DateTime`                                      | `showTime`, `timeZone`, `format` and `locale`                                                 |
+| `DescriptionList`, `DescriptionListRoot`        | `collapseAt`, elements as labels, and `mono` for a value                                      |
+| `LinkButton`                                    | `variant="text"`, and `plain` for a table                                                     |
+| `UIProvider`                                    | `timeZone`                                                                                    |
 | `ScrollArea`                                    | `ref`                                                                                         |
 
-Three things work differently. `Button` has `type="button"` by default, so the button that submits a form has to say `type="submit"`. Form controls and avatars that are directly on the page have an outline, `--ui-form-control-outline` and `--ui-avatar-outline`. And `FormField` now labels an `input`, `textarea`, `select`, `Checkbox` or `ValueMenu` that is its only child: it renders a `label` instead of a `span` and gives the control an `id` if it has none. Before, that took `htmlFor`. Fields with `htmlFor`, and controls with `aria-label` or `aria-labelledby`, are as before.
+Some things work differently. `Button` has `type="button"` by default, so the button that submits a form has to say `type="submit"`. Form controls and avatars that are directly on the page have an outline, `--ui-form-control-outline` and `--ui-avatar-outline`. And `FormField` now labels an `input`, `textarea`, `select`, `Checkbox` or `ValueMenu` that is its only child: it renders a `label` instead of a `span` and gives the control an `id` if it has none. Before, that took `htmlFor`. Fields with `htmlFor`, and controls with `aria-label` or `aria-labelledby`, are as before.
+
+After the first app was built with it: values and labels in a `DescriptionList` are in the text font, with `mono` for an identifier. A `Skeleton` outside a `SkeletonGroup` draws its wave with CSS instead of WebGL. `DatePicker` and `Calendar` take their language from `UIProvider` if they have no `locale`.
 
 ### Provisional
 

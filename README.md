@@ -94,8 +94,9 @@ npm run example:dist
 
 ## Use in another project
 
-The npm package is prepared for publication; creating this repository does not
-publish a release. Until a release is published, build an installable archive:
+No version has been published yet. `package.json` says 0.1.0, which has no tag and
+is not a release, so pin a commit. [The contract](docs/contract.md) says what an app can
+rely on until the first tagged release. Build an installable archive:
 
 ```sh
 # In the Nox repository:
@@ -106,7 +107,7 @@ npm pack --pack-destination /tmp
 npm install /tmp/lesomnus-nox-0.1.0.tgz
 ```
 
-After publication, install a chosen version with `npm install @lesomnus/nox`.
+After the first release, install a chosen version with `npm install @lesomnus/nox`.
 Both development and production use compiled output by default.
 
 ```tsx
@@ -459,18 +460,38 @@ transport boundary.
 
 ## Translation
 
-English defaults work without a provider. To use an application's translation system, supply a translator and a locale identifier. Changing the locale refreshes component labels; the package itself downloads no language packs and writes no browser storage.
+English defaults work without a provider. To use an application's translation system, supply a translator and a locale identifier. Changing the locale refreshes component labels; the package itself downloads no language packs and writes no browser storage. `timeZone` is the zone in which `DateTime`, `CommentDateDivider` and "today" in a calendar show dates. Without it they use the zone of the browser.
 
 ```tsx
 import { UIProvider } from "@lesomnus/nox";
 
 <UIProvider
   locale={locale}
+  timeZone="Asia/Seoul"
   translate={(message, values) => translate(message, values)}
 >
   <App />
 </UIProvider>;
 ```
+
+The type `UIMessage` lists every text, in English. `translate` gets one of them and the
+values for the names in braces, and returns the text to show. Return the message itself
+for one that you do not translate:
+
+```tsx
+import type { UIMessage, UITranslate } from "@lesomnus/nox";
+
+const korean: Partial<Record<UIMessage, string>> = {
+  "Load more": "더 보기",
+  "Edit {label}": "{label} 수정",
+};
+const translate: UITranslate = (message, values = {}) =>
+  (korean[message] ?? message).replace(/\{(\w+)\}/g, (match, name) =>
+    String(values[name] ?? match),
+  );
+```
+
+A property such as `scrollbarLabel` or `retryLabel` wins over the provider.
 
 ## Popover
 

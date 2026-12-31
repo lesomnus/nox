@@ -25,6 +25,15 @@ export type DateTimeProps = Omit<HTMLAttributes<HTMLTimeElement>, "children"> &
     showOffset?: boolean;
     /** Set false for the date alone, which also leaves out the offset. */
     showTime?: boolean;
+    /** An IANA name such as "Asia/Seoul". Defaults to the one of UIProvider, then the browser. */
+    timeZone?: string;
+    /**
+     * Write the date as the language does, such as { dateStyle: "medium" }.
+     * It replaces the ISO form with showTime and showOffset.
+     */
+    format?: Intl.DateTimeFormatOptions;
+    /** The language of format. Defaults to the one of UIProvider, then "en". */
+    locale?: string;
   };
 
 export function DateTime({
@@ -32,6 +41,9 @@ export function DateTime({
   empty,
   showOffset = true,
   showTime = true,
+  timeZone: preferredZone,
+  format,
+  locale,
   className = "",
   motion = "none",
   direction,
@@ -45,22 +57,29 @@ export function DateTime({
   flipCharacters,
   ...props
 }: DateTimeProps) {
+  const { t, ...ui } = useUI();
+  const timeZone = preferredZone ?? ui.timeZone;
   const date =
     value == null ? undefined : value instanceof Date ? value : new Date(value);
   const validDate = date && Number.isFinite(date.getTime()) ? date : undefined;
   if (!validDate && empty !== undefined) return <>{empty}</>;
-  const local = validDate && formatLocalDateTime(validDate);
-  const text = !showTime
-    ? local
-      ? local.slice(0, local.indexOf("T"))
-      : "0000-00-00"
-    : validDate
-      ? showOffset
-        ? formatOffsetDateTime(validDate)
-        : formatLocalDateTime(validDate)
-      : showOffset
-        ? "0000-00-00T00:00:00+00:00"
-        : "0000-00-00T00:00:00";
+  const local = validDate && formatLocalDateTime(validDate, timeZone);
+  const day = local?.slice(0, local.indexOf("T"));
+  const text =
+    format && validDate
+      ? validDate.toLocaleString(locale ?? ui.locale ?? "en", {
+          timeZone,
+          ...format,
+        })
+      : !showTime
+        ? (day ?? "0000-00-00")
+        : validDate
+          ? showOffset
+            ? formatOffsetDateTime(validDate, timeZone)
+            : local!
+          : showOffset
+            ? "0000-00-00T00:00:00+00:00"
+            : "0000-00-00T00:00:00";
   const content = validDate ? (
     <AnimatedText
       value={text}
@@ -76,9 +95,11 @@ export function DateTime({
       flipEasing={flipEasing}
       flipCharacters={flipCharacters}
       characterClassName={(character) =>
-        /\D/.test(character) ? styles.separator : undefined
+        !format && /\D/.test(character) ? styles.separator : undefined
       }
     />
+  ) : format ? (
+    "–"
   ) : (
     text.split(/(\D+)/).map((part, index) =>
       /\D/.test(part) ? (
@@ -104,7 +125,7 @@ export function DateTime({
         role={props.role ?? "img"}
         aria-label={
           props["aria-label"] ??
-          (value == null ? "Date unavailable" : "Invalid date")
+          t(value == null ? "Date unavailable" : "Invalid date")
         }
       >
         {content}
@@ -114,7 +135,7 @@ export function DateTime({
     <time
       {...props}
       className={`${styles.time} ${className}`}
-      dateTime={showTime ? validDate.toISOString() : text}
+      dateTime={showTime || format ? validDate.toISOString() : day}
     >
       {content}
     </time>

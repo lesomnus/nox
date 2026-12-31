@@ -10,9 +10,12 @@ import styles from "../field-layout/field-layout.module.css";
 import surface from "./description-list.module.css";
 
 export type DescriptionListRow = {
+  /** The key of the row. Set it when the label is not a string and rows move. */
   id?: string;
-  label: string;
+  label: ReactNode;
   value?: ReactNode;
+  /** The value in the monospace font, for an identifier or code. */
+  mono?: boolean;
   description?: string;
   labelDetail?: ReactNode;
   fullWidth?: boolean;
@@ -41,7 +44,10 @@ export type DescriptionListRowProps = ComponentPropsWithRef<"div"> & {
   fullWidth?: boolean;
 };
 export type DescriptionListTermProps = ComponentPropsWithRef<"dt">;
-export type DescriptionListDetailsProps = ComponentPropsWithRef<"dd">;
+export type DescriptionListDetailsProps = ComponentPropsWithRef<"dd"> & {
+  /** The monospace font, for an identifier or code. */
+  mono?: boolean;
+};
 
 export function DescriptionListRoot({
   columns: wide = 2,
@@ -99,10 +105,16 @@ export function DescriptionListTerm({
   return <dt {...props} className={`${styles.term} ${className}`} />;
 }
 export function DescriptionListDetails({
+  mono = false,
   className = "",
   ...props
 }: DescriptionListDetailsProps) {
-  return <dd {...props} className={`${styles.details} ${className}`} />;
+  return (
+    <dd
+      {...props}
+      className={`${styles.details} ${mono ? surface.mono : ""} ${className}`}
+    />
+  );
 }
 
 export function DescriptionList({
@@ -113,23 +125,31 @@ export function DescriptionList({
 }: DescriptionListProps) {
   return (
     <DescriptionListRoot {...props} columns={columns}>
-      {rows.map(({ id, label, value, description, labelDetail, fullWidth }) => (
-        <DescriptionListRow key={id ?? label} fullWidth={fullWidth}>
-          <DescriptionListTerm>
-            <FieldLabel label={label} description={description} />
-            {labelDetail != null && (
-              <DescriptionListAnnotation>
-                {labelDetail}
-              </DescriptionListAnnotation>
-            )}
-          </DescriptionListTerm>
-          <DescriptionListDetails>
-            {value === undefined || value === null || value === ""
-              ? empty
-              : value}
-          </DescriptionListDetails>
-        </DescriptionListRow>
-      ))}
+      {rows.map(
+        (
+          { id, label, value, mono, description, labelDetail, fullWidth },
+          index,
+        ) => (
+          <DescriptionListRow
+            key={id ?? (typeof label === "string" ? label : index)}
+            fullWidth={fullWidth}
+          >
+            <DescriptionListTerm>
+              <FieldLabel label={label} description={description} />
+              {labelDetail != null && (
+                <DescriptionListAnnotation>
+                  {labelDetail}
+                </DescriptionListAnnotation>
+              )}
+            </DescriptionListTerm>
+            <DescriptionListDetails mono={mono}>
+              {value === undefined || value === null || value === ""
+                ? empty
+                : value}
+            </DescriptionListDetails>
+          </DescriptionListRow>
+        ),
+      )}
     </DescriptionListRoot>
   );
 }

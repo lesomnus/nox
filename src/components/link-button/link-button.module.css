@@ -20,6 +20,25 @@
   border-color: var(--ui-link-button-hover-border);
   color: var(--ui-text-value);
 }
+.link:not(:has(.label)) {
+  justify-content: center;
+}
+.text {
+  border-radius: 2px;
+  color: inherit;
+  font: inherit;
+  text-decoration: underline;
+  text-decoration-color: color-mix(in srgb, currentColor 40%, transparent);
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.2em;
+}
+.text:hover {
+  text-decoration-color: currentColor;
+}
+.text > .trailing {
+  margin-inline-start: 0.25em;
+  vertical-align: middle;
+}
 .label,
 .title,
 .detail {
@@ -176,6 +195,12 @@ svg.trailing {
   --ui-table-button-hover-lift: 33;
   --ui-muted: var(--ui-shade-140);
   color: var(--ui-shade-181);
+}
+/* The label is in line with the head of the column, and the surface around it. */
+.tableLink.tableLink[data-plain] {
+  --nox-row-button-background: transparent;
+  width: calc(100% + 2 * var(--ui-control-inline-inset));
+  margin-inline: calc(-1 * var(--ui-control-inline-inset));
 }
 .identity {
   display: grid;

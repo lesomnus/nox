@@ -32,16 +32,20 @@ package, except in its last part.
 
 ## Set up a page
 
-Set `margin: 0` on `body` in `index.html`, and give the page a surface. Nox does
+Set `margin: 0` on `body` in a style sheet of the app, and give the page a surface. Nox does
 not style `body`: without this the text of the default dark theme is on a white
 page. The font needs nothing, because the stylesheet sets it on `html`.
 
-```html
-<body style="margin: 0"></body>
+```css
+/* app.css. Not a style attribute in index.html, which a strict Content Security Policy refuses. */
+body {
+  margin: 0;
+}
 ```
 
 ```tsx
-import "@lesomnus/nox/styles.css"; // once in the app, the only stylesheet
+import "@lesomnus/nox/styles.css"; // once in the app
+import "./app.css"; // the margin of body, and nothing else
 import { useState } from "react";
 import {
   Box,

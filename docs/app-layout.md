@@ -99,6 +99,44 @@ AppShell keeps the navigation beside the content at every width. On a phone, hid
 with a media query and put the same content into a `Drawer` behind a button with a menu
 icon. [An app shell](primitives.md#an-app-shell) is a complete page that does this.
 
+## Tables on a phone
+
+A `ResourceTable` scrolls sideways when its columns do not fit. With `collapseAt` its rows
+become list items while the table is that wide or narrower, by its own width and not the
+one of the window. Rows, selection and focus stay, because only the arrangement changes.
+`narrow` says what becomes of each column:
+
+| `narrow`      | In the narrow layout                                                            |
+| ------------- | ------------------------------------------------------------------------------- |
+| `"primary"`   | On the first line, in the order of the columns. The header row shows these only |
+| `"secondary"` | On the lines below, one after the other, muted. Its header is not shown         |
+| `"hidden"`    | Not shown                                                                       |
+
+Without `narrow` the first column is primary and the others are secondary.
+
+```tsx
+<ResourceTable
+  label="Assets"
+  collapseAt={560}
+  columns={[
+    { key: "pick", header: selectAll, width: 24, narrow: "primary" },
+    { key: "tag", header: "Tag", width: 100 },
+    { key: "name", header: "Name", width: 220, grow: true, narrow: "primary" },
+    { key: "state", header: "State", width: 80, narrow: "primary" },
+    { key: "place", header: "Place", width: 170, grow: true },
+    { key: "id", header: "ID", width: 110, narrow: "hidden" },
+  ]}
+>
+  {rows}
+</ResourceTable>
+```
+
+- The first line takes `width` and `grow` from the columns. Leave a `grow` column enough
+  room on the narrowest phone: the widths of the others are 104px here.
+- A secondary value has no header beside it, so choose values that say what they are, or
+  write the word into the cell. Put a control that sorts or filters into a primary header.
+- Only the first 16 columns can be secondary or hidden.
+
 ## Layout responsibilities
 
 | Nox supplies                                                | The app supplies                                            |
@@ -137,6 +175,11 @@ leading element. Preserve modified clicks when handling route changes.
   arbitrary row children and does not infer the result count from them.
 - Pass a user-facing `error` and `onRetry` for failed reads. Keep previously
   loaded rows mounted when a later page fails.
+- Loading rows are as high as rows with one line, so nothing moves when the data comes.
+  Rows do move when a search has other results. A press that starts on one row and ends on
+  another opens neither, so set `aria-busy` while old rows are shown, and wait for it in
+  tests.
+- "Retry" and "Load more" come from [`UIProvider`](../README.md#translation).
 - Provide `onMore` while another cursor is available. During the request,
   switch to `pending`. For independently queried pages render a
   `ResourceTableStatus` with the matching `colSpan` inside the last page.

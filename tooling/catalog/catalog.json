@@ -1,5 +1,5 @@
 {
-  "version": "1.9.0",
+  "version": "1.10.0",
   "module": "@lesomnus/nox",
   "spacing": {
     "xs": 1,
@@ -2769,10 +2769,11 @@
         {
           "name": "variant",
           "kind": "choice",
-          "options": ["inline", "table"],
+          "options": ["inline", "text", "table"],
           "default": "inline"
         },
         { "name": "inactive", "kind": "boolean", "default": false },
+        { "name": "plain", "kind": "boolean", "default": false },
         {
           "name": "detail",
           "kind": "text",
@@ -3786,6 +3787,7 @@
         { "name": "empty", "kind": "text", "slot": true },
         { "name": "error", "kind": "text", "slot": true },
         { "name": "pending", "kind": "boolean", "default": false },
+        { "name": "collapseAt", "kind": "number", "unit": "px" },
         { "name": "data-nox-name", "kind": "text" }
       ],
       "slots": ["children", "empty", "error"],
@@ -3815,6 +3817,7 @@
           "look": true
         },
         { "name": "inactive", "kind": "boolean", "default": false },
+        { "name": "plain", "kind": "boolean", "default": false },
         {
           "name": "detail",
           "kind": "text",
@@ -4182,6 +4185,7 @@
         { "name": "value", "kind": "text", "required": true },
         { "name": "previous", "kind": "text" },
         { "name": "locale", "kind": "text" },
+        { "name": "timeZone", "kind": "text" },
         { "name": "data-nox-name", "kind": "text" }
       ],
       "slots": ["children"],

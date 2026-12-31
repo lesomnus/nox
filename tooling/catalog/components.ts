@@ -140,8 +140,9 @@ export const components = {
     category: "Navigation",
     props: {
       href: required(text),
-      variant: { ...choice("inline", "table"), default: "inline" },
+      variant: { ...choice("inline", "text", "table"), default: "inline" },
       inactive: flag,
+      plain: flag,
       detail: slotText,
       "aria-label": text,
       target: text,
@@ -753,6 +754,7 @@ export const components = {
       empty: slotText,
       error: slotText,
       pending: flag,
+      collapseAt: pixels,
     },
     slots: {
       children: { accepts: ["TableRow"] },
@@ -780,6 +782,7 @@ export const components = {
         look: true,
       },
       inactive: flag,
+      plain: flag,
       detail: slotText,
       "aria-label": text,
       target: text,
@@ -963,7 +966,7 @@ export const components = {
   CommentDateDivider: define<P<"CommentDateDivider">>()({
     id: "nox.comment-date-divider",
     category: "Discussion",
-    props: { value: current, previous: text, locale: text },
+    props: { value: current, previous: text, locale: text, timeZone: text },
     slots: { children: label },
     bindings: {
       value: { type: "Date | string | number", required: true },
