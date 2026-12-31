@@ -1,0 +1,56 @@
+s0 box-sizing: border-box; margin-top: 136.63px; margin-right: 202px; margin-bottom: 136.63px; margin-left: 202px; padding-top: 16px; padding-right: 16px; padding-bottom: 16px; padding-left: 16px; font-family: "Geist Variable", system-ui, sans-serif
+s1 color: rgb(237, 237, 237); font-family: "Geist Variable", system-ui, sans-serif; font-size: 14px; line-height: 19.6px
+s2 display: flex; box-sizing: border-box; color: rgb(237, 237, 237); font-family: "Geist Variable", system-ui, sans-serif; font-size: 14px; line-height: 19.6px; flex-direction: column; row-gap: 12px; column-gap: 12px
+s3 display: grid; box-sizing: border-box; color: rgb(237, 237, 237); font-family: "Geist Variable", system-ui, sans-serif; font-size: 14px; line-height: 19.6px; row-gap: 8px; column-gap: 8px
+s4 display: grid; padding-top: 2px; padding-right: 10px; padding-bottom: 2px; padding-left: 10px; color: rgb(237, 237, 237); font-family: "Geist Variable", system-ui, sans-serif; font-size: 14px; line-height: 19.6px; row-gap: 4px; column-gap: 2px
+s5 display: flex; color: rgb(160, 160, 160); font-family: "Geist Variable", system-ui, sans-serif; font-size: 10px; line-height: 14px; overflow-wrap: anywhere; align-items: baseline; row-gap: 4px; column-gap: 4px
+s6 display: flex; color: rgb(237, 237, 237); font-family: "Geist Variable", system-ui, sans-serif; font-size: 14px; line-height: 19.6px; overflow-wrap: anywhere; align-items: center
+s7 display: block; margin-right: -10px; margin-left: -10px; padding-top: 12px; padding-right: 12px; padding-bottom: 12px; padding-left: 12px; border-top-left-radius: 10px; border-top-right-radius: 10px; border-bottom-right-radius: 10px; border-bottom-left-radius: 10px; background-color: rgb(17, 17, 17); box-shadow: rgb(237, 237, 237) 0px 0px 0px 0px, color(srgb 0.93 0.93 0.93 / 0.28) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 1px inset, rgb(115, 115, 115) 0px 0px 0px 1px inset; color: rgb(237, 237, 237); font-family: "Geist Variable", system-ui, sans-serif; font-size: 14px; line-height: 19.6px; overflow-wrap: anywhere
+s8 display: block; cursor: default; margin-right: -10px; margin-left: -10px; padding-top: 12px; padding-right: 12px; padding-bottom: 12px; padding-left: 12px; border-top-left-radius: 10px; border-top-right-radius: 10px; border-bottom-right-radius: 10px; border-bottom-left-radius: 10px; background-color: rgb(17, 17, 17); box-shadow: rgb(237, 237, 237) 0px 0px 0px 0px, color(srgb 0.93 0.93 0.93 / 0.28) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 1px inset, rgb(115, 115, 115) 0px 0px 0px 1px inset; color: rgb(237, 237, 237); font-family: "Geist Variable", system-ui, sans-serif; font-size: 14px; line-height: 19.6px; overflow-wrap: anywhere
+s9 display: block; cursor: default; color: rgb(160, 160, 160); font-family: "Geist Variable", system-ui, sans-serif; font-size: 10px; line-height: 14px; overflow-wrap: anywhere
+s10 cursor: default; margin-left: 2px; color: rgb(153, 52, 62); fill: rgb(153, 52, 62); font-family: "Geist Variable", system-ui, sans-serif; font-size: 10px; line-height: 14px; overflow-wrap: anywhere
+s11 margin-top: 2px; color: rgb(160, 160, 160); font-family: "Geist Variable", system-ui, sans-serif; font-size: 11px; line-height: 15.4px; overflow-wrap: break-word
+s12 display: block; cursor: default; margin-right: -10px; margin-left: -10px; padding-top: 12px; padding-right: 12px; padding-bottom: 12px; padding-left: 12px; border-top-left-radius: 10px; border-top-right-radius: 10px; border-bottom-right-radius: 10px; border-bottom-left-radius: 10px; background-color: rgb(17, 17, 17); box-shadow: rgb(237, 237, 237) 0px 0px 0px 0px, color(srgb 0.93 0.93 0.93 / 0.28) 0px 0px 0px 0px, rgb(219, 112, 112) 0px 0px 0px 1px inset, rgb(115, 115, 115) 0px 0px 0px 1px inset; color: rgb(237, 237, 237); font-family: "Geist Variable", system-ui, sans-serif; font-size: 14px; line-height: 19.6px; overflow-wrap: anywhere
+s13 margin-top: 2px; color: rgb(219, 112, 112); font-family: "Geist Variable", system-ui, sans-serif; font-size: 11px; line-height: 15.4px; overflow-wrap: break-word
+s14 display: block; cursor: default; margin-right: -10px; margin-left: -10px; padding-top: 12px; padding-right: 12px; padding-bottom: 12px; padding-left: 12px; border-top-left-radius: 10px; border-top-right-radius: 10px; border-bottom-right-radius: 10px; border-bottom-left-radius: 10px; background-color: rgb(17, 17, 17); box-shadow: rgb(237, 237, 237) 0px 0px 0px 0px, color(srgb 0.93 0.93 0.93 / 0.28) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 1px inset, rgb(115, 115, 115) 0px 0px 0px 1px inset; color: rgb(160, 160, 160); font-family: "Geist Variable", system-ui, sans-serif; font-size: 14px; line-height: 19.6px; overflow-wrap: anywhere
+s15 font-family: "Geist Variable", system-ui, sans-serif
+
+# components-datefield--default
+div 202 136.6 572 446.8 s0
+  div 218 152.6 540 414.8 s1
+    div 218 152.6 480 414.8 s1
+      div 218 152.6 480 414.8 s2
+        div 218 152.6 480 139.2 s3
+          div 218 152.6 236 65.6 s4
+            label 228 154.6 216 14 s5
+            div 228 172.6 216 43.6 s6
+              input 218 172.6 236 43.6 s7
+          div 462 152.6 236 65.6 s4
+            label 472 154.6 216 14 s5
+            div 472 172.6 216 43.6 s6
+              input 462 172.6 236 43.6 s8
+          div 218 226.2 236 65.6 s4
+            label 228 228.2 216 14 s5
+            div 228 246.2 216 43.6 s6
+              input 218 246.2 236 43.6 s8
+          div 462 226.2 236 65.6 s4
+            label 472 228.2 216 14 s5
+            div 472 246.2 216 43.6 s6
+              input 462 246.2 236 43.6 s8
+        div 218 303.8 480 87 s4
+          label 228 305.8 460 14 s5
+            span 228 305.8 34.5 14 s9
+              svg 254 305.8 8.5 8.5 s10
+          div 228 323.8 460 43.6 s6
+            input 218 323.8 480 43.6 s8
+          div 228 373.4 460 15.4 s11
+        div 218 402.8 480 87 s4
+          label 228 404.8 460 14 s5
+          div 228 422.8 460 43.6 s6
+            input 218 422.8 480 43.6 s12
+          div 228 472.4 460 15.4 s13
+        div 218 501.8 480 65.6 s4
+          label 228 503.8 460 14 s5
+          div 228 521.8 460 43.6 s6
+            input 218 521.8 480 43.6 s14
+div 976 360 0 0 s15
