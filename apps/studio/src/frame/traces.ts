@@ -3,7 +3,8 @@ import { leavesTraces } from "../client/fresh";
 /** Names of the frame itself, of React and of Vite. */
 const OWN =
   /^(\d+$|__nox|__react|__REACT|\$Refresh|__register|__vite|__getReact)/;
-const THEME = /^data-(ui-)?theme$/;
+/** The theme is for all screens. How much Nox draws depends on the machine, and it says so late. */
+const SHARED = /^data-((ui-)?theme|nox-effects)$/;
 
 /** What a page has beside its screen. A component can add to it and forget to take that back. */
 function around() {
@@ -14,7 +15,7 @@ function around() {
   const attributes = [documentElement, body].map((node) =>
     [...node.attributes]
       // An element that had a style keeps an empty attribute.
-      .filter(({ name, value }) => !THEME.test(name) && value !== "")
+      .filter(({ name, value }) => !SHARED.test(name) && value !== "")
       // The theme that somebody chose stays from screen to screen.
       .map(({ name, value }) =>
         name === "style"
