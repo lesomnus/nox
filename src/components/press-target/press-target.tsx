@@ -28,13 +28,16 @@ export function PressTarget({
   onClick,
   disabled,
   current,
+  describedBy,
   children,
 }: PressTargetProps & {
+  describedBy?: string;
   current?: AnchorHTMLAttributes<HTMLAnchorElement>["aria-current"];
   children: ReactNode;
 }) {
   const shared = {
     "aria-current": current,
+    "aria-describedby": describedBy,
     className: styles.press,
     "data-nox-focus-ring": "inset",
   };

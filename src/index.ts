@@ -101,6 +101,7 @@ export * from "./components/activity-heatmap/activity-heatmap";
 export * from "./components/list/list";
 export * from "./components/list-detail-pages/list-detail-pages";
 export * from "./components/media-card/media-card";
+export * from "./components/meter/meter";
 export * from "./components/page-header/page-header";
 export {
   Pagination,
