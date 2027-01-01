@@ -264,7 +264,11 @@ export default defineSetup({
 });
 ```
 
-Use the path from `root`, a `#` and the component name in the source. Use `#default` for an anonymous default export. Each component in a file can have its own examples.
+Use the path from `root`, a `#` and the component name in the source. Use `#default` for a default export without a name of its own. Each component in a file can have its own examples. A key that fits no component is ignored, without a message.
+
+With `memo` and `forwardRef`, the name is that of the constant: `NameLink` for `const NameLink = memo(function Link() {…})`. For `export default memo(Link)` it is `Link`, and for a function written inside of `export default memo(…)` it is `default`, also if that function has a name. Studio cannot open `const NameLink = memo(Link)` by itself, so it has no examples.
+
+A file that is open as a screen gets `screens[…].props` only. **Edit component** uses both if the component is the main one of its file, and `componentExamples` wins. For the other components of the file it uses `componentExamples` only. After a reload, an example replaces React elements and callbacks that are props themselves. Those further inside, such as a callback in an object, stay placeholders.
 
 These examples fill missing props and replace top-level slot placeholders and callbacks lost on reload. The selected instance keeps its live and restorable values, including `false` and `null`. Explicit **Preview states** values take priority. Examples stay in the preview frame and leave the page and its source unchanged. Without an example Studio keeps the usual placeholder.
 
