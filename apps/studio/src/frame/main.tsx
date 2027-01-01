@@ -609,6 +609,8 @@ function takeFrom({ key, from }: Alone) {
 const situationOf = (state: FrameState | undefined) =>
   JSON.stringify([state?.situation, state?.address, !!state?.shell]);
 let running: { situation: string; at?: string } | undefined;
+/** How many screens had their routes. A place from before is that of another one. */
+let opened = 0;
 /** What starts anew if it changes: all of the screen, or only the page inside of the wrapper. */
 function runningNow() {
   if (blank && running) return running;
@@ -618,7 +620,7 @@ function runningNow() {
   const [query] = /[?#].*/s.exec(path) ?? [];
   return (running = {
     situation: JSON.stringify([state?.situation, query, !!state?.shell]),
-    at: JSON.stringify([file, alone?.key, path]),
+    at: JSON.stringify([opened, alone?.key, path]),
   });
 }
 
@@ -912,6 +914,7 @@ async function open(path: string) {
   await loadParents(routes);
   if (latest !== own) return;
   giveRoutes(routes);
+  opened++;
   traces.begin();
   const goesOn = await traces.goesOn(path);
   if (latest !== own) return;
