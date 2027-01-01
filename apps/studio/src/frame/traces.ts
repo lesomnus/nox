@@ -1,4 +1,4 @@
-import { leavesTraces } from "../client/fresh";
+import { isOfApp, leavesTraces } from "../client/fresh";
 
 /** Names of the frame itself, of React and of Vite. */
 const OWN =
@@ -63,7 +63,11 @@ export class Traces {
     this.ran.add(path);
     this.asked = undefined;
     clearTimeout(this.timer);
-    this.timer = window.setTimeout(() => void this.ask(), IDLE_MS);
+    this.timer = window.setTimeout(() => {
+      // The dev server knows it then when somebody opens another one.
+      void isOfApp(path);
+      void this.ask();
+    }, IDLE_MS);
   }
   private ask() {
     clearTimeout(this.timer);
@@ -72,6 +76,16 @@ export class Traces {
         this.found ||= answers.includes(true);
       },
     ));
+  }
+  /**
+   * Whether the app itself goes from the screens so far to this one without a new document. What
+   * they keep is there in the app too, and a server that runs in the page goes on.
+   */
+  async goesOn(path: string) {
+    // The first one needs no answer, and it takes a while in a large app.
+    if (!this.ran.size) return false;
+    const answers = await Promise.all([...this.ran, path].map(isOfApp));
+    return answers.every(Boolean);
   }
   /** Whether the modules of the screens so far can have left something. */
   async ofModules() {

@@ -186,13 +186,20 @@ export default function OrdersView({ title, orders, picked, onPick }: OrdersView
   );
 }
 `,
-  "studio/setup.tsx": `import type { ReactNode } from "react";
+  "studio/setup.tsx": `import { useState, type ReactNode } from "react";
 import { defineSetup } from "@lesomnus/nox-studio";
 import { ScreenRouter } from "@lesomnus/nox-studio/react-router";
 import { TeamLive } from "../src/team";
+let starts = 0;
+function Session({ children }: { children: ReactNode }) {
+  const [start] = useState(() => ++starts);
+  return <div data-session={start} style={{ display: "contents" }}>{children}</div>;
+}
 export default defineSetup({
   wrapper: ({ children, place }) => (
-    <ScreenRouter place={place}>{place.route ? <TeamLive>{children}</TeamLive> : children}</ScreenRouter>
+    <Session>
+      <ScreenRouter place={place}>{place.route ? <TeamLive>{children}</TeamLive> : children}</ScreenRouter>
+    </Session>
   ),
   shell: ({ children }: { children: ReactNode }) => <><nav>Ada</nav>{children}</>,
 });
@@ -228,6 +235,8 @@ test("a page is inside of the guards and layouts that its route has", async ({
     await page.keyboard.press("Enter");
   };
   await expect(screen).toContainText("Live orders");
+  const session = screen.locator("[data-session]");
+  const first = (await session.getAttribute("data-session"))!;
   await go("/orders/1");
   await expect(screen).toHaveText("This is no address of an order.");
   await expect(page.locator(".problem-notice")).toHaveCount(0);
@@ -236,6 +245,8 @@ test("a page is inside of the guards and layouts that its route has", async ({
   await address.press("Enter");
   await expect(screen.getByRole("heading")).toHaveText("Order o-7");
   await expect(screen.getByRole("navigation")).toHaveCount(0);
+  // As in the app, what is around the router goes on.
+  await expect(session).toHaveAttribute("data-session", first);
   // The text belongs to the switch.
   await page.getByText("With the app around it").first().click();
   await expect(screen.getByRole("navigation")).toHaveText("Ada");
@@ -293,6 +304,11 @@ test("a page leads to its view, which keeps the data of the page", async ({
   const { page } = studio;
   const screen = studio.screen().locator("#root");
   await expect(screen).toContainText("Live orders");
+  const kept = studio.screen().locator("body[data-kept]");
+  await studio
+    .screen()
+    .locator("body")
+    .evaluate((body) => body.setAttribute("data-kept", ""));
   // The heading is that of the view.
   await page.getByRole("button", { name: /Issue/ }).first().click();
   await expect(page.getByText("no main heading")).toHaveCount(0);
@@ -304,6 +320,8 @@ test("a page leads to its view, which keeps the data of the page", async ({
   await expect(page.getByText("no main heading")).toHaveCount(0);
   await expect(page.getByText("past the right edge")).toHaveCount(0);
   await path.getByRole("button", { name: "orders" }).first().click();
+  // The app has all of them in one document, so nothing that runs in it starts again.
+  await expect(kept).toHaveCount(1);
   // The use of it is selected again.
   await expect(
     page.getByRole("button", { name: "Edit component" }),
