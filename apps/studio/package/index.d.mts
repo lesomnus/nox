@@ -123,6 +123,13 @@ export type StudioSetup = {
   shell?: ComponentType<{ children: ReactNode; place: ScreenPlace }> | true;
   /** By path from `root`. */
   screens?: Readonly<Record<string, ScreenSetup>>;
+  /**
+   * Example props for Edit component, by path from `root` and name in the source, such as
+   * `src/links.tsx#NameLink`. JSX and callbacks stay in the frame. The selected use takes priority.
+   */
+  componentExamples?: Readonly<
+    Record<string, Readonly<Record<string, unknown>>>
+  >;
 };
 
 export function defineConfig(config: StudioConfig): StudioConfig;

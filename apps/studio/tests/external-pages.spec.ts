@@ -100,7 +100,7 @@ export function TeamLive({ children }: { children: ReactNode }) {
   return here ? <Team.Provider value={{ of: (id) => "member " + id.length }}>{children}</Team.Provider> : null;
 }
 `,
-  "src/pages/team.tsx": `import { useState } from "react";
+  "src/pages/team.tsx": `import { useState, type ReactNode } from "react";
 import { useTeam } from "../team";
 import { TeamView } from "./team.view";
 import { MembersView } from "./members.view";
@@ -109,14 +109,14 @@ export function Team() {
   const [tab, setTab] = useState("members");
   return (
     <TeamView onTab={setTab}>
-      {tab === "members" && <Members id={new Uint8Array([1, 2, 3])} />}
+      {tab === "members" && <Members id={new Uint8Array([1, 2, 3])} icon={<svg aria-label="Live avatar" />} />}
       {tab === "roles" && <RolesView />}
     </TeamView>
   );
 }
-function Members({ id }: { id: Uint8Array }) {
+function Members({ id, icon }: { id: Uint8Array; icon: ReactNode }) {
   const team = useTeam();
-  return <MembersView who={team.of(id)} />;
+  return <>{icon}<MembersView who={team.of(id)} /></>;
 }
 `,
   "src/pages/team.view.tsx": `import type { ReactNode } from "react";
@@ -191,6 +191,12 @@ import { defineSetup } from "@lesomnus/nox-studio";
 import { ScreenRouter } from "@lesomnus/nox-studio/react-router";
 import { TeamLive } from "../src/team";
 export default defineSetup({
+  componentExamples: {
+    "src/pages/team.tsx#Members": {
+      id: new Uint8Array([1]),
+      icon: <svg aria-label="Example avatar" />,
+    },
+  },
   wrapper: ({ children, place }) => (
     <ScreenRouter place={place}>{place.route ? <TeamLive>{children}</TeamLive> : children}</ScreenRouter>
   ),
@@ -465,7 +471,7 @@ test("a part of a page has what the page gets from the app", async ({
   await openAddress(page, "/team");
   await expect(screen).toContainText("member 3");
   await page
-    .getByRole("treeitem", { name: /^Members\b/ })
+    .getByRole("treeitem", { name: /\bMembers\b/ })
     .first()
     .click();
   await page.getByRole("button", { name: "Edit component" }).click();
@@ -473,9 +479,11 @@ test("a part of a page has what the page gets from the app", async ({
     page.getByRole("navigation", { name: "Open component" }),
   ).toContainText("Members");
   await expect(screen).toHaveText("Everybodymember 3");
-  // The frame has a new document then, and only what it wrote down.
+  await expect(screen.getByLabel("Live avatar")).toHaveCount(1);
+  // The new frame keeps the selected id and takes the lost JSX from the setup.
   await page.reload();
   await expect(screen).toHaveText("Everybodymember 3");
+  await expect(screen.getByLabel("Example avatar")).toHaveCount(1);
   await expect(page.locator(".problem-notice")).toHaveCount(0);
 });
 

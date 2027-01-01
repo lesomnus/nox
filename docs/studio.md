@@ -243,6 +243,29 @@ Three ways, from the least to the most. An app can use all of them.
 
 `props` in the setup is for everybody. **Preview states** in Properties is for one person and takes JSON: _Empty_, _Loading_, _Error_. **Compare states** shows them side by side.
 
+#### Examples for Edit component
+
+When you open a component from a page, Studio keeps the props of the selected instance. A frame reload can restore a name or an alias, but it loses React elements and callbacks. Supply those props in the setup so the designer can still see the avatar when editing the link.
+
+```tsx
+// studio/setup.tsx
+import { defineSetup } from "@lesomnus/nox-studio";
+import { Avatar } from "../src/avatar";
+
+export default defineSetup({
+  componentExamples: {
+    "src/links.tsx#NameLink": {
+      alias: "admin",
+      icon: <Avatar name="Ada" />,
+    },
+  },
+});
+```
+
+Use the path from `root`, a `#` and the component name in the source. Use `#default` for an anonymous default export. Each component in a file can have its own examples.
+
+These examples fill missing props and replace top-level slot placeholders and callbacks lost on reload. The selected instance keeps its live and restorable values, including `false` and `null`. Explicit **Preview states** values take priority. Examples stay in the preview frame and leave the page and its source unchanged. Without an example Studio keeps the usual placeholder.
+
 ### A sandbox in the page
 
 A sandbox is the server of the app compiled to WebAssembly, with its database, inside of the page. [payday](https://github.com/lesomnus/payday) makes one for its apps. Start it in the setup, once, outside of the components:
