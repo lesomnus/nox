@@ -33,6 +33,12 @@ declare global {
   var __noxRouter: Helper | undefined;
 }
 export const routerHelper = () => globalThis.__noxRouter;
+/**
+ * Whether the wrapper goes on at another address, as what the app has around its router does. The
+ * helper then starts a router for each address. Without it, nobody knows whether the wrapper hears
+ * of another one.
+ */
+export const keepsWrapper = () => !!routerHelper();
 const loadedParents = new Map<string, ComponentType<any>>();
 /** Loads what is around these pages. One that does not load is left out, and the console says so. */
 export async function loadParents(next: readonly Route[]) {

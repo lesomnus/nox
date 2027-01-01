@@ -73,6 +73,10 @@ type Props = {
   props?: object;
   /** Another one starts the screen anew, because it may have kept what it got before. */
   situation?: string;
+  /** Another one starts the page anew, and what is around it goes on. */
+  at?: string;
+  /** Only what is around the page shows. */
+  empty?: boolean;
 };
 type State = { screen: RunningScreen; failed: boolean };
 
@@ -95,24 +99,37 @@ type Watching = {
   onLeave: () => void;
   onError: (error: unknown) => void;
 };
-type Prepared = Watching & { screen: RunningScreen };
+type Prepared = Watching &
+  Pick<Props, "at" | "empty"> & { screen: RunningScreen };
+type Known = {
+  at: string | undefined;
+  place: ReturnType<typeof placeOf>;
+  parents: ReturnType<typeof parentsNow>;
+};
 /** The screen inside what the app sets up around it. */
-function Prepared({ screen, ...watching }: Prepared) {
+function Prepared({ screen, at, empty, ...watching }: Prepared) {
   const { component: Screen, model } = screen;
   const Wrapper = wrapper();
   const own = setupOf(model.file);
   const Render = own?.render;
   // The router of the app reads the address when it starts, and then has it for itself.
-  const [place] = useState(() => {
+  const known = useRef<Known>(undefined);
+  if (!known.current || known.current.at !== at) {
     const place = placeOf(model.file);
     const { pathname, search, hash } = location;
-    if (ownsAddress() && pathname + search + hash !== place.path)
+    if (
+      ownsAddress() &&
+      // The router goes on at the same address, wherever the page went in it.
+      known.current?.place.path !== place.path &&
+      pathname + search + hash !== place.path
+    )
       history.replaceState(null, "", place.path);
-    return place;
-  });
+    known.current = { at, place, parents: parentsNow(model.file) };
+  }
+  const { place, parents } = known.current;
   const Shell = shellNow();
-  const screenOnly = (
-    <Watch {...watching}>
+  const screenOnly = empty ? null : (
+    <Watch key={at} {...watching}>
       {Render ? (
         <Render Screen={withGiven(Screen)} props={own?.props ?? {}} />
       ) : (
@@ -121,9 +138,10 @@ function Prepared({ screen, ...watching }: Prepared) {
     </Watch>
   );
   const { Parents, WithOutlet } = routerHelper() ?? {};
-  const [parents] = useState(() => parentsNow(model.file));
   const page = Parents ? (
-    <Parents parents={parents}>{screenOnly}</Parents>
+    <Parents key={at} parents={empty ? [] : parents}>
+      {screenOnly}
+    </Parents>
   ) : (
     screenOnly
   );
@@ -147,7 +165,10 @@ export class ScreenBoundary extends Component<Props, State> {
   /** The screen that threw inside a boundary of the app. */
   private broken: RunningScreen | undefined;
   private running:
-    | { of: ComponentType; props: unknown; element: ReactElement }
+    | (Pick<Props, "props" | "at" | "empty"> & {
+        of: ComponentType;
+        element: ReactElement;
+      })
     | undefined;
 
   static getDerivedStateFromProps({ screen }: Props, state: State) {
@@ -192,19 +213,25 @@ export class ScreenBoundary extends Component<Props, State> {
     if (!this.state.failed) {
       // React has rendered a new version of the same component when `screen` names it. The same
       // element keeps it from doing all of that again.
-      const { props, situation } = this.props;
+      const { props, situation, at, empty } = this.props;
       if (
         this.running?.of !== screen.component ||
         this.running.props !== props ||
+        this.running.at !== at ||
+        this.running.empty !== empty ||
         this.running.element.key !== (situation ?? null)
       )
         this.running = {
           of: screen.component,
           props,
+          at,
+          empty,
           element: (
             <Prepared
-              key={this.props.situation}
+              key={situation}
               screen={screen}
+              at={at}
+              empty={empty}
               onLeave={this.keep}
               onError={this.fail}
             />
@@ -224,7 +251,8 @@ export class ScreenBoundary extends Component<Props, State> {
   }
 
   private settled() {
-    const { edit, screen, onShow } = this.props;
+    const { edit, screen, empty, onShow } = this.props;
+    if (empty) return;
     if (this.state.failed || this.broken === screen) return;
     this.last = undefined;
     if (!screen.outdated?.()) edit.renderSucceeded(screen.model.revision);
