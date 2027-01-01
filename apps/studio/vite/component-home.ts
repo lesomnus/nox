@@ -19,9 +19,21 @@ type Statement = {
 };
 
 /** What of a file matters here. It is read again only if the file changes. */
-type Digest = { stamp: string; statements: Statement[]; tags: Tags };
+type Digest = {
+  stamp: string;
+  statements: Statement[];
+  tags: Tags;
+  /** The modules that it imports without names, or later. */
+  loads: readonly string[];
+  /** It starts an app. */
+  starts: boolean;
+};
 type Tags = ReadonlyMap<string, number>;
-const digests = new Map<string, Digest>();
+declare global {
+  var __noxDigests: Map<string, Digest> | undefined;
+}
+/** Vite loads this module again when it starts again, and the one before stays in memory. */
+const digests = (globalThis.__noxDigests ??= new Map());
 /** How many files are read at once. */
 const AT_ONCE = 64;
 const DIGESTS = 10_000;
@@ -67,6 +79,17 @@ export function statementsOf(source: string): Statement[] {
   }
   return found;
 }
+
+/** Code that starts an app, or a router of its own. */
+export const STARTS =
+  /\b(?:create(?:Browser|Hash)Router|createRoot|hydrateRoot)\s*\(/;
+/** `import "./app.css"` and `import("./page")`. */
+const loadsOf = (source: string) =>
+  [
+    ...withoutComments(source).matchAll(
+      /(?<![\w$.])import\s*(?:\(\s*)?(["'])([^"'\n]+)\1/g,
+    ),
+  ].map(([, , from]) => from);
 
 /** How often a file renders each component, by what it calls them. */
 export function tagsOf(source: string): Tags {
@@ -116,11 +139,14 @@ export class Homes {
     const known = digests.get(file);
     if (known?.stamp === stamp) return known;
     const source = await readFile(file, "utf8").catch(() => "");
-    const next = {
+    // A part of a text keeps all of it in memory, and this stays for every file of the app.
+    const next = structuredClone({
       stamp,
       statements: /import|export/.test(source) ? statementsOf(source) : [],
       tags: tagsOf(source),
-    };
+      loads: /import/.test(source) ? loadsOf(source) : [],
+      starts: STARTS.test(source),
+    });
     if (digests.size >= DIGESTS) digests.clear();
     digests.set(file, next);
     return next;
@@ -152,6 +178,27 @@ export class Homes {
       ["tsx", "ts", "jsx", "js"].map((end) => `${name}.${end}`),
     );
     return found.find((p) => existsSync(join(this.root, p)));
+  }
+
+  /** Whether a file starts an app. */
+  async starts(path: string) {
+    return !!(await this.digest(path))?.starts;
+  }
+  /** These files of the app and all that they lead to. */
+  async reachedFrom(paths: readonly string[]) {
+    const found = new Set(paths);
+    for (let next = [...found]; next.length; ) {
+      const digests = await Promise.all(next.map((p) => this.digest(p)));
+      const more = digests.flatMap((digest, i) =>
+        [
+          ...(digest?.statements ?? []).flatMap(({ from }) => from ?? []),
+          ...(digest?.loads ?? []),
+        ].flatMap((from) => this.at(next[i], from) ?? []),
+      );
+      next = [...new Set(more)].filter((path) => !found.has(path));
+      for (const path of next) found.add(path);
+    }
+    return found;
   }
 
   /** Follows an exported name to the file that declares it. */

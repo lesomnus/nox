@@ -139,7 +139,9 @@ export default defineSetup({
 It runs in the browser, in the same page as the screen, through the Vite configuration of the app. Everything that the app can import, it can import.
 
 - **`wrapper`** is around every screen, also around a component that is open alone. It must not need a route.
-- **`place`** is `{ path, route, params, shell }`: the address, the route that the app has for it, its parameters, and whether somebody wants to see the app around the page. `route` is missing for a file without one. The wrapper starts anew when the address changes.
+- **`place`** is `{ path, route, params, shell }`: the address, the route that the app has for it, its parameters, and whether somebody wants to see the app around the page. `route` is missing for a file without one.
+- **At another address**, everything inside of `ScreenRouter` starts anew, and what is around it goes on with another `place`, as in the app. Put what is slow to get around it if it needs no router: who is signed in, a catalog. Do not keep what you read from `place.path` in a `useState` there. After another `?query`, after the switch for the app around the page, and in a setup without `ScreenRouter`, the whole wrapper starts anew.
+- **The document goes on too** between the pages of the app and the views and components that they use. A server in the page, a cache and other modules keep what they have. A screen that the router does not lead to gets a new document if it, or a screen before it, leaves something behind.
 - **`shell`** is what the app has around its pages. Studio puts it inside of the wrapper while the switch is on. With `true`, the wrapper does that itself, by `place.shell`.
 - **`screens`** has an entry for each file that needs one: `props`, `address`, `export` for a file with several components, and `render` for properties that need hooks.
 - **Guards and layouts of the routes** are between the shell and the page without your doing, if they need no properties and the setup uses `ScreenRouter`. What the setup imports itself, Studio leaves to it. Those with properties belong into the setup. For one that only some pages have, look at `place.route`.
@@ -245,7 +247,7 @@ Three ways, from the least to the most. An app can use all of them.
 
 ### A sandbox in the page
 
-A sandbox is the server of the app compiled to WebAssembly, with its database, inside of the page. [payday](https://github.com/lesomnus/payday) makes one for its apps. Start it in the setup, once, outside of the components:
+A sandbox is the server of the app compiled to WebAssembly, with its database, inside of the page. [payday](https://github.com/lesomnus/payday) makes one for its apps. Start it in the setup, once, in a module and not in a component, so that it goes on from page to page:
 
 ```tsx
 // studio/setup.tsx of a payday app with `pd sandbox init`
@@ -297,7 +299,7 @@ export default defineSetup({
 - The frames have an origin of their own, `screen.localhost`. The data on the canvas is not that of the app in another tab.
 - After a change of the Go code, build the module again (`go tool pd sandbox build .`) and reload Studio.
 
-Not every payday app can do this. A server that links native database drivers, or needs a network, does not build for WebAssembly, and `pd sandbox build` names the package in the way. [Loft](https://github.com/lesomnus/loft) is such an app today, because its server has a whole identity server inside. Use [the real server](#the-real-server) until the server builds.
+Not every payday app can do this. A server that links native database drivers, or needs a network, does not build for WebAssembly, and `pd sandbox build` names the package in the way. Use [the real server](#the-real-server) until the server builds.
 
 ### The real server
 

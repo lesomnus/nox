@@ -3,7 +3,13 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { afterAll, expect, it } from "vitest";
 import { noProject } from "../../../tooling/catalog";
-import { guessedPath, routesIn, routesOf } from "./routes";
+import {
+  AppRoutes,
+  filesOfApp,
+  guessedPath,
+  routesIn,
+  routesOf,
+} from "./routes";
 
 it("reads routes that are elements", async () => {
   expect(
@@ -157,4 +163,53 @@ export const App = ({ who }) => (
   writeFileSync(join(at, "router.tsx"), `${router}\ncreateBrowserRouter([]);`);
   const [started] = await routesOf(at, noProject, [], "studio/setup.tsx");
   expect(started.parents).toEqual([old]);
+});
+
+it("knows which files the app has in the same document as its pages", async () => {
+  const files = {
+    "one/main.tsx": `import "./start";
+import { App } from "./router";
+createRoot(document.body).render(<App />);`,
+    "one/start.ts": `import("./later");`,
+    "one/later.tsx": "export const Later = () => null;",
+    "one/router.tsx": `import { Page } from "./pages";
+const Late = lazy(() => import("./late"));
+export const App = () => <><Route path="/" element={<Page />} /><Route path="/late" element={<Late />} /></>;`,
+    "one/pages/index.ts": `export * from "./page";`,
+    "one/pages/page.tsx": `import type { Props } from "../types";
+import PageView from "./page.view";
+export function Page() { return <PageView />; }`,
+    "one/pages/page.view.tsx": "export default () => null;",
+    "one/types.tsx": "export type Props = {};",
+    "one/late.tsx": `import { Page } from "./pages"; export default () => <Page />;`,
+    "one/alone.tsx": "export default () => null;",
+    "one/alone.test.tsx": `import Alone from "./alone";`,
+    // Nothing leads from one of its pages to another.
+    "none/home.tsx": "export default () => null;",
+  };
+  for (const [name, text] of Object.entries(files)) {
+    mkdirSync(dirname(join(root, name)), { recursive: true });
+    writeFileSync(join(root, name), text);
+  }
+  const appIn = (name: string, screens: string[] = []) => {
+    const at = join(root, name);
+    return new AppRoutes(
+      () => routesOf(at, noProject, screens),
+      (routes) => filesOfApp(at, noProject, routes),
+    );
+  };
+  const one = appIn("one", ["alone.tsx"]);
+  for (const file of ["later.tsx", "pages/page.tsx", "pages/page.view.tsx"])
+    expect(await one.has(file), file).toBe(true);
+  expect(await one.has("late.tsx")).toBe(true);
+  for (const file of ["alone.tsx", "types.tsx", "gone.tsx"])
+    expect(await one.has(file), file).toBe(false);
+  // It notices that the app has another page now.
+  writeFileSync(
+    join(root, "one/late.tsx"),
+    `import Alone from "./alone"; export default () => <Alone />;`,
+  );
+  one.changed("late.tsx");
+  expect(await one.has("alone.tsx")).toBe(true);
+  expect(await appIn("none", ["home.tsx"]).has("home.tsx")).toBe(false);
 });

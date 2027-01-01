@@ -36,6 +36,7 @@ import {
   type ScreenHost,
 } from "../client/screen";
 import {
+  keepsWrapper,
   exportOf,
   examplesOf,
   giveHandlers,
@@ -135,8 +136,8 @@ function firstScreen() {
 }
 /** Another screen is on its way, so nobody wants to know how the one before looks. */
 let loading = true;
-/** Nothing is rendered, for a moment between two screens. */
-let blank = false;
+/** Nothing is rendered for a moment between two screens, or only what the app has around them. */
+let blank: "all" | "page" | false = false;
 let rendered = false;
 /** How often a version failed. */
 let failures = 0;
@@ -606,9 +607,22 @@ function takeFrom({ key, from }: Alone) {
 
 /** Names all that a screen may have kept from before. */
 const situationOf = (state: FrameState | undefined) =>
-  state?.address === undefined && !state?.shell
-    ? state?.situation
-    : JSON.stringify([state.situation, state.address, !!state.shell]);
+  JSON.stringify([state?.situation, state?.address, !!state?.shell]);
+let running: { situation: string; at?: string } | undefined;
+/** How many screens had their routes. A place from before is that of another one. */
+let opened = 0;
+/** What starts anew if it changes: all of the screen, or only the page inside of the wrapper. */
+function runningNow() {
+  if (blank && running) return running;
+  if (!keepsWrapper()) return (running = { situation: situationOf(state) });
+  const { path } = placeOf(file);
+  // Who is signed in and what a server says can depend on what comes after the path.
+  const [query] = /[?#].*/s.exec(path) ?? [];
+  return (running = {
+    situation: JSON.stringify([state?.situation, query, !!state?.shell]),
+    at: JSON.stringify([opened, alone?.key, path]),
+  });
+}
 
 function receive(message: ToFrame) {
   switch (message.type) {
@@ -770,9 +784,11 @@ function leave() {
 
 function Frame() {
   const root = useRef(container);
-  const now = useSyncExternalStore(subscribe, () => (blank ? null : screen));
+  const now = useSyncExternalStore(subscribe, () =>
+    blank === "all" ? null : screen,
+  );
   useLayoutEffect(() => {
-    if (!now) return;
+    if (!now || blank) return;
     between = false;
     followTheme();
     redraw(true);
@@ -785,7 +801,8 @@ function Frame() {
       root={root}
       screen={now}
       props={given}
-      situation={situationOf(state)}
+      {...runningNow()}
+      empty={blank === "page"}
     />
   );
   return usesNox ? (
@@ -897,8 +914,11 @@ async function open(path: string) {
   await loadParents(routes);
   if (latest !== own) return;
   giveRoutes(routes);
+  opened++;
   traces.begin();
-  if (await traces.ofModules()) return startOver();
+  const goesOn = await traces.goesOn(path);
+  if (latest !== own) return;
+  if (!goesOn && (await traces.ofModules())) return startOver();
   if (latest !== own) return;
   traces.runs(path);
   // What ran last is known by this, and nothing did if the new one throws while it loads.
@@ -919,10 +939,11 @@ async function open(path: string) {
     undraw();
     forgetValues();
     keepOpen([]);
-    blank = true;
+    blank = goesOn && keepsWrapper() ? "page" : "all";
+    if (screen) screen = { ...screen };
     flushSync(render);
     blank = false;
-    if (traces.onPage()) return startOver();
+    if (!goesOn && traces.onPage()) return startOver();
     scrollTo(0, 0);
     last = undefined;
     between = rendered = loading = false;

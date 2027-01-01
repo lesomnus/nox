@@ -142,8 +142,13 @@ function routesFor(place, way) {
   ];
 }
 
-export function ScreenRouter({ place, routes, children }) {
-  // The setup starts anew at another place.
+/** A router for each place. What the setup has around it goes on, as it does in the app. */
+export function ScreenRouter(props) {
+  const { path, route, shell } = props.place;
+  const key = JSON.stringify([path, route, shell]);
+  return createElement(PlacedRouter, { key, ...props });
+}
+function PlacedRouter({ place, routes, children }) {
   const [way] = useState(
     () => (place.route && routes && wayTo(routes, place.route)) || undefined,
   );

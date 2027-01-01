@@ -6,6 +6,9 @@ import type { ScreenPlace } from "./index.mjs";
  * A router of React Router 7 with one page, for the `wrapper` of a setup. Hooks such as `useParams`
  * and `useNavigate` work as in the app. When the app goes to another page, the screen stays and
  * Studio offers to open that page.
+ *
+ * It starts anew at another address with everything inside of it. What the wrapper has around it goes
+ * on, as it does in the app.
  */
 export function ScreenRouter(props: {
   /** What the wrapper gets. */

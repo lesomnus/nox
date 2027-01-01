@@ -31,6 +31,11 @@ export const routesOfScreen = (path: string): Promise<Route[]> =>
   fetch(`/__nox/screen?routes=${encodeURIComponent(path)}`)
     .then((answer) => answer.json())
     .catch(() => []);
+/** Whether the app has a screen in the same document as its pages. */
+export const isOfApp = (path: string): Promise<boolean> =>
+  fetch(`/__nox/screen?app=${encodeURIComponent(path)}`)
+    .then((answer) => answer.json())
+    .catch(() => false);
 
 /** Whether something of a screen may stay in the page after another one took its place. */
 export const leavesTraces = async (path: string): Promise<boolean> => {
