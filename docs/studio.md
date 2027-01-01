@@ -19,7 +19,7 @@ The app needs Vite 7 or later, `@vitejs/plugin-react`, React 19 and Node 22.12 o
 Nox and Studio are not on npm yet. A release on GitHub has both as archives. Choose one from the [list of releases](https://github.com/lesomnus/nox/releases) and take both files from it:
 
 ```sh
-VERSION=studio-v0.1.5
+VERSION=studio-v0.1.7
 npm install https://github.com/lesomnus/nox/releases/download/$VERSION/nox.tgz
 npm install --save-dev https://github.com/lesomnus/nox/releases/download/$VERSION/nox-studio.tgz
 npx nox-studio

@@ -7,7 +7,7 @@ Edits the TSX screens of an app that uses `@lesomnus/nox`. Studio runs next to t
 Nox and Studio are not on npm yet. Take both archives of a [release](https://github.com/lesomnus/nox/releases):
 
 ```sh
-VERSION=studio-v0.1.5
+VERSION=studio-v0.1.7
 npm install https://github.com/lesomnus/nox/releases/download/$VERSION/nox.tgz
 npm install --save-dev https://github.com/lesomnus/nox/releases/download/$VERSION/nox-studio.tgz
 npx nox-studio
