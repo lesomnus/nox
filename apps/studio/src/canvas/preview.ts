@@ -235,7 +235,7 @@ export function aloneIn({
 }: StudioState): Alone | undefined {
   if (!opening) return;
   // The only component of its file, which has no name.
-  if (!component) return trail.length ? opening : undefined;
+  if (!component) return trail.length ? { ...opening, whole: true } : undefined;
   const model = wholeModel();
   const open = componentNamed(model, component);
   // One that is declared inside of another one cannot be shown without it.

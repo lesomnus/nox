@@ -134,6 +134,9 @@ export function giveHandlers(names: readonly string[] | undefined) {
 }
 /** The examples that the setup has for a file. */
 export const examplesOf = (path: string) => setup.screens?.[path]?.props;
+/** Examples for one component, even when the file has several. */
+export const componentExamplesOf = (path: string, name: string | undefined) =>
+  setup.componentExamples?.[`${path}#${name ?? "default"}`];
 /** Values that somebody typed in Studio for the screen. They win over those of the setup. */
 export const giveProps = (props: typeof given) => void (given = props);
 export function setupOf(path: string): ScreenSetup | undefined {

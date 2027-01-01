@@ -245,6 +245,33 @@ Three ways, from the least to the most. An app can use all of them.
 
 `props` in the setup is for everybody. **Preview states** in Properties is for one person and takes JSON: _Empty_, _Loading_, _Error_. **Compare states** shows them side by side.
 
+#### Examples for Edit component
+
+When you open a component from a page, Studio keeps the props of the selected instance. A frame reload can restore a name or an alias, but it loses React elements and callbacks. Supply those props in the setup so the designer can still see the avatar when editing the link.
+
+```tsx
+// studio/setup.tsx
+import { defineSetup } from "@lesomnus/nox-studio";
+import { Avatar } from "../src/avatar";
+
+export default defineSetup({
+  componentExamples: {
+    "src/links.tsx#NameLink": {
+      alias: "admin",
+      icon: <Avatar name="Ada" />,
+    },
+  },
+});
+```
+
+Use the path from `root`, a `#` and the component name in the source. Use `#default` for a default export without a name of its own. Each component in a file can have its own examples. A key that fits no component is ignored, without a message.
+
+With `memo` and `forwardRef`, the name is that of the constant: `NameLink` for `const NameLink = memo(function Link() {…})`. For `export default memo(Link)` it is `Link`, and for a function written inside of `export default memo(…)` it is `default`, also if that function has a name. Studio cannot open `const NameLink = memo(Link)` by itself, so it has no examples.
+
+A file that is open as a screen gets `screens[…].props` only. **Edit component** uses both if the component is the main one of its file, and `componentExamples` wins. For the other components of the file it uses `componentExamples` only. After a reload, an example replaces React elements and callbacks that are props themselves. Those further inside, such as a callback in an object, stay placeholders.
+
+These examples fill missing props and replace top-level slot placeholders and callbacks lost on reload. The selected instance keeps its live and restorable values, including `false` and `null`. Explicit **Preview states** values take priority. Examples stay in the preview frame and leave the page and its source unchanged. Without an example Studio keeps the usual placeholder.
+
 ### A sandbox in the page
 
 A sandbox is the server of the app compiled to WebAssembly, with its database, inside of the page. [payday](https://github.com/lesomnus/payday) makes one for its apps. Start it in the setup, once, in a module and not in a component, so that it goes on from page to page:

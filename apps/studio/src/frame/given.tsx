@@ -145,18 +145,26 @@ export function keepProps(key: string, props: Props) {
   const text = pack(props);
   try {
     if (text) sessionStorage.setItem(storageKey(key), text);
+    else sessionStorage.removeItem(storageKey(key));
   } catch {
     // The app can have filled it.
   }
 }
-/** The properties of the use that a component was opened from, if they are known. */
-export function propsOf(key: string): Props | undefined {
+/** The selected use wins over examples, except for slots and callbacks lost on reload. */
+export function propsOf(key: string, examples?: Props): Props | undefined {
   const known = live.get(key);
-  if (known) return known;
+  if (known) return examples ? { ...examples, ...known } : known;
   try {
     const text = sessionStorage.getItem(storageKey(key));
-    return text ? (unpack(JSON.parse(text)) as Props) : undefined;
+    if (!text) return examples;
+    const saved = JSON.parse(text);
+    if (!examples) return unpack(saved) as Props;
+    for (const name of Object.keys(examples)) {
+      const kind = saved[name]?.$nox;
+      if (kind === "slot" || kind === "function") delete saved[name];
+    }
+    return { ...examples, ...(unpack(saved) as Props) };
   } catch {
-    return undefined;
+    return examples;
   }
 }

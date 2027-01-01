@@ -36,9 +36,9 @@ import {
   type ScreenHost,
 } from "../client/screen";
 import {
-  keepsWrapper,
-  exportOf,
+  componentExamplesOf,
   examplesOf,
+  exportOf,
   giveHandlers,
   givePlace,
   giveProps,
@@ -46,6 +46,7 @@ import {
   loadParents,
   setupOf,
   hasShell,
+  keepsWrapper,
   loadSetup,
   placeOf,
   showAlone,
@@ -624,6 +625,18 @@ function runningNow() {
   });
 }
 
+function applyProps({ component, file, props }: FrameState) {
+  given = component
+    ? {
+        ...(unpack(component.sample) as object),
+        ...(component.whole && examplesOf(file)),
+        ...propsOf(component.key, componentExamplesOf(file, component.name)),
+        ...props,
+      }
+    : props;
+  giveProps(given);
+}
+
 function receive(message: ToFrame) {
   switch (message.type) {
     case "state": {
@@ -650,21 +663,11 @@ function receive(message: ToFrame) {
         situationOf(before) !== situationOf(state) ||
         JSON.stringify(before?.handlers) !== JSON.stringify(state.handlers) ||
         JSON.stringify(before?.props) !== JSON.stringify(state.props);
-      if (changed)
-        giveProps(
-          (given = component
-            ? {
-                ...(unpack(component.sample) as object),
-                ...(component.whole && examplesOf(state.file)),
-                ...propsOf(component.key),
-                ...state.props,
-              }
-            : state.props),
-        );
       alone = component;
       begin();
       if (another) void open(state.file);
       if (loading) return;
+      if (changed) applyProps(state);
       if (before?.theme !== state.theme || before.themed !== state.themed)
         followTheme();
       if (changed) return show({ ...screen });
@@ -933,6 +936,8 @@ async function open(path: string) {
   await started;
   if (follower && latest === own) await sheets();
   if (latest !== own) return;
+  // The first state can arrive before the setup module and its examples.
+  if (state) applyProps(state);
   if (follower) {
     // Nothing of the one before may stay, also if the new one does not get as far as rendering.
     clearLive();

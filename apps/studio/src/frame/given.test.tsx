@@ -7,6 +7,7 @@ beforeEach(() => {
   vi.stubGlobal("sessionStorage", {
     getItem: (key: string) => stored.get(key) ?? null,
     setItem: (key: string, text: string) => void stored.set(key, text),
+    removeItem: (key: string) => void stored.delete(key),
   });
 });
 /** What a new document of the frame has of the properties. */
@@ -34,4 +35,39 @@ it("leaves out only what it cannot write down", async () => {
     { ids },
   );
   expect(await afterReload({ method })).toBeUndefined();
+});
+
+it("keeps live props and uses examples for missing props and lost slots", async () => {
+  const { keepProps, propsOf } = await import("./given");
+  const props = {
+    alias: "admin",
+    icon: <b>Live</b>,
+    onClick: vi.fn(),
+    selected: false,
+    title: null,
+  };
+  const examples = {
+    alias: "example",
+    icon: <b>Example</b>,
+    onClick: vi.fn(),
+    selected: true,
+    title: "Example",
+    size: 32,
+  };
+  keepProps("use", props);
+  expect(propsOf("use", examples)).toEqual({ ...props, size: 32 });
+  expect(propsOf("another", examples)).toEqual(examples);
+  vi.resetModules();
+  const restored = (await import("./given")).propsOf;
+  const next = restored("use", examples);
+  expect(next).toEqual({
+    ...props,
+    size: 32,
+    icon: examples.icon,
+    onClick: examples.onClick,
+  });
+  expect(next?.icon).toBe(examples.icon);
+  expect(restored("use")?.icon).toMatchObject({ props: { name: "icon" } });
+  expect(restored("use")?.onClick).toBeTypeOf("function");
+  expect(stored.get("nox-given:use")).not.toContain("Example");
 });
