@@ -20,7 +20,7 @@ import { holdDevices } from "./devices";
 import {
   connected,
   keepFresh,
-  placesOfScreen,
+  routesOfScreen,
   screenNow,
   VERSION_EVENT,
 } from "../client/fresh";
@@ -907,16 +907,17 @@ async function open(path: string) {
   loading = true;
   showAlone(alone?.name);
   follower?.pause();
-  const [{ routes, app }] = await Promise.all([placesOfScreen(path), prepared]);
+  const [routes] = await Promise.all([routesOfScreen(path), prepared]);
   if (latest !== own) return;
   await loadParents(routes);
   if (latest !== own) return;
   giveRoutes(routes);
   traces.begin();
-  const goesOn = traces.goesOn(app);
+  const goesOn = await traces.goesOn(path);
+  if (latest !== own) return;
   if (!goesOn && (await traces.ofModules())) return startOver();
   if (latest !== own) return;
-  traces.runs(path, app);
+  traces.runs(path);
   // What ran last is known by this, and nothing did if the new one throws while it loads.
   globalThis.__noxScreen = undefined;
   // A screen that throws while it loads must not keep the frame from following the file.

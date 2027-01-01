@@ -536,9 +536,15 @@ export function noxStudio({
             }));
           return void res
             .writeHead(200, { "content-type": "application/json" })
-            .end(
-              JSON.stringify({ routes: own, app: await routes.has(placed) }),
-            );
+            .end(JSON.stringify(own));
+        }
+        // Whether the app has a screen in the same document as its pages.
+        const own = searchParams.get("app");
+        if (own !== null) {
+          const has = await routes.has(own);
+          return void res
+            .writeHead(200, { "content-type": "application/json" })
+            .end(JSON.stringify(has));
         }
         const left = searchParams.get("left");
         const path = searchParams.get("path") ?? left ?? screens.latest ?? "";
