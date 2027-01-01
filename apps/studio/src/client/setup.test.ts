@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import type { StudioSetup } from "../../package/index.mjs";
 import {
+  componentExamplesOf,
   componentOf,
   exportOf,
   givePlace,
@@ -19,6 +20,23 @@ const B = () => null;
 const applySetup = (setup?: StudioSetup) =>
   loadSetup(async () => ({ default: setup }));
 beforeEach(() => applySetup());
+
+test("finds component examples by file and source name without changing the screen", async () => {
+  await applySetup({
+    componentExamples: {
+      "a.tsx#A": { label: "First" },
+      "a.tsx#B": { label: "Second" },
+      "b.tsx#default": { label: "Anonymous" },
+    },
+  });
+  expect(componentExamplesOf("a.tsx", "A")).toEqual({ label: "First" });
+  expect(componentExamplesOf("a.tsx", "B")).toEqual({ label: "Second" });
+  expect(componentExamplesOf("b.tsx", "A")).toBeUndefined();
+  expect(componentExamplesOf("b.tsx", undefined)).toEqual({
+    label: "Anonymous",
+  });
+  expect(setupOf("a.tsx")).toBeUndefined();
+});
 
 test("prefers the default export", () => {
   expect(componentOf({ A, default: B }, "a.tsx")).toBe(B);

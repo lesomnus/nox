@@ -100,7 +100,7 @@ export function TeamLive({ children }: { children: ReactNode }) {
   return here ? <Team.Provider value={{ of: (id) => "member " + id.length }}>{children}</Team.Provider> : null;
 }
 `,
-  "src/pages/team.tsx": `import { useState } from "react";
+  "src/pages/team.tsx": `import { useState, type ReactNode } from "react";
 import { useTeam } from "../team";
 import { TeamView } from "./team.view";
 import { MembersView } from "./members.view";
@@ -109,14 +109,14 @@ export function Team() {
   const [tab, setTab] = useState("members");
   return (
     <TeamView onTab={setTab}>
-      {tab === "members" && <Members id={new Uint8Array([1, 2, 3])} />}
+      {tab === "members" && <Members id={new Uint8Array([1, 2, 3])} icon={<svg aria-label="Live avatar" />} />}
       {tab === "roles" && <RolesView />}
     </TeamView>
   );
 }
-function Members({ id }: { id: Uint8Array }) {
+function Members({ id, icon }: { id: Uint8Array; icon: ReactNode }) {
   const team = useTeam();
-  return <MembersView who={team.of(id)} />;
+  return <>{icon}<MembersView who={team.of(id)} /></>;
 }
 `,
   "src/pages/team.view.tsx": `import type { ReactNode } from "react";
@@ -196,6 +196,12 @@ function Session({ children }: { children: ReactNode }) {
   return <div data-session={start} style={{ display: "contents" }}>{children}</div>;
 }
 export default defineSetup({
+  componentExamples: {
+    "src/pages/team.tsx#Members": {
+      id: new Uint8Array([1]),
+      icon: <svg aria-label="Example avatar" />,
+    },
+  },
   wrapper: ({ children, place }) => (
     <Session>
       <ScreenRouter place={place}>{place.route ? <TeamLive>{children}</TeamLive> : children}</ScreenRouter>
@@ -482,18 +488,38 @@ test("a part of a page has what the page gets from the app", async ({
   const screen = studio.screen().locator("#root");
   await openAddress(page, "/team");
   await expect(screen).toContainText("member 3");
-  await page
-    .getByRole("treeitem", { name: /^Members\b/ })
-    .first()
-    .click();
+  // It has the icon inside, so the button that folds it comes first.
+  await page.getByRole("treeitem", { name: /^Collapse Members\b/ }).click();
+  const kept = studio.screen().locator("body[data-kept]");
+  await studio
+    .screen()
+    .locator("body")
+    .evaluate((body) => body.setAttribute("data-kept", ""));
   await page.getByRole("button", { name: "Edit component" }).click();
   await expect(
     page.getByRole("navigation", { name: "Open component" }),
   ).toContainText("Members");
   await expect(screen).toHaveText("Everybodymember 3");
-  // The frame has a new document then, and only what it wrote down.
+  await expect(screen.getByLabel("Live avatar")).toHaveCount(1);
+  await expect(screen.getByLabel("Example avatar")).toHaveCount(0);
+  // From one component to the next in the same document, and back.
+  await page.getByRole("treeitem", { name: /^MembersView\b/ }).click();
+  await page.getByRole("button", { name: "Edit component" }).click();
+  await expect(screen.getByLabel("Live avatar")).toHaveCount(0);
+  await expect(screen).toHaveText("Everybodymember 3");
+  await page
+    .getByRole("navigation", { name: "Open component" })
+    .getByRole("button", { name: "Members", exact: true })
+    .click();
+  await expect(screen.getByLabel("Live avatar")).toHaveCount(1);
+  await expect(screen).toHaveText("Everybodymember 3");
+  await expect(kept).toHaveCount(1);
+  // The new frame keeps the selected id and takes the lost JSX from the setup.
   await page.reload();
   await expect(screen).toHaveText("Everybodymember 3");
+  await expect(screen.getByLabel("Example avatar")).toHaveCount(1);
+  await expect(screen.getByLabel("Live avatar")).toHaveCount(0);
+  await expect(kept).toHaveCount(0);
   await expect(page.locator(".problem-notice")).toHaveCount(0);
 });
 
