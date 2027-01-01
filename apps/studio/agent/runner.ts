@@ -29,6 +29,7 @@ import { StudioError, type Task } from "../src/client/protocol";
 import { isActive, type TaskWithDrafts } from "../src/client/state";
 import { mcpAdapter, type EditServer } from "../vite/edit-server";
 import { Claude } from "./claude";
+import { Codex } from "./codex";
 import { readCatalog, screenText } from "./context";
 import { keepPicture, readPicture, type Picture } from "./pictures";
 import {
@@ -98,7 +99,7 @@ export type RunnerOptions = {
   server: EditServer;
   /** The state directory of the edit server. Conversations are kept below it. */
   stateDir: string;
-  /** Default: what `NOX_STUDIO_AGENT` says, which is `claude`, `scripted` or `off`. */
+  /** Default: what `NOX_STUDIO_AGENT` says, which is `claude`, `codex`, `scripted` or `off`. */
   provider?: Provider | null;
   log?: { error(text: string): void };
 };
@@ -107,6 +108,8 @@ function configured(): Provider | null {
   switch (process.env.NOX_STUDIO_AGENT || "claude") {
     case "claude":
       return new Claude();
+    case "codex":
+      return new Codex();
     case "scripted":
       return new Scripted();
     default:

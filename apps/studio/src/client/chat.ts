@@ -12,7 +12,7 @@ import { isActive, type ServerState } from "./state";
 
 export type AgentStatus = {
   /** Who answers a chat. */
-  provider: "claude" | "scripted" | "off";
+  provider: "claude" | "codex" | "scripted" | "off";
   model: string | null;
   available: boolean;
   /** Why a chat cannot start, for the person. */

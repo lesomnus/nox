@@ -3,7 +3,8 @@ import type { AgentStatus } from "../client";
 import { Glyph } from "../icons";
 
 const command = (variable: string) => `${variable} npm run dev:studio`;
-const ways = [
+type Way = { title: string; code: string; copy: string; text: string };
+const claude: Way[] = [
   {
     title: "With an API key",
     code: "ANTHROPIC_API_KEY",
@@ -16,6 +17,22 @@ const ways = [
     copy: command("NOX_STUDIO_CLAUDE_LOGIN=1"),
     text: "This tells the model the email address of your account, because Claude Code adds it to every request.",
   },
+];
+const codex: Way[] = [
+  {
+    title: "With Codex and an OpenAI API key",
+    code: "NOX_STUDIO_AGENT=codex",
+    copy: command("NOX_STUDIO_AGENT=codex OPENAI_API_KEY=…"),
+    text: "Requests go to OpenAI with the key in OPENAI_API_KEY. This needs the codex program.",
+  },
+  {
+    title: "With your Codex login",
+    code: "NOX_STUDIO_CODEX_LOGIN=1",
+    copy: command("NOX_STUDIO_AGENT=codex NOX_STUDIO_CODEX_LOGIN=1"),
+    text: "It is not known whether Codex then tells the model about your account. Your own AGENTS.md of Codex goes along.",
+  },
+];
+const demo: Way[] = [
   {
     title: "As a demo, without a model",
     code: "NOX_STUDIO_AGENT=scripted",
@@ -26,6 +43,11 @@ const ways = [
 
 /** Explains how to get an agent when the chat has none. */
 export function Setup({ status }: { status: AgentStatus }) {
+  // The one that was asked for comes first.
+  const ways =
+    status.provider === "codex"
+      ? [...codex, ...claude, ...demo]
+      : [...claude, ...codex, ...demo];
   return (
     <ScrollArea scrollbarLabel="Scroll setup" className="setup">
       <h3>Connect an assistant</h3>
