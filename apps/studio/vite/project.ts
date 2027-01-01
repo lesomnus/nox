@@ -34,11 +34,13 @@ export type ProjectOptions = {
 };
 
 const STATE_DIR = ".nox-studio";
-const EXTENSIONS = ["ts", "mts", "js", "mjs"];
+// Every name that Vite itself looks for.
+const EXTENSIONS = ["ts", "mts", "js", "mjs", "cjs", "cts"];
 const env = { command: "serve", mode: "development" } as const;
 
-function found(directory: string, name: string) {
-  return EXTENSIONS.map((e) => join(directory, `${name}.${e}`)).find(
+/** The Vite configuration of the app in a directory, if it has one. */
+export function findViteConfig(directory: string) {
+  return EXTENSIONS.map((e) => join(directory, `vite.config.${e}`)).find(
     existsSync,
   );
 }
@@ -194,7 +196,7 @@ export async function projectConfig(
   else if (config.vite !== false) {
     const path = config.vite
       ? resolve(directory, config.vite)
-      : found(directory, "vite.config");
+      : findViteConfig(directory);
     if (path) {
       app = await load<UserConfig>(path);
       appDirectory = dirname(path);
