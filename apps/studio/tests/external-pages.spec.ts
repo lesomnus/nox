@@ -488,20 +488,38 @@ test("a part of a page has what the page gets from the app", async ({
   const screen = studio.screen().locator("#root");
   await openAddress(page, "/team");
   await expect(screen).toContainText("member 3");
-  await page
-    .getByRole("treeitem", { name: /\bMembers\b/ })
-    .first()
-    .click();
+  // It has the icon inside, so the button that folds it comes first.
+  await page.getByRole("treeitem", { name: /^Collapse Members\b/ }).click();
+  const kept = studio.screen().locator("body[data-kept]");
+  await studio
+    .screen()
+    .locator("body")
+    .evaluate((body) => body.setAttribute("data-kept", ""));
   await page.getByRole("button", { name: "Edit component" }).click();
   await expect(
     page.getByRole("navigation", { name: "Open component" }),
   ).toContainText("Members");
   await expect(screen).toHaveText("Everybodymember 3");
   await expect(screen.getByLabel("Live avatar")).toHaveCount(1);
+  await expect(screen.getByLabel("Example avatar")).toHaveCount(0);
+  // From one component to the next in the same document, and back.
+  await page.getByRole("treeitem", { name: /^MembersView\b/ }).click();
+  await page.getByRole("button", { name: "Edit component" }).click();
+  await expect(screen.getByLabel("Live avatar")).toHaveCount(0);
+  await expect(screen).toHaveText("Everybodymember 3");
+  await page
+    .getByRole("navigation", { name: "Open component" })
+    .getByRole("button", { name: "Members", exact: true })
+    .click();
+  await expect(screen.getByLabel("Live avatar")).toHaveCount(1);
+  await expect(screen).toHaveText("Everybodymember 3");
+  await expect(kept).toHaveCount(1);
   // The new frame keeps the selected id and takes the lost JSX from the setup.
   await page.reload();
   await expect(screen).toHaveText("Everybodymember 3");
   await expect(screen.getByLabel("Example avatar")).toHaveCount(1);
+  await expect(screen.getByLabel("Live avatar")).toHaveCount(0);
+  await expect(kept).toHaveCount(0);
   await expect(page.locator(".problem-notice")).toHaveCount(0);
 });
 
