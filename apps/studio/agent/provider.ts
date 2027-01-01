@@ -40,7 +40,7 @@ export type Availability = {
 
 /** Drives a model, or something that acts like one, with the Studio tools and no others. */
 export interface Provider {
-  name: "claude" | "scripted";
+  name: "claude" | "codex" | "scripted";
   label: string;
   status(): Promise<Availability>;
   /** Ends when the agent has nothing more to do. Rejects if it failed. */

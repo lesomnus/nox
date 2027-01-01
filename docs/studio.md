@@ -491,7 +491,7 @@ export default defineConfig({
 });
 ```
 
-`README.md` of `@lesomnus/nox-studio` has every option of `components`, and the assistant and Tailwind.
+`README.md` of `@lesomnus/nox-studio` has every option of `components`, and the assistant, with Claude or Codex, and Tailwind.
 
 ## Coding agents
 

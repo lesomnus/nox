@@ -382,7 +382,12 @@ test.describe("without an assistant", () => {
     await button("Assistant").click();
     const aside = page.getByRole("heading", { name: "Connect an assistant" });
     await expect(aside).toBeVisible();
-    for (const text of ["ANTHROPIC_API_KEY", "NOX_STUDIO_CLAUDE_LOGIN=1"])
+    for (const text of [
+      "ANTHROPIC_API_KEY",
+      "NOX_STUDIO_CLAUDE_LOGIN=1",
+      "NOX_STUDIO_AGENT=codex",
+      "NOX_STUDIO_CODEX_LOGIN=1",
+    ])
       await expect(page.getByText(text, { exact: true })).toBeVisible();
     await expect(page.locator(".setup")).toContainText("email address");
     const config = JSON.parse(

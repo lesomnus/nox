@@ -90,9 +90,12 @@ Studio is complete without an assistant. To turn it on, start Studio with one of
 | --------------------------- | ----------------------------------------------------------------------------------- |
 | `ANTHROPIC_API_KEY=…`       | Requests go to Claude with your key                                                 |
 | `NOX_STUDIO_CLAUDE_LOGIN=1` | Uses your Claude Code login. **This tells the model your account's email address**  |
+| `NOX_STUDIO_AGENT=codex`    | Uses OpenAI's Codex with your `OPENAI_API_KEY`. See below                           |
 | `NOX_STUDIO_AGENT=scripted` | A demo without a model or a network. It knows the suggested requests and a few more |
 
 The terminal says at the start which model answers, or why none does.
+
+**Codex** needs its program, `npm install -g @openai/codex`. `NOX_STUDIO_CODEX_LOGIN=1` uses your Codex login in place of a key. It is not known whether Codex then tells the model about your account, and your own `AGENTS.md` of Codex goes along. Studio has not been tried with the service of OpenAI yet, and Codex cannot be limited as strictly as Claude: it still offers a few tools of its own, which are refused. [The differences](agent/README.md#codex) are in a table. Studio has one assistant at a time, which `NOX_STUDIO_AGENT` chooses at the start.
 
 The model gets your request, the conversation, the selection, and the source, layers and paths of the files that it reads with the Studio tools. It has no shell, no other files and no web access. Conversations are stored in the state directory, not in the product.
 

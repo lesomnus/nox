@@ -59,13 +59,18 @@ The resources `nox://guide`, `nox://catalog`, `nox://docs/component-composition`
 
 | Variable                      | Meaning                                                                        |
 | ----------------------------- | ------------------------------------------------------------------------------ |
-| `NOX_STUDIO_AGENT`            | `claude` (default), `scripted` or `off`                                        |
+| `NOX_STUDIO_AGENT`            | `claude` (default), `codex`, `scripted` or `off`                               |
 | `ANTHROPIC_API_KEY`           | Access to Claude. A Bedrock, Vertex or Foundry setup of Claude Code works too. |
-| `NOX_STUDIO_MODEL`            | Default: `claude-opus-5-6`                                                     |
+| `OPENAI_API_KEY`              | Access to Codex. `CODEX_API_KEY` works too and comes first.                    |
+| `OPENAI_BASE_URL`             | Another address for the requests of Codex                                      |
+| `NOX_STUDIO_MODEL`            | Default: `claude-opus-5-6`, and `gpt-6.2-sol` for Codex                        |
 | `NOX_STUDIO_CLAUDE_LOGIN`     | `1` uses your Claude Code login instead of a key. See below.                   |
+| `NOX_STUDIO_CODEX_LOGIN`      | `1` uses your Codex login instead of a key. See below.                         |
+| `NOX_STUDIO_CODEX`            | The `codex` program. Default: the one in `PATH`                                |
 | `NOX_STUDIO_EXECUTION_POLICY` | `ask` (default), `trusted-session` or `never`                                  |
 
 - **Claude** (`claude.ts`) uses the Claude Agent SDK, a development dependency that is loaded with the first chat. User settings, `CLAUDE.md`, memory, plugins and connectors are off, and the turn ends if any other tool shows up.
+- **Codex** (`codex.ts`) is the `codex` program of OpenAI, which Studio does not install. See [Codex](#codex).
 - **The scripted agent** (`scripted.ts`) needs no model and no network. It knows “add a follow button”, “make this section more compact”, “stack these fields below 480px”, “make the gap larger”, “… in every file”, “change the title to …”, “add a loading state”, “tidy this screen”, which does what the list with the request says, “polish this card”, which changes, adds and removes a layer and talks in between, “take a screenshot at 320”, “link it to our office”, which it answers with a question, and “load the note from https://…”, which is code with a request to that address, and does them through the same MCP tools. Use it to work on the UI and in tests.
 - **What the model knows before its first call.** The system prompt has the workflow, all commands, every component with its properties, and the design tokens. A message has the screen as the draft has it: what may change, the layers with their IDs, the source, and how the file is styled (`context.ts`). A small change then needs one call instead of four. Files over 60,000 characters are left to `studio_read`. [request.txt](request.txt) is the first request as the test sees it. If you change the prompt, run `npx vitest run apps/studio/agent/claude.test.ts --update` and read the difference.
 - **Thinking.** Models of the fifth generation run with `effort: "medium"` and summaries of their thinking, because that is where they say what they do between two tools. Other models keep the defaults of the SDK.
@@ -73,6 +78,28 @@ The resources `nox://guide`, `nox://catalog`, `nox://docs/component-composition`
 - **A Claude Code login adds your email address.** Claude Code tells the model the address of the logged-in account and has no setting against it. That is why Studio does not use a login unless you set `NOX_STUDIO_CLAUDE_LOGIN=1`. With a key it also hides an existing login from the SDK.
 
 Conversations are kept as JSON in `chats` in the state directory, for the last 50 chats, with their pictures beside them. They never become part of the product.
+
+### Codex
+
+`NOX_STUDIO_AGENT=codex` runs `codex exec --json` once for each message, with the prompt on standard input and the Studio adapter as its only MCP server. The SDK of Codex starts the same program and brings its own copy of 417 MB (Linux, arm64), so Studio takes the one that you have: `npm install -g @openai/codex`. On Windows that is a `codex.exe` in `PATH`, or the one that `NOX_STUDIO_CODEX` names.
+
+**This has not run against the service of OpenAI.** The arguments and events were checked with the real Codex 0.180.0, which sent its requests to a pretended model on the same machine. How well its models work with the Studio tools, a login, and the default model with your key are untested.
+
+| Guarantee                         | Claude                                          | Codex                                                                                                                                                              |
+| --------------------------------- | ----------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Only the Studio tools are offered | Yes. The turn ends before the first call if not | **No.** `exec`, `wait`, `apply_patch` or `send_message_to_user_async` can still be in the list, because Codex has no switch for them. Codex does not tell the list |
+| Another tool does nothing         | Refused                                         | `exec` and `wait` are refused because their host is off, `apply_patch` by the read-only sandbox. `send_message_to_user_async` only says something in the chat      |
+| If one is used anyway             | It is not there                                 | A command, a changed file, a search, another agent or server, or an event that Studio does not know ends the turn. The event comes when it has begun               |
+| A switch that is gone or new      | The list is checked                             | Codex does not start if it does not know a switch. A new ability without one shows only when it is used                                                            |
+| Your settings stay out            | Yes                                             | With a key, yes: Codex gets an empty home directory. With a login, your `AGENTS.md` of Codex goes along                                                            |
+| Settings for the whole machine    | Not checked                                     | Those that an administrator made for Codex apply                                                                                                                   |
+| Your account stays unknown        | With a key. A login tells your email address    | With a key. With a login it is **unknown**                                                                                                                         |
+| Text while it is written          | Yes                                             | Each message at once, and a long edit shows when it is complete                                                                                                    |
+| Usage                             | Tokens and cost                                 | Tokens                                                                                                                                                             |
+
+- **A login** needs the directory of Codex, where the login is. `--ignore-user-config` leaves `config.toml` out, and there is no option against the `AGENTS.md` next to it. So Studio uses a login only with `NOX_STUDIO_CODEX_LOGIN=1`. It asks `codex login status` whether there is one and never reads it.
+- **The tools are called directly.** Most models of Codex reach MCP tools through a script in `exec`. `features.code_mode.direct_only_tool_namespaces` offers them one by one instead, and the system prompt says so.
+- **Another version of Codex** can have other tools. `NOX_STUDIO_TEST_CODEX=<program> npx vitest run apps/studio/agent/codex.test.ts` checks its requests with a pretended model and a key that is none. Codex may ask OpenAI for other things, so run it without a network, such as in a container with `--network none`. CI uses a script in place of Codex.
 
 ### Tidy
 
