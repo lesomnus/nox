@@ -29,7 +29,11 @@ type Digest = {
   starts: boolean;
 };
 type Tags = ReadonlyMap<string, number>;
-const digests = new Map<string, Digest>();
+declare global {
+  var __noxDigests: Map<string, Digest> | undefined;
+}
+/** Vite loads this module again when it starts again, and the one before stays in memory. */
+const digests = (globalThis.__noxDigests ??= new Map());
 /** How many files are read at once. */
 const AT_ONCE = 64;
 const DIGESTS = 10_000;
