@@ -34,7 +34,7 @@ jobs:
       - run: npm run example:build:dist
       # The package is already built. Skip the local prebuild-storybook hook.
       - run: npm --ignore-scripts run build-storybook
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: storybook-static
           path: storybook-static/
@@ -61,14 +61,14 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npx playwright install --with-deps chromium
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
           name: storybook-static
           path: storybook-static
       # A spec puts the package into an app.
       - run: npm run build
       - run: npm run test:browser -- --shard=${{ matrix.shard }}/${{ strategy.job-total }}
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: failure()
         with:
           name: browser-results-${{ matrix.shard }}
@@ -87,8 +87,10 @@ jobs:
         with:
           node-version: 24
           cache: npm
-      - uses: dtolnay/rust-toolchain@stable
-      - uses: Swatinem/rust-cache@v2
+      - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # master, 2026-12-10
+        with:
+          toolchain: stable
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           workspaces: apps/studio/server
       - run: npm ci
@@ -97,7 +99,7 @@ jobs:
       - run: npx vitest run apps/studio
         if: matrix.shard == 1
       - run: npm run test:studio -- --shard=${{ matrix.shard }}/${{ strategy.job-total }}
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: failure()
         with:
           name: studio-results-${{ matrix.shard }}
@@ -114,8 +116,10 @@ jobs:
         with:
           node-version: 24
           cache: npm
-      - uses: dtolnay/rust-toolchain@stable
-      - uses: Swatinem/rust-cache@v2
+      - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # master, 2026-12-10
+        with:
+          toolchain: stable
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           workspaces: apps/studio/server
       - run: npm ci
@@ -127,7 +131,7 @@ jobs:
           server-sync.spec type-errors.spec waiting.spec
         env:
           NOX_STUDIO_EVENT_DELAY: 500
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: failure()
         with:
           name: studio-results-late
@@ -149,50 +153,45 @@ jobs:
         with:
           node-version: 24
           cache: npm
-      - uses: dtolnay/rust-toolchain@stable
-      - uses: Swatinem/rust-cache@v2
+      - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # master, 2026-12-10
+        with:
+          toolchain: stable
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           workspaces: apps/studio/server
       - run: npm ci
       - run: npx playwright install --with-deps ${{ matrix.browser }}
       - run: npm run build:studio:server
       - run: npm run test:studio:browsers -- --project ${{ matrix.browser }}
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: failure()
         with:
           name: studio-${{ matrix.browser }}
           path: test-results/
 
-  # Studio in an app of its own, with this Nox and with the last published one.
+  # Studio in an app of its own, with the last published Nox. With this one, the studio job does it.
   studio-external:
     runs-on: ubuntu-24.04
-    strategy:
-      fail-fast: false
-      matrix:
-        nox: [checkout, published]
-        # The apps in `examples` that Studio is installed in.
-        app: [external.spec, external-tailwind, external-sandbox, external-routes, external-pages]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 24
           cache: npm
-      # Nox is not on npm yet. Until it is, the second entry ends here.
+      # Nox is not on npm yet. Until it is, this ends here.
       - id: nox
         run: |
-          version=
-          if [ "${{ matrix.nox }}" = published ]; then
-            version=$(npm view @lesomnus/nox version 2>/dev/null || true)
-            if [ -z "$version" ]; then
-              echo "::notice::No published @lesomnus/nox to test with."
-              echo "skip=true" >> "$GITHUB_OUTPUT"
-            fi
+          version=$(npm view @lesomnus/nox version 2>/dev/null || true)
+          if [ -z "$version" ]; then
+            echo "::notice::No published @lesomnus/nox to test with."
+            echo "skip=true" >> "$GITHUB_OUTPUT"
           fi
           echo "version=$version" >> "$GITHUB_OUTPUT"
-      - uses: dtolnay/rust-toolchain@stable
+      - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # master, 2026-12-10
         if: ${{ !steps.nox.outputs.skip }}
-      - uses: Swatinem/rust-cache@v2
+        with:
+          toolchain: stable
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         if: ${{ !steps.nox.outputs.skip }}
         with:
           workspaces: apps/studio/server
@@ -200,13 +199,13 @@ jobs:
         run: |
           npm ci
           npx playwright install --with-deps chromium
-          npm run test:studio -- ${{ matrix.app }}
+          npm run test:studio -- tests/external
         env:
           NOX_VERSION: ${{ steps.nox.outputs.version }}
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: failure()
         with:
-          name: studio-external-${{ matrix.nox }}-${{ matrix.app }}
+          name: studio-external
           path: test-results/
 
   studio-server:
@@ -216,10 +215,11 @@ jobs:
         working-directory: apps/studio/server
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: dtolnay/rust-toolchain@stable
+      - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # master, 2026-12-10
         with:
+          toolchain: stable
           components: rustfmt, clippy
-      - uses: Swatinem/rust-cache@v2
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           workspaces: apps/studio/server
       - run: cargo fmt --check
