@@ -34,13 +34,32 @@ export type ProjectOptions = {
 };
 
 const STATE_DIR = ".nox-studio";
-const EXTENSIONS = ["ts", "mts", "js", "mjs"];
+// Every name that Vite itself looks for. Of two files the same one counts as before `cjs` and `cts`.
+const EXTENSIONS = ["ts", "mts", "js", "mjs", "cjs", "cts"];
 const env = { command: "serve", mode: "development" } as const;
 
-function found(directory: string, name: string) {
-  return EXTENSIONS.map((e) => join(directory, `${name}.${e}`)).find(
+/** The Vite configuration of the app in a directory, if it has one. */
+export function findViteConfig(directory: string) {
+  return EXTENSIONS.map((e) => join(directory, `vite.config.${e}`)).find(
     existsSync,
   );
+}
+
+/**
+ * The Vite configuration that the app runs with, and the directory it speaks of. Somebody who has
+ * one elsewhere sees only that an alias is not found, so a missing file is told.
+ */
+export async function viteOf(given: StudioConfig["vite"], directory: string) {
+  if (typeof given === "object") return { app: given, directory };
+  if (given === false) return { app: {}, directory };
+  const path = given ? resolve(directory, given) : findViteConfig(directory);
+  if (path)
+    return { app: await load<UserConfig>(path), directory: dirname(path) };
+  return {
+    app: {},
+    directory,
+    notice: `There is no vite.config.* in ${directory}, so the app runs without plugins and aliases of its own. Name the file as \`vite\` in nox-studio.config.ts, or write \`vite: false\` if the app has none.`,
+  };
 }
 
 async function load<T>(file: string) {
@@ -188,18 +207,10 @@ export async function projectConfig(
     first && inside(existsSync(first) ? realpathSync(first) : first);
   const own = screen ? [relative(root, screen).split(sep).join("/")] : [];
 
-  let app: UserConfig = {};
-  let appDirectory = directory;
-  if (typeof config.vite === "object") app = config.vite;
-  else if (config.vite !== false) {
-    const path = config.vite
-      ? resolve(directory, config.vite)
-      : found(directory, "vite.config");
-    if (path) {
-      app = await load<UserConfig>(path);
-      appDirectory = dirname(path);
-    }
-  }
+  const vite = await viteOf(config.vite, directory);
+  const app: UserConfig = vite.app;
+  const appDirectory = vite.directory;
+  if (vite.notice) nox.notices.push(vite.notice);
   const named = config.setup && resolve(directory, config.setup);
   // It can be on another branch as well. The page tells about it.
   const setup = named && existsSync(named) ? named : undefined;

@@ -1,4 +1,4 @@
-import { mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { built, test as base, type App } from "./external";
 import { expect } from "./studio";
@@ -78,7 +78,7 @@ test("the first file with a component is the first screen", async ({
 }) => {
   test.setTimeout(180_000);
   writeFileSync(join(scratch.root, "src/orders.tsx"), orders);
-  const { url, stop } = await start(scratch);
+  const { url, stop, log } = await start(scratch);
   try {
     await page.goto(url);
     await expect(page.locator(".save-state")).toHaveText(
@@ -86,6 +86,11 @@ test("the first file with a component is the first screen", async ({
       { timeout: 60_000 },
     );
     await expect(page.locator(".error-notice")).toHaveCount(0);
+    // Whoever has the configuration elsewhere learns why an alias is not found.
+    const what = `There is no vite.config.* in ${realpathSync(scratch.root)},`;
+    expect(log().join("\n")).toContain(what);
+    await page.getByRole("button", { name: /Issues?$/ }).click();
+    await expect(page.locator(".issues")).toContainText(what);
   } finally {
     await stop();
   }
@@ -99,15 +104,16 @@ test("a setup file that is missing keeps nobody from starting", async ({
   writeFileSync(join(scratch.root, "src/orders.tsx"), orders);
   writeFileSync(
     join(scratch.root, "nox-studio.config.ts"),
-    `export default {\n  screen: "src/orders.tsx",\n  setup: "studio/gone.tsx",\n};\n`,
+    `export default {\n  screen: "src/orders.tsx",\n  setup: "studio/gone.tsx",\n  vite: false,\n};\n`,
   );
-  const { url, stop } = await start(scratch);
+  const { url, stop, log } = await start(scratch);
   try {
     await page.goto(url);
     await expect(page.locator(".save-state")).toHaveText(
       "Saved to orders.tsx",
       { timeout: 60_000 },
     );
+    expect(log().join("\n")).not.toContain("vite.config");
     const what =
       "nox-studio.config.ts, line 3: The setup file studio/gone.tsx does not exist.";
     const bar = page.getByRole("region", { name: "Notices" });
