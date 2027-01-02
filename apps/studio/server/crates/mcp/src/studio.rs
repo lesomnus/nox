@@ -140,9 +140,19 @@ impl Studio {
 
     fn address(&self) -> Outcome<(String, String)> {
         let missing = || {
+            let looked = match &self.source {
+                Source::File(path) => {
+                    let path = std::path::absolute(path).unwrap_or_else(|_| path.clone());
+                    let directory = path.parent().unwrap_or(&path).display().to_string();
+                    format!(": {directory} has no agent.json")
+                }
+                Source::Fixed { .. } => String::new(),
+            };
             Failure::new(
                 "studio_not_running",
-                "No Nox Studio is running for this workspace. Ask the user to start it with `npm run dev:studio`.",
+                format!(
+                    "No Nox Studio is running for this workspace{looked}. Ask the user to start it with `npx nox-studio`, or with `npm run dev:studio` in the checkout of Nox. If it runs with `--config <file>`, `nox-studio mcp` needs the same file as `--project-config <file>`."
+                ),
             )
         };
         match &self.source {

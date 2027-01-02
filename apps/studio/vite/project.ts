@@ -1,6 +1,7 @@
 import { existsSync, globSync, realpathSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { createRequire } from "node:module";
+import { createServer, type AddressInfo } from "node:net";
 import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { pathToFileURL } from "node:url";
 import {
@@ -13,10 +14,11 @@ import {
 } from "vite";
 import type { StudioConfig } from "../package/index.mjs";
 import type { ExecutionPolicy } from "../src/client/protocol";
-import { checkNox } from "./app";
+import { checkNox, findNox, versionsOf } from "./app";
 import { searchingIn } from "./app-plugins";
 import { AppSetup } from "./app-setup";
 import { base, packageRoot, studioRoot } from "./config";
+import { portFrom } from "./config-keys";
 import { noxStudio } from "./index";
 import { devicesOf, isolationHeaders, isolationOf } from "./isolation";
 import { LiveApp } from "./live-app";
@@ -30,7 +32,8 @@ export type ProjectOptions = {
   directory: string;
   config?: string;
   screen?: string;
-  port?: number;
+  /** As it was typed. */
+  port?: string;
 };
 
 const STATE_DIR = ".nox-studio";
@@ -143,6 +146,19 @@ function aliased({ resolve: names }: UserConfig) {
   );
 }
 
+/**
+ * Any port that is free. To Vite 0 is none at all, and it takes its own 5173, which is that of the
+ * app. If something else takes this one meanwhile, Vite goes on with the next.
+ */
+const freePort = () =>
+  new Promise<number>((found, failed) => {
+    const server = createServer().once("error", failed);
+    server.listen(0, "127.0.0.1", () => {
+      const { port } = server.address() as AddressInfo;
+      server.close(() => found(port));
+    });
+  });
+
 /** What a project says about itself, and where it is. */
 async function readProject(from: string, named?: string) {
   const file = named ? resolve(from, named) : findConfig(from);
@@ -156,15 +172,22 @@ async function readProject(from: string, named?: string) {
   return { config, file, directory, root, stateDir };
 }
 /** Where an agent finds the edit server of a project. `agent/mcp.mjs` asks. */
-export async function projectPlace(from: string) {
-  const { root, stateDir } = await readProject(from);
+export async function projectPlace(from: string, named?: string) {
+  const { root, stateDir } = await readProject(from, named);
   return { root, stateDir };
+}
+/** The version of Nox that the app has, if it has one. */
+export async function noxOf(from: string, named?: string) {
+  const { root } = await readProject(from, named);
+  return (await findNox(root))?.version;
 }
 
 /** The Vite configuration that opens Studio on the project of somebody else. */
 export async function projectConfig(
   options: ProjectOptions,
 ): Promise<InlineConfig> {
+  const typedPort =
+    options.port === undefined ? undefined : portFrom(options.port);
   const { config, file, directory, root, stateDir } = await readProject(
     options.directory,
     options.config,
@@ -177,6 +200,8 @@ export async function projectConfig(
   };
 
   const nox = await checkNox(root, await uiNames());
+  const mixed = await versionsOf(root, packageRoot);
+  if (mixed) nox.notices.unshift(mixed);
   const patterns = [config.screens ?? "**/*.tsx"].flat();
   // Whoever typed a wrong name sees it in the same terminal.
   const typed = options.screen && resolve(options.directory, options.screen);
@@ -224,9 +249,9 @@ export async function projectConfig(
   const network = new ScreenNetwork(directory, file, config);
   // A wrong value ends the start, and not the first page.
   isolationOf(config.crossOriginIsolation);
-  const port = options.port ?? config.port;
-  if (port !== undefined && !(Number.isInteger(port) && port >= 0))
-    throw new Error("The port has to be a number.");
+  // A wrong one in the configuration is left out when that is read.
+  const wanted = typedPort ?? config.port;
+  const port = wanted === 0 ? await freePort() : wanted;
 
   return mergeConfig<InlineConfig, InlineConfig>(
     mergeConfig<InlineConfig, InlineConfig>(

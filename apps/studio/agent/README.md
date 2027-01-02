@@ -14,7 +14,9 @@ npm run --silent studio:mcp -- --config
 
 In an app that has Studio as a package, run `npx nox-studio mcp --config` anywhere in it. The entry names the root of the project with `--root`, so the client can start it from any directory. Without `--root` the launcher takes the nearest directory with a `nox-studio.config.*` or a `.nox-studio`, with the `root` and `stateDir` of that configuration, and otherwise this checkout.
 
-For Claude Code this does the same: `claude mcp add nox-studio -- node <checkout>/apps/studio/agent/mcp.mjs --root <project> --label "Claude Code"`. The label is the name that people see in Studio. The adapter finds the server through `agent.json` in the state directory. The configuration contains no token. Set `NOX_STUDIO_STATE_DIR` if Studio runs with another state directory.
+If Studio was started with `--config <file>`, give the launcher the same file: `npx nox-studio mcp --project-config <file> --config`. The entry then has `--project-config` instead of `--root`, and the file is read at every start of the adapter. `--config` of `mcp` only means to print the entry.
+
+For Claude Code this does the same: `claude mcp add nox-studio -- node <checkout>/apps/studio/agent/mcp.mjs --root <project> --label "Claude Code"`. The label is the name that people see in Studio. The adapter finds the server through `agent.json` in the state directory. The configuration contains no token. Set `NOX_STUDIO_STATE_DIR` if Studio runs with another state directory. Without an `agent.json` the tools answer `studio_not_running` and name the directory that they looked in.
 
 The agent then appears in Studio as an AI session, and a person delegates a task to it. Until then it can read and nothing else.
 

@@ -533,7 +533,7 @@ page. Do not create components unless somebody asks for one. Designers edit thes
 Studio: write values as literals in JSX, not computed ones, where a designer should change them.
 ```
 
-An agent can also work in Studio, on the screen that a designer has open. `npx nox-studio mcp --config` prints the entry for its configuration.
+An agent can also work in Studio, on the screen that a designer has open. `npx nox-studio mcp --config` prints the entry for its configuration. If you start Studio with `--config <file>`, add the same file as `--project-config <file>`: `npx nox-studio mcp --project-config studio/custom.config.ts --config`.
 
 ## Troubleshooting
 
@@ -553,6 +553,6 @@ An agent can also work in Studio, on the screen that a designer has open. `npx n
 | Studio asks about the network                                    | The page calls another origin. Allow the host, or add a proxy to `vite.config.ts`                          |
 | “outside of Vite serving allow list”, or a file is refused       | Studio does not serve apps in a directory below `node_modules/.cache`. Move the app                        |
 | The first start wants Rust                                       | The archive has no edit server for this computer. Install Rust, or name a built one in `NOX_STUDIO_SERVER` |
-| An older or newer Nox                                            | Take both archives from the same release                                                                   |
+| “Studio … with `@lesomnus/nox` …” in the terminal or Issues      | Take both archives from the same release. `npx nox-studio --version` prints both versions                  |
 
 A page with a strict Content Security Policy: see [Content Security Policy](content-security-policy.md). It concerns the app, and not Studio.

@@ -171,13 +171,26 @@ test("tells what a setting takes, and goes on with the others", async () => {
     file: "nox-studio.config.ts",
     line: 3,
     message:
-      'screens takes a path in quotes or a list of them, and not 5. port takes a whole number from 1 to 65535, and not "6010".',
+      'screens takes a path in quotes or a list of them, and not 5. port takes a whole number from 0 to 65535, and not "6010".',
     partly: true,
   });
   expect(await readConfig(path())).toEqual({
     frameHosts: ["a.dev"],
     tailwind: true,
   });
+});
+
+test("takes the ports that the command line takes", async () => {
+  for (const [port, config] of [
+    [0, { port: 0 }],
+    [65_535, { port: 65_535 }],
+    [65_536, {}],
+    [-1, {}],
+  ] as const) {
+    const network = await of(`export default { port: ${port} };\n`);
+    await network.close();
+    expect(await readConfig(path())).toEqual(config);
+  }
 });
 
 test("tells of a setup file that is missing, until it is there", async () => {

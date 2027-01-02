@@ -10,7 +10,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { componentNames } from "../../../tooling/catalog";
-import { checkNox } from "./app";
+import { checkNox, findNox, versionNotice, versionsOf } from "./app";
 
 const own = "tooling/catalog/catalog.json";
 let root = "";
@@ -32,6 +32,40 @@ function install(names: readonly string[], catalog?: object) {
 const without = (...gone: string[]) =>
   componentNames.filter((name) => !gone.includes(name));
 const ui = new Set(["Button", "Tabs"]);
+
+describe("the versions of Studio and Nox", () => {
+  const studio = (version: string) => ({
+    name: "@lesomnus/nox-studio",
+    version,
+  });
+
+  it("are told if they are not from one release", () => {
+    expect(versionNotice(studio("0.1.7"), "0.1.5")).toBe(
+      "Studio 0.1.7 with @lesomnus/nox 0.1.5. Take both archives from the same release.",
+    );
+    expect(versionNotice(studio("0.1.7-dev.4"), "0.1.7")).toBeTruthy();
+  });
+
+  it("are fine in one release, in archives without a version and in the checkout", () => {
+    expect(versionNotice(studio("0.1.7"), "0.1.7")).toBeUndefined();
+    expect(versionNotice(studio("0.1.0"), "0.1.0")).toBeUndefined();
+    const checkout = { name: "@lesomnus/nox", version: "0.1.0" };
+    expect(versionNotice(checkout, "0.1.7")).toBeUndefined();
+    expect(versionNotice(studio("0.1.7"), undefined)).toBeUndefined();
+    expect(versionNotice({}, "0.1.7")).toBeUndefined();
+  });
+
+  it("come from the packages", async () => {
+    expect(await findNox(root)).toBeUndefined();
+    install(componentNames);
+    expect((await findNox(root))?.version).toBe("0.0.9");
+    const own = join(root, "node_modules/@lesomnus/nox-studio");
+    mkdirSync(own);
+    writeFileSync(join(own, "package.json"), JSON.stringify(studio("0.1.7")));
+    expect(await versionsOf(root, own)).toContain("Studio 0.1.7 with");
+    expect(await versionsOf(root, ".")).toBeUndefined();
+  });
+});
 
 describe("the Nox of an app", () => {
   it("needs nothing to be said if it is the same", async () => {

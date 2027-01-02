@@ -1,7 +1,8 @@
 #!/usr/bin/env node
-// Runs the MCP adapter for the Studio of a project. `--root` names the project. Without it, that is
-// the one around the current directory, or else the checkout this file is in. `--config` prints the
-// entry for the configuration of an MCP client instead. Start it with `node`, with
+// Runs the MCP adapter for the Studio of a project. `--root` names the project, or
+// `--project-config` the file that Studio was started with as `--config`. Without them, it is the one
+// around the current directory, or else the checkout this file is in. `--config` prints the entry for
+// the configuration of an MCP client instead. Start it with `node`, with
 // `npx nox-studio mcp`, or with `npm run --silent`: npm's own output would be in the way of the
 // protocol.
 import { spawn } from "node:child_process";
@@ -36,39 +37,59 @@ function around(directory) {
     if (at === dirname(at)) return;
   }
 }
-async function place() {
+/** What the configuration of a project says. It can name another root or state directory. */
+async function project(directory, file) {
+  const { load } = await import("../vite/load.mjs");
+  const module = await load(new URL("../vite/project.ts", import.meta.url));
+  return module.projectPlace(directory, file);
+}
+async function place(file) {
+  if (file) return project(from, file);
   const named = take("--root");
   if (named) return { root: resolve(from, named) };
   const installed = home.split(sep).includes("node_modules");
   const directory = around(from) ?? (installed ? from : home);
   if (!has(directory, configs)) return { root: realpathSync(directory) };
-  // It can name another root or state directory.
-  const { load } = await import("../vite/load.mjs");
-  const project = await load(new URL("../vite/project.ts", import.meta.url));
-  return project.projectPlace(directory);
+  return project(directory);
 }
 
 async function main() {
   const config = args.indexOf("--config");
   if (config >= 0) args.splice(config, 1);
+  const given = args.includes("--project-config");
+  const file = take("--project-config");
+  if (given && (!file || file.startsWith("--")))
+    throw new Error("--project-config needs a file.");
+  if (given && args.includes("--root"))
+    throw new Error(
+      "Name the project with --root or with --project-config, not both. The file says what the root is.",
+    );
   const named = take("--state-dir") ?? env.NOX_STUDIO_STATE_DIR;
   // The state directory is all that the adapter needs to know.
   const { root, stateDir: own } =
-    named && config < 0
+    named && !file && config < 0
       ? { root: take("--root") ?? from, stateDir: undefined }
-      : await place();
+      : await place(file);
   const stateDir = named ? resolve(from, named) : own;
   if (config >= 0) {
     // The client can start it anywhere.
+    // A file is read at every start, so what it says now is not part of the entry.
+    const state = file ? named && stateDir : stateDir;
     const variables = {
-      ...(stateDir && { NOX_STUDIO_STATE_DIR: stateDir }),
+      ...(state && { NOX_STUDIO_STATE_DIR: state }),
       ...(env.NOX_STUDIO_MCP && {
         NOX_STUDIO_MCP: resolve(from, env.NOX_STUDIO_MCP),
       }),
     };
     const entry = {
       command: "node",
-      args: [here, "--root", root, ...args],
+      args: [
+        here,
+        ...(file
+          ? ["--project-config", resolve(from, file)]
+          : ["--root", root]),
+        ...args,
+      ],
       ...(Object.keys(variables).length && { env: variables }),
     };
     const servers = { mcpServers: { "nox-studio": entry } };

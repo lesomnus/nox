@@ -1582,7 +1582,10 @@ export default function Screen() {
     const { use } = await agent();
     const { error } = await use("studio_task");
     expect(error.code).toBe("studio_not_running");
-    expect(error.message).toContain("npm run dev:studio");
+    expect(error.message).toContain("npx nox-studio");
+    // Another state directory is the usual reason if it does run.
+    expect(error.message).toContain(`${workspace.stateDir} has no agent.json`);
+    expect(error.message).toContain("--project-config <file>");
     const config = execFileSync(process.execPath, [launcher, "--config"]);
     expect(JSON.parse(String(config)).mcpServers["nox-studio"].args).toEqual([
       launcher,

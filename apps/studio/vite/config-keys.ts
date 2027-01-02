@@ -8,6 +8,18 @@ const areTexts = (value: unknown) =>
   Array.isArray(value) && value.every(isText);
 const isDevice = (value: string) => ["camera", "microphone"].includes(value);
 const path: Kind = { takes: "a path in quotes", is: isText };
+const port: Kind = {
+  takes: "a whole number from 0 to 65535",
+  is: (value) =>
+    Number.isInteger(value) && Number(value) >= 0 && Number(value) < 65_536,
+};
+/** The port of the command line, which takes what the setting does. */
+export function portFrom(text: string) {
+  if (/^\d+$/.test(text) && port.is(Number(text))) return Number(text);
+  throw new Error(
+    `--port takes ${port.takes}, and not ${JSON.stringify(text)}. 0 is any free port. Leave it out for 6010, or the next free one.`,
+  );
+}
 /** What each setting takes. The compiler says so if one is missing. */
 const KEYS: Record<keyof StudioConfig, Kind> = {
   root: path,
@@ -21,11 +33,7 @@ const KEYS: Record<keyof StudioConfig, Kind> = {
     takes: "a path in quotes, a configuration of Vite or false",
     is: (value) => isText(value) || isObject(value) || value === false,
   },
-  port: {
-    takes: "a whole number from 1 to 65535",
-    is: (value) =>
-      Number.isInteger(value) && Number(value) > 0 && Number(value) < 65_536,
-  },
+  port,
   stateDir: path,
   frameNetwork: {
     takes: '"open", "listed" or "same-origin"',

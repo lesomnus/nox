@@ -18,7 +18,7 @@ export type StudioConfig = {
    * Default: `vite.config.*` next to this file.
    */
   vite?: string | UserConfig | false;
-  /** Default: 6010, or the next free port. */
+  /** Default: 6010, or the next free port. 0 is any free port. */
   port?: number;
   /** Where the edit server keeps its journal. Default: `.nox-studio` in `root`. */
   stateDir?: string;
