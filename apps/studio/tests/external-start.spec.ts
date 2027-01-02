@@ -125,3 +125,42 @@ test("a setup file that is missing keeps nobody from starting", async ({
     await stop();
   }
 });
+
+test("a Nox of another release is told, and both versions", async ({
+  scratch,
+  page,
+}) => {
+  test.setTimeout(180_000);
+  writeFileSync(join(scratch.root, "src/orders.tsx"), orders);
+  const file = "node_modules/@lesomnus/nox/package.json";
+  const before = scratch.read(file);
+  const nox = { ...JSON.parse(before), version: "0.0.9" };
+  const own = "node_modules/@lesomnus/nox-studio/package.json";
+  const { version } = JSON.parse(scratch.read(own));
+  const what = `Studio ${version} with @lesomnus/nox 0.0.9. Take both archives from the same release.`;
+  try {
+    const same = await start(scratch);
+    await same.stop();
+    expect(same.log().join("\n")).not.toContain("the same release");
+
+    writeFileSync(join(scratch.root, file), JSON.stringify(nox));
+    expect(scratch.run("node", scratch.cli, "--version")).toBe(
+      `nox-studio ${version}\n@lesomnus/nox 0.0.9\n`,
+    );
+    const { url, stop, log } = await start(scratch);
+    try {
+      expect(log().join("\n")).toContain(what);
+      await page.goto(url);
+      await expect(page.locator(".save-state")).toHaveText(
+        "Saved to orders.tsx",
+        { timeout: 60_000 },
+      );
+      await page.getByRole("button", { name: /Issues?$/ }).click();
+      await expect(page.locator(".issues")).toContainText(what);
+    } finally {
+      await stop();
+    }
+  } finally {
+    writeFileSync(join(scratch.root, file), before);
+  }
+});

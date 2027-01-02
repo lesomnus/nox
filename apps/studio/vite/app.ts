@@ -59,24 +59,49 @@ const catalogFile = fileURLToPath(
   new URL("../../../tooling/catalog/catalog.json", import.meta.url),
 );
 
+/** The Nox that an app has, if it is built. */
+export async function findNox(root: string) {
+  const entry = createRequire(join(root, "package.json"))
+    .resolve.paths(NOX)
+    ?.map((directory) => join(directory, NOX, "dist/index.js"))
+    .find(existsSync);
+  if (!entry) return;
+  const directory = dirname(dirname(entry));
+  const { version }: { version?: string } = await json(
+    join(directory, "package.json"),
+  ).catch(() => ({}));
+  return { entry, directory, version };
+}
+
+/**
+ * Says that the two packages are not from one release. A release gives both one version, and so do
+ * archives that nobody gave a version. A checkout is no package of Studio and has no version.
+ */
+export function versionNotice(
+  studio: { name?: string; version?: string },
+  nox: string | undefined,
+) {
+  if (studio.name !== `${NOX}-studio` || !studio.version || !nox) return;
+  if (studio.version === nox) return;
+  return `Studio ${studio.version} with ${NOX} ${nox}. Take both archives from the same release.`;
+}
+/** The same for the Studio that runs and the Nox of an app. */
+export async function versionsOf(root: string, studio: string) {
+  const own = await json(join(studio, "package.json")).catch(() => ({}));
+  return versionNotice(own, (await findNox(root))?.version);
+}
+
 /**
  * Studio is built from Nox, and its catalog describes one version of it. An app can have another.
  * Then the catalog of the app's Nox counts, or what is missing there is not offered.
  */
 export async function checkNox(root: string, uiNames: ReadonlySet<string>) {
-  const from = createRequire(join(root, "package.json"));
-  const entry = from.resolve
-    .paths(NOX)
-    ?.map((directory) => join(directory, NOX, "dist/index.js"))
-    .find(existsSync);
-  if (!entry)
+  const found = await findNox(root);
+  if (!found)
     throw new Error(
       `${root} has no built ${NOX}. Install the version that Studio was made with.`,
     );
-  const directory = dirname(dirname(entry));
-  const { version = "?" } = await json(join(directory, "package.json")).catch(
-    () => ({}),
-  );
+  const { entry, directory, version = "?" } = found;
   const code = await readFile(entry, "utf8");
   const names = new Set(
     [...code.matchAll(/\bexport\s*\{([^}]*)\}/g)].flatMap(([, list]) =>

@@ -7,6 +7,7 @@ import {
   rmSync,
   writeFileSync,
 } from "node:fs";
+import { createServer, type AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { createInterface } from "node:readline";
@@ -18,6 +19,16 @@ import { expect, slowEvents, Studio } from "./studio";
 // `examples` in a temporary directory and has nothing but its own packages, with the next major
 // version of Vite.
 const npm = process.platform === "win32" ? "npm.cmd" : "npm";
+
+/** If something else takes it meanwhile, Studio goes on with the next one. */
+const freePort = () =>
+  new Promise<number>((found, failed) => {
+    const server = createServer().once("error", failed);
+    server.listen(0, "127.0.0.1", () => {
+      const { port } = server.address() as AddressInfo;
+      server.close(() => found(port));
+    });
+  });
 
 export class App {
   constructor(readonly example: Example) {}
@@ -84,7 +95,7 @@ export class App {
   );
   /** Starts Studio and returns its address. */
   async start(server: string, env: Record<string, string> = {}) {
-    const child = spawn("node", [this.cli, "--port", "0"], {
+    const child = spawn("node", [this.cli, "--port", `${await freePort()}`], {
       cwd: this.root,
       env: {
         ...process.env,
