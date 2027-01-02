@@ -120,6 +120,7 @@ The page talks to Vite under `/__nox/agent`. Only pages of this server get an an
 | `GET /chats`                  | `chats`: `id`, `title`, `createdAt`, `updatedAt`, `running`, `session`                               |
 | `POST /chats`                 | `{ prompt, approver }`, the ID of the page's session. Returns `chat`, `turn`, `session`, `task`.     |
 | `POST /chats/:id/messages`    | The same. `task` is the open task the turn goes on with, or null.                                    |
+| `POST /chats/:id/title`       | `{ title }`. Gives the conversation another name                                                     |
 | `DELETE /chats/:id`           | Deletes a conversation that is not running, with its pictures                                        |
 | `GET /chats/:id/images/:name` | A picture of the conversation                                                                        |
 | `POST /chats/:id/cancel`      | `{}`. Ends the turn. Discards its task, unless it waited for a permission.                           |

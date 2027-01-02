@@ -50,6 +50,9 @@ const KEYS: Record<keyof StudioConfig, Kind> = {
   components: { takes: "an object with one entry per component", is: isObject },
 };
 
+/** The table in `docs/studio.md` has the same. */
+export const SETTINGS = Object.keys(KEYS);
+
 /** How many letters are missing, extra, wrong or in the place of their neighbour. */
 function distance(a: string, b: string) {
   const rows = [Array.from({ length: b.length + 1 }, (_, j) => j)];
