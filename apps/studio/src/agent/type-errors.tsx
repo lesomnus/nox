@@ -51,8 +51,8 @@ async function show(task: TaskWithDrafts, path: string, line: number) {
   // Code that was allowed a moment ago is on its way to the canvas.
   const { documents } = getSession().client.state ?? {};
   const draft = task.drafts.find((d) => documents?.[d.document]?.path === path);
-  for (let tries = 0; tries < 20; tries++) {
-    if (getState().model.revision === draft?.revision) break;
+  for (let tries = 0; draft && tries < 20; tries++) {
+    if (getState().model.revision === draft.revision) break;
     await new Promise((resolve) => setTimeout(resolve, 100));
   }
   const state = getState();
@@ -94,12 +94,24 @@ export function TypeErrors({
     <div className="type-errors" role="group" aria-label="Errors in this draft">
       <strong>
         <Glyph name="alert" size={14} />
-        {inWords(count)} in this draft
+        {inWords(count)} {errors.some((e) => e.path) ? "with" : "in"} this draft
         {state === "checking" && <small>Checking again…</small>}
       </strong>
       <ul>
-        {errors.slice(0, SHOWN).map(({ document, line, message }, index) => {
-          const path = pathOf(document);
+        {errors.slice(0, SHOWN).map((error, index) => {
+          const { document, line, message } = error;
+          const path = document ? pathOf(document) : (error.path ?? "");
+          const where = document
+            ? `${nameOf(path)}, line ${line}`
+            : `${path}, line ${line}, not in this draft`;
+          // Studio opens nothing else by itself.
+          if (!document && !path.endsWith(".tsx"))
+            return (
+              <li key={index} title={message}>
+                <span>{message}</span>
+                <small>{where}</small>
+              </li>
+            );
           return (
             <li key={index}>
               <button
@@ -107,15 +119,13 @@ export function TypeErrors({
                 data-nox-focus-ring="inset"
                 title={message}
                 onClick={() =>
-                  held
+                  held && document
                     ? setReading({ path, line })
                     : void show(task, path, line)
                 }
               >
                 <span>{message}</span>
-                <small>
-                  {nameOf(path)}, line {line}
-                </small>
+                <small>{where}</small>
               </button>
             </li>
           );

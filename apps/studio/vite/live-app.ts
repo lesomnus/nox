@@ -257,6 +257,15 @@ export class LiveApp {
     );
   }
 
+  /** With the screens that there are now. */
+  private request(): Request {
+    const { request, screens } = this.options;
+    return {
+      ...request,
+      screens: [...new Set([...screens(), ...this.opened])],
+    };
+  }
+
   private async look() {
     if (this.running || this.closed || !this.wanted) return;
     this.running = true;
@@ -265,10 +274,7 @@ export class LiveApp {
     const { moved } = this;
     this.moved = false;
     const { request, directory } = this.options;
-    const now: Request = {
-      ...request,
-      screens: [...new Set([...this.options.screens(), ...this.opened])],
-    };
+    const now = this.request();
     const started = Date.now();
     // The settings can change while this waits.
     const rest = () => {
@@ -372,7 +378,7 @@ export class LiveApp {
 
   /** The errors of types that a draft has and its base had not. */
   check(files: Checked[]) {
-    const { request } = this.options;
+    const request = this.request();
     return this.send<TypeProblem[] | undefined>({ request, files });
   }
 

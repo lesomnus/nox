@@ -143,7 +143,7 @@ pub fn list() -> Vec<Value> {
         tool(
             "studio_edit",
             "Edit a screen",
-            "Changes one file of your task with design commands (set, unset, class, list, rule, insert, move, reparent, wrap, duplicate, remove, extract, expose) and code commands (add_state, add_function, insert_jsx, set_attribute and others). The draft changes, not the file on disk. Returns what changed by symbol, the new revision, the layers that changed or are new, the node IDs that are others now, and `type_errors` if the code does not fit the types of the app. If a command is refused, `details.index` names it and nothing changes. Sending the same call again after a lost answer does not apply it twice. `extract` needs the whole file, and `expose` the component that gets the property: if the task has less, this asks the person for it and waits for the answer. After `extract`, the answer has what it `made`: the ID of the instance, its properties, and the layers and the source of the new component. `layout_problems` are what the page found after the edit and not before, at the width that the person looks at.",
+            "Changes one file of your task with design commands (set, unset, class, list, rule, insert, move, reparent, wrap, duplicate, remove, extract, expose) and code commands (add_state, add_function, insert_jsx, set_attribute and others). The draft changes, not the file on disk. Returns what changed by symbol, the new revision, the layers that changed or are new, the node IDs that are others now, and `type_errors` if the code does not fit the types of the app. One with `not_in_draft` is in a file that uses what your draft changed. If a command is refused, `details.index` names it and nothing changes. Sending the same call again after a lost answer does not apply it twice. `extract` needs the whole file, and `expose` the component that gets the property: if the task has less, this asks the person for it and waits for the answer. After `extract`, the answer has what it `made`: the ID of the instance, its properties, and the layers and the source of the new component. `layout_problems` are what the page found after the edit and not before, at the width that the person looks at.",
             edit,
             json!({ "required": ["path", "revision", "commands"] }),
         ),
@@ -1498,7 +1498,17 @@ async fn types(studio: &Studio, state: &Value, check: &Value) -> Option<Types> {
     if answer["state"] != "done" {
         return None;
     }
-    let view = |e: &Value| json!({ "path": path_of(state, &e["document"]), "line": e["line"], "message": e["message"] });
+    let view = |e: &Value| {
+        let (path, is_outside) = match e["path"].as_str() {
+            Some(path) => (json!(path), true),
+            None => (json!(path_of(state, &e["document"])), false),
+        };
+        let mut view = json!({ "path": path, "line": e["line"], "message": e["message"] });
+        if is_outside {
+            view["not_in_draft"] = json!(true);
+        }
+        view
+    };
     let errors: Vec<_> = items(&answer["errors"]).iter().map(view).collect();
     let count = answer["count"].as_u64().unwrap_or(errors.len() as u64);
     Some(Types { errors, count })
@@ -2008,7 +2018,7 @@ async fn commit(studio: &Studio, given: &Arguments<'_>) -> Outcome<Value> {
         if let Some(problems) = left.as_ref().filter(|p| p.hold(studio, &key)) {
             let mut failure = Failure::new(
                 "type_errors",
-                "The code has type errors, so it may fail when it runs. Fix them. If one cannot be fixed, call studio_commit again and say so in the note.",
+                "The code has type errors, so it may fail when it runs. Fix them. For one with `not_in_draft`, keep what that file uses, or ask for the file with studio_request_scope. If one cannot be fixed, call studio_commit again and say so in the note.",
             );
             failure.details = json!({});
             problems.tell(&mut failure.details);

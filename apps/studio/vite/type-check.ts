@@ -1,4 +1,4 @@
-import { basename, dirname, resolve } from "node:path";
+import { basename, dirname, relative, resolve, sep } from "node:path";
 import type { StudioClient } from "../src/client/client";
 import {
   classesIn,
@@ -100,11 +100,14 @@ export function followChecks(
       await client.call("check.resolve", {
         check: id,
         errors: [...(found ?? []), ...classes].map(
-          ({ path, line, message }) => ({
-            document: documents.get(resolve(path))!,
-            line,
-            message,
-          }),
+          ({ path, line, message }) => {
+            const document = documents.get(resolve(path));
+            // A file that imports one of the draft. The server may not have it open.
+            const where = document
+              ? { document }
+              : { path: relative(workspace, path).split(sep).join("/") };
+            return { ...where, line, message };
+          },
         ),
       });
     } catch (e) {

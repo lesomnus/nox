@@ -573,6 +573,10 @@ button.tool-head:hover {
   text-align: left;
   cursor: pointer;
 }
+/* A file that Studio cannot open. */
+.type-errors li[title] {
+  padding-block: 4px;
+}
 .type-errors li button:hover {
   background: var(--ui-shade-34);
 }

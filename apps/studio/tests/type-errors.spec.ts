@@ -147,6 +147,68 @@ test.describe("in a long screen", () => {
   });
 });
 
+test.describe("with a file that uses it", () => {
+  test.use({
+    source: `import { Stack } from "@lesomnus/nox";
+import { Row } from "./row";
+
+export function count() {
+  return 1;
+}
+
+export default function Screen() {
+  return (
+    <Stack gap={8}>
+      <Row />
+    </Stack>
+  );
+}
+`,
+    files: {
+      "row.tsx": `import { Text } from "@lesomnus/nox";
+import { count } from "./profile";
+
+export function Row() {
+  return <Text>{count().toFixed(1)}</Text>;
+}
+`,
+    },
+    logs: /toFixed is not a function/,
+  });
+  test("an error there is told with its path, and leads there", async ({
+    page,
+    outside,
+  }) => {
+    const path = await outside.ask("Count in words");
+    const row = path.replace(/[^/]*$/, "row.tsx");
+    const edited = await outside.edit(path, () => [
+      { type: "replace_body", symbol: "count", code: '{ return "one"; }' },
+    ]);
+    const message = "Property 'toFixed' does not exist on type 'string'.";
+    expect(edited.type_errors).toEqual([
+      {
+        path: row,
+        line: 5,
+        message: expect.stringContaining(message),
+        not_in_draft: true,
+      },
+    ]);
+    await finish(outside);
+    const errors = page
+      .getByRole("region", { name: "Ready for you to review" })
+      .getByRole("group", { name: "Errors in this draft" });
+    await expect(errors).toContainText("1 error with this draft");
+    await expect(errors).toContainText(`${row}, line 5, not in this draft`);
+    await errors.getByRole("button").click();
+    await expect(page.locator(".save-state")).toContainText("row.tsx");
+    await expect(
+      page
+        .getByRole("region", { name: "Source code" })
+        .locator('[data-line="5"]'),
+    ).toBeInViewport();
+  });
+});
+
 test.describe("with a style sheet", () => {
   test.use({
     source: `import { Button } from "@lesomnus/nox";

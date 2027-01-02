@@ -258,8 +258,13 @@ export type TypeCheck = {
   state: "unknown" | "checking" | "failed" | "done";
   /** How many there are. `errors` has the first 20. */
   count: number;
-  errors: { document: string; line: number; message: string }[];
+  errors: TypeProblem[];
 };
+/** In a file of the draft, or with a `path` in another one that the draft breaks. */
+export type TypeProblem = { line: number; message: string } & (
+  | { document: string; path?: undefined }
+  | { path: string; document?: undefined }
+);
 export type ByHand = { done: string[]; undone: string[] };
 export type Draft = {
   document: string;
@@ -812,7 +817,7 @@ export type Operations = {
     params: {
       check: string;
       /** What the draft has and its base had not. */
-      errors?: { document: string; line: number; message: string }[];
+      errors?: TypeProblem[];
       problem?: string;
       /** There is nothing to check with. */
       unavailable?: boolean;

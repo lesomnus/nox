@@ -143,6 +143,9 @@ type Service = {
   configs: string[];
   settings: string;
   languages: TS.LanguageService;
+  host: TS.LanguageServiceHost & TS.ModuleResolutionHost;
+  /** What each file imports, by path. */
+  imports: Map<string, { version: string; names: string[] }>;
   /** The files that a scan starts from. */
   roots: string[];
   /** Imports the components of the configuration, which may be on no screen yet. */
@@ -176,6 +179,135 @@ const UNUSED = new Set([6133, 6138, 6192, 6196, 6198, 6199, 6205]);
 const isInstalled = (path: string) => /\/node_modules\//.test(path);
 const read = (path: string) =>
   existsSync(path) ? readFileSync(path, "utf8") : "";
+
+/**
+ * How many files outside of a draft are checked with it, at most. In an app with 283 files, half of
+ * those that are imported have at most 2 importers and all but three have at most 40. 40 take about
+ * 3 seconds more there, and an agent waits for 12 at first and for 3 after a check that took longer.
+ */
+const MAX_IMPORTERS = 40;
+
+/** The errors of one file. `name` is what the answer calls it. */
+function errorsIn(
+  ts: typeof TS,
+  program: TS.Program,
+  path: string,
+  name: string,
+): TypeProblem[] {
+  const file = program.getSourceFile(path);
+  if (!file) return [];
+  const found = [
+    ...program.getSyntacticDiagnostics(file),
+    ...program.getSemanticDiagnostics(file),
+    ...(program.getCompilerOptions().declaration
+      ? program.getDeclarationDiagnostics(file)
+      : []),
+  ]
+    .filter(
+      (d) => d.category === ts.DiagnosticCategory.Error && !UNUSED.has(d.code),
+    )
+    .map((d) => ({
+      path: name,
+      line: (d.file?.getLineAndCharacterOfPosition(d.start ?? 0).line ?? 0) + 1,
+      message: ts.flattenDiagnosticMessageText(d.messageText, "\n"),
+      // The name of an element is wrong in both of its tags.
+      again:
+        !!d.file && /<\/\s*$/.test(d.file.text.slice(0, d.start).slice(-9)),
+    }));
+  return found
+    .filter(
+      ({ again, message }) =>
+        !again || !found.some((f) => !f.again && f.message === message),
+    )
+    .map(({ again: _, ...problem }) => problem);
+}
+
+/**
+ * What a file offers to others, as the text of its declarations. The compiler finds out in the same
+ * way which files it has to look at again.
+ */
+function declarationsOf(program: TS.Program, path: string) {
+  const file = program.getSourceFile(path);
+  if (!file) return;
+  let text: string | undefined;
+  // The last parameter is not in its types. Without it, `noEmit` counts.
+  const emit = program.emit as (
+    ...of: [...Parameters<TS.Program["emit"]>, force: boolean]
+  ) => TS.EmitResult;
+  const write: TS.WriteFileCallback = (name, written) => {
+    if (/\.d\.[cm]?ts$/.test(name)) text = written;
+  };
+  emit(file, write, undefined, true, undefined, true);
+  // A file that has nothing but declarations is its own.
+  return text ?? file.text;
+}
+
+/** How many of the files that lead to a draft are read for it. Most of them import it indirectly. */
+const MAX_READ = 2 * MAX_IMPORTERS;
+/**
+ * When to begin with no more files outside of a draft. An agent would otherwise not hear in time
+ * what is wrong in the draft itself.
+ */
+const MAX_MS = 6000;
+
+/** Which files of the app import which others. Their text says so, and needs no types. */
+function importersIn(service: Service) {
+  const { ts, options, host } = service;
+  const inside = `${slashes(host.getCurrentDirectory())}/`;
+  const cache = ts.createModuleResolutionCache(inside, (path) => path, options);
+  const namesIn = (text: string) => [
+    ...new Set(
+      ts.preProcessFile(text, true, true).importedFiles.map((f) => f.fileName),
+    ),
+  ];
+  const resolved = (name: string, from: string) =>
+    ts.resolveModuleName(name, from, options, host, cache).resolvedModule
+      ?.resolvedFileName;
+  const importers = new Map<string, Set<string>>();
+  const known = new Set<string>();
+  return {
+    add(paths: readonly string[]) {
+      for (const path of paths) {
+        // What is installed does not import the app, and nobody here can change another project.
+        if (known.has(path) || isInstalled(path) || !path.startsWith(inside))
+          continue;
+        known.add(path);
+        if (path === service.extra.path) continue;
+        const version = host.getScriptVersion(path);
+        let of = service.imports.get(path);
+        if (of?.version !== version) {
+          of = { version, names: namesIn(host.readFile(path) ?? "") };
+          service.imports.set(path, of);
+        }
+        for (const name of of.names) {
+          const target = resolved(name, path);
+          if (!target || isInstalled(target)) continue;
+          const from = importers.get(target) ?? new Set();
+          importers.set(target, from.add(path));
+        }
+      }
+    },
+    /** Everything that leads to these files, with the nearest first. */
+    leadingTo(paths: readonly string[]) {
+      const all = new Set(paths);
+      for (const path of all) {
+        for (const from of importers.get(path) ?? []) all.add(from);
+        if (all.size > MAX_READ) break;
+      }
+      return [...all].slice(0, MAX_READ);
+    },
+    of: (path: string): ReadonlySet<string> => importers.get(path) ?? new Set(),
+    /**
+     * Whether a file hands on what it has from one of `others`, such as with `export *`. Its own
+     * declarations are then the same text, whatever is behind it.
+     */
+    passes: (program: TS.Program, path: string, others: ReadonlySet<string>) =>
+      namesIn(declarationsOf(program, path) ?? "").some((name) => {
+        const target = resolved(name, path);
+        return !!target && target !== path && others.has(target);
+      }),
+  };
+}
 
 /**
  * Finds the components that the screens import, and what the compiler knows about them. It keeps
@@ -224,13 +356,14 @@ export class Scanner {
   }
 
   /**
-   * The errors that a draft has and its base had not, or nothing without a compiler. The paths are
-   * absolute.
+   * The errors that a draft has and its base had not, or nothing without a compiler. They can be in
+   * files that the draft does not have, if it changes what those import. The paths are absolute.
    */
   check(request: Request, files: Checked[]): TypeProblem[] | undefined {
     const { root } = this;
     const ts = typescript(root);
     if (!ts) return;
+    const began = performance.now();
     const own = files.map(({ path }) => slashes(path));
     // A style sheet or data is nothing to check, but the others can import it.
     const code = own.filter((path) => /\.[cm]?[jt]sx?$/.test(path));
@@ -238,58 +371,68 @@ export class Scanner {
     const service = this.open(ts, request, code);
     for (const path of service.stamps.keys())
       if (!isInstalled(path)) service.stamps.delete(path);
-    service.roots = [
-      ...new Set([
-        ...(service.roots.length ? service.roots : service.ambient),
-        ...code,
-      ]),
-    ];
-    const errorsOf = (version: "source" | "base") => {
+    const programOf = (version: "source" | "base") => {
       service.drafts = new Map(files.map((f, i) => [own[i], f[version]]));
-      const program = service.languages.getProgram();
-      return files.map(({ path }, i) => {
-        // The app may leave out some of them, such as JavaScript.
-        if (!code.includes(own[i]) || !program?.getSourceFile(own[i]))
-          return [];
-        const found = [
-          ...service.languages.getSyntacticDiagnostics(own[i]),
-          ...service.languages.getSemanticDiagnostics(own[i]),
-        ]
-          .filter(
-            (d) =>
-              d.category === ts.DiagnosticCategory.Error && !UNUSED.has(d.code),
-          )
-          .map((d) => ({
-            path,
-            line:
-              (d.file?.getLineAndCharacterOfPosition(d.start ?? 0).line ?? 0) +
-              1,
-            message: ts.flattenDiagnosticMessageText(d.messageText, "\n"),
-            // The name of an element is wrong in both of its tags.
-            again:
-              !!d.file &&
-              /<\/\s*$/.test(d.file.text.slice(0, d.start).slice(-9)),
-          }));
-        return found
-          .filter(
-            ({ again, message }) =>
-              !again || !found.some((f) => !f.again && f.message === message),
-          )
-          .map(({ again: _, ...problem }) => problem);
-      });
+      return service.languages.getProgram()!;
     };
     try {
-      const now = errorsOf("source");
-      if (!now.some((found) => found.length)) return [];
-      const before = errorsOf("base");
-      return now.flatMap((found, i) => {
-        const old = before[i].map((e) => e.message);
+      service.drafts = new Map(files.map((f, i) => [own[i], f.source]));
+      const importers = importersIn(service);
+      // What the compiler of the app reads when somebody builds it, and what Studio knows.
+      const covered = settings(ts, root, code[0], new Set())?.fileNames ?? [];
+      importers.add(covered.map(slashes));
+      importers.add(request.screens.map((path) => slashes(join(root, path))));
+      service.roots = [
+        ...new Set([
+          ...(service.roots.length ? service.roots : service.ambient),
+          ...importers.leadingTo(code),
+        ]),
+      ];
+      const now = programOf("source");
+      let base: TS.Program | undefined;
+      const before = () => (base ??= programOf("base"));
+      /** What is wrong in a file now and was not. The base is only read for a file with errors. */
+      const added = (path: string, name: string) => {
+        const found = errorsIn(ts, now, path, name);
+        if (!found.length) return [];
+        const old = errorsIn(ts, before(), path, name).map((e) => e.message);
         return found.filter(({ message }) => {
           const at = old.indexOf(message);
           if (at >= 0) old.splice(at, 1);
           return at < 0;
         });
-      });
+      };
+      // Other files that the screens import, which the settings of the compiler may not name.
+      importers.add(now.getSourceFiles().map((file) => file.fileName));
+      const drafted = new Set(code);
+      const inside = files.flatMap(({ path }, i) =>
+        // The app may leave out some of them, such as JavaScript.
+        drafted.has(own[i]) ? added(own[i], path) : [],
+      );
+      const outside: TypeProblem[] = [];
+      const checked = new Set<string>();
+      /** What means something else to those that import it than without the draft. */
+      const affected = new Set<string>();
+      // Those that import a file of the draft come before those that only import one of these.
+      const queue = code.filter((path) => importers.of(path).size);
+      for (const path of queue) {
+        if (!drafted.has(path) && !checked.has(path)) {
+          if (checked.size === MAX_IMPORTERS) continue;
+          if (performance.now() - began > MAX_MS) break;
+          checked.add(path);
+          outside.push(...added(path, path));
+        }
+        // It comes again with everything else that it imports and that is affected.
+        if (affected.has(path) || !importers.of(path).size) continue;
+        if (
+          !importers.passes(now, path, affected) &&
+          declarationsOf(now, path) === declarationsOf(before(), path)
+        )
+          continue;
+        affected.add(path);
+        queue.push(...importers.of(path));
+      }
+      return [...inside, ...outside];
     } finally {
       service.drafts = new Map();
     }
@@ -335,6 +478,8 @@ export class Scanner {
       configs,
       settings: settingsOf(configs),
       languages: undefined!,
+      host: undefined!,
+      imports: new Map(),
       roots: [],
       extra,
       drafts: new Map(),
@@ -346,7 +491,7 @@ export class Scanner {
       path === extra.path
         ? extra.code
         : (next.drafts.get(path) ?? sys.readFile(path));
-    const host: TS.LanguageServiceHost & {
+    const host: Service["host"] & {
       hasInvalidatedResolutions(path: string): boolean;
     } = {
       getCompilationSettings: () => options,
@@ -378,6 +523,7 @@ export class Scanner {
       realpath: sys.realpath,
       useCaseSensitiveFileNames: () => sys.useCaseSensitiveFileNames,
     };
+    next.host = host;
     next.languages = ts.createLanguageService(host);
     return (this.service = next);
   }

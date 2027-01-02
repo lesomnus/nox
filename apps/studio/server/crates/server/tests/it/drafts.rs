@@ -700,6 +700,40 @@ async fn the_errors_of_a_draft_stay_with_it_until_it_changes() {
 }
 
 #[tokio::test]
+async fn an_error_can_be_in_a_file_that_the_draft_does_not_have() {
+    let server = Server::tsx(&[("pair.tsx", PAIR)]).await;
+    let (human, ai) = (server.client("human").await, server.client("ai").await);
+    let tool = server.client("tool").await;
+    let mut events = tool.subscribe().await;
+    let (pair, task) = draft(&human, &ai).await;
+    events.wait("check.requested").await;
+    let check = events.wait("check.requested").await["check"].clone();
+    let at = |place: Value| {
+        let mut error = json!({ "line": 2, "message": "No." });
+        let places = place.as_object().unwrap().clone();
+        error.as_object_mut().unwrap().extend(places);
+        json!({ "check": check, "errors": [error] })
+    };
+    for place in [
+        json!({}),
+        json!({ "path": "" }),
+        json!({ "path": "../main.tsx" }),
+        json!({ "path": "/main.tsx" }),
+        json!({ "path": "main.tsx", "document": pair.id }),
+    ] {
+        let refused = tool.err("check.resolve", at(place)).await;
+        assert_eq!(refused, "invalid_request");
+    }
+    let given = at(json!({ "path": "src/main.tsx" }));
+    tool.ok("check.resolve", given.clone()).await;
+    let types = human.task(&task).await["types"].clone();
+    assert_eq!(
+        types,
+        json!({ "state": "done", "count": 1, "errors": given["errors"] })
+    );
+}
+
+#[tokio::test]
 async fn a_draft_is_looked_at_once_somebody_can() {
     let server = Server::tsx(&[("pair.tsx", PAIR)]).await;
     let (human, ai) = (server.client("human").await, server.client("ai").await);

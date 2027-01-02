@@ -385,7 +385,12 @@ pub struct CheckResolve {
 #[derive(Debug, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct TypeProblem {
-    pub document: String,
+    /// A file of the draft.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub document: Option<String>,
+    /// Or another file that the draft breaks, which may have no document.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub path: Option<String>,
     /// Starts at 1.
     pub line: u32,
     pub message: String,
