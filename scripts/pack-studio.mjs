@@ -37,6 +37,38 @@ const PARTS = [
 const LEFT_OUT =
   /\.test\.tsx?$|\/tests$|\/server\/(target|prebuilt)$|\/harness\.tsx$/;
 
+/** Where the commands that install a release are, in the repository and in the archives. */
+export const INSTALL_GUIDES = [
+  "docs/studio.md",
+  "apps/studio/package/README.md",
+];
+const INSTALLED = /^VERSION=studio-v(.+)$/gm;
+
+/**
+ * The versions that a guide installs.
+ * @param {string} text
+ */
+export const installedBy = (text) =>
+  [...text.matchAll(INSTALLED)].map(([, version]) => version);
+
+/**
+ * A guide that installs another version, so that an archive names itself.
+ * @param {string} text
+ * @param {string} version
+ */
+export function installing(text, version) {
+  if (!installedBy(text).length)
+    throw new Error("The guide has no line with VERSION=studio-v….");
+  return text.replace(INSTALLED, `VERSION=studio-v${version}`);
+}
+
+/**
+ * @param {string} path
+ * @param {string} version
+ */
+export const writeInstalling = async (path, version) =>
+  writeFile(path, installing(await readFile(path, "utf8"), version));
+
 /**
  * @typedef {object} Options
  * @property {string} [version] Default: the one of Nox in this repository.
@@ -85,8 +117,11 @@ export async function stageStudio(directory, { version, servers } = {}) {
   const built = build("server", "built");
   await cp(built, join(directory, "apps/studio/vite"), { recursive: true });
   await rm(built, { recursive: true });
+  if (version)
+    for (const path of INSTALL_GUIDES)
+      await writeInstalling(join(directory, path), version);
   await cp(
-    join(root, "apps/studio/package/README.md"),
+    join(directory, "apps/studio/package/README.md"),
     join(directory, "README.md"),
   );
   const own = version ?? nox.version;
