@@ -181,7 +181,7 @@ NOX_STUDIO_AGENT=codex OPENAI_API_KEY=… npx nox-studio
 
 Studio has not been tried with the service of OpenAI yet. What is different from Claude is in `apps/studio/agent/README.md` of the package.
 
-An agent that you already use can connect instead. `npx nox-studio mcp --config` prints the entry for its configuration, and needs no key.
+An agent that you already use can connect instead. `npx nox-studio mcp --config` prints the entry for its configuration, and needs no key. If you start Studio with `--config <file>`, add `--project-config <file>`.
 
 ## Limits
 
