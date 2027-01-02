@@ -18,7 +18,7 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
-import { packDirectory, packStudio } from "./pack-studio.mjs";
+import { packDirectory, packStudio, writeInstalling } from "./pack-studio.mjs";
 
 const root = fileURLToPath(new URL("../", import.meta.url));
 const { values, positionals } = parseArgs({
@@ -32,7 +32,7 @@ if (values.version && !/^\d+\.\d+\.\d+(-[\w.]+)?$/.test(values.version))
 const to = resolve(directory);
 const servers = values.servers && resolve(values.servers);
 
-/** Nox as `npm pack` has it, with the version of the release. */
+/** Nox as `npm pack` has it, with the version of the release, also in its guide. */
 async function packNox(destination) {
   const archive = await packDirectory(root, destination);
   if (!values.version) return archive;
@@ -44,6 +44,10 @@ async function packNox(destination) {
     const manifest = JSON.parse(await readFile(path, "utf8"));
     manifest.version = values.version;
     await writeFile(path, JSON.stringify(manifest, null, 2) + "\n");
+    await writeInstalling(
+      join(stage, "package/docs/studio.md"),
+      values.version,
+    );
     return await packDirectory(join(stage, "package"), destination);
   } finally {
     await rm(stage, { recursive: true, force: true });

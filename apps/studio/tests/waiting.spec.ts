@@ -255,6 +255,8 @@ test.describe("while an agent has the file", () => {
     await request.fill("Add a follow button");
     await request.press("Enter");
     await expect(state(page)).toContainText("is changing");
+    // The page hears of the lease before the task. In between, a choice waits as for a window.
+    await expect(page.locator("fieldset[data-locked]").first()).toBeAttached();
     await option.click();
     const alert = page.getByRole("alert");
     await expect(alert).toContainText("Set align on Stack");
