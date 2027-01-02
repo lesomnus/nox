@@ -138,15 +138,16 @@ it("tells the versions, and takes the ports that the configuration takes", () =>
   writeFileSync(join(nox, "package.json"), '{ "version": "0.1.5" }');
   expect(run("--version").stdout).toMatch(/\n@lesomnus\/nox 0\.1\.5\n$/);
 
-  for (const port of ["0", "65536", "-1", "6010.5", "a"]) {
+  for (const port of ["65536", "-1", "6010.5", "a"]) {
     const { status, stderr } = run(`--port=${port}`);
     expect(status).toBe(1);
     expect(stderr).toContain(
-      `--port takes a whole number from 1 to 65535, and not "${port}".`,
+      `--port takes a whole number from 0 to 65535, and not "${port}".`,
     );
   }
-  // This one gets as far as the app, whose Nox is none.
-  expect(run("--port=65535").stderr).not.toContain("--port");
+  // These get as far as the app, whose Nox has nothing.
+  for (const port of ["0", "65535"])
+    expect(run(`--port=${port}`).stderr).toContain("Studio itself is made of");
 }, 60_000);
 
 it("follows npm to where the script was called, and an explicit root", () => {

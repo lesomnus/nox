@@ -141,6 +141,8 @@ test("a Nox of another release is told, and both versions", async ({
   try {
     const same = await start(scratch);
     await same.stop();
+    // `--port 0` is a free port, and not the one that Vite gives to the app.
+    expect(new URL(same.url).port).not.toMatch(/^(5173|6010)$/);
     expect(same.log().join("\n")).not.toContain("the same release");
 
     writeFileSync(join(scratch.root, file), JSON.stringify(nox));

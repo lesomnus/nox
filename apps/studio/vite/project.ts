@@ -1,6 +1,7 @@
 import { existsSync, globSync, realpathSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { createRequire } from "node:module";
+import { createServer, type AddressInfo } from "node:net";
 import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { pathToFileURL } from "node:url";
 import {
@@ -145,6 +146,19 @@ function aliased({ resolve: names }: UserConfig) {
   );
 }
 
+/**
+ * Any port that is free. To Vite 0 is none at all, and it takes its own 5173, which is that of the
+ * app. If something else takes this one meanwhile, Vite goes on with the next.
+ */
+const freePort = () =>
+  new Promise<number>((found, failed) => {
+    const server = createServer().once("error", failed);
+    server.listen(0, "127.0.0.1", () => {
+      const { port } = server.address() as AddressInfo;
+      server.close(() => found(port));
+    });
+  });
+
 /** What a project says about itself, and where it is. */
 async function readProject(from: string, named?: string) {
   const file = named ? resolve(from, named) : findConfig(from);
@@ -236,7 +250,8 @@ export async function projectConfig(
   // A wrong value ends the start, and not the first page.
   isolationOf(config.crossOriginIsolation);
   // A wrong one in the configuration is left out when that is read.
-  const port = typedPort ?? config.port;
+  const wanted = typedPort ?? config.port;
+  const port = wanted === 0 ? await freePort() : wanted;
 
   return mergeConfig<InlineConfig, InlineConfig>(
     mergeConfig<InlineConfig, InlineConfig>(

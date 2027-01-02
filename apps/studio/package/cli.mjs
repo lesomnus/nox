@@ -8,7 +8,7 @@ nox-studio mcp [--project-config <file>] [--config]
 
   screen            TSX file to start with
   --config <file>   Default: nox-studio.config.{ts,mts,js,mjs} in this directory, if there is one
-  --port <port>     Default: 6010, or the next free one
+  --port <port>     Default: 6010, or the next free one. 0 is any free port
   --version         Of Studio, and of the Nox that the app has
   --help
 
