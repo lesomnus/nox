@@ -102,7 +102,6 @@ Studio finds the routes in the code of React Router 6 and 7, TanStack Router and
 | Loaders and actions of route objects                                           | Work if `ScreenRouter` gets `routes`. Those of the layouts run too                       |
 | `lazy` of a route object                                                       | Its loader works. The component comes from the file on the canvas                        |
 | Guards and layouts without properties, such as `<Route element={<KnownId />}>` | Are around the page as in the app, also if the file of the router does not export them   |
-| Guards and layouts without properties, such as `<Route element={<KnownId />}>` | Are around the page as in the app, also if the file of the router does not export them   |
 | A layout with properties, such as `<Shell session={session}>`                  | Studio cannot know the properties. Put it into `shell` of the setup, or into the wrapper |
 | `errorElement`                                                                 | Not tested. A screen that throws is listed in Issues                                     |
 | Framework mode (`routes.ts`, `+types`, rendering on a server)                  | Not supported                                                                            |
@@ -484,23 +483,38 @@ A new page or view needs no change of these files, as long as `screens` has a pa
 
 ## Configuration
 
-`nox-studio.config.ts` is optional, and so is every key. Paths are relative to the file.
+`nox-studio.config.ts` is optional, and so is every key. The patterns of `screens` and the files in the keys of `components` start from `root`. Every other path starts from the directory of the configuration. Without `root`, that is the same.
 
-| Key                    | Meaning                                                                                                                                                                                         | Example                               |
-| ---------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------- |
-| `screens`              | The files in the menu. Default: every TSX file with a component                                                                                                                                 | `["src/pages/**/*.tsx"]`              |
-| `screen`               | The one to start with. `npx nox-studio <file>` does the same                                                                                                                                    | `"src/pages/dashboard.tsx"`           |
-| `setup`                | [The setup file](#the-setup-file)                                                                                                                                                               | `"studio/setup.tsx"`                  |
-| `root`                 | Studio opens and writes only files below it. Default: the directory of the configuration                                                                                                        | `"apps/web"`                          |
-| `vite`                 | Another Vite configuration, as a path or an object, or `false` for none                                                                                                                         | `"vite.studio.config.ts"`             |
-| `port`                 | Default: 6010, or the next free one. Also `--port`                                                                                                                                              | `6020`                                |
-| `stateDir`             | Default: `.nox-studio` in `root`                                                                                                                                                                | `"../.nox-studio"`                    |
-| `frameNetwork`         | Where the code of the screens may go. `same-origin`: only to Studio, with its proxies. `listed`: to `frameHosts` too. `open`: anywhere. Also `NOX_STUDIO_FRAME_NETWORK`. Default: `same-origin` | `"listed"`                            |
-| `frameHosts`           | The hosts for `listed`. Also `NOX_STUDIO_FRAME_HOSTS`, with commas                                                                                                                              | `["localhost:8080", "*.example.com"]` |
-| `crossOriginIsolation` | For `SharedArrayBuffer`: `true` or `"require-corp"`, `"credentialless"`, `false`. Default: what `server.headers` of the Vite configuration say                                                  | `true`                                |
-| `devices`              | What the screens may use of this computer: `"camera"`, `"microphone"`. Default: [nothing](#camera-and-microphone)                                                                               | `["camera"]`                          |
-| `tailwind`             | Experimental. Writes classes of Tailwind 4. Also `NOX_STUDIO_TAILWIND`                                                                                                                          | `true`                                |
-| `components`           | What types do not tell about components of the app: a name, example properties, where they can be                                                                                               | `{ "src/ui/card.tsx#Card": { … } }`   |
+| Key                    | Meaning                                                                                                                                                                                                                                | Example                               |
+| ---------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------- |
+| `screens`              | The files in the menu: patterns, from `root`. Default: every TSX file                                                                                                                                                                  | `["src/pages/**/*.tsx"]`              |
+| `screen`               | The one to start with. `npx nox-studio <file>` does the same. Default: the first of `screens` that exports a component, and one with a default export before the others                                                                | `"src/pages/dashboard.tsx"`           |
+| `setup`                | [The setup file](#the-setup-file). Issues tells you if it does not exist. Default: none                                                                                                                                                | `"studio/setup.tsx"`                  |
+| `root`                 | Studio opens and writes only files below it. Default: the directory of the configuration                                                                                                                                               | `"apps/web"`                          |
+| `vite`                 | Another Vite configuration, as a path or an object, or `false` for none. Default: `vite.config.*` next to this file                                                                                                                    | `"vite.studio.config.ts"`             |
+| `port`                 | Default: 6010, or the next free one. Also `--port`                                                                                                                                                                                     | `6020`                                |
+| `stateDir`             | Default: `.nox-studio` in `root`                                                                                                                                                                                                       | `"../.nox-studio"`                    |
+| `frameNetwork`         | Where the code of the screens may go. `same-origin`: only to Studio, with its proxies. `listed`: to `frameHosts` too. `open`: anywhere. Also `NOX_STUDIO_FRAME_NETWORK`. Default: `same-origin`, or `listed` if there are `frameHosts` | `"listed"`                            |
+| `frameHosts`           | The hosts for `listed`. Also `NOX_STUDIO_FRAME_HOSTS`, with commas. Default: none                                                                                                                                                      | `["localhost:8080", "*.example.com"]` |
+| `crossOriginIsolation` | For `SharedArrayBuffer`: `true` or `"require-corp"`, `"credentialless"`, `false`. Default: what `server.headers` of the Vite configuration say                                                                                         | `true`                                |
+| `devices`              | What the screens may use of this computer: `"camera"`, `"microphone"`. Default: [nothing](#camera-and-microphone)                                                                                                                      | `["camera"]`                          |
+| `tailwind`             | Experimental. Writes classes of Tailwind 4. Also `NOX_STUDIO_TAILWIND`. Default: `false`                                                                                                                                               | `true`                                |
+| `components`           | What types do not tell about components of the app: a name, example properties, where they can be. The files in the keys start from `root`                                                                                             | `{ "src/ui/card.tsx#Card": { … } }`   |
+
+With `root`, for an app in a repository with others, the two kinds of paths are different:
+
+```ts
+export default defineConfig({
+  root: "apps/web",
+  // From the directory of this file.
+  screen: "apps/web/src/pages/dashboard.tsx",
+  setup: "apps/web/studio/setup.tsx",
+  vite: "apps/web/vite.config.ts",
+  // From `root`.
+  screens: ["src/pages/**/*.tsx"],
+  components: { "src/ui/card.tsx#Card": { label: "Card" } },
+});
+```
 
 The configuration for an app such as [Loft](https://github.com/lesomnus/loft), with pages on a server and views on examples:
 

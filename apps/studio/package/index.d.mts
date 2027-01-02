@@ -1,15 +1,24 @@
 import type { ComponentType, ReactNode } from "react";
 import type { UserConfig } from "vite";
 
-/** `nox-studio.config.ts` at the root of an app. Paths are relative to that file. */
+/**
+ * `nox-studio.config.ts`, where Studio is started. The patterns of `screens` and the files in the keys
+ * of `components` start from `root`, and every other path from the directory of this file.
+ */
 export type StudioConfig = {
   /** Only TSX files below this directory can be opened. Default: the directory of this file. */
   root?: string;
-  /** Files to offer in the menu of screens. Default: every TSX file. */
+  /** Files to offer in the menu of screens, as patterns from `root`. Default: every TSX file. */
   screens?: string | readonly string[];
-  /** The screen to start with. Default: the first of `screens` that exports a component. */
+  /**
+   * The screen to start with. Default: the first of `screens` that exports a component, and one with
+   * a default export before the others.
+   */
   screen?: string;
-  /** A module that default-exports `defineSetup({ … })`. It runs in the browser, around each screen. */
+  /**
+   * A module that default-exports `defineSetup({ … })`. It runs in the browser, around each screen.
+   * Default: none.
+   */
   setup?: string;
   /**
    * The Vite configuration of the app: the path of its file, or the configuration itself. Studio
@@ -29,7 +38,7 @@ export type StudioConfig = {
    * `listed` if there are `frameHosts`.
    */
   frameNetwork?: "open" | "listed" | "same-origin";
-  /** Such as `api.example.com`, `*.example.com` or `localhost:8080`. Only for `listed`. */
+  /** Such as `api.example.com`, `*.example.com` or `localhost:8080`. Only for `listed`. Default: none. */
   frameHosts?: readonly string[];
   /**
    * Cuts Studio and its screens off from other sites, as browsers want it for `SharedArrayBuffer`
@@ -48,7 +57,7 @@ export type StudioConfig = {
    */
   tailwind?: boolean;
   /**
-   * What to say about components of the app, by module and export: `src/ui/card.tsx#Card`,
+   * What to say about components of the app, by module from `root` and export: `src/ui/card.tsx#Card`,
    * `src/ui/tag.tsx` for a default export, `@acme/ui#Badge`. Those that a screen imports are found
    * without this.
    */

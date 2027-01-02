@@ -175,9 +175,9 @@ The code of a screen reaches the server of Studio, and other hosts only if the p
 | ------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
 | `open`        | Everything, as in any browser                                                                                                         |
 | `listed`      | The server of Studio, and the hosts of `NOX_STUDIO_FRAME_HOSTS` or `frameHosts`: `api.example.com`, `*.example.com`, `localhost:8080` |
-| `same-origin` | Only the server of Studio, with what the app proxies through it. This is the default.                                                 |
+| `same-origin` | Only the server of Studio, with what the app proxies through it.                                                                      |
 
-- `frameHosts` without a `frameNetwork` counts as `listed`. `frameNetwork: "open"` brings back what Studio did before `same-origin` was the default.
+- [The table of the options](../../docs/studio.md#configuration) has the default. `frameNetwork: "open"` brings back what Studio did before `same-origin` was the default.
 - The policy covers requests, sockets, scripts, styles, fonts, pictures, media, frames, workers and forms, also of documents and workers that the screen makes itself. Studio's own page holds a frame that tries to go to another address. Embedded objects such as PDF files are off in both strict modes. Updates, fonts and files of the project still work.
 - **An answer to the assistant does not widen it.** If you tick a host that the policy does not list, the question says that it stays blocked.
 - **The first request that is blocked asks.** A notice in Studio's own page names the host, with **Allow** and **Keep blocked**. Several hosts share one notice, each with a tick. The browser tells which directive blocked a request, and `src/client/blocked-kinds.ts` makes words of it: a picture, a font, data. **Issues** keeps the list, with the same two actions. Until somebody has chosen a mode, the first notice also says that Studio asks now.

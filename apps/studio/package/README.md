@@ -13,7 +13,7 @@ npm install --save-dev https://github.com/lesomnus/nox/releases/download/$VERSIO
 npx nox-studio
 ```
 
-**[Use Studio in your app](docs/studio.md)** is the guide: screens and addresses, the setup file, data from a sandbox or a real server, how a designer works, and troubleshooting. This page has the details of the options.
+**[Use Studio in your app](docs/studio.md)** is the guide: screens and addresses, the setup file, data from a sandbox or a real server, how a designer works, and troubleshooting. This page has what is only about the package: what it needs, components, Tailwind and the assistant.
 
 - Use the Studio of the same version as Nox where you can. With another version, Studio offers what the catalog of the app's Nox lists (`@lesomnus/nox/catalog.json`), or leaves out what an older one lacks. It says so in the terminal and in Issues. It starts with every Nox that has the components Studio itself is made of, and otherwise names what is missing.
 - The app needs Vite 7 or later, `@vitejs/plugin-react` and React 19.
@@ -33,20 +33,7 @@ export default defineConfig({
 });
 ```
 
-| Option                 | Meaning                                                                                                                                   |
-| ---------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
-| `root`                 | Only files below it can be opened. Default: the directory of the configuration                                                            |
-| `screens`              | Patterns for the menu of screens. Default: every TSX file                                                                                 |
-| `screen`               | The screen to start with. Default: the first file that exports a component. `npx nox-studio <file>` does the same                         |
-| `setup`                | The module described below                                                                                                                |
-| `vite`                 | Another Vite configuration, as a path or an object. `false` for none                                                                      |
-| `port`                 | Default: 6010, or the next free port. Also `--port`                                                                                       |
-| `stateDir`             | Default: `.nox-studio` in `root`                                                                                                          |
-| `frameNetwork`         | Where the code of the screens may go: `same-origin` (default), `listed` or `open`. Also `NOX_STUDIO_FRAME_NETWORK`                        |
-| `frameHosts`           | The hosts for `listed`, such as `api.example.com`. Also `NOX_STUDIO_FRAME_HOSTS`, with commas                                             |
-| `crossOriginIsolation` | For `SharedArrayBuffer`: `true`, `"require-corp"`, `"credentialless"` or `false`. Default: what the headers of the Vite configuration say |
-| `tailwind`             | Experimental: `true` writes classes of Tailwind 4 instead of styles. [See below](#tailwind). Also `NOX_STUDIO_TAILWIND=1`                 |
-| `components`           | What to say about components of the app. See below                                                                                        |
+**[All options](docs/studio.md#configuration)** are in the guide, with their defaults and what their paths start from.
 
 Screens reach only the server of Studio, with its proxies, unless you allow more. Studio asks when a screen tries to reach another host, such as an API on another port, and writes the hosts that you allow to `frameHosts`. **Network** in the bottom bar changes the mode. `frameNetwork: "open"` lets the screens go anywhere. Both edit the configuration if its options are written out in a plain object, and show the lines to paste if not.
 
@@ -107,7 +94,7 @@ Use `render` in place of `props` for properties that need hooks. **Preview** run
 
 Studio reads the types of every component that a screen imports, with the TypeScript of the app, or with its own if that is version 7, which other programs cannot use yet. They are in Components under **This project** and have an inspector: strings, numbers, booleans and unions of strings become fields, and `children` decides whether something can be put inside. Studio makes up what is required, such as `title="Title"` or `onClose={() => {}}`. If it cannot, the component says what is missing. In a large app that takes some seconds, during which Studio is ready for everything else. The answer is kept in the state directory for the next start. While Studio runs, it follows the source files, `tsconfig.json` and the lock file: a component or a property that you add is there a moment after you save.
 
-`components` in the configuration adds what types do not tell, and components that no screen imports yet:
+`components` in the configuration adds what types do not tell, and components that no screen imports yet. The files in its keys start from `root`:
 
 ```ts
 export default defineConfig({
