@@ -2,6 +2,7 @@
 //! the app, so the server gives it the text and keeps the answer until the session has read it.
 
 use std::collections::BTreeMap;
+use std::path::{Component, Path};
 
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
@@ -114,6 +115,20 @@ fn is_tool(actor: &Actor) -> Outcome<()> {
         Code::Forbidden,
         "Only the development server checks types.",
     ))
+}
+
+/// An error is in a file of the draft, or in another file of the workspace.
+fn is_placed(error: &TypeProblem) -> bool {
+    match (&error.document, &error.path) {
+        (Some(_), None) => true,
+        (None, Some(path)) => is_inside(path),
+        _ => false,
+    }
+}
+
+fn is_inside(path: &str) -> bool {
+    let mut parts = Path::new(path).components();
+    !path.is_empty() && parts.all(|part| matches!(part, Component::Normal(_)))
 }
 
 fn cut(text: &str) -> String {
@@ -282,6 +297,10 @@ impl Core {
     pub(crate) fn resolve_check(&mut self, actor: &Actor, params: CheckResolve) -> Outcome<Value> {
         is_tool(actor)?;
         self.checks.get(&params.check, |_| true)?;
+        if !params.errors.iter().flatten().all(is_placed) {
+            let why = "An error needs a document, or else a path in the workspace.";
+            return Err(Failure::new(Code::InvalidRequest, why));
+        }
         self.checks.unavailable = params.unavailable;
         let (number, check) = self.checks.get(&params.check, |_| true)?;
         let count = params.errors.as_ref().map(Vec::len);

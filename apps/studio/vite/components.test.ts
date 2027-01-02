@@ -582,6 +582,103 @@ export const card = Card;
   expect(check(base)).toEqual([]);
 });
 
+/** An app of its own, whose files the test can name. Returns what a draft of some of them breaks. */
+function appOf(texts: Record<string, string>) {
+  const app = mkdtempSync(join(tmpdir(), "nox-importers-"));
+  const write = (name: string, text: string) => {
+    mkdirSync(dirname(join(app, name)), { recursive: true });
+    writeFileSync(join(app, name), text);
+  };
+  for (const [name, text] of Object.entries({
+    "package.json": "{}",
+    "tsconfig.json":
+      '{ "compilerOptions": { "strict": true, "jsx": "preserve", "paths": { "@/*": ["./src/*"] } }, "include": ["src"] }',
+    ...texts,
+  }))
+    write(name, text);
+  const scanner = new Scanner(app);
+  const check = (drafts: Record<string, string>) =>
+    scanner
+      .check(
+        { root: app, screens: [] },
+        Object.entries(drafts).map(([name, source]) => ({
+          path: join(app, name),
+          base: texts[name] ?? "",
+          source,
+        })),
+      )!
+      .map((e) => `${e.path.slice(app.length + 1)}:${e.line} ${e.message}`);
+  return { check, write };
+}
+
+it("finds what a draft breaks in the files that import it", () => {
+  const row = (props: string, body = "null") =>
+    `export type RowProps = { ${props} };\nexport function Row(props: RowProps) { return ${body} as never; }\n`;
+  const { check, write } = appOf({
+    "src/row.ts": row("name: string"),
+    // No screen leads here. Its first error is its own.
+    "src/main.ts": `import { Row } from "@/row";\nconst old: number = "a";\nRow({ name: "a" });\n`,
+    "src/other.ts": `export const other: number = "b";\n`,
+  });
+  expect(check({ "src/row.ts": row("name: string; id?: 1") })).toEqual([]);
+  const broken = [
+    expect.stringMatching(/^src\/main\.ts:3 [^]*'id' is missing in type/),
+  ];
+  expect(check({ "src/row.ts": row("name: string; id: 1") })).toEqual(broken);
+  // Only the inside is another.
+  expect(check({ "src/row.ts": row("name: string", "1") })).toEqual([]);
+  // The file that uses it is part of the draft, and right again.
+  expect(
+    check({
+      "src/row.ts": row("name: string; id: 1"),
+      "src/main.ts": `import { Row } from "@/row";\nRow({ name: "a", id: 1 });\n`,
+    }),
+  ).toEqual([]);
+  // A file that came since is seen as well.
+  write("src/new.ts", `import { Row } from "./row";\nRow({ name: "b" });\n`);
+  expect(check({ "src/row.ts": row("name: string; id: 1") })).toEqual([
+    ...broken,
+    expect.stringMatching(/^src\/new\.ts:2 /),
+  ]);
+});
+
+it("follows what a file hands on from a draft", () => {
+  const { check } = appOf({
+    "src/size.ts": "export const size = () => 1;\nexport type S = number;\n",
+    "src/index.ts": 'export * from "./size";\n',
+    "src/double.ts":
+      'import { size } from "./index";\nexport const double = () => size();\n',
+    "src/use.ts":
+      'import { double } from "./double";\nexport const n: number = double();\n',
+    "src/apart.ts":
+      'import type { S } from "./size";\nconst text: string = 1;\nexport const s: S = 1;\n',
+  });
+  expect(
+    check({
+      "src/size.ts":
+        'export const size = () => "1";\nexport type S = number;\n',
+    }),
+  ).toEqual(["src/use.ts:2 Type 'string' is not assignable to type 'number'."]);
+});
+
+it("checks those that import the draft itself first, and not more than 40", () => {
+  const users = Array.from({ length: 45 }, (_, i) => [
+    `src/u${i + 10}.ts`,
+    `import { size } from "./size";\nexport const n${i}: number = size;\n`,
+  ]);
+  const { check } = appOf({
+    "src/size.ts": "export const size = 1 as number;\n",
+    // By name it is the first one.
+    "src/a.ts": 'import { n0 } from "./u10";\nexport const a = n0;\n',
+    ...Object.fromEntries(users),
+  });
+  const found = check({
+    "src/size.ts": 'export const size = "a" as string;\n',
+  });
+  expect(found).toHaveLength(40);
+  expect(found.every((text) => text.startsWith("src/u"))).toBe(true);
+});
+
 it("checks every file of a draft, and is not stopped by one without types", () => {
   const file = (name: string, base: string, source: string) => ({
     path: join(root, "src", name),

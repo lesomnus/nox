@@ -932,6 +932,29 @@ export function ProfileCard() {
     await expect(gone).rejects.toThrow("no such check");
   });
 
+  it("tells of an error in a file that is not in the draft", async () => {
+    const human = await start();
+    const { use } = await agent();
+    await delegate(human);
+    const tool = await workspace.client("tool");
+    const at = { path: "src/router.tsx", line: 7, message: "No." };
+    tool.listen(async (message) => {
+      if (message.type !== "event" || message.event !== "check.requested")
+        return;
+      const { check } = message.data;
+      await tool.call("check.resolve", { check, errors: [at] });
+    });
+    const path = "profile.tsx";
+    const { revision } = await use("studio_read", { path });
+    const commands = [
+      { type: "set_attribute", id: "n0", name: "gap", code: "1 + 1" },
+    ];
+    const edited = await use("studio_edit", { path, revision, commands });
+    expect(edited.type_errors).toEqual([{ ...at, not_in_draft: true }]);
+    expect((await use("studio_commit")).error.code).toBe("type_errors");
+    expect((await use("studio_commit")).result).toBe("submitted");
+  });
+
   it("does not hold an edit or a result back for a check that never ends", async () => {
     const human = await start();
     const { use } = await agent();
